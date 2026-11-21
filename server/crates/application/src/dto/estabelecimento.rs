@@ -40,6 +40,8 @@ pub struct EstabelecimentoInput {
     pub fnrh_assinatura: Option<bool>,
     /// Fechamento: PIN gerencial para autorizar no-show (vazio = mantém).
     pub pin_fechamento: Option<String>,
+    /// Janelas de alta temporada `[{inicio,fim,rotulo}]` — bloqueiam early/late.
+    pub temporada_alta: Option<serde_json::Value>,
     /// Concorrência otimista.
     pub version: Option<i64>,
 }

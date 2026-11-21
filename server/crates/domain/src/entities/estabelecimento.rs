@@ -1,6 +1,6 @@
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use rust_decimal::Decimal;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 
 #[derive(Debug, Clone, FromRow, Serialize)]
@@ -31,9 +31,40 @@ pub struct Estabelecimento {
     pub google_review_url: Option<String>,
     pub fnrh_assinatura: bool,
     pub pin_fechamento: Option<String>,
+    /// Janelas de alta temporada — bloqueiam early/late check-in.
+    pub temporada_alta: Option<serde_json::Value>,
     pub version: i64,
     pub criado_em: DateTime<Utc>,
     pub atualizado_em: DateTime<Utc>,
+}
+
+/// Janela `[inicio, fim)` de alta temporada — mesma convenção de `tarifa_periodo`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct JanelaTemporada {
+    pub inicio: NaiveDate,
+    pub fim: NaiveDate,
+    #[serde(default)]
+    pub rotulo: Option<String>,
+}
+
+impl Estabelecimento {
+    /// Janelas válidas (fim > inicio); lixo no JSON vira lista vazia.
+    pub fn janelas_alta_temporada(&self) -> Vec<JanelaTemporada> {
+        self.temporada_alta
+            .clone()
+            .and_then(|v| serde_json::from_value::<Vec<JanelaTemporada>>(v).ok())
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|j| j.fim > j.inicio)
+            .collect()
+    }
+
+    /// A estadia `[entrada, saida)` encosta em alguma janela de alta temporada?
+    pub fn em_alta_temporada(&self, entrada: NaiveDate, saida: NaiveDate) -> bool {
+        self.janelas_alta_temporada()
+            .iter()
+            .any(|j| entrada < j.fim && saida > j.inicio)
+    }
 }
 
 #[derive(Debug, Clone, FromRow, Serialize)]

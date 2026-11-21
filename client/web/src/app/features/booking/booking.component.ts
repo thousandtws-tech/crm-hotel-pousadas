@@ -323,16 +323,18 @@ interface CategoriaAcomodacao {
                     </div>
                   </div>
 
-                  <div class="flex flex-col gap-2">
-                    <label class="flex items-center gap-2 text-sm text-[#054054] cursor-pointer">
-                      <input type="checkbox" [ngModel]="earlyCheckin()" (ngModelChange)="earlyCheckin.set($event)" name="earlyCheckin" class="accent-[#054054]" />
-                      Early check-in (entrada antecipada — sujeito à disponibilidade; taxa adicional, se aplicável)
-                    </label>
-                    <label class="flex items-center gap-2 text-sm text-[#054054] cursor-pointer">
-                      <input type="checkbox" [ngModel]="lateCheckout()" (ngModelChange)="lateCheckout.set($event)" name="lateCheckout" class="accent-[#054054]" />
-                      Late checkout (saída estendida — sujeito à disponibilidade; taxa adicional, se aplicável)
-                    </label>
-                  </div>
+                  @if (!extrasBloqueados()) {
+                    <div class="flex flex-col gap-2">
+                      <label class="flex items-center gap-2 text-sm text-[#054054] cursor-pointer">
+                        <input type="checkbox" [ngModel]="earlyCheckin()" (ngModelChange)="earlyCheckin.set($event)" name="earlyCheckin" class="accent-[#054054]" />
+                        Early check-in (entrada antecipada — sujeito à disponibilidade{{ taxaEarly() > 0 ? '; + ' + fmtTaxa(taxaEarly()) : '; taxa adicional, se aplicável' }})
+                      </label>
+                      <label class="flex items-center gap-2 text-sm text-[#054054] cursor-pointer">
+                        <input type="checkbox" [ngModel]="lateCheckout()" (ngModelChange)="lateCheckout.set($event)" name="lateCheckout" class="accent-[#054054]" />
+                        Late checkout (saída estendida — sujeito à disponibilidade{{ taxaLate() > 0 ? '; + ' + fmtTaxa(taxaLate()) : '; taxa adicional, se aplicável' }})
+                      </label>
+                    </div>
+                  }
 
                   <div>
                     <label for="book-corporate" class="type-eyebrow block mb-1 text-xs">Código corporativo (opcional)</label>
@@ -617,6 +619,13 @@ export class BookingComponent implements OnInit {
   public readonly specialRequests = signal<string>('');
   public readonly earlyCheckin = signal<boolean>(false);
   public readonly lateCheckout = signal<boolean>(false);
+  /** Alta temporada bloqueia early/late — janelas vêm de /publico/regras;
+   *  o servidor revalida no envio (a URL nunca é autoridade). */
+  public readonly extrasBloqueados = computed(() =>
+    this.bookingService.emAltaTemporada(this.checkIn(), this.checkOut())
+  );
+  public readonly taxaEarly = computed(() => this.bookingService.regras().taxa_early);
+  public readonly taxaLate = computed(() => this.bookingService.regras().taxa_late);
   public readonly aceiteTermos = signal<boolean>(false);
   public readonly aceiteMarketing = signal<boolean>(false);
   public readonly aceiteWhatsapp = signal<boolean>(true);
@@ -800,6 +809,11 @@ export class BookingComponent implements OnInit {
     return (centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   }
 
+  /** Taxa early/late — vem em R$ da API (não em centavos). */
+  public fmtTaxa(reais: number): string {
+    return reais.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  }
+
   /** Avança no wizard — o passo 1 exige datas válidas (botão já vem
    * desabilitado; o guard cobre Enter/teclado). */
   public avancar(): void {
@@ -934,8 +948,8 @@ export class BookingComponent implements OnInit {
       codigoCorporativo: this.descontoCorporativo() !== null
         ? this.codigoCorporativo().trim().toUpperCase()
         : undefined,
-      earlyCheckin: this.earlyCheckin(),
-      lateCheckout: this.lateCheckout(),
+      earlyCheckin: this.earlyCheckin() && !this.extrasBloqueados(),
+      lateCheckout: this.lateCheckout() && !this.extrasBloqueados(),
       aceitoTermos: this.aceiteTermos(),
       aceitoMarketing: this.aceiteMarketing(),
       aceitoWhatsapp: this.aceiteWhatsapp(),

@@ -86,6 +86,15 @@ pub struct ReservaPublicaOutput {
     pub token_publico: Option<uuid::Uuid>,
     pub mensagem: String,
 }
+
+/// Regras públicas do motor — o site esconde early/late em alta
+/// temporada e exibe a taxa quando configurada. O servidor revalida.
+#[derive(Debug, Serialize)]
+pub struct RegrasPublicas {
+    pub temporada_alta: Vec<clarituz_domain::entities::JanelaTemporada>,
+    pub taxa_early: Decimal,
+    pub taxa_late: Decimal,
+}
 #[derive(Debug, Deserialize, Default)]
 pub struct CheckinRequest {
     pub data: Option<NaiveDate>,

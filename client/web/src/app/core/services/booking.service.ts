@@ -24,6 +24,18 @@ export interface BookingResult {
   token?: string | null;
 }
 
+export interface JanelaTemporada {
+  inicio: string;
+  fim: string;
+  rotulo?: string | null;
+}
+
+export interface RegrasPublicas {
+  temporada_alta: JanelaTemporada[];
+  taxa_early: number;
+  taxa_late: number;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -42,6 +54,32 @@ export class BookingService {
   });
 
   public readonly filter = this.filterState.asReadonly();
+
+  /** Regras públicas do motor — janelas de alta temporada e taxas early/late. */
+  private readonly regrasState = signal<RegrasPublicas>({
+    temporada_alta: [],
+    taxa_early: 0,
+    taxa_late: 0,
+  });
+  public readonly regras = this.regrasState.asReadonly();
+
+  public constructor() {
+    this.carregarRegras();
+  }
+
+  private carregarRegras(): void {
+    this.http.get<RegrasPublicas>(`${this.api}/publico/regras`).subscribe({
+      next: (r) => this.regrasState.set(r),
+      // Falha → janelas vazias: o servidor revalida no envio de qualquer forma.
+      error: () => {},
+    });
+  }
+
+  /** Estadia [checkIn, checkOut) encosta em janela de alta temporada? */
+  public emAltaTemporada(checkIn: string, checkOut: string): boolean {
+    if (!checkIn || !checkOut) return false;
+    return this.regras().temporada_alta.some((j) => checkIn < j.fim && checkOut > j.inicio);
+  }
 
   public readonly nights = computed(() => {
     const f = this.filterState();

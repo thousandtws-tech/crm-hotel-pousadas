@@ -583,6 +583,19 @@ impl ReservaService {
             return Ok(Decimal::ZERO);
         }
         let est = self.estabelecimentos.obter().await?;
+        // Alta temporada (janelas configuradas em Dados da Pousada) não
+        // oferta early/late — o site esconde os checkboxes, mas o servidor
+        // valida de novo porque a URL nunca é autoridade.
+        if est
+            .as_ref()
+            .map(|e| e.em_alta_temporada(periodo.entrada, periodo.saida))
+            .unwrap_or(false)
+        {
+            return Err(DomainError::regra(
+                "Early check-in e late checkout não são ofertados em alta temporada.",
+            )
+            .into());
+        }
         let mut extra = Decimal::ZERO;
         if early {
             let vespera = periodo.entrada - Duration::days(1);
@@ -625,6 +638,25 @@ impl ReservaService {
         Ok(extra)
     }
 
+    /// Regras públicas do motor de reserva — janelas de alta temporada e
+    /// taxas early/late para a UI esconder/rotular corretamente. Tudo é
+    /// revalidado no servidor no envio da reserva.
+    pub async fn regras_publicas(&self) -> AppResult<crate::dto::reservas::RegrasPublicas> {
+        let est = self.estabelecimentos.obter().await?;
+        Ok(match est {
+            Some(e) => crate::dto::reservas::RegrasPublicas {
+                temporada_alta: e.janelas_alta_temporada(),
+                taxa_early: e.taxa_early,
+                taxa_late: e.taxa_late,
+            },
+            None => crate::dto::reservas::RegrasPublicas {
+                temporada_alta: vec![],
+                taxa_early: Decimal::ZERO,
+                taxa_late: Decimal::ZERO,
+            },
+        })
+    }
+
     // -- upsell pelo portal do hóspede ----------------------------------------
 
     /// Ofertas compráveis pelo link do portal — tudo avaliado no
@@ -638,7 +670,8 @@ impl ReservaService {
         let periodo = PeriodoEstadia::new(reserva.entradaprevista, reserva.saidaprevista)?;
 
         if let Some(est) = &est {
-            if !reserva.early_checkin && est.taxa_early > Decimal::ZERO {
+            let alta = est.em_alta_temporada(periodo.entrada, periodo.saida);
+            if !alta && !reserva.early_checkin && est.taxa_early > Decimal::ZERO {
                 let vespera = reserva.entradaprevista - Duration::days(1);
                 let livre = self
                     .reservas
@@ -663,7 +696,7 @@ impl ReservaService {
                     });
                 }
             }
-            if !reserva.late_checkout && est.taxa_late > Decimal::ZERO {
+            if !alta && !reserva.late_checkout && est.taxa_late > Decimal::ZERO {
                 let depois = reserva.saidaprevista + Duration::days(1);
                 let livre = self
                     .reservas

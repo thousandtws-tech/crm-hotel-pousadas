@@ -1236,6 +1236,10 @@ pub fn build(state: AppState) -> Router {
         // Motor de busca do site — leitura, mas cada request consulta N
         // períodos: limite maior que reserva, menor que status.
         .route(
+            "/api/v1/publico/regras",
+            get(routes::cms::publico_regras).route_layer(from_fn(middleware::cache_publico)),
+        )
+        .route(
             "/api/v1/publico/disponibilidade/busca",
             post(routes::cms::publico_busca_disponibilidade).route_layer(from_fn_with_state(
                 IpRateLimit::novo(30, Duration::from_secs(60)),

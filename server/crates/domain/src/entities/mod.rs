@@ -43,7 +43,9 @@ pub use comunicacao::*;
 pub use contrato::ContratoCorporativo;
 pub use distribuicao::*;
 pub use documento::ClienteDocumento;
-pub use estabelecimento::{EnderecoEstabelecimento, Estabelecimento, LogoEstabelecimento};
+pub use estabelecimento::{
+    EnderecoEstabelecimento, Estabelecimento, JanelaTemporada, LogoEstabelecimento,
+};
 pub use estacionamento::VagaEstacionamento;
 pub use estoque::{
     CategoriaEstoque, ConversaoUnidade, FichaTecnica, ItemEstoque, MovimentoEstoque, NfeImport,

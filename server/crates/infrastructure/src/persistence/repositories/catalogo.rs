@@ -1211,7 +1211,7 @@ impl EstabelecimentoRepository for PgEstabelecimentoRepository {
                     impressora_ip, impressora_porta, impressora_ativa, taxa_early, taxa_late,
                     wifi_nome, wifi_senha, horario_checkin, horario_checkout, horario_cafe, info_servicos,
                     cadastur, politica_cancelamento, retencao_dados_anos, dpo_email, google_review_url,
-                    fnrh_assinatura, pin_fechamento,
+                    fnrh_assinatura, pin_fechamento, temporada_alta,
                     version, criado_em, atualizado_em
              FROM estabelecimento ORDER BY id LIMIT 1",
         )
@@ -1242,15 +1242,15 @@ impl EstabelecimentoRepository for PgEstabelecimentoRepository {
                  impressora_ip, impressora_porta, impressora_ativa, taxa_early, taxa_late,
                  wifi_nome, wifi_senha, horario_checkin, horario_checkout, horario_cafe, info_servicos,
                  cadastur, politica_cancelamento, retencao_dados_anos, dpo_email, google_review_url,
-                 fnrh_assinatura, pin_fechamento)
+                 fnrh_assinatura, pin_fechamento, temporada_alta)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
-                     $18, $19, $20, $21, $22, $23, $24)
+                     $18, $19, $20, $21, $22, $23, $24, $25)
              ON CONFLICT (id) DO NOTHING
              RETURNING id, cnpj, razao_social, site, email, telefone, celular,
                        impressora_ip, impressora_porta, impressora_ativa, taxa_early, taxa_late,
                        wifi_nome, wifi_senha, horario_checkin, horario_checkout, horario_cafe, info_servicos,
                        cadastur, politica_cancelamento, retencao_dados_anos, dpo_email, google_review_url,
-                       fnrh_assinatura, pin_fechamento,
+                       fnrh_assinatura, pin_fechamento, temporada_alta,
                        version, criado_em, atualizado_em",
         )
         .bind(&d.cnpj)
@@ -1277,6 +1277,7 @@ impl EstabelecimentoRepository for PgEstabelecimentoRepository {
         .bind(&d.google_review_url)
         .bind(d.fnrh_assinatura)
         .bind(&d.pin_fechamento)
+        .bind(&d.temporada_alta)
         .fetch_optional(&mut *tx)
         .await
         .map_err(map_db_err)?;
@@ -1295,6 +1296,7 @@ impl EstabelecimentoRepository for PgEstabelecimentoRepository {
                         cadastur = $19, politica_cancelamento = $20,
                         retencao_dados_anos = $21, dpo_email = $22, google_review_url = $25,
                         fnrh_assinatura = $23, pin_fechamento = $24,
+                        temporada_alta = $26,
                         version = version + 1,
                         atualizado_em = now()
                      WHERE id = (SELECT id FROM estabelecimento ORDER BY id LIMIT 1)
@@ -1303,7 +1305,7 @@ impl EstabelecimentoRepository for PgEstabelecimentoRepository {
                                impressora_ip, impressora_porta, impressora_ativa, taxa_early, taxa_late,
                                wifi_nome, wifi_senha, horario_checkin, horario_checkout, horario_cafe, info_servicos,
                                cadastur, politica_cancelamento, retencao_dados_anos, dpo_email, google_review_url,
-                               fnrh_assinatura, pin_fechamento,
+                               fnrh_assinatura, pin_fechamento, temporada_alta,
                                version, criado_em, atualizado_em",
                 )
                 .bind(&d.cnpj)
@@ -1331,6 +1333,7 @@ impl EstabelecimentoRepository for PgEstabelecimentoRepository {
                 .bind(d.fnrh_assinatura)
                 .bind(&d.pin_fechamento)
                 .bind(&d.google_review_url)
+                .bind(&d.temporada_alta)
                 .fetch_optional(&mut *tx)
                 .await
                 .map_err(map_db_err)?

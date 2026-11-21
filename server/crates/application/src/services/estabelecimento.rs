@@ -3,6 +3,7 @@
 use crate::actor::Ator;
 use crate::dto::{EnderecoInput, EstabelecimentoInput};
 use crate::error::AppResult;
+use chrono::NaiveDate;
 use clarituz_domain::entities::{EnderecoEstabelecimento, Estabelecimento};
 use clarituz_domain::ports::{DadosEndereco, DadosEstabelecimento, EstabelecimentoRepository};
 use std::sync::Arc;
@@ -30,6 +31,12 @@ impl EstabelecimentoService {
         input: EstabelecimentoInput,
     ) -> AppResult<Estabelecimento> {
         ator.exigir_admin()?;
+        // Campo ausente no payload → preserva o que está gravado (cliente
+        // admin desatualizado não apaga as janelas sem querer).
+        let temporada_alta = match input.temporada_alta {
+            Some(v) => Some(sanitizar_temporada_alta(v)),
+            None => self.repo.obter().await?.and_then(|e| e.temporada_alta),
+        };
         let dados = DadosEstabelecimento {
             cnpj: input.cnpj,
             razao_social: input.razao_social,
@@ -86,6 +93,7 @@ impl EstabelecimentoService {
                 .pin_fechamento
                 .map(|s| s.trim().to_string())
                 .filter(|s| s.len() >= 4),
+            temporada_alta,
             version: input.version,
         };
         let log = ator.log(
@@ -138,4 +146,36 @@ impl EstabelecimentoService {
     pub async fn logo_atual(&self) -> AppResult<Option<(String, String)>> {
         self.repo.logo_atual().await.map_err(Into::into)
     }
+}
+
+/// Sanitiza as janelas de alta temporada: só `{inicio,fim,rotulo}` com
+/// datas ISO válidas e fim > inicio — nada arbitrário vindo do cliente.
+fn sanitizar_temporada_alta(v: serde_json::Value) -> serde_json::Value {
+    let janelas: Vec<serde_json::Value> = v
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|j| {
+            let ini = j["inicio"]
+                .as_str()
+                .and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok())?;
+            let fim = j["fim"]
+                .as_str()
+                .and_then(|s| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok())?;
+            if fim <= ini {
+                return None;
+            }
+            let rotulo = j["rotulo"]
+                .as_str()
+                .map(|s| s.trim().chars().take(60).collect::<String>())
+                .filter(|s| !s.is_empty());
+            Some(match rotulo {
+                Some(r) => {
+                    serde_json::json!({"inicio": ini.to_string(), "fim": fim.to_string(), "rotulo": r})
+                }
+                None => serde_json::json!({"inicio": ini.to_string(), "fim": fim.to_string()}),
+            })
+        })
+        .collect();
+    serde_json::Value::Array(janelas)
 }

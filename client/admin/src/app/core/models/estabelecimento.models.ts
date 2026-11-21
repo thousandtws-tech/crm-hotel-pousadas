@@ -25,7 +25,15 @@ export interface Estabelecimento {
   dpo_email?: string | null;
   google_review_url?: string | null;
   fnrh_assinatura?: boolean;
+  temporada_alta?: JanelaTemporada[] | null;
   version?: number;
+}
+
+/** Janela [inicio, fim) de alta temporada — bloqueia early/late no site. */
+export interface JanelaTemporada {
+  inicio: string;
+  fim: string;
+  rotulo?: string;
 }
 
 export interface EnderecoEstabelecimento {

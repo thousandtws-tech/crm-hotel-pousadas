@@ -160,6 +160,59 @@
           </label>
         </div>
         <fieldset class="fld">
+          <legend>Alta temporada — períodos sem early/late check-in</legend>
+          <p class="hint">
+            Estadias que encostarem nessas janelas não ofertam entrada antecipada nem saída
+            estendida — nem no site, nem no portal do hóspede.
+          </p>
+          @for (j of janelasTemporada(); track $index) {
+            <div class="grid-3" style="align-items: end">
+              <label class="lbl">
+                Início
+                <input
+                  class="input-inn"
+                  type="date"
+                  [value]="j.inicio"
+                  (input)="setJanela($index, 'inicio', $event)"
+                />
+              </label>
+              <label class="lbl">
+                Fim
+                <input
+                  class="input-inn"
+                  type="date"
+                  [value]="j.fim"
+                  (input)="setJanela($index, 'fim', $event)"
+                />
+              </label>
+              <div style="display: flex; gap: 8px; align-items: end">
+                <label class="lbl" style="flex: 1">
+                  Nome (opcional)
+                  <input
+                    class="input-inn"
+                    type="text"
+                    maxlength="60"
+                    [value]="j.rotulo"
+                    (input)="setJanela($index, 'rotulo', $event)"
+                    placeholder="Réveillon, Carnaval, julho…"
+                  />
+                </label>
+                <button
+                  class="btn-gray mini"
+                  type="button"
+                  (click)="removerJanela($index)"
+                  aria-label="Remover período"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+          }
+          <button class="btn-dark-blue mini" type="button" (click)="addJanela()">
+            + Adicionar período
+          </button>
+        </fieldset>
+        <fieldset class="fld">
           <legend>Concierge Maria — o que a IA pode responder ao hóspede</legend>
           <div class="duo">
             <label class="lbl">

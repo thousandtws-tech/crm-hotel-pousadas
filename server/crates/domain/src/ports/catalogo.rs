@@ -274,6 +274,8 @@ pub struct DadosEstabelecimento {
     pub fnrh_assinatura: bool,
     /// Fechamento: PIN gerencial de autorização de no-show.
     pub pin_fechamento: Option<String>,
+    /// Janelas de alta temporada — bloqueiam early/late check-in.
+    pub temporada_alta: Option<serde_json::Value>,
     /// Concorrência otimista — divergência → 409.
     pub version: Option<i64>,
 }

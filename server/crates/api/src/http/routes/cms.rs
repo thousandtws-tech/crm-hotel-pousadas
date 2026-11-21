@@ -6,6 +6,7 @@ use axum::http::{header, HeaderMap, HeaderName, StatusCode};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::Json;
 use clarituz_application::actor::Ator;
+use clarituz_application::dto::reservas::RegrasPublicas;
 use clarituz_application::dto::{
     CmsInput, OrdenarMidiaInput, ReservaPublicaInput, ReservaPublicaOutput, StatusCmsInput,
 };
@@ -277,6 +278,10 @@ pub async fn publico_criar_reserva(
                 .await?,
         ),
     ))
+}
+
+pub async fn publico_regras(State(s): State<AppState>) -> Result<Json<RegrasPublicas>, AppError> {
+    Ok(Json(s.services.reservas.regras_publicas().await?))
 }
 
 pub async fn publico_busca_disponibilidade(

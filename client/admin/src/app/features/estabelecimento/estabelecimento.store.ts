@@ -94,6 +94,8 @@ export abstract class EstabelecimentoStore implements OnInit {
     pol3_pct: [0],
   });
   private readonly dadosVersion = signal<number | undefined>(undefined);
+  /** Janelas de alta temporada — bloqueiam early/late no site e no portal. */
+  protected readonly janelasTemporada = signal<{ inicio: string; fim: string; rotulo: string }[]>([]);
   private readonly endVersion = signal<number | undefined>(undefined);
   protected readonly endereco = this.fb.nonNullable.group({
     logradouro: [''],
@@ -237,6 +239,13 @@ export abstract class EstabelecimentoStore implements OnInit {
           pol2_pct: fx(1)?.pct ?? 50,
           pol3_pct: fx(2)?.pct ?? 0,
         });
+        this.janelasTemporada.set(
+          (e.temporada_alta ?? []).map((j) => ({
+            inicio: j.inicio,
+            fim: j.fim,
+            rotulo: j.rotulo ?? '',
+          })),
+        );
       },
       error: () => undefined,
     });
@@ -302,6 +311,13 @@ export abstract class EstabelecimentoStore implements OnInit {
             { ate_dias: 0, pct: Number(v.pol3_pct) || 0 },
           ],
         },
+        temporada_alta: this.janelasTemporada()
+          .filter((j) => j.inicio && j.fim)
+          .map((j) =>
+            j.rotulo
+              ? { inicio: j.inicio, fim: j.fim, rotulo: j.rotulo }
+              : { inicio: j.inicio, fim: j.fim },
+          ),
         version: this.dadosVersion(),
       })
       .subscribe({
@@ -314,6 +330,19 @@ export abstract class EstabelecimentoStore implements OnInit {
           this.notify.erro(e);
         },
       });
+  }
+
+  addJanela(): void {
+    this.janelasTemporada.update((j) => [...j, { inicio: '', fim: '', rotulo: '' }]);
+  }
+
+  removerJanela(i: number): void {
+    this.janelasTemporada.update((j) => j.filter((_, x) => x !== i));
+  }
+
+  setJanela(i: number, campo: 'inicio' | 'fim' | 'rotulo', ev: Event): void {
+    const valor = (ev.target as HTMLInputElement).value;
+    this.janelasTemporada.update((j) => j.map((w, x) => (x === i ? { ...w, [campo]: valor } : w)));
   }
 
   salvarEndereco(): void {
