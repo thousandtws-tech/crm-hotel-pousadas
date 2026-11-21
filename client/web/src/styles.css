@@ -14,7 +14,7 @@
   --color-gold-dark: #C6903D;    /* Amber Ochre */
 
   --color-sand-50: #FCFBF9;
-  --color-sand-100: #F7F5F0;     /* Primary Warm Sand Linen */
+  --color-sand-100: #FFFFFF;     /* Primary Warm Sand Linen */
   --color-sand-200: #EEF3F5;     /* Coastal Breeze Mist (Secondary Section Background) */
   --color-sand-300: #E0E7EA;
   --color-sand-400: #CBD7DC;
@@ -413,7 +413,7 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #F7F5F0;
+  background: #FFFFFF;
 }
 
 ::-webkit-scrollbar-thumb {
@@ -433,7 +433,7 @@
   --mat-sys-surface: #FFFFFF;
   --mat-sys-surface-container: #FFFFFF;
   --mat-sys-surface-container-low: #FCFBF9;
-  --mat-sys-surface-container-high: #F7F5F0;
+  --mat-sys-surface-container-high: #FFFFFF;
   --mat-sys-surface-container-highest: #EEF4F6;
   --mat-sys-surface-bright: #FFFFFF;
   --mat-sys-surface-dim: #E0E7EA;

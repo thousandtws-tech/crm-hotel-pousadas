@@ -25,14 +25,14 @@ import { MotionService } from '../../core/services/motion.service';
         <h1 class="font-serif text-4xl sm:text-6xl text-white font-normal mb-3 sm:mb-4 leading-tight">
           Nossas Acomodações
         </h1>
-        <p class="text-sm sm:text-base text-[#F7F5F0]/80 font-light max-w-xl leading-relaxed">
+        <p class="text-sm sm:text-base text-white/80 font-light max-w-xl leading-relaxed">
           Quartos equipados com ar-condicionado, TV e banheiro privativo, com opções para casais, pequenas famílias e grupos no bairro Peró.
         </p>
       </div>
     </header>
 
     <!-- Accommodations List -->
-    <section class="py-14 sm:py-18 lg:py-20 bg-[#F7F5F0]" aria-labelledby="suites-list-title">
+    <section class="py-14 sm:py-18 lg:py-20 bg-white" aria-labelledby="suites-list-title">
       <div class="container-editorial">
         <h2 id="suites-list-title" class="sr-only">Lista de Acomodações</h2>
 

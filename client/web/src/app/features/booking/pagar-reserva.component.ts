@@ -91,7 +91,7 @@ type Estado = 'carregando' | 'erro' | 'expirada' | 'encerrada' | 'ok';
 
               @if (s.pago_centavos === 0) {
                 <label class="flex items-start gap-3 p-3 border rounded-lg cursor-pointer"
-                  [class]="tipo() === 'integral' ? 'border-[#054054] bg-[#F7F5F0]' : 'border-gray-200'">
+                  [class]="tipo() === 'integral' ? 'border-[#054054] bg-white' : 'border-gray-200'">
                   <input type="radio" name="tipoPag" value="integral"
                     [checked]="tipo() === 'integral'" (change)="tipo.set('integral')" class="mt-0.5" />
                   <span class="flex-1">
@@ -100,7 +100,7 @@ type Estado = 'carregando' | 'erro' | 'expirada' | 'encerrada' | 'ok';
                   </span>
                 </label>
                 <label class="flex items-start gap-3 p-3 border rounded-lg cursor-pointer"
-                  [class]="tipo() === 'sinal' ? 'border-[#054054] bg-[#F7F5F0]' : 'border-gray-200'">
+                  [class]="tipo() === 'sinal' ? 'border-[#054054] bg-white' : 'border-gray-200'">
                   <input type="radio" name="tipoPag" value="sinal"
                     [checked]="tipo() === 'sinal'" (change)="tipo.set('sinal')" class="mt-0.5" />
                   <span class="flex-1">
@@ -111,7 +111,7 @@ type Estado = 'carregando' | 'erro' | 'expirada' | 'encerrada' | 'ok';
                   </span>
                 </label>
               } @else {
-                <label class="flex items-start gap-3 p-3 border rounded-lg cursor-pointer border-[#054054] bg-[#F7F5F0]">
+                <label class="flex items-start gap-3 p-3 border rounded-lg cursor-pointer border-[#054054] bg-white">
                   <input type="radio" name="tipoPag" value="saldo" checked class="mt-0.5" />
                   <span class="flex-1">
                     <span class="block text-sm font-medium text-[#032B38]">Pagar o restante</span>

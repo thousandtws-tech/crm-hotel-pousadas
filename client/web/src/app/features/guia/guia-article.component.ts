@@ -36,7 +36,7 @@ import { HOTEL_CONFIG } from '../../core/config/hotel-config';
       </header>
 
       <!-- Article Body -->
-      <article class="py-14 sm:py-18 lg:py-20 bg-[#F7F5F0]">
+      <article class="py-14 sm:py-18 lg:py-20 bg-white">
         <div class="container-editorial">
           <div class="max-w-3xl mx-auto">
 
@@ -96,7 +96,7 @@ import { HOTEL_CONFIG } from '../../core/config/hotel-config';
         </div>
       </article>
     } @else {
-      <section class="py-44 text-center bg-[#F7F5F0]">
+      <section class="py-44 text-center bg-white">
         <div class="max-w-md mx-auto px-6">
           <h1 class="font-serif text-3xl text-[#054054] mb-4">Artigo não encontrado</h1>
           <p class="type-body mb-8">O conteúdo solicitado não está disponível.</p>

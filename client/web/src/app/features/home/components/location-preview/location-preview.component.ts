@@ -8,7 +8,7 @@ import { MotionService } from '../../../../core/services/motion.service';
   selector: 'app-location-preview',
   imports: [RouterLink, IconComponent],
   template: `
-    <section class="py-16 sm:py-20 lg:py-24 bg-[#F7F5F0]" aria-labelledby="location-heading">
+    <section class="py-16 sm:py-20 lg:py-24 bg-white" aria-labelledby="location-heading">
       <div class="container-editorial">
         
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">

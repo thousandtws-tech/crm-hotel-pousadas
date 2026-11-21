@@ -25,14 +25,14 @@ import { HOTEL_CONFIG } from '../../core/config/hotel-config';
         <h1 class="font-serif text-4xl sm:text-6xl text-white font-normal mb-3 sm:mb-4 leading-tight">
           Galeria de Ambientes
         </h1>
-        <p class="text-sm sm:text-base text-[#F7F5F0]/80 font-light max-w-xl leading-relaxed">
+        <p class="text-sm sm:text-base text-white/80 font-light max-w-xl leading-relaxed">
           Referências visuais de acomodações, lazer e entorno da Praia do Peró, em Cabo Frio.
         </p>
       </div>
     </header>
 
     <!-- Gallery Filter & Grid -->
-    <section class="py-12 sm:py-16 lg:py-20 bg-[#F7F5F0]" aria-labelledby="gallery-grid-title">
+    <section class="py-12 sm:py-16 lg:py-20 bg-white" aria-labelledby="gallery-grid-title">
       <div class="container-editorial">
         <h2 id="gallery-grid-title" class="sr-only">Galeria de Fotos</h2>
 

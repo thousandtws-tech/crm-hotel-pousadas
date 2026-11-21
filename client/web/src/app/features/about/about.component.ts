@@ -24,14 +24,14 @@ import { HOTEL_CONFIG } from '../../core/config/hotel-config';
         <h1 class="font-serif text-4xl sm:text-6xl text-white font-normal mb-3 sm:mb-4 leading-tight">
           Sobre a Pousada Espírito do Mar
         </h1>
-        <p class="text-sm sm:text-base text-[#F7F5F0]/80 font-light max-w-xl leading-relaxed">
+        <p class="text-sm sm:text-base text-white/80 font-light max-w-xl leading-relaxed">
           Uma opção acolhedora de hospedagem em Cabo Frio, próxima à Praia do Peró, pensada para dias de tranquilidade e descanso.
         </p>
       </div>
     </header>
 
     <!-- Narrative Section — image collage + editorial text (padrão Luxivo) -->
-    <section class="about-manifesto py-14 sm:py-18 lg:py-24 bg-[#F7F5F0]">
+    <section class="about-manifesto py-14 sm:py-18 lg:py-24 bg-white">
       <div class="container-editorial">
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
 
@@ -47,7 +47,7 @@ import { HOTEL_CONFIG } from '../../core/config/hotel-config';
             </div>
 
             <!-- Overlapping secondary image -->
-            <div class="absolute -bottom-2 right-4 sm:right-8 w-40 sm:w-52 lg:w-60 aspect-[4/3] rounded-xl overflow-hidden border-4 border-[#F7F5F0] shadow-raised">
+            <div class="absolute -bottom-2 right-4 sm:right-8 w-40 sm:w-52 lg:w-60 aspect-[4/3] rounded-xl overflow-hidden border-4 border-white shadow-raised">
               <img
                 src="https://images.unsplash.com/photo-1551882547-ff40c63fe5fa?auto=format&fit=crop&w=800&q=85"
                 alt="Recepção e áreas comuns da pousada (imagem ilustrativa)"
@@ -142,7 +142,7 @@ import { HOTEL_CONFIG } from '../../core/config/hotel-config';
     </section>
 
     <!-- Bottom Action -->
-    <section class="about-bottom-action py-14 sm:py-18 bg-[#F7F5F0] text-center">
+    <section class="about-bottom-action py-14 sm:py-18 bg-white text-center">
       <div class="container-editorial max-w-xl mx-auto flex flex-col items-center">
         <h2 class="type-title text-[#054054] mb-3 sm:mb-4">Consulte a disponibilidade</h2>
         <p class="type-body mb-6">Entre em contato com nossa recepção ou envie sua consulta para verificar datas, acomodações e tarifas para sua viagem a Cabo Frio.</p>

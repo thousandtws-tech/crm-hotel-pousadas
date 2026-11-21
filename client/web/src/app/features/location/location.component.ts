@@ -23,14 +23,14 @@ import { MotionService } from '../../core/services/motion.service';
         <h1 class="font-serif text-4xl sm:text-6xl text-white font-normal mb-3 sm:mb-4 leading-tight">
           Explore Cabo Frio a partir do Peró
         </h1>
-        <p class="text-sm sm:text-base text-[#F7F5F0]/80 font-light max-w-xl leading-relaxed">
+        <p class="text-sm sm:text-base text-white/80 font-light max-w-xl leading-relaxed">
           A Pousada Espírito do Mar fica no bairro Peró, em Cabo Frio, próxima à praia e a opções de comércio e gastronomia da região.
         </p>
       </div>
     </header>
 
     <!-- Location & Directions -->
-    <section class="loc-content-section py-14 sm:py-18 lg:py-20 bg-[#F7F5F0]">
+    <section class="loc-content-section py-14 sm:py-18 lg:py-20 bg-white">
       <div class="container-editorial">
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
           

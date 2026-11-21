@@ -25,14 +25,14 @@ import { MotionService } from '../../core/services/motion.service';
         <h1 class="font-serif text-4xl sm:text-6xl text-white font-normal mb-3 sm:mb-4 leading-tight">
           Estrutura & Comodidades
         </h1>
-        <p class="text-sm sm:text-base text-[#F7F5F0]/80 font-light max-w-xl leading-relaxed">
+        <p class="text-sm sm:text-base text-white/80 font-light max-w-xl leading-relaxed">
           Piscina externa, café da manhã, Wi-Fi, estacionamento e fácil acesso à Praia do Peró para seus dias em Cabo Frio.
         </p>
       </div>
     </header>
 
     <!-- Experiences / Structure List -->
-    <section class="py-14 sm:py-18 lg:py-20 bg-[#F7F5F0]" aria-labelledby="all-experiences-title">
+    <section class="py-14 sm:py-18 lg:py-20 bg-white" aria-labelledby="all-experiences-title">
       <div class="container-editorial">
         <h2 id="all-experiences-title" class="sr-only">Estrutura e Comodidades da Pousada</h2>
 

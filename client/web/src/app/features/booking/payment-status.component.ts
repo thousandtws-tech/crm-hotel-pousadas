@@ -11,7 +11,7 @@ type Estado = 'carregando' | 'confirmado' | 'processando' | 'nao_concluido' | 'e
   selector: 'app-payment-status',
   imports: [RouterLink, IconComponent],
   template: `
-    <section class="min-h-[70vh] pt-32 pb-20 bg-[#F7F5F0] flex items-center justify-center">
+    <section class="min-h-[70vh] pt-32 pb-20 bg-white flex items-center justify-center">
       <div class="max-w-xl mx-auto bg-white p-8 sm:p-12 border border-[#DCE6EA] text-center shadow-sm">
 
         @switch (estado()) {
@@ -24,7 +24,7 @@ type Estado = 'carregando' | 'confirmado' | 'processando' | 'nao_concluido' | 'e
           }
 
           @case ('confirmado') {
-            <span class="w-12 h-12 rounded-full bg-[#054054] text-[#F7F5F0] flex items-center justify-center mx-auto mb-6">
+            <span class="w-12 h-12 rounded-full bg-[#054054] text-white flex items-center justify-center mx-auto mb-6">
               <app-icon name="check" [size]="22"></app-icon>
             </span>
             <span class="type-eyebrow text-[#8A5A1E] block mb-2">Pagamento confirmado</span>

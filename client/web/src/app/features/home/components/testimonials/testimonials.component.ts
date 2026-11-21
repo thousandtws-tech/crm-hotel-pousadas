@@ -29,7 +29,7 @@ import { MotionService } from '../../../../core/services/motion.service';
           </div>
 
           <div class="bg-white border border-[#DCE6EA] shadow-raised p-3 sm:p-5 mb-8">
-            <div class="relative w-full h-[340px] sm:h-[400px] overflow-hidden bg-[#F7F5F0]">
+            <div class="relative w-full h-[340px] sm:h-[400px] overflow-hidden bg-white">
               <iframe
                 [src]="safeMapEmbedUrl"
                 title="Localização e avaliações da Pousada Espírito do Mar no Google Maps"

@@ -25,14 +25,14 @@ import { IconComponent } from '../../shared/components/icons/icon.component';
         <h1 class="font-serif text-4xl sm:text-6xl text-white font-normal mb-3 sm:mb-4 leading-tight">
           Guia do Peró &amp; Cabo Frio
         </h1>
-        <p class="text-sm sm:text-base text-[#F7F5F0]/80 font-light max-w-xl leading-relaxed">
+        <p class="text-sm sm:text-base text-white/80 font-light max-w-xl leading-relaxed">
           Dicas de praias, passeios, gastronomia e planejamento para aproveitar a Região dos Lagos como um local.
         </p>
       </div>
     </header>
 
     <!-- Posts Grid -->
-    <section class="py-14 sm:py-18 lg:py-20 bg-[#F7F5F0]" aria-label="Artigos do guia">
+    <section class="py-14 sm:py-18 lg:py-20 bg-white" aria-label="Artigos do guia">
       <div class="container-editorial">
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
           @for (post of blog.posts(); track post.slug) {

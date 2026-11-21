@@ -9,7 +9,7 @@ import { WhatsappFloatComponent } from '../shared/components/whatsapp-float/what
   imports: [RouterOutlet, HeaderComponent, FooterComponent, WhatsappFloatComponent],
   template: `
     <a href="#main-content" class="skip-link">Ir para o conteúdo</a>
-    <div class="min-h-screen flex flex-col bg-[#F7F5F0] text-[#054054]">
+    <div class="min-h-screen flex flex-col bg-white text-[#054054]">
       <app-header></app-header>
       <main id="main-content" class="flex-grow" tabindex="-1">
         <router-outlet></router-outlet>

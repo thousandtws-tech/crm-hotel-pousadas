@@ -7,7 +7,7 @@ import { MotionService } from '../../../../core/services/motion.service';
   selector: 'app-essence',
   imports: [RouterLink, IconComponent],
   template: `
-    <section class="pt-10 sm:pt-14 lg:pt-16 pb-16 sm:pb-20 lg:pb-24 bg-[#F7F5F0]" aria-labelledby="essence-heading">
+    <section class="pt-10 sm:pt-14 lg:pt-16 pb-16 sm:pb-20 lg:pb-24 bg-white" aria-labelledby="essence-heading">
       <div class="container-editorial">
         
         <!-- Top Editorial Headline -->

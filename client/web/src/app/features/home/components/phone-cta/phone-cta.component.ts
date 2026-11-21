@@ -6,7 +6,7 @@ import { HOTEL_CONFIG } from '../../../../core/config/hotel-config';
   selector: 'app-phone-cta',
   imports: [IconComponent],
   template: `
-    <section class="bg-[#F7F5F0] border-y border-[#DCE6EA] py-10 sm:py-12" aria-label="Reservas por telefone">
+    <section class="bg-white border-y border-[#DCE6EA] py-10 sm:py-12" aria-label="Reservas por telefone">
       <div class="container-editorial flex flex-col sm:flex-row items-center justify-center gap-5 sm:gap-8 text-center sm:text-left">
         <span class="w-12 h-12 shrink-0 rounded-full bg-[#054054] text-white flex items-center justify-center">
           <app-icon name="phone" [size]="20"></app-icon>

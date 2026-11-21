@@ -27,14 +27,14 @@ import { MotionService } from '../../core/services/motion.service';
         <h1 class="font-serif text-4xl sm:text-6xl text-white font-normal mb-3 sm:mb-4 leading-tight">
           Política de Privacidade & LGPD
         </h1>
-        <p class="text-sm sm:text-base text-[#F7F5F0]/80 font-light max-w-2xl leading-relaxed">
+        <p class="text-sm sm:text-base text-white/80 font-light max-w-2xl leading-relaxed">
           Nosso compromisso inegociável com a segurança, o sigilo e o tratamento ético dos seus dados pessoais, em conformidade com a Lei Geral de Proteção de Dados (Lei nº 13.709/2018).
         </p>
       </div>
     </header>
 
     <!-- Main Content -->
-    <section class="py-14 sm:py-18 lg:py-20 bg-[#F7F5F0]">
+    <section class="py-14 sm:py-18 lg:py-20 bg-white">
       <div class="container-editorial">
         <div class="max-w-4xl mx-auto space-y-12">
 
@@ -65,7 +65,7 @@ import { MotionService } from '../../core/services/motion.service';
               <p>
                 O responsável pelas decisões referentes ao tratamento de dados pessoais no âmbito deste website e dos serviços de hospedagem é:
               </p>
-              <div class="p-4 bg-[#F7F5F0] border border-[#DCE6EA] text-sm text-[#054054] space-y-1.5">
+              <div class="p-4 bg-white border border-[#DCE6EA] text-sm text-[#054054] space-y-1.5">
                 <p><strong>Estabelecimento:</strong> {{ hotelConfig.businessName }}</p>
                 <p><strong>Localização:</strong> {{ hotelConfig.address.fullFormatted }}</p>
                 <p><strong>Telefone de Atendimento:</strong> <a [href]="'tel:' + hotelConfig.phoneHref" class="text-[#054054] underline hover:text-[#8A5A1E]">{{ hotelConfig.phone }}</a></p>
@@ -151,19 +151,19 @@ import { MotionService } from '../../core/services/motion.service';
               <p>A qualquer momento, mediante requisição direta e simplificada ao nosso Encarregado de Dados, você poderá exercer seus direitos de:</p>
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm pt-2">
-                <div class="p-3 bg-[#F7F5F0] border border-[#DCE6EA]">
+                <div class="p-3 bg-white border border-[#DCE6EA]">
                   <strong class="text-[#054054] block mb-1">Confirmação e Acesso</strong>
                   <span class="text-xs">Saber se tratamos seus dados e solicitar cópia integral dos mesmos.</span>
                 </div>
-                <div class="p-3 bg-[#F7F5F0] border border-[#DCE6EA]">
+                <div class="p-3 bg-white border border-[#DCE6EA]">
                   <strong class="text-[#054054] block mb-1">Correção</strong>
                   <span class="text-xs">Solicitar a retificação imediata de dados incompletos, inexatos ou desatualizados.</span>
                 </div>
-                <div class="p-3 bg-[#F7F5F0] border border-[#DCE6EA]">
+                <div class="p-3 bg-white border border-[#DCE6EA]">
                   <strong class="text-[#054054] block mb-1">Anonimização ou Exclusão</strong>
                   <span class="text-xs">Pedir o descarte de dados desnecessários ou excessivos após o término da estadia.</span>
                 </div>
-                <div class="p-3 bg-[#F7F5F0] border border-[#DCE6EA]">
+                <div class="p-3 bg-white border border-[#DCE6EA]">
                   <strong class="text-[#054054] block mb-1">Revogação do Consentimento</strong>
                   <span class="text-xs">Cancelar a qualquer tempo o recebimento de e-mails sazonais ou avisos de reservas.</span>
                 </div>

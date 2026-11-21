@@ -27,14 +27,14 @@ import { MotionService } from '../../core/services/motion.service';
         <h1 class="font-serif text-4xl sm:text-6xl text-white font-normal mb-3 sm:mb-4 leading-tight">
           Informações & Condições de Hospedagem
         </h1>
-        <p class="text-sm sm:text-base text-[#F7F5F0]/80 font-light max-w-2xl leading-relaxed">
+        <p class="text-sm sm:text-base text-white/80 font-light max-w-2xl leading-relaxed">
           Orientações gerais sobre horários de referência, solicitações de reserva e convivência na Pousada Espírito do Mar, no bairro Peró, em Cabo Frio (RJ).
         </p>
       </div>
     </header>
 
     <!-- Main Content -->
-    <section class="py-14 sm:py-18 lg:py-20 bg-[#F7F5F0]">
+    <section class="py-14 sm:py-18 lg:py-20 bg-white">
       <div class="container-editorial">
         <div class="max-w-4xl mx-auto space-y-12">
 

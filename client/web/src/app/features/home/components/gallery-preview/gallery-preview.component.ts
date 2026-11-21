@@ -10,7 +10,7 @@ import { MotionService } from '../../../../core/services/motion.service';
   selector: 'app-gallery-preview',
   imports: [RouterLink, LightboxComponent, IconComponent],
   template: `
-    <section class="py-16 sm:py-20 lg:py-24 bg-[#F7F5F0]" aria-labelledby="gallery-preview-heading">
+    <section class="py-16 sm:py-20 lg:py-24 bg-white" aria-labelledby="gallery-preview-heading">
       <div class="container-editorial">
         
         <!-- Header -->

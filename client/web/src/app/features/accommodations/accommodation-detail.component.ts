@@ -30,7 +30,7 @@ import { MotionService } from '../../core/services/motion.service';
         <div class="detail-hero-content relative z-10 container-editorial flex flex-col items-start">
           <a
             routerLink="/acomodacoes"
-            class="inline-flex items-center gap-2 text-xs text-[#F7F5F0]/70 hover:text-white mb-4 transition-colors"
+            class="inline-flex items-center gap-2 text-xs text-white/70 hover:text-white mb-4 transition-colors"
           >
             <app-icon name="chevron-left" [size]="14"></app-icon>
             <span>Todas as acomodações</span>
@@ -40,14 +40,14 @@ import { MotionService } from '../../core/services/motion.service';
             {{ acc.name }}
           </h1>
 
-          <p class="font-serif text-lg sm:text-xl text-[#F7F5F0]/85 max-w-2xl">
+          <p class="font-serif text-lg sm:text-xl text-white/85 max-w-2xl">
             "{{ acc.subtitle }}"
           </p>
         </div>
       </section>
 
       <!-- Main Content and Booking Section -->
-      <section class="py-12 sm:py-16 lg:py-20 bg-[#F7F5F0]">
+      <section class="py-12 sm:py-16 lg:py-20 bg-white">
         <div class="container-editorial">
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
             
@@ -178,7 +178,7 @@ import { MotionService } from '../../core/services/motion.service';
                       [min]="todayIso"
                       name="checkIn"
                       required
-                      class="w-full bg-[#F7F5F0] border border-[#DCE6EA] p-3 text-sm text-[#054054] focus:outline-none focus:border-[#054054]"
+                      class="w-full bg-white border border-[#DCE6EA] p-3 text-sm text-[#054054] focus:outline-none focus:border-[#054054]"
                     />
                   </div>
 
@@ -192,7 +192,7 @@ import { MotionService } from '../../core/services/motion.service';
                       [min]="minCheckOutIso()"
                       name="checkOut"
                       required
-                      class="w-full bg-[#F7F5F0] border border-[#DCE6EA] p-3 text-sm text-[#054054] focus:outline-none focus:border-[#054054]"
+                      class="w-full bg-white border border-[#DCE6EA] p-3 text-sm text-[#054054] focus:outline-none focus:border-[#054054]"
                     />
                   </div>
 
@@ -203,7 +203,7 @@ import { MotionService } from '../../core/services/motion.service';
                       [ngModel]="guests()"
                       (ngModelChange)="guests.set($event)"
                       name="guests"
-                      class="w-full bg-[#F7F5F0] border border-[#DCE6EA] p-3 text-sm text-[#054054] focus:outline-none focus:border-[#054054]"
+                      class="w-full bg-white border border-[#DCE6EA] p-3 text-sm text-[#054054] focus:outline-none focus:border-[#054054]"
                     >
                       <option [value]="1">1 Hóspede</option>
                       <option [value]="2">2 Hóspedes</option>
@@ -260,7 +260,7 @@ import { MotionService } from '../../core/services/motion.service';
         </div>
       </section>
     } @else if (accommodationService.loading()) {
-      <section class="py-44 text-center bg-[#F7F5F0]" aria-busy="true" aria-label="Carregando acomodação">
+      <section class="py-44 text-center bg-white" aria-busy="true" aria-label="Carregando acomodação">
         <div class="max-w-md mx-auto px-6 space-y-4">
           <div class="h-8 w-2/3 mx-auto bg-[#EEF3F5] animate-pulse rounded"></div>
           <div class="h-4 w-full bg-[#EEF3F5] animate-pulse rounded"></div>
@@ -268,7 +268,7 @@ import { MotionService } from '../../core/services/motion.service';
       </section>
     } @else {
       <!-- Fallback when accommodation is not found -->
-      <section class="py-44 text-center bg-[#F7F5F0]">
+      <section class="py-44 text-center bg-white">
         <div class="max-w-md mx-auto px-6">
           <h1 class="font-serif text-3xl text-[#054054] mb-4">Acomodação não encontrada</h1>
           <p class="type-body mb-8">A categoria solicitada não foi localizada. Consulte todas as opções de acomodações disponíveis na pousada.</p>

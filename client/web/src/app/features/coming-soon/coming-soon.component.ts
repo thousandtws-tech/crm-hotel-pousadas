@@ -78,7 +78,7 @@ import { WhatsappFloatComponent } from '../../shared/components/whatsapp-float/w
       font-weight: 400;
       font-size: clamp(2.1rem, 5.4vw, 3.4rem);
       line-height: 1.12;
-      color: #f7f5f0;
+      color: #FFFFFF;
       margin: 0 0 1.2rem;
       text-wrap: balance;
     }

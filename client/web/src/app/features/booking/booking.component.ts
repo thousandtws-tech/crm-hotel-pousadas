@@ -45,14 +45,14 @@ interface CategoriaAcomodacao {
         <h1 class="font-serif text-4xl sm:text-6xl text-white font-normal mb-3 sm:mb-4 leading-tight">
           Consultar Disponibilidade
         </h1>
-        <p class="text-sm sm:text-base text-[#F7F5F0]/80 font-light max-w-xl leading-relaxed">
+        <p class="text-sm sm:text-base text-white/80 font-light max-w-xl leading-relaxed">
           Informe as datas pretendidas e a categoria de acomodação desejada para consultar disponibilidade e tarifas na Pousada Espírito do Mar.
         </p>
       </div>
     </header>
 
     <!-- Booking Workflow -->
-    <section class="py-12 sm:py-16 lg:py-20 bg-[#F7F5F0]">
+    <section class="py-12 sm:py-16 lg:py-20 bg-white">
       <div class="container-editorial">
         
         @if (!isSuccess()) {
@@ -336,7 +336,7 @@ interface CategoriaAcomodacao {
                         (ngModelChange)="guestName.set($event)"
                         name="guestName"
                         required
-                        class="w-full bg-[#F7F5F0] border border-[#DCE6EA] p-3 text-sm text-[#054054] focus:outline-none focus:border-[#054054]"
+                        class="w-full bg-white border border-[#DCE6EA] p-3 text-sm text-[#054054] focus:outline-none focus:border-[#054054]"
                       />
                     </div>
 
@@ -349,7 +349,7 @@ interface CategoriaAcomodacao {
                         (ngModelChange)="guestEmail.set($event)"
                         name="guestEmail"
                         required
-                        class="w-full bg-[#F7F5F0] border border-[#DCE6EA] p-3 text-sm text-[#054054] focus:outline-none focus:border-[#054054]"
+                        class="w-full bg-white border border-[#DCE6EA] p-3 text-sm text-[#054054] focus:outline-none focus:border-[#054054]"
                       />
                     </div>
                   </div>
@@ -363,7 +363,7 @@ interface CategoriaAcomodacao {
                         [ngModel]="guestPhoneDdi()"
                         (ngModelChange)="guestPhoneDdi.set($event)"
                         aria-label="Código do país (DDI)"
-                        class="bg-[#F7F5F0] border border-[#DCE6EA] p-3 text-sm text-[#054054] focus:outline-none focus:border-[#054054] w-28 flex-shrink-0"
+                        class="bg-white border border-[#DCE6EA] p-3 text-sm text-[#054054] focus:outline-none focus:border-[#054054] w-28 flex-shrink-0"
                       >
                         @for (d of ddiOptions; track d.code) {
                           <option [value]="d.code">{{ d.label }}</option>
@@ -377,7 +377,7 @@ interface CategoriaAcomodacao {
                         name="guestPhone"
                         placeholder="DDD + número, ex.: 85 99999-1234"
                         required
-                        class="w-full bg-[#F7F5F0] border border-[#DCE6EA] p-3 text-sm text-[#054054] focus:outline-none focus:border-[#054054]"
+                        class="w-full bg-white border border-[#DCE6EA] p-3 text-sm text-[#054054] focus:outline-none focus:border-[#054054]"
                       />
                     </div>
                   </div>
@@ -403,7 +403,7 @@ interface CategoriaAcomodacao {
                       name="codigoCorporativo"
                       placeholder="Ex.: ACME2025"
                       autocomplete="off"
-                      class="w-full bg-[#F7F5F0] border border-[#DCE6EA] p-3 text-sm text-[#054054] focus:outline-none focus:border-[#054054]"
+                      class="w-full bg-white border border-[#DCE6EA] p-3 text-sm text-[#054054] focus:outline-none focus:border-[#054054]"
                     />
                     @if (descontoCorporativo() !== null) {
                       <p class="text-xs mt-1 text-[#1a6f4a]">Desconto de {{ descontoCorporativo() }}% aplicado na diária.</p>
@@ -421,7 +421,7 @@ interface CategoriaAcomodacao {
                       (ngModelChange)="specialRequests.set($event)"
                       name="specialRequests"
                       placeholder="Informe se deseja quarto com varanda, vaga no estacionamento ou outras dúvidas..."
-                      class="w-full bg-[#F7F5F0] border border-[#DCE6EA] p-3 text-sm text-[#054054] focus:outline-none focus:border-[#054054] resize-none"
+                      class="w-full bg-white border border-[#DCE6EA] p-3 text-sm text-[#054054] focus:outline-none focus:border-[#054054] resize-none"
                     ></textarea>
                   </div>
 
@@ -478,7 +478,7 @@ interface CategoriaAcomodacao {
         } @else {
           <!-- Confirmation Screen -->
           <div class="max-w-xl mx-auto bg-white p-8 sm:p-12 border border-[#DCE6EA] text-center shadow-sm">
-            <span class="w-12 h-12 rounded-full bg-[#054054] text-[#F7F5F0] flex items-center justify-center mx-auto mb-6">
+            <span class="w-12 h-12 rounded-full bg-[#054054] text-white flex items-center justify-center mx-auto mb-6">
               <app-icon name="check" [size]="22"></app-icon>
             </span>
             <span class="type-eyebrow text-[#8A5A1E] block mb-2">Reserva &amp; Consulta Registrada</span>

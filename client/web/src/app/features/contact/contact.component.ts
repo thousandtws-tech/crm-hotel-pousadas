@@ -42,7 +42,7 @@ interface SelectOption {
         <h1 class="font-serif text-4xl sm:text-5xl lg:text-6xl text-white font-normal mb-4 leading-[1.08] max-w-3xl">
           Estamos à disposição para planejar sua estadia
         </h1>
-        <p class="text-sm sm:text-base text-[#F7F5F0]/85 font-light max-w-2xl leading-relaxed">
+        <p class="text-sm sm:text-base text-white/85 font-light max-w-2xl leading-relaxed">
           Fale diretamente com a recepção da Pousada Espírito do Mar para consultar disponibilidade de datas, categorias de quartos e orientações de chegada à Praia do Peró.
         </p>
       </div>
@@ -109,7 +109,7 @@ interface SelectOption {
     </section>
 
     <!-- Main Contact Section: Channels + Form -->
-    <section class="py-16 sm:py-20 lg:py-24 bg-[#F7F5F0]">
+    <section class="py-16 sm:py-20 lg:py-24 bg-white">
       <div class="container-editorial">
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
 
