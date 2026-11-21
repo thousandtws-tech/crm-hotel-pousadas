@@ -141,7 +141,7 @@ const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' 
                                 {{ preco(acc.valor) }}/noite
                               </span>
                             </span>
-                            <span class="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#8A5A1E] text-[#8A5A1E] text-xs font-semibold group-hover:bg-[#8A5A1E] group-hover:text-white transition-colors">
+                            <span class="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#054054] text-white text-xs font-semibold group-hover:bg-[#032B38] transition-colors">
                               Reservar
                               <app-icon name="arrow-right" [size]="12"></app-icon>
                             </span>
