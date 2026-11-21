@@ -1,4 +1,4 @@
-import { Component, computed, ElementRef, inject, output, signal } from '@angular/core';
+import { Component, computed, ElementRef, inject, input, output, signal } from '@angular/core';
 import { SearchStateService } from '../../../core/services/search-state.service';
 import { diffDays, parseDate } from '../../../core/services/search-periods';
 import { DateRangePickerComponent, rotuloMes } from './date-range-picker.component';
@@ -54,7 +54,10 @@ const PRESETS: Record<StayPreset, { quando: string; curto: string }> = {
     `,
   ],
   template: `
-    <div class="relative w-full max-w-2xl sm:max-w-[880px] mx-auto px-4 sm:px-6">
+    <div
+      class="relative w-full mx-auto"
+      [class]="compacto() ? '' : 'max-w-2xl sm:max-w-[880px] px-4 sm:px-6'"
+    >
 
       <!-- Pílula principal -->
       <div
@@ -225,6 +228,8 @@ const PRESETS: Record<StayPreset, { quando: string; curto: string }> = {
 export class SearchBarComponent {
   public readonly state = inject(SearchStateService);
   public readonly buscar = output<void>();
+  /** Sem margem/largura máxima própria — para embutir dentro de cards. */
+  public readonly compacto = input(false);
 
   protected readonly painel = signal<Painel>(null);
   private readonly host = inject(ElementRef<HTMLElement>);

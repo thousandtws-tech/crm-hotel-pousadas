@@ -66,7 +66,7 @@ interface CategoriaAcomodacao {
                 <span class="type-eyebrow text-[#8A5A1E] block mb-2">01 · Período</span>
                 <h2 class="font-serif text-2xl text-[#054054] mb-4 sm:mb-5">Datas da viagem</h2>
 
-                <app-search-bar (buscar)="aplicarBusca()" />
+                <app-search-bar [compacto]="true" (buscar)="aplicarBusca()" />
 
                 <div class="mt-4 pt-4 border-t border-[#DCE6EA] text-xs text-[#536B73] flex items-center justify-between">
                   <span>Duração:</span>
@@ -110,7 +110,7 @@ interface CategoriaAcomodacao {
                   </p>
                 }
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" role="radiogroup" aria-label="Categorias de acomodação">
+                <div class="flex flex-col gap-3" role="radiogroup" aria-label="Categorias de acomodação">
                   @for (cat of categorias(); track cat.key) {
                     <button
                       type="button"
@@ -118,53 +118,48 @@ interface CategoriaAcomodacao {
                       [attr.aria-checked]="selectedCategory()?.key === cat.key"
                       [disabled]="!catDisponivel(cat)"
                       (click)="selectedSuiteSlug.set(cat.slug)"
-                      [class]="'relative text-left border transition-all duration-200 overflow-hidden group flex flex-col ' +
+                      [class]="'w-full text-left border rounded-xl overflow-hidden transition-all duration-200 flex items-stretch group ' +
                         (!catDisponivel(cat)
                           ? 'border-[#DCE6EA] opacity-60 cursor-not-allowed bg-white'
                           : selectedCategory()?.key === cat.key
                             ? 'border-[#054054] ring-1 ring-[#054054] bg-[#EEF3F5] cursor-pointer'
-                            : 'border-[#DCE6EA] hover:border-[#054054]/40 bg-white cursor-pointer')"
+                            : 'border-[#DCE6EA] hover:border-[#054054]/50 bg-white cursor-pointer')"
                     >
-                      <div class="relative">
-                        <img
-                          [src]="cat.coverImage"
-                          [alt]="cat.nome + ' (imagem ilustrativa)'"
-                          class="w-full aspect-[16/10] object-cover"
-                          loading="lazy"
-                        />
-                        @if (!catDisponivel(cat)) {
-                          <span class="absolute top-2 left-2 px-2.5 py-1 bg-[#032B38]/85 text-white text-[11px] font-medium tracking-wide uppercase">
-                            Esgotada nas datas
-                          </span>
-                        }
-                      </div>
-                      <div class="p-3.5 flex flex-col gap-1 flex-1">
-                        <h3 class="font-serif text-base text-[#054054] font-medium leading-snug">{{ cat.nome }}</h3>
-                        <span class="type-caption block text-[#536B73]">{{ cat.view }} · Até {{ cat.maxGuests }} hóspedes</span>
-                        <span class="font-serif text-sm text-[#054054] pt-1">
-                          @if (catTotal(cat); as total) {
-                            {{ brl(total) }} <span class="type-caption text-[#536B73] font-sans">total da estadia</span>
-                          } @else {
-                            <span class="type-caption text-[#536B73] font-sans">a partir de</span> {{ cat.priceLabel }}
+                      <img
+                        [src]="cat.coverImage"
+                        [alt]="cat.nome + ' (imagem ilustrativa)'"
+                        class="w-24 sm:w-32 shrink-0 object-cover self-stretch"
+                        loading="lazy"
+                      />
+                      <span class="flex-1 min-w-0 p-3 sm:p-4 flex flex-col gap-1">
+                        <span class="flex items-start justify-between gap-2">
+                          <span class="font-serif text-base sm:text-lg text-[#054054] font-medium leading-snug">{{ cat.nome }}</span>
+                          @if (!catDisponivel(cat)) {
+                            <span class="shrink-0 px-2 py-0.5 rounded-full bg-[#032B38] text-white text-[10px] font-semibold tracking-wide uppercase">Esgotada</span>
                           }
                         </span>
-                        <span class="mt-2 pt-2 border-t border-[#DCE6EA] mt-auto flex items-center justify-between text-xs">
+                        <span class="type-caption text-[#536B73]">{{ cat.view }} · Até {{ cat.maxGuests }} hóspedes</span>
+                        <span class="mt-auto pt-2 flex items-end justify-between gap-2">
+                          <span class="font-serif text-sm sm:text-base text-[#054054] leading-tight">
+                            @if (catTotal(cat); as total) {
+                              {{ brl(total) }}<span class="type-caption text-[#536B73] font-sans block">total da estadia</span>
+                            } @else {
+                              {{ cat.priceLabel }}<span class="type-caption text-[#536B73] font-sans block">a partir de</span>
+                            }
+                          </span>
                           @if (selectedCategory()?.key === cat.key) {
-                            <span class="inline-flex items-center gap-1.5 font-semibold text-[#054054]">
-                              <app-icon name="check" [size]="14"></app-icon> Selecionada
+                            <span class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#054054] text-white text-xs font-semibold">
+                              <app-icon name="check" [size]="13"></app-icon> Selecionada
                             </span>
                           } @else if (catDisponivel(cat)) {
-                            <span class="inline-flex items-center gap-1.5 font-semibold text-[#8A5A1E] group-hover:text-[#054054]">
-                              Escolher esta categoria
+                            <span class="shrink-0 inline-flex items-center px-3 py-1.5 rounded-full border border-[#8A5A1E] text-[#8A5A1E] text-xs font-semibold group-hover:bg-[#054054] group-hover:border-[#054054] group-hover:text-white transition-colors">
+                              Escolher
                             </span>
                           } @else {
-                            <span class="text-[#536B73]">Escolha outras datas</span>
-                          }
-                          @if (dispSlugs() !== null && catDisponivel(cat) && cat.unidades.length > 1) {
-                            <span class="type-caption text-[#536B73]">{{ catLivres(cat) }} livres</span>
+                            <span class="shrink-0 type-caption text-[#536B73]">Outras datas</span>
                           }
                         </span>
-                      </div>
+                      </span>
                     </button>
                   }
                 </div>
@@ -484,7 +479,7 @@ export class BookingComponent implements OnInit {
 
   /** Unidades livres no período consultado (slug → total em centavos).
    * `null` = período inválido/ainda não consultado → categorias sem selo. */
-  public readonly dispSlugs = signal<Set<string> | null>(null);
+  private readonly dispSlugs = signal<Set<string> | null>(null);
   private readonly dispPrecos = signal<Record<string, number>>({});
 
   public readonly checkIn = signal<string>(this.bookingService.filter().checkIn);
@@ -685,13 +680,6 @@ export class BookingComponent implements OnInit {
     const precos = this.dispPrecos();
     const livre = cat.unidades.find((u) => precos[u.slug] !== undefined);
     return livre ? precos[livre.slug] : null;
-  }
-
-  /** Unidades livres da categoria no período consultado. */
-  public catLivres(cat: CategoriaAcomodacao): number {
-    const slugs = this.dispSlugs();
-    if (slugs === null) return cat.unidades.length;
-    return cat.unidades.filter((u) => slugs.has(u.slug)).length;
   }
 
   public brl(centavos: number): string {
