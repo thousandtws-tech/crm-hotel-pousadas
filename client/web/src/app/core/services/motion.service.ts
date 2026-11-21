@@ -39,6 +39,17 @@ export class MotionService {
       window.addEventListener('pageshow', (e) => {
         if (e.persisted) ScrollTrigger.refresh();
       });
+      // Conteúdo assíncrono (acomodações, CMS, imagens) muda a altura da
+      // página depois da hidratação — sem refresh os triggers das seções
+      // de baixo disparam na posição antiga e a seção aparece "atrasada".
+      if (typeof ResizeObserver === 'function') {
+        let t: ReturnType<typeof setTimeout> | null = null;
+        const ro = new ResizeObserver(() => {
+          if (t) clearTimeout(t);
+          t = setTimeout(() => ScrollTrigger.refresh(), 350);
+        });
+        ro.observe(document.body);
+      }
     }
   }
 
@@ -186,7 +197,7 @@ export class MotionService {
       delay = 0,
       stagger = 0.08,
       trigger,
-      start = 'top 85%',
+      start = 'top 90%',
       ease = 'power2.out'
     } = options;
 
@@ -270,7 +281,7 @@ export class MotionService {
         ease: 'power3.out',
         scrollTrigger: {
           trigger: container,
-          start: 'top 80%',
+          start: 'top 88%',
           once: true
         }
       }
