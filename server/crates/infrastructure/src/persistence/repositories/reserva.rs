@@ -74,7 +74,7 @@ impl ReservaRepository for PgReservaRepository {
                     a.nome AS acomodacao_nome, a.numero AS acomodacao_numero, a.valor AS acomodacao_valor,
                     c.nome AS cliente_nome, c.cpf AS cliente_cpf,
                     c.email AS cliente_email, c.telefone AS cliente_telefone,
-                    r.expira_em, r.fnrh_hospede, r.fnrh_preenchida_em,
+                    r.expira_em, r.token_publico, r.fnrh_hospede, r.fnrh_preenchida_em,
                     r.fnrh_documento_key
              FROM reserva r
              JOIN acomodacao a ON a.id = r.idacomodacao

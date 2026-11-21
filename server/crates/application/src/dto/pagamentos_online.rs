@@ -31,6 +31,20 @@ pub struct StatusPublicoOutput {
     /// True quando ao menos um pagamento está confirmado — leitura apenas;
     /// a confirmação de fato depende do webhook.
     pub confirmada: bool,
+    /// Resumo da estadia para a página de pagamento por link — o token
+    /// opaco já é o segredo; expõe só o necessário para o hóspede conferir.
+    pub hospede: String,
+    pub acomodacao: String,
+    pub entrada: chrono::NaiveDate,
+    pub saida: chrono::NaiveDate,
+    /// Total da estadia (consumo.valor_estadia) — 0 quando não precificável.
+    pub valor_total_centavos: i64,
+    /// Soma dos pagamentos já confirmados — integral/sinal/extras a estadia.
+    pub pago_centavos: i64,
+    /// Percentual de sinal configurado — a UI deriva a opção "sinal X%".
+    pub sinal_percentual: u32,
+    /// Hold da reserva online — NULL nas reservas da recepção (sem prazo).
+    pub expira_em: Option<chrono::DateTime<chrono::Utc>>,
     pub pagamentos: Vec<PagamentoResumoPublico>,
 }
 

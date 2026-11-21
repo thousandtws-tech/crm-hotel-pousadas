@@ -59,6 +59,10 @@ export const routes: Routes = [
         loadComponent: () => import('./features/booking/booking.component').then((m) => m.BookingComponent)
       },
       {
+        path: 'pagar/:token',
+        loadComponent: () => import('./features/booking/pagar-reserva.component').then((m) => m.PagarReservaComponent)
+      },
+      {
         path: 'reserva/pagamento/sucesso',
         loadComponent: () => import('./features/booking/payment-status.component').then((m) => m.PaymentStatusComponent)
       },

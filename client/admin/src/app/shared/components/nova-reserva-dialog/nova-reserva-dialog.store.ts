@@ -12,6 +12,11 @@ import {
   ReservaInput,
 } from '@core/models/reservas.models';
 import { NotifyService } from '@core/services/notify.service';
+import {
+  linkPagamento,
+  msgLinkPagamento,
+  whatsappUrl,
+} from '@core/utils/link-pagamento.utils';
 import { debounceTime, distinctUntilChanged, switchMap } from 'rxjs';
 import { of } from 'rxjs';
 import type { InputSignal, OutputEmitterRef } from '@angular/core';
@@ -40,6 +45,8 @@ export abstract class NovaReservaDialogStore implements OnInit {
   protected readonly idAcom = signal(0);
   protected readonly salvando = signal(false);
   protected readonly verificando = signal(false);
+  /** Reserva recém-criada com o link de pagamento pronto para enviar. */
+  protected readonly linkGerado = signal<{ url: string; wa: string } | null>(null);
   protected readonly buscaFoco = signal(false);
   protected readonly num = num;
 
@@ -218,12 +225,54 @@ export abstract class NovaReservaDialogStore implements OnInit {
       late_checkout: v.late_checkout === true,
     };
     this.reservasApi.criarReserva(input).subscribe({
-      next: () => this.criada.emit(),
+      next: (res) => {
+        this.salvando.set(false);
+        // Reserva criada → já oferece o link de pagamento para enviar
+        // "na hora" (WhatsApp/cópia) sem sair do drawer.
+        if (res.token_publico) {
+          const url = linkPagamento(res.token_publico);
+          const acom =
+            this.disp()?.acomodacoes.find((a) => a.id === this.idAcom())?.nome ?? '';
+          const wa = whatsappUrl(
+            c.telefone,
+            msgLinkPagamento({
+              hospede: c.nome,
+              acomodacao: acom,
+              entrada: v.entrada,
+              saida: v.saida,
+              url,
+            }),
+          );
+          this.linkGerado.set({ url, wa });
+        } else {
+          this.criada.emit();
+        }
+      },
       error: (e) => {
         this.salvando.set(false);
         this.notify.erro(e);
       },
     });
+  }
+
+  async copiarLink(): Promise<void> {
+    const l = this.linkGerado();
+    if (!l) return;
+    try {
+      await navigator.clipboard.writeText(l.url);
+      this.notify.ok('Link de pagamento copiado.');
+    } catch {
+      this.notify.aviso('Não foi possível copiar — selecione e copie manualmente.');
+    }
+  }
+
+  abrirWhatsApp(): void {
+    const l = this.linkGerado();
+    if (l) window.open(l.wa, '_blank', 'noopener');
+  }
+
+  concluir(): void {
+    this.criada.emit();
   }
 
   iniciais(nome: string): string {

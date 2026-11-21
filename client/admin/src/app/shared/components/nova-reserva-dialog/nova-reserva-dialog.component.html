@@ -10,6 +10,33 @@
       </button>
     </header>
 
+    @if (linkGerado(); as l) {
+      <!-- ===== reserva criada → link de pagamento "na hora" ===== -->
+      <div class="nr-body">
+        <div class="link-ok" role="status">
+          <span class="link-ok-ic"><mat-icon>check_circle</mat-icon></span>
+          <h4 class="link-ok-t">Reserva criada!</h4>
+          <p class="link-ok-p">
+            Envie o link de pagamento ao hóspede — ele garante a reserva com
+            cartão ou Pix, e a confirmação entra sozinha no sistema.
+          </p>
+          <div class="link-ok-box">
+            <input class="nr-in" readonly [value]="l.url" aria-label="Link de pagamento" (click)="$any($event.target).select()" />
+          </div>
+          <div class="link-ok-ac">
+            <button type="button" class="btn-criar" (click)="abrirWhatsApp()">
+              <mat-icon>chat</mat-icon> Enviar por WhatsApp
+            </button>
+            <button type="button" class="btn-ghost-txt" (click)="copiarLink()">
+              <mat-icon>content_copy</mat-icon> Copiar link
+            </button>
+          </div>
+          <button type="button" class="link-ok-fim" (click)="concluir()">
+            Concluir sem enviar
+          </button>
+        </div>
+      </div>
+    } @else {
     <form [formGroup]="form" (submit)="$event.preventDefault(); salvar()" class="nr-form">
       <div class="nr-body">
         <!-- ============================ hóspede ============================ -->
@@ -300,5 +327,6 @@
         </button>
       </footer>
     </form>
+    }
   </div>
 </div>

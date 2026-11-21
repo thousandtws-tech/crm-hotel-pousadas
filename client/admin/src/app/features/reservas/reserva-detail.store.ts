@@ -13,6 +13,11 @@ import { ComunicacaoApi } from '@core/api/comunicacao.api';
 import { ItemFila } from '@core/models/comunicacao.models';
 import { STATUS_RESERVA } from '@core/models/reservas.models';
 import { num } from '@core/utils/num.utils';
+import {
+  linkPagamento,
+  msgLinkPagamento,
+  whatsappUrl,
+} from '@core/utils/link-pagamento.utils';
 import { TIPOS_DOCUMENTO, TipoDocumento } from '@core/models/clientes.models';
 import { ItemFrigobarView } from '@core/models/frigobares.models';
 import { FormaPagamento } from '@core/models/pagamentos.models';
@@ -324,6 +329,42 @@ export abstract class ReservaDetailStore implements OnInit {
         this.notify.erro(e);
       },
     });
+  }
+
+  /** Link público de pagamento da reserva — hóspede garante com cartão/Pix;
+   *  a confirmação entra pelo webhook (visível em Pagamentos/financeiro). */
+  protected readonly linkPag = computed(() => {
+    const res = this.r();
+    return res?.token_publico ? linkPagamento(res.token_publico) : '';
+  });
+
+  async copiarLinkPagamento(): Promise<void> {
+    const url = this.linkPag();
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      this.notify.ok('Link de pagamento copiado.');
+    } catch {
+      this.notify.aviso('Não foi possível copiar — selecione e copie manualmente.');
+    }
+  }
+
+  /** WhatsApp com a mensagem pronta — direto ao hóspede quando há telefone. */
+  whatsappPagamento(): void {
+    const res = this.r();
+    const url = this.linkPag();
+    if (!res || !url) return;
+    const wa = whatsappUrl(
+      res.cliente_telefone,
+      msgLinkPagamento({
+        hospede: res.cliente_nome,
+        acomodacao: `${res.acomodacao_nome} Nº${res.acomodacao_numero}`,
+        entrada: res.entradaprevista,
+        saida: res.saidaprevista,
+        url,
+      }),
+    );
+    window.open(wa, '_blank', 'noopener');
   }
 
   /** Abre a foto do documento em nova aba (blob autenticado). */

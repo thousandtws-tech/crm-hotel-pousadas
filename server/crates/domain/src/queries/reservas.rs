@@ -55,6 +55,8 @@ pub struct ReservaDetalhe {
     pub cliente_telefone: Option<String>,
     /// Prazo de pagamento da reserva online (NULL = recepção, sem hold).
     pub expira_em: Option<DateTime<Utc>>,
+    /// Identificador opaco dos links públicos (pagamento, portal, FNRH).
+    pub token_publico: uuid::Uuid,
     /// Preenchido por segunda consulta — não vem do join principal.
     #[sqlx(skip)]
     pub consumo: Option<ConsumoResumo>,

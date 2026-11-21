@@ -668,3 +668,71 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ---- reserva criada → link de pagamento ---- */
+.link-ok {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 28px 8px;
+}
+.link-ok-ic {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #e8f5ec;
+  color: #1a7f4a;
+  display: grid;
+  place-items: center;
+}
+.link-ok-ic mat-icon {
+  font-size: 30px;
+  width: 30px;
+  height: 30px;
+}
+.link-ok-t {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #0f2e3d;
+}
+.link-ok-p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #5a7183;
+  max-width: 340px;
+  line-height: 1.45;
+}
+.link-ok-box {
+  width: 100%;
+  margin-top: 6px;
+}
+.link-ok-box .nr-in {
+  font-size: 0.78rem;
+  color: #2a5f75;
+  text-overflow: ellipsis;
+}
+.link-ok-ac {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  margin-top: 4px;
+}
+.link-ok-ac .btn-criar {
+  flex: 1;
+}
+.link-ok-fim {
+  background: none;
+  border: none;
+  font-family: inherit;
+  font-size: 0.8rem;
+  color: #8aa3b5;
+  cursor: pointer;
+  padding: 8px;
+  text-decoration: underline;
+}
+.link-ok-fim:hover {
+  color: #0f2e3d;
+}

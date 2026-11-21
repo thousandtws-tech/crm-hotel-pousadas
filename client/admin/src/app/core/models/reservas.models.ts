@@ -120,6 +120,8 @@ export interface Reserva {
   valordiaria: string;
   criado_em: string;
   atualizado_em: string;
+  /** Token opaco do link público — pagamento, portal e pré-ficha. */
+  token_publico?: string;
 }
 
 export interface ReservaResumo {
@@ -177,6 +179,8 @@ export interface ReservaDetalhe extends Omit<Reserva, 'atualizado_em'> {
   acomodacao_valor: string;
   cliente_nome: string;
   cliente_cpf: string;
+  /** Telefone do titular — monta o deep link wa.me do link de pagamento. */
+  cliente_telefone?: string | null;
   consumo: ConsumoResumo | null;
   /** Dados da pré-ficha enviados pelo hóspede (JSONB da reserva). */
   fnrh_hospede: Record<string, string> | null;

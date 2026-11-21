@@ -1,0 +1,239 @@
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Meta } from '@angular/platform-browser';
+import { PaymentService, StatusReserva, TipoPagamento } from '../../core/services/payment.service';
+import { SeoService } from '../../core/services/seo.service';
+import { HOTEL_CONFIG } from '../../core/config/hotel-config';
+
+type Estado = 'carregando' | 'erro' | 'expirada' | 'encerrada' | 'ok';
+
+/** Pagamento de reserva por link — enviado pela recepção (WhatsApp/e-mail).
+ *  O token opaco identifica a reserva; o valor vem sempre do servidor. */
+@Component({
+  selector: 'app-pagar-reserva',
+  imports: [RouterLink],
+  template: `
+    <header class="pt-32 pb-12 bg-[#032B38] text-white">
+      <div class="max-w-2xl mx-auto px-6">
+        <p class="text-sm text-[#8FBECB] mb-2">Pagamento seguro</p>
+        <h1 class="text-3xl sm:text-4xl font-semibold">Sua reserva</h1>
+      </div>
+    </header>
+
+    <main class="max-w-2xl mx-auto px-6 py-10">
+      @switch (estado()) {
+        @case ('carregando') {
+          <p class="text-center text-gray-500 py-16">Carregando sua reserva…</p>
+        }
+        @case ('erro') {
+          <div class="rounded-xl border border-red-200 bg-red-50 p-8 text-center">
+            <h2 class="text-xl font-semibold text-red-800">Link inválido</h2>
+            <p class="mt-2 text-red-700">
+              Não encontramos esta reserva. Confira o link recebido ou fale com a recepção:
+              <a [href]="'tel:' + hotelConfig.phoneHref" class="underline">{{ hotelConfig.phone }}</a>
+            </p>
+            <a routerLink="/" class="inline-block mt-6 text-[#032B38] underline">Voltar ao site</a>
+          </div>
+        }
+        @case ('expirada') {
+          <div class="rounded-xl border border-amber-200 bg-amber-50 p-8 text-center">
+            <h2 class="text-xl font-semibold text-amber-900">Prazo de pagamento expirado</h2>
+            <p class="mt-2 text-amber-800">
+              O tempo para garantir esta reserva pelo link terminou. Fale com a recepção para
+              verificar a disponibilidade novamente:
+              <a [href]="'tel:' + hotelConfig.phoneHref" class="underline">{{ hotelConfig.phone }}</a>
+            </p>
+          </div>
+        }
+        @case ('encerrada') {
+          @if (st(); as s) {
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-8 text-center">
+              <h2 class="text-xl font-semibold text-emerald-900">
+                {{ s.confirmada ? 'Reserva confirmada' : 'Reserva não está aguardando pagamento' }}
+              </h2>
+              <p class="mt-2 text-emerald-800">
+                {{ s.acomodacao }} · {{ dataBr(s.entrada) }} a {{ dataBr(s.saida) }}
+              </p>
+              @if (s.confirmada) {
+                <p class="mt-1 text-sm text-emerald-800">
+                  Pagamento registrado — até breve, {{ primeiroNome(s.hospede) }}!
+                </p>
+              }
+            </div>
+          }
+        }
+        @default {
+          @if (st(); as s) {
+            <div class="rounded-xl border border-gray-200 p-6 space-y-4">
+              <h2 class="text-lg font-semibold text-[#032B38]">Resumo da reserva</h2>
+              <dl class="grid sm:grid-cols-2 gap-3 text-sm">
+                <div><dt class="text-gray-500">Hóspede</dt><dd class="font-medium">{{ s.hospede }}</dd></div>
+                <div><dt class="text-gray-500">Acomodação</dt><dd class="font-medium">{{ s.acomodacao }}</dd></div>
+                <div><dt class="text-gray-500">Check-in</dt><dd class="font-medium">{{ dataBr(s.entrada) }} · 13h</dd></div>
+                <div><dt class="text-gray-500">Check-out</dt><dd class="font-medium">{{ dataBr(s.saida) }} · 11h</dd></div>
+              </dl>
+              <div class="border-t pt-3 flex items-baseline justify-between">
+                <span class="text-gray-500 text-sm">Total da estadia</span>
+                <span class="text-2xl font-semibold text-[#032B38]">{{ reais(s.valor_total_centavos) }}</span>
+              </div>
+              @if (s.pago_centavos > 0) {
+                <p class="text-sm text-emerald-700">
+                  Já pago: {{ reais(s.pago_centavos) }} — restam {{ reais(restante()) }}.
+                </p>
+              }
+              @if (s.expira_em; as exp) {
+                <p class="text-xs text-amber-700">Este link garante o quarto até {{ dataHoraBr(exp) }}.</p>
+              }
+            </div>
+
+            <div class="rounded-xl border border-gray-200 p-6 mt-6 space-y-3">
+              <h2 class="text-lg font-semibold text-[#032B38]">Como quer pagar?</h2>
+
+              @if (s.pago_centavos === 0) {
+                <label class="flex items-start gap-3 p-3 border rounded-lg cursor-pointer"
+                  [class]="tipo() === 'integral' ? 'border-[#054054] bg-[#F7F5F0]' : 'border-gray-200'">
+                  <input type="radio" name="tipoPag" value="integral"
+                    [checked]="tipo() === 'integral'" (change)="tipo.set('integral')" class="mt-0.5" />
+                  <span class="flex-1">
+                    <span class="block text-sm font-medium text-[#032B38]">Pagamento integral</span>
+                    <span class="block text-xs text-gray-500">{{ reais(s.valor_total_centavos) }} — reserva garantida</span>
+                  </span>
+                </label>
+                <label class="flex items-start gap-3 p-3 border rounded-lg cursor-pointer"
+                  [class]="tipo() === 'sinal' ? 'border-[#054054] bg-[#F7F5F0]' : 'border-gray-200'">
+                  <input type="radio" name="tipoPag" value="sinal"
+                    [checked]="tipo() === 'sinal'" (change)="tipo.set('sinal')" class="mt-0.5" />
+                  <span class="flex-1">
+                    <span class="block text-sm font-medium text-[#032B38]">Sinal de {{ s.sinal_percentual }}% agora</span>
+                    <span class="block text-xs text-gray-500">
+                      {{ reais(valorSinal()) }} — restante no check-in
+                    </span>
+                  </span>
+                </label>
+              } @else {
+                <label class="flex items-start gap-3 p-3 border rounded-lg cursor-pointer border-[#054054] bg-[#F7F5F0]">
+                  <input type="radio" name="tipoPag" value="saldo" checked class="mt-0.5" />
+                  <span class="flex-1">
+                    <span class="block text-sm font-medium text-[#032B38]">Pagar o restante</span>
+                    <span class="block text-xs text-gray-500">{{ reais(restante()) }}</span>
+                  </span>
+                </label>
+              }
+
+              @if (erroPag()) {
+                <div class="p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded">
+                  {{ erroPag() }}
+                </div>
+              }
+
+              <button type="button" (click)="pagar()" [disabled]="pagando()"
+                class="btn-primary w-full cursor-pointer">
+                @if (pagando()) {
+                  <span>Redirecionando ao pagamento seguro…</span>
+                } @else {
+                  <span>Pagar agora — cartão ou Pix</span>
+                }
+              </button>
+              <p class="text-xs text-center text-gray-500">
+                Ambiente seguro · Ou quite na recepção no check-in:
+                <a [href]="'tel:' + hotelConfig.phoneHref" class="underline">{{ hotelConfig.phone }}</a>
+              </p>
+            </div>
+          }
+        }
+      }
+    </main>
+  `,
+})
+export class PagarReservaComponent implements OnInit {
+  private readonly route = inject(ActivatedRoute);
+  private readonly payment = inject(PaymentService);
+  private readonly seo = inject(SeoService);
+  private readonly meta = inject(Meta);
+
+  public readonly hotelConfig = HOTEL_CONFIG;
+  public readonly estado = signal<Estado>('carregando');
+  public readonly st = signal<StatusReserva | null>(null);
+  public readonly tipo = signal<TipoPagamento>('integral');
+  public readonly pagando = signal<boolean>(false);
+  public readonly erroPag = signal<string>('');
+
+  public readonly restante = computed(() => {
+    const s = this.st();
+    if (!s) return 0;
+    return Math.max(0, s.valor_total_centavos - s.pago_centavos);
+  });
+
+  public readonly valorSinal = computed(() => {
+    const s = this.st();
+    if (!s) return 0;
+    return Math.round((s.valor_total_centavos * s.sinal_percentual) / 100);
+  });
+
+  public ngOnInit(): void {
+    this.seo.updateSeo({ title: 'Pagamento da reserva', description: 'Pagamento seguro da sua reserva' });
+    this.meta.updateTag({ name: 'robots', content: 'noindex' });
+    const token = this.route.snapshot.paramMap.get('token') ?? '';
+    this.payment
+      .status(token)
+      .then((s) => {
+        if (!s) {
+          this.estado.set('erro');
+          return;
+        }
+        this.st.set(s);
+        if (s.status_reserva !== 'p' || s.valor_total_centavos <= 0 || this.restanteCalc(s) <= 0) {
+          this.estado.set('encerrada');
+          return;
+        }
+        if (s.expira_em && new Date(s.expira_em).getTime() < Date.now()) {
+          this.estado.set('expirada');
+          return;
+        }
+        if (s.pago_centavos > 0) this.tipo.set('saldo');
+        this.estado.set('ok');
+      })
+      .catch(() => this.estado.set('erro'));
+  }
+
+  private restanteCalc(s: StatusReserva): number {
+    return Math.max(0, s.valor_total_centavos - s.pago_centavos);
+  }
+
+  public async pagar(): Promise<void> {
+    const s = this.st();
+    if (!s || this.pagando()) return;
+    this.pagando.set(true);
+    this.erroPag.set('');
+    const token = this.route.snapshot.paramMap.get('token') ?? '';
+    const out = await this.payment.criarCheckout(token, this.tipo());
+    if (!out?.checkout_url) {
+      this.pagando.set(false);
+      this.erroPag.set(
+        'Não foi possível iniciar o pagamento agora. Tente novamente ou quite na recepção no check-in.'
+      );
+      return;
+    }
+    window.location.href = out.checkout_url;
+  }
+
+  public primeiroNome(nome: string): string {
+    return nome.trim().split(' ')[0] ?? nome;
+  }
+
+  public dataBr(iso: string): string {
+    if (!iso) return '—';
+    const [y, m, d] = iso.split('T')[0].split('-');
+    return `${d}/${m}/${y}`;
+  }
+
+  public dataHoraBr(iso: string): string {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '—';
+    return d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+  }
+
+  public reais(centavos: number): string {
+    return (centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  }
+}

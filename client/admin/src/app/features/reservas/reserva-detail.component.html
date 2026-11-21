@@ -141,6 +141,52 @@
       </div>
     </div>
 
+    <!-- ===== Link de pagamento — enviar ao hóspede ===== -->
+    @if (res.status === 'p' && linkPag()) {
+      <div class="inner-card">
+        <div class="inner-card-header spread">
+          <h4>Pagamento online</h4>
+          <div class="fnrh-acoes">
+            <button
+              class="btn-ghost"
+              type="button"
+              title="Abre o WhatsApp do hóspede com a mensagem pronta"
+              (click)="whatsappPagamento()"
+            >
+              <mat-icon>chat</mat-icon> Enviar por WhatsApp
+            </button>
+            <button
+              class="btn-ghost"
+              type="button"
+              title="Copia o link seguro de pagamento (cartão ou Pix)"
+              (click)="copiarLinkPagamento()"
+            >
+              <mat-icon>content_copy</mat-icon> Copiar link
+            </button>
+          </div>
+        </div>
+        <div class="preck">
+          <span class="preck-st">
+            <mat-icon>link</mat-icon>
+            O hóspede abre o link, confere o resumo e paga com cartão ou Pix —
+            a confirmação entra sozinha quando o pagamento é aprovado.
+          </span>
+        </div>
+        <div class="inner-card-body">
+          <div class="ig">
+            <span class="ig-icon"><mat-icon>payments</mat-icon></span>
+            <input
+              class="ig-input"
+              readonly
+              [value]="linkPag()"
+              aria-label="Link público de pagamento"
+              (click)="$any($event.target).select()"
+            />
+          </div>
+        </div>
+      </div>
+    }
+
     <!-- ===== Registro de hóspedes (acompanhantes + FNRH) ===== -->
     <div class="inner-card">
       <div class="inner-card-header spread">

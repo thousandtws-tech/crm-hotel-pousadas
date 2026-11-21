@@ -25,6 +25,14 @@ export interface PagamentoResumo {
 export interface StatusReserva {
   status_reserva: 'p' | 'i' | 'c' | 'f';
   confirmada: boolean;
+  hospede: string;
+  acomodacao: string;
+  entrada: string;
+  saida: string;
+  valor_total_centavos: number;
+  pago_centavos: number;
+  sinal_percentual: number;
+  expira_em: string | null;
   pagamentos: PagamentoResumo[];
 }
 

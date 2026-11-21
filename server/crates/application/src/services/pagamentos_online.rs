@@ -478,9 +478,9 @@ impl PagamentosOnlineService {
         })
     }
 
-    /// Status para a página pós-redirect — só leitura, sem efeito colateral.
-    /// A confirmação real chega pelo webhook; esta rota apenas reflete o
-    /// estado já persistido.
+    /// Status para a página pós-redirect e para a página de pagamento por
+    /// link — só leitura, sem efeito colateral. A confirmação real chega
+    /// pelo webhook; esta rota apenas reflete o estado já persistido.
     pub async fn status_publico(&self, token: Uuid) -> AppResult<StatusPublicoOutput> {
         let idreserva = self
             .pagamentos
@@ -489,13 +489,33 @@ impl PagamentosOnlineService {
             .ok_or_else(|| DomainError::nao_encontrado("Reserva não encontrada."))?;
         let reserva = self
             .reservas
-            .buscar(idreserva)
+            .buscar_detalhe(idreserva)
             .await?
             .ok_or_else(|| DomainError::nao_encontrado("Reserva não encontrada."))?;
         let pagamentos = self.pagamentos.listar_da_reserva(idreserva).await?;
+        let pago_centavos: i64 = pagamentos
+            .iter()
+            .filter(|p| p.status == StatusPagamento::Pago)
+            .map(|p| p.valor_centavos)
+            .sum();
+        let valor_total_centavos = match reserva.consumo.as_ref().map(|c| c.valor_estadia) {
+            Some(v) if v > Decimal::ZERO => centavos(v)?,
+            _ => 0,
+        };
         Ok(StatusPublicoOutput {
             status_reserva: reserva.status,
-            confirmada: pagamentos.iter().any(|p| p.status == StatusPagamento::Pago),
+            confirmada: pago_centavos > 0,
+            hospede: reserva.cliente_nome.clone(),
+            acomodacao: format!(
+                "{} Nº{}",
+                reserva.acomodacao_nome, reserva.acomodacao_numero
+            ),
+            entrada: reserva.entradaprevista,
+            saida: reserva.saidaprevista,
+            valor_total_centavos,
+            pago_centavos,
+            sinal_percentual: self.sinal_percentual,
+            expira_em: reserva.expira_em,
             pagamentos: pagamentos
                 .iter()
                 .map(|p| PagamentoResumoPublico {
