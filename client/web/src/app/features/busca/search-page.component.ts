@@ -26,8 +26,17 @@ const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' 
   imports: [SearchBarComponent, CardSlideshowComponent, IconComponent, DatePipe],
   template: `
     <div class="bg-[#EEF3F5] min-h-[100svh]">
-    <section class="pt-24 sm:pt-28 pb-2">
-      <app-search-bar (buscar)="refazer()" />
+    <section class="relative">
+      <img
+        src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1600&q=75"
+        alt=""
+        aria-hidden="true"
+        class="absolute inset-0 h-full w-full object-cover object-center"
+      />
+      <div class="absolute inset-0 bg-gradient-to-b from-[#032B38]/72 via-[#032B38]/55 to-[#032B38]/35" aria-hidden="true"></div>
+      <div class="relative pt-32 sm:pt-36 pb-14 sm:pb-16">
+        <app-search-bar (buscar)="refazer()" />
+      </div>
     </section>
 
     <section class="max-w-5xl mx-auto px-4 sm:px-6 pb-16">
