@@ -61,17 +61,30 @@ const PRESETS: Record<StayPreset, { quando: string; curto: string }> = {
 
       <!-- Pílula principal -->
       <div
-        class="search-pill grid grid-cols-[1fr_auto_1fr_auto] items-center rounded-full border shadow-raised transition-colors"
+        class="search-pill relative grid grid-cols-[1fr_auto_1fr_auto] items-center rounded-full border shadow-raised transition-colors"
         [class]="painel() !== null ? 'bg-[#EEF3F5] border-[#DCE6EA]' : 'bg-white border-[#DCE6EA]'"
+        (mouseleave)="sairHover()"
       >
+        <!-- Fundo que viaja entre os segmentos (efeito Airbnb) -->
+        <span
+          aria-hidden="true"
+          class="absolute top-1.5 bottom-1.5 left-0 rounded-full transition-all duration-200 ease-out pointer-events-none"
+          [class]="painel() !== null ? 'bg-[#E2EAEE]' : 'bg-[#F0F5F6]'"
+          [class.opacity-0]="hoverPos() === null"
+          [style.left.px]="hoverPos()?.l ?? 0"
+          [style.width.px]="hoverPos()?.w ?? 0"
+        ></span>
+
         <!-- Quando -->
         <button
           id="search-gatilho-quando"
           type="button"
-          class="min-w-0 text-left pl-5 sm:pl-7 pr-3 sm:pr-4 py-3 sm:py-3.5 rounded-full m-1.5 sm:m-2 transition-colors duration-200"
-          [class]="painel() === 'quando' ? 'bg-white shadow-md' : 'hover:bg-[#F0F5F6]'"
+          class="relative min-w-0 text-left pl-5 sm:pl-7 pr-3 sm:pr-4 py-3 sm:py-3.5 rounded-full m-1.5 sm:m-2 transition-colors duration-200"
+          [class]="painel() === 'quando' ? 'bg-white shadow-md' : ''"
           [attr.aria-expanded]="painel() === 'quando'"
           aria-haspopup="dialog"
+          (mouseenter)="viajarPara($event)"
+          (focus)="viajarPara($event)"
           (click)="alternarPainel('quando')"
         >
           <span class="block text-xs font-semibold text-[#054054]">Quando</span>
@@ -81,16 +94,18 @@ const PRESETS: Record<StayPreset, { quando: string; curto: string }> = {
         </button>
 
         <!-- Divisória entre segmentos (estilo Airbnb) -->
-        <span class="w-px self-stretch bg-[#DCE6EA] my-4" aria-hidden="true"></span>
+        <span class="relative w-px self-stretch bg-[#DCE6EA] my-4" aria-hidden="true"></span>
 
         <!-- Quem -->
         <button
           id="search-gatilho-quem"
           type="button"
-          class="min-w-0 text-left pl-5 sm:pl-7 pr-3 sm:pr-4 py-3 sm:py-3.5 rounded-full m-1.5 sm:m-2 transition-colors duration-200"
-          [class]="painel() === 'quem' ? 'bg-white shadow-md' : 'hover:bg-[#F0F5F6]'"
+          class="relative min-w-0 text-left pl-5 sm:pl-7 pr-3 sm:pr-4 py-3 sm:py-3.5 rounded-full m-1.5 sm:m-2 transition-colors duration-200"
+          [class]="painel() === 'quem' ? 'bg-white shadow-md' : ''"
           [attr.aria-expanded]="painel() === 'quem'"
           aria-haspopup="dialog"
+          (mouseenter)="viajarPara($event)"
+          (focus)="viajarPara($event)"
           (click)="alternarPainel('quem')"
         >
           <span class="block text-xs font-semibold text-[#054054]">Quem</span>
@@ -100,7 +115,7 @@ const PRESETS: Record<StayPreset, { quando: string; curto: string }> = {
         </button>
 
         <!-- Buscar — navy da marca com lupa branca -->
-        <div class="p-2 sm:p-2.5">
+        <div class="relative p-2 sm:p-2.5">
           <button
             type="button"
             class="flex items-center justify-center gap-2 rounded-full bg-[#054054] text-white font-semibold hover:bg-[#032B38] transition disabled:opacity-40 disabled:cursor-not-allowed"
@@ -244,6 +259,18 @@ export class SearchBarComponent {
 
   protected alternarPainel(p: Exclude<Painel, null>): void {
     this.painel.update((atual) => (atual === p ? null : p));
+  }
+
+  /** Fundo que desliza até o segmento em hover/foco (efeito Airbnb). */
+  protected readonly hoverPos = signal<{ l: number; w: number } | null>(null);
+
+  protected viajarPara(ev: Event): void {
+    const el = ev.currentTarget as HTMLElement;
+    this.hoverPos.set({ l: el.offsetLeft, w: el.offsetWidth });
+  }
+
+  protected sairHover(): void {
+    this.hoverPos.set(null);
   }
 
   protected fecharPainel(devolverFoco: boolean): void {
