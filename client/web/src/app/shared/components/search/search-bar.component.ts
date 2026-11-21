@@ -104,7 +104,7 @@ const PRESETS: Record<StayPreset, { quando: string; curto: string }> = {
             [class]="painel() !== null
               ? 'w-12 h-12 sm:w-auto sm:h-auto sm:px-7 sm:py-3.5 sm:text-[15px]'
               : 'w-12 h-12 sm:w-[52px] sm:h-[52px]'"
-            [disabled]="!state.prontoParaBuscar() || state.loading()"
+            [disabled]="state.loading()"
             [attr.aria-label]="state.loading() ? 'Buscando…' : 'Buscar'"
             (click)="buscar.emit()"
           >
