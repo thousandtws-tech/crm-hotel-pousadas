@@ -89,7 +89,7 @@ export class PaymentStatusComponent implements OnInit, OnDestroy {
 
   public readonly estado = signal<Estado>('carregando');
   public readonly status = signal<StatusReserva | null>(null);
-  private timer: ReturnType<typeof setInterval> | null = null;
+  private timer: ReturnType<typeof setTimeout> | null = null;
   private tentativas = 0;
 
   public pagamentosPagos() {
@@ -108,38 +108,49 @@ export class PaymentStatusComponent implements OnInit, OnDestroy {
       return;
     }
     // A página de sucesso NÃO confirma a reserva — apenas reflete o estado
-    // persistido pelo webhook. Poll curto para o webhook chegar.
+    // persistido pelo webhook. Poll quase instantâneo no início (o webhook
+    // costuma chegar em <1s) com backoff progressivo — o caso comum mostra
+    // "confirmado" sem o hóspede perceber a espera.
     void this.consultar(token);
-    this.timer = setInterval(() => void this.consultar(token), 4000);
   }
 
   public ngOnDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+    if (this.timer) clearTimeout(this.timer);
+  }
+
+  /** Backoff: 800ms nas 5 primeiras tentativas (~4s de janela quente do
+   *  webhook), 2s até a 15ª e 4s em diante — ~90s de acompanhamento. */
+  private proximoDelay(): number {
+    if (this.tentativas <= 5) return 800;
+    if (this.tentativas <= 15) return 2000;
+    return 4000;
+  }
+
+  private agendar(token: string): void {
+    this.timer = setTimeout(() => void this.consultar(token), this.proximoDelay());
   }
 
   private async consultar(token: string): Promise<void> {
     this.tentativas += 1;
     const st = await this.paymentService.status(token);
     if (!st) {
-      if (this.tentativas > 8) this.parar('erro');
-      return;
+      if (this.tentativas > 30) return this.parar('erro');
+      return this.agendar(token);
     }
     this.status.set(st);
     const pago = st.pagamentos.some((p) => p.status === 'pago');
     const processando = st.pagamentos.some((p) => p.status === 'pendente');
     if (pago || st.confirmada) return this.parar('confirmado');
     if (st.status_reserva === 'c') return this.parar('nao_concluido');
-    if (processando && this.tentativas <= 15) {
-      this.estado.set('processando');
-      return;
-    }
-    // Sem pagamento em andamento após janela de polling → não concluído.
-    if (!processando) return this.parar('nao_concluido');
-    this.parar('processando');
+    // Sem pagamento em andamento após a janela quente → não concluído.
+    if (!processando && this.tentativas > 5) return this.parar('nao_concluido');
+    this.estado.set('processando');
+    if (this.tentativas > 40) return this.parar('processando');
+    this.agendar(token);
   }
 
   private parar(e: Estado): void {
-    if (this.timer) clearInterval(this.timer);
+    if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     this.estado.set(e);
   }
