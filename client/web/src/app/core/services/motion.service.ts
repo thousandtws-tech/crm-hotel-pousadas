@@ -1,5 +1,7 @@
 import { Injectable, inject, PLATFORM_ID, DestroyRef, OnDestroy } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
+import { Router, Scroll } from '@angular/router';
+import { Subscription, filter } from 'rxjs';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
@@ -26,9 +28,11 @@ export interface ParallaxOptions {
 })
 export class MotionService implements OnDestroy {
   private readonly platformId = inject(PLATFORM_ID);
+  private readonly router = inject(Router);
   private isRegistered = false;
   private lenis: Lenis | null = null;
   private lenisTick: ((time: number) => void) | null = null;
+  private routerScrollSub: Subscription | null = null;
 
   constructor() {
     if (this.isBrowser) {
@@ -59,6 +63,8 @@ export class MotionService implements OnDestroy {
   public ngOnDestroy(): void {
     if (this.lenisTick) gsap.ticker.remove(this.lenisTick);
     this.lenisTick = null;
+    this.routerScrollSub?.unsubscribe();
+    this.routerScrollSub = null;
     this.lenis?.destroy();
     this.lenis = null;
   }
@@ -80,6 +86,22 @@ export class MotionService implements OnDestroy {
     this.lenisTick = (time: number) => this.lenis?.raf(time * 1000);
     gsap.ticker.add(this.lenisTick);
     gsap.ticker.lagSmoothing(0);
+
+    // O scroll nativo do router (scrollPositionRestoration:'top') não mexe o
+    // animatedScroll do Lenis — sem esta ponte a navegação "grudava" no fundo
+    // da página anterior. Reexecuta a restauração via Lenis: posição salva
+    // (voltar), âncora (#seção) ou topo (navegação nova).
+    this.routerScrollSub ??= this.router.events
+      .pipe(filter((e): e is Scroll => e instanceof Scroll))
+      .subscribe((e) => {
+        if (e.position) {
+          this.lenis?.scrollTo(e.position[1], { immediate: true });
+        } else if (e.anchor) {
+          this.lenis?.scrollTo(`#${e.anchor}`, { immediate: true });
+        } else {
+          this.lenis?.scrollTo(0, { immediate: true });
+        }
+      });
   }
 
   public get isBrowser(): boolean {

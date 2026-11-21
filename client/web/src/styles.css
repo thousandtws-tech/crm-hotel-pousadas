@@ -561,6 +561,42 @@ html.lenis body {
   box-shadow: 0 18px 42px rgba(5, 64, 84, 0.14) !important;
 }
 
+/* Card de reserva do detalhe — caixa unificada estilo Airbnb */
+.book-widget .mat-mdc-select {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #054054;
+  display: block;
+  width: 100%;
+}
+.book-widget .mat-mdc-select-trigger {
+  padding: 0;
+  height: auto;
+  min-height: 0;
+}
+.book-widget .mat-mdc-select-value-text {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #032B38;
+}
+.book-widget .mat-mdc-select-arrow {
+  color: #054054;
+}
+.book-submit.mat-mdc-unelevated-button {
+  --mdc-filled-button-container-color: #054054;
+  --mdc-filled-button-label-text-color: #ffffff;
+  --mdc-filled-button-container-shape: 8px;
+  --mdc-filled-button-container-height: 48px;
+  --mdc-filled-button-label-text-font: 'Manrope', sans-serif;
+  --mdc-filled-button-label-text-size: 0.9375rem;
+  --mdc-filled-button-label-text-weight: 600;
+}
+.book-submit.mat-mdc-unelevated-button:not(:disabled):hover {
+  --mdc-filled-button-container-color: #032B38;
+}
+
 .cdk-overlay-pane .mat-mdc-select-panel {
   border-radius: 0.75rem !important;
   border: 1px solid #DCE6EA;

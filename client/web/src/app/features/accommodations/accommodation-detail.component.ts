@@ -1,6 +1,9 @@
 import { Component, afterNextRender, ElementRef, inject, DestroyRef, OnInit, signal, computed, effect } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { MatDatepickerModule } from '@angular/material/datepicker';
+import { MatSelectModule } from '@angular/material/select';
+import { MatButtonModule } from '@angular/material/button';
 import { AccommodationService } from '../../core/services/accommodation.service';
 import { Accommodation } from '../../core/models/accommodation.model';
 import { BookingService } from '../../core/services/booking.service';
@@ -13,7 +16,7 @@ import { MotionService } from '../../core/services/motion.service';
 
 @Component({
   selector: 'app-accommodation-detail',
-  imports: [RouterLink, FormsModule, IconComponent, LightboxComponent],
+  imports: [RouterLink, FormsModule, MatDatepickerModule, MatSelectModule, MatButtonModule, IconComponent, LightboxComponent],
   template: `
     @if (accommodation(); as acc) {
       <!-- Room Hero Section -->
@@ -165,59 +168,62 @@ import { MotionService } from '../../core/services/motion.service';
                   </div>
                 </div>
 
-                <!-- Form Fields -->
-                <form (submit)="onBookSuite()" class="space-y-3.5 mb-5">
-                  
-                  <div>
-                    <label for="detail-checkin" class="type-eyebrow block mb-1 text-xs">Check-in (a partir das 13h)</label>
-                    <input
-                      id="detail-checkin"
-                      type="date"
-                      [ngModel]="checkIn()"
-                      (ngModelChange)="checkIn.set($event)"
-                      [min]="todayIso"
-                      name="checkIn"
-                      required
-                      class="w-full bg-white border border-[#DCE6EA] p-3 text-sm text-[#054054] focus:outline-none focus:border-[#054054]"
-                    />
+                <!-- Form Fields — caixa unificada estilo Airbnb (Material oficial) -->
+                <form (submit)="onBookSuite()" class="book-widget mb-5">
+                  <div class="rounded-xl border border-[#DCE6EA] bg-white overflow-hidden mb-2">
+                    <div class="grid grid-cols-2">
+                      <div class="px-3.5 py-2.5 border-r border-[#DCE6EA] cursor-pointer" (click)="ciPicker.open()">
+                        <span class="block text-[10px] font-semibold uppercase tracking-[0.08em] text-[#054054]">Check-in</span>
+                        <input
+                          class="w-full text-sm text-[#032B38] placeholder-[#8A9AA1] bg-transparent outline-none cursor-pointer"
+                          [matDatepicker]="ciPicker"
+                          [min]="minDate"
+                          [ngModel]="checkInDate()"
+                          (ngModelChange)="onCheckInDate($event)"
+                          (focus)="ciPicker.open()"
+                          name="checkIn"
+                          placeholder="dd/mm/aaaa"
+                          autocomplete="off"
+                          aria-label="Data de check-in"
+                        />
+                        <mat-datepicker #ciPicker panelClass="booking-datepicker-panel"></mat-datepicker>
+                      </div>
+                      <div class="px-3.5 py-2.5 cursor-pointer" (click)="coPicker.open()">
+                        <span class="block text-[10px] font-semibold uppercase tracking-[0.08em] text-[#054054]">Check-out</span>
+                        <input
+                          class="w-full text-sm text-[#032B38] placeholder-[#8A9AA1] bg-transparent outline-none cursor-pointer"
+                          [matDatepicker]="coPicker"
+                          [min]="minCheckOutDate()"
+                          [ngModel]="checkOutDate()"
+                          (ngModelChange)="checkOutDate.set($event)"
+                          (focus)="coPicker.open()"
+                          name="checkOut"
+                          placeholder="dd/mm/aaaa"
+                          autocomplete="off"
+                          aria-label="Data de check-out"
+                        />
+                        <mat-datepicker #coPicker panelClass="booking-datepicker-panel"></mat-datepicker>
+                      </div>
+                    </div>
+                    <div class="px-3.5 py-2.5 border-t border-[#DCE6EA]">
+                      <span class="block text-[10px] font-semibold uppercase tracking-[0.08em] text-[#054054]">Hóspedes</span>
+                      <mat-select
+                        [(ngModel)]="guests"
+                        name="guests"
+                        class="w-full text-sm"
+                        aria-label="Número de hóspedes"
+                      >
+                        @for (n of guestOptions(); track n) {
+                          <mat-option [value]="n">{{ n }} {{ n === 1 ? 'hóspede' : 'hóspedes' }}</mat-option>
+                        }
+                      </mat-select>
+                    </div>
                   </div>
 
-                  <div>
-                    <label for="detail-checkout" class="type-eyebrow block mb-1 text-xs">Check-out (até as 11h)</label>
-                    <input
-                      id="detail-checkout"
-                      type="date"
-                      [ngModel]="checkOut()"
-                      (ngModelChange)="checkOut.set($event)"
-                      [min]="minCheckOutIso()"
-                      name="checkOut"
-                      required
-                      class="w-full bg-white border border-[#DCE6EA] p-3 text-sm text-[#054054] focus:outline-none focus:border-[#054054]"
-                    />
-                  </div>
-
-                  <div>
-                    <label for="detail-guests" class="type-eyebrow block mb-1 text-xs">Hóspedes</label>
-                    <select
-                      id="detail-guests"
-                      [ngModel]="guests()"
-                      (ngModelChange)="guests.set($event)"
-                      name="guests"
-                      class="w-full bg-white border border-[#DCE6EA] p-3 text-sm text-[#054054] focus:outline-none focus:border-[#054054]"
-                    >
-                      <option [value]="1">1 Hóspede</option>
-                      <option [value]="2">2 Hóspedes</option>
-                      @if (acc.guests >= 3) {
-                        <option [value]="3">3 Hóspedes</option>
-                      }
-                      @if (acc.guests >= 4) {
-                        <option [value]="4">4 Hóspedes</option>
-                      }
-                    </select>
-                  </div>
+                  <p class="text-[11px] text-[#536B73] mb-4 px-1">Entrada a partir das 13h · Saída até as 11h</p>
 
                   <!-- Summary Calc -->
-                  <div class="py-3 border-y border-[#DCE6EA] flex justify-between items-center text-xs text-[#536B73]">
+                  <div class="py-3 border-y border-[#DCE6EA] flex justify-between items-center text-xs text-[#536B73] mb-4">
                     <span>Período selecionado</span>
                     <span class="font-serif text-base text-[#054054] font-medium">
                       @if (datesValid()) {
@@ -229,18 +235,22 @@ import { MotionService } from '../../core/services/motion.service';
                   </div>
 
                   @if (dateError()) {
-                    <p class="p-3 bg-[#FFF8F6] border border-[#C65D47] text-xs text-[#9E3B26]" role="alert">
+                    <p class="p-3 bg-[#FFF8F6] border border-[#C65D47] text-xs text-[#9E3B26] mb-4" role="alert">
                       {{ dateError() }}
                     </p>
                   }
 
                   <button
+                    mat-flat-button
                     type="submit"
                     [disabled]="!datesValid()"
-                    class="w-full btn-primary cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                    class="book-submit w-full cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                   >
-                    Consultar disponibilidade
+                    Reservar
                   </button>
+                  <p class="text-center text-[11px] text-[#536B73] mt-2.5">
+                    Nenhuma cobrança agora — o valor exato é calculado na próxima etapa.
+                  </p>
                 </form>
 
                 <!-- Direct Phone Alternative -->
@@ -366,48 +376,78 @@ export class AccommodationDetailComponent implements OnInit {
     };
   });
 
-  public readonly checkIn = signal<string>(this.bookingService.filter().checkIn);
-  public readonly checkOut = signal<string>(this.bookingService.filter().checkOut);
+  public readonly checkInDate = signal<Date | null>(this.isoToDate(this.bookingService.filter().checkIn));
+  public readonly checkOutDate = signal<Date | null>(this.isoToDate(this.bookingService.filter().checkOut));
   public readonly guests = signal<number>(this.bookingService.filter().guests);
 
-  public readonly todayIso = this.toIsoDate(new Date());
-  public readonly minCheckOutIso = computed(() => {
-    const base = this.checkIn() || this.todayIso;
-    const d = new Date(`${base}T00:00:00`);
+  public readonly minDate = (() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d;
+  })();
+
+  public readonly minCheckOutDate = computed(() => {
+    const base = this.checkInDate() ?? this.minDate;
+    const d = new Date(base);
     d.setDate(d.getDate() + 1);
-    return this.toIsoDate(d);
+    return d;
+  });
+
+  public readonly guestOptions = computed(() => {
+    const cap = this.accommodation()?.guests ?? 2;
+    return Array.from({ length: cap }, (_, i) => i + 1);
   });
 
   public readonly datesValid = computed(() => {
-    const ci = this.checkIn();
-    const co = this.checkOut();
+    const ci = this.checkInDate();
+    const co = this.checkOutDate();
     if (!ci || !co) return false;
-    const start = new Date(`${ci}T00:00:00`).getTime();
-    const end = new Date(`${co}T00:00:00`).getTime();
-    if (Number.isNaN(start) || Number.isNaN(end)) return false;
-    const today = new Date(`${this.todayIso}T00:00:00`).getTime();
-    return start >= today && end > start;
+    const start = this.startOfDay(ci).getTime();
+    const end = this.startOfDay(co).getTime();
+    return start >= this.minDate.getTime() && end > start;
   });
 
   public readonly dateError = computed(() => {
-    const ci = this.checkIn();
-    const co = this.checkOut();
+    const ci = this.checkInDate();
+    const co = this.checkOutDate();
     if (!ci || !co) return 'Informe as datas de check-in e check-out.';
-    const start = new Date(`${ci}T00:00:00`).getTime();
-    const end = new Date(`${co}T00:00:00`).getTime();
-    if (Number.isNaN(start) || Number.isNaN(end)) return 'As datas informadas não são válidas.';
-    const today = new Date(`${this.todayIso}T00:00:00`).getTime();
-    if (start < today) return 'O check-in não pode ser anterior a hoje.';
+    const start = this.startOfDay(ci).getTime();
+    const end = this.startOfDay(co).getTime();
+    if (start < this.minDate.getTime()) return 'O check-in não pode ser anterior a hoje.';
     if (end <= start) return 'O check-out deve ser posterior ao check-in.';
     return '';
   });
 
   public readonly nights = computed(() => {
     if (!this.datesValid()) return 0;
-    const start = new Date(`${this.checkIn()}T00:00:00`).getTime();
-    const end = new Date(`${this.checkOut()}T00:00:00`).getTime();
+    const start = this.startOfDay(this.checkInDate()!).getTime();
+    const end = this.startOfDay(this.checkOutDate()!).getTime();
     return Math.ceil((end - start) / (1000 * 60 * 60 * 24));
   });
+
+  /** Check-in novo que invalida o check-out avança o check-out para +1 dia. */
+  public onCheckInDate(value: Date | null): void {
+    this.checkInDate.set(value);
+    if (!value) return;
+    const co = this.checkOutDate();
+    if (!co || this.startOfDay(co).getTime() <= this.startOfDay(value).getTime()) {
+      const next = new Date(value);
+      next.setDate(next.getDate() + 1);
+      this.checkOutDate.set(next);
+    }
+  }
+
+  private startOfDay(d: Date): Date {
+    const out = new Date(d);
+    out.setHours(0, 0, 0, 0);
+    return out;
+  }
+
+  private isoToDate(iso: string | undefined | null): Date | null {
+    if (!iso) return null;
+    const d = new Date(`${iso}T00:00:00`);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
 
   private toIsoDate(d: Date): string {
     const y = d.getFullYear();
@@ -445,9 +485,12 @@ export class AccommodationDetailComponent implements OnInit {
     const acc = this.accommodation();
     if (!acc || !this.datesValid()) return;
 
+    const checkInIso = this.toIsoDate(this.checkInDate()!);
+    const checkOutIso = this.toIsoDate(this.checkOutDate()!);
+
     this.bookingService.updateFilter({
-      checkIn: this.checkIn(),
-      checkOut: this.checkOut(),
+      checkIn: checkInIso,
+      checkOut: checkOutIso,
       guests: Number(this.guests()),
       accommodationSlug: acc.slug
     });
@@ -455,8 +498,8 @@ export class AccommodationDetailComponent implements OnInit {
     this.router.navigate(['/reservar'], {
       queryParams: {
         suite: acc.slug,
-        checkIn: this.checkIn(),
-        checkOut: this.checkOut(),
+        checkIn: checkInIso,
+        checkOut: checkOutIso,
         guests: this.guests()
       }
     });
