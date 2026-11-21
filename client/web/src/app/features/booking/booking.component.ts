@@ -136,28 +136,35 @@ import { MotionService } from '../../core/services/motion.service';
                   </p>
                 }
 
-                <div class="space-y-3" role="radiogroup" aria-label="Categorias de acomodação">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" role="radiogroup" aria-label="Categorias de acomodação">
                   @for (acc of accommodationService.accommodations(); track acc.id) {
                     <button
                       type="button"
                       role="radio"
                       [attr.aria-checked]="selectedSuiteSlug() === acc.slug"
                       (click)="selectedSuiteSlug.set(acc.slug)"
-                      [class]="'w-full text-left p-3.5 sm:p-4 border transition-all duration-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 cursor-pointer ' +
+                      [class]="'relative text-left border transition-all duration-200 overflow-hidden cursor-pointer group flex flex-col ' +
                         (selectedSuiteSlug() === acc.slug
-                          ? 'border-[#054054] bg-[#EEF3F5]'
-                          : 'border-[#DCE6EA] hover:border-[#054054]/40')"
+                          ? 'border-[#054054] ring-1 ring-[#054054] bg-[#EEF3F5]'
+                          : 'border-[#DCE6EA] hover:border-[#054054]/40 bg-white')"
                     >
-                      <div class="flex items-center gap-4">
-                        <img [src]="acc.coverImage" [alt]="acc.name + ' (imagem ilustrativa)'" class="w-16 h-16 object-cover flex-shrink-0" />
-                        <div>
-                          <h3 class="font-serif text-base text-[#054054] font-medium">{{ acc.name }}</h3>
-                          <span class="type-caption block text-[#536B73]">{{ acc.view }} · Até {{ acc.guests }} hóspedes</span>
-                        </div>
+                      <div class="relative">
+                        <img
+                          [src]="acc.coverImage"
+                          [alt]="acc.name + ' (imagem ilustrativa)'"
+                          class="w-full aspect-[16/10] object-cover"
+                          loading="lazy"
+                        />
+                        @if (selectedSuiteSlug() === acc.slug) {
+                          <span class="absolute top-2 right-2 w-6 h-6 rounded-full bg-[#054054] text-white flex items-center justify-center">
+                            <app-icon name="check" [size]="14"></app-icon>
+                          </span>
+                        }
                       </div>
-
-                      <div class="text-right self-end sm:self-center flex-shrink-0">
-                        <span class="font-serif text-sm text-[#054054]">
+                      <div class="p-3.5 flex flex-col gap-1 flex-1">
+                        <h3 class="font-serif text-base text-[#054054] font-medium leading-snug">{{ acc.name }}</h3>
+                        <span class="type-caption block text-[#536B73]">{{ acc.view }} · Até {{ acc.guests }} hóspedes</span>
+                        <span class="font-serif text-sm text-[#054054] mt-auto pt-1">
                           {{ acc.priceLabel }}
                         </span>
                       </div>
