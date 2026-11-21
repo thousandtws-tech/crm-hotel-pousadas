@@ -60,7 +60,32 @@ interface CategoriaAcomodacao {
             
             <!-- Left: Workflow Steps (Col 1-7) -->
             <div class="lg:col-span-7 flex flex-col gap-6 sm:gap-8">
-              
+
+              <!-- Stepper -->
+              <ol class="flex items-center" aria-label="Etapas da reserva">
+                @for (s of etapas; track s.n; let last = $last) {
+                  <li class="flex items-center gap-1.5 shrink-0">
+                    <span
+                      [class]="'w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold transition-colors ' +
+                        (etapa() > s.n ? 'bg-[#8A5A1E] text-white' : etapa() === s.n ? 'bg-[#054054] text-white' : 'bg-[#EEF3F5] text-[#536B73]')"
+                    >
+                      @if (etapa() > s.n) {
+                        <app-icon name="check" [size]="13"></app-icon>
+                      } @else {
+                        {{ s.n }}
+                      }
+                    </span>
+                    <span [class]="'text-[11px] sm:text-xs font-semibold ' + (etapa() === s.n ? 'text-[#054054]' : 'text-[#536B73]')">
+                      {{ s.rotulo }}
+                    </span>
+                  </li>
+                  @if (!last) {
+                    <span class="flex-1 h-px bg-[#DCE6EA] mx-2 sm:mx-3 min-w-3" aria-hidden="true"></span>
+                  }
+                }
+              </ol>
+
+              @if (etapa() === 1) {
               <!-- Step 1: Dates & Guests -->
               <div class="bg-white p-5 sm:p-7 border border-[#DCE6EA] shadow-sm">
                 <span class="type-eyebrow text-[#8A5A1E] block mb-2">01 · Período</span>
@@ -84,8 +109,21 @@ interface CategoriaAcomodacao {
                     {{ dateError() }}
                   </p>
                 }
-              </div>
 
+                <div class="mt-5 pt-4 border-t border-[#DCE6EA] flex justify-end">
+                  <button
+                    type="button"
+                    class="btn-primary px-6 py-2.5 text-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    (click)="avancar()"
+                    [disabled]="!datesValid()"
+                  >
+                    Continuar
+                  </button>
+                </div>
+              </div>
+              }
+
+              @if (etapa() === 2) {
               <!-- Step 2: Choose Accommodation -->
               <div class="bg-white p-5 sm:p-7 border border-[#DCE6EA] shadow-sm">
                 <span class="type-eyebrow text-[#8A5A1E] block mb-2">02 · Categoria</span>
@@ -167,7 +205,41 @@ interface CategoriaAcomodacao {
                     </button>
                   }
                 </div>
+                <div class="mt-5 pt-4 border-t border-[#DCE6EA] flex justify-between gap-3">
+                  <button
+                    type="button"
+                    class="px-5 py-2.5 text-sm font-semibold text-[#536B73] border border-[#DCE6EA] hover:border-[#054054]/50 hover:text-[#054054] transition-colors cursor-pointer"
+                    (click)="voltar()"
+                  >
+                    Voltar
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-primary px-6 py-2.5 text-sm cursor-pointer"
+                    (click)="avancar()"
+                  >
+                    Continuar
+                  </button>
+                </div>
               </div>
+              }
+
+              @if (etapa() === 3) {
+                <div class="bg-white p-5 sm:p-7 border border-[#DCE6EA] shadow-sm">
+                  <span class="type-eyebrow text-[#8A5A1E] block mb-2">03 · Seus Dados</span>
+                  <h2 class="font-serif text-2xl text-[#054054] mb-2">Quase lá</h2>
+                  <p class="type-caption text-[#536B73] mb-4">
+                    Confira o resumo e complete seus dados ao lado para garantir a reserva.
+                  </p>
+                  <button
+                    type="button"
+                    class="text-xs font-semibold text-[#8A5A1E] underline underline-offset-2 hover:text-[#054054]"
+                    (click)="voltar()"
+                  >
+                    ← Voltar e trocar a acomodação
+                  </button>
+                </div>
+              }
             </div>
 
             <!-- Right: Resumo + dados do hóspede (col 8-12) -->
@@ -220,6 +292,7 @@ interface CategoriaAcomodacao {
                 </div>
               </aside>
 
+              @if (etapa() === 3) {
               <!-- Step 3: Guest Contact Information -->
               <div class="bg-white p-5 sm:p-7 border border-[#DCE6EA] shadow-sm">
                 <span class="type-eyebrow text-[#8A5A1E] block mb-2">03 · Seus Dados</span>
@@ -371,6 +444,7 @@ interface CategoriaAcomodacao {
                   </button>
                 </form>
               </div>
+              }
 
             </div>
           </div>
@@ -529,6 +603,14 @@ export class BookingComponent implements OnInit {
   public readonly aceiteWhatsapp = signal<boolean>(true);
   public readonly isLoading = signal<boolean>(false);
   public readonly isSuccess = signal<boolean>(false);
+
+  /** Wizard — período → categoria → dados; o resumo fica sempre à direita. */
+  public readonly etapa = signal<1 | 2 | 3>(1);
+  public readonly etapas = [
+    { n: 1, rotulo: 'Período' },
+    { n: 2, rotulo: 'Acomodação' },
+    { n: 3, rotulo: 'Seus dados' },
+  ];
   public readonly serverMessage = signal<string>('');
   public readonly errorMessage = signal<string>('');
 
@@ -690,6 +772,31 @@ export class BookingComponent implements OnInit {
 
   public brl(centavos: number): string {
     return (centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  }
+
+  /** Avança no wizard — o passo 1 exige datas válidas (botão já vem
+   * desabilitado; o guard cobre Enter/teclado). */
+  public avancar(): void {
+    const e = this.etapa();
+    if (e === 1 && !this.datesValid()) return;
+    if (e < 3) {
+      this.etapa.set((e + 1) as 1 | 2 | 3);
+      this.rolarAoFluxo();
+    }
+  }
+
+  public voltar(): void {
+    const e = this.etapa();
+    if (e > 1) {
+      this.etapa.set((e - 1) as 1 | 2 | 3);
+      this.rolarAoFluxo();
+    }
+  }
+
+  private rolarAoFluxo(): void {
+    this.el.nativeElement
+      .querySelector('.booking-workflow-grid')
+      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   private toIsoDate(d: Date): string {
