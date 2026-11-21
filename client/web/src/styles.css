@@ -438,6 +438,21 @@ html.lenis body {
   overflow: hidden;
 }
 
+/* Mobile: iOS dá zoom automático ao focar campos com fonte <16px —
+   forçamos 16px só em telas pequenas (desktop mantém o estilo visual). */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Remove o flash cinza do toque no iOS — resposta visual vem dos :active */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
 /* Minimal Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 5px;

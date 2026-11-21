@@ -128,7 +128,7 @@ const PRESETS: Record<StayPreset, { quando: string; curto: string }> = {
       <!-- Painel Quando: ancorado no desktop, bottom-sheet no mobile -->
       @if (painel() === 'quando') {
         <div
-          class="search-sheet sm:search-drop fixed sm:absolute z-50 inset-x-0 bottom-0 sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-[min(92vw,700px)] sm:top-full sm:mt-3 bg-white rounded-t-3xl sm:rounded-3xl border-t sm:border border-[#DCE6EA] shadow-overlay sm:shadow-2xl px-5 pt-3 pb-5 sm:p-6 max-h-[88vh] sm:max-h-[78vh] overflow-y-auto"
+          class="search-sheet sm:search-drop fixed sm:absolute z-50 inset-x-0 bottom-0 sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-[min(92vw,700px)] sm:top-full sm:mt-3 bg-white rounded-t-3xl sm:rounded-3xl border-t sm:border border-[#DCE6EA] shadow-overlay sm:shadow-2xl px-5 pt-3 pb-5 sm:p-6 max-h-[88dvh] sm:max-h-[78dvh] overflow-y-auto"
           role="dialog"
           aria-label="Escolher datas"
           (keydown.escape)="fecharPainel(true)"

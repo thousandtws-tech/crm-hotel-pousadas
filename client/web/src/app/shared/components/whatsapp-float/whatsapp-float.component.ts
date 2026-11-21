@@ -23,8 +23,8 @@ import { IconComponent } from '../icons/icon.component';
   styles: `
     .fab {
       position: fixed;
-      right: 1.25rem;
-      bottom: 1.25rem;
+      right: calc(1.25rem + env(safe-area-inset-right));
+      bottom: calc(1.25rem + env(safe-area-inset-bottom));
       z-index: 40;
       width: 3.5rem;
       height: 3.5rem;
