@@ -326,11 +326,11 @@ interface CategoriaAcomodacao {
                   <div class="flex flex-col gap-2">
                     <label class="flex items-center gap-2 text-sm text-[#054054] cursor-pointer">
                       <input type="checkbox" [ngModel]="earlyCheckin()" (ngModelChange)="earlyCheckin.set($event)" name="earlyCheckin" class="accent-[#054054]" />
-                      Early check-in (entrada antecipada, sujeito à disponibilidade)
+                      Early check-in (entrada antecipada — sujeito à disponibilidade; taxa adicional, se aplicável)
                     </label>
                     <label class="flex items-center gap-2 text-sm text-[#054054] cursor-pointer">
                       <input type="checkbox" [ngModel]="lateCheckout()" (ngModelChange)="lateCheckout.set($event)" name="lateCheckout" class="accent-[#054054]" />
-                      Late checkout (saída estendida, sujeito à disponibilidade)
+                      Late checkout (saída estendida — sujeito à disponibilidade; taxa adicional, se aplicável)
                     </label>
                   </div>
 

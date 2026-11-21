@@ -568,6 +568,10 @@ impl ReservaService {
     /// dia adjacente (early → véspera livre, late → dia seguinte livre) e
     /// retornam o acréscimo a somar no total da estadia — mesma regra no
     /// site e na operação; o sinal 30% incide sobre o total já com taxas.
+    /// Sem taxa configurada (estabelecimento ausente ou valor zero) o pedido
+    /// é aceito como preferência gratuita — a flag segue gravada na reserva
+    /// para a recepção, e a disponibilidade do dia adjacente continua
+    /// obrigatória.
     async fn taxas_horario(
         &self,
         idacomodacao: i64,
@@ -578,11 +582,7 @@ impl ReservaService {
         if !early && !late {
             return Ok(Decimal::ZERO);
         }
-        let est = self.estabelecimentos.obter().await?.ok_or_else(|| {
-            DomainError::regra(
-                "Configure as taxas de early/late em Dados da Pousada antes de ofertar.",
-            )
-        })?;
+        let est = self.estabelecimentos.obter().await?;
         let mut extra = Decimal::ZERO;
         if early {
             let vespera = periodo.entrada - Duration::days(1);
@@ -601,7 +601,7 @@ impl ReservaService {
                 )
                 .into());
             }
-            extra += est.taxa_early;
+            extra += est.as_ref().map(|e| e.taxa_early).unwrap_or_default();
         }
         if late {
             let depois = periodo.saida + Duration::days(1);
@@ -620,7 +620,7 @@ impl ReservaService {
                 )
                 .into());
             }
-            extra += est.taxa_late;
+            extra += est.as_ref().map(|e| e.taxa_late).unwrap_or_default();
         }
         Ok(extra)
     }
