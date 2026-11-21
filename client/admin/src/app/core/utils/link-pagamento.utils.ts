@@ -40,19 +40,20 @@ export function msgLinkPagamento(c: MsgCtx): string {
 }
 
 /** Link de reserva pré-preenchido — o hóspede abre /reservar já com
- *  suíte, datas e hóspedes definidos; só completa os dados e paga. */
+ *  datas e hóspedes definidos; `slug` vazio deixa o quarto por conta
+ *  dele (a página lista todas as acomodações, igual o site). */
 export function linkReserva(p: {
-  slug: string;
+  slug?: string;
   entrada: string;
   saida: string;
   hospedes: number;
 }): string {
   const q = new URLSearchParams({
-    suite: p.slug,
     checkIn: p.entrada,
     checkOut: p.saida,
     guests: String(p.hospedes),
   });
+  if (p.slug) q.set('suite', p.slug);
   return `${environment.siteUrl}/reservar?${q.toString()}`;
 }
 

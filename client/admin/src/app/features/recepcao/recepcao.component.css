@@ -592,3 +592,9 @@
   color: #8aa3b5;
   text-align: center;
 }
+.lnk-opc {
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+  color: #8aa3b5;
+}

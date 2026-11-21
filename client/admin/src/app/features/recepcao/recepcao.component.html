@@ -719,18 +719,18 @@
     >
       <h3><mat-icon>link</mat-icon> Link de reserva</h3>
       <p class="lnk-hint">
-        O hóspede abre o link já com quarto e datas — completa os dados e paga
-        com cartão ou Pix. A reserva entra confirmada sozinha.
+        O hóspede abre o link já com datas e hóspedes — escolhe o quarto no
+        site, completa os dados e paga com cartão ou Pix.
       </p>
 
       <label
-        >Quarto
+        >Quarto <small class="lnk-opc">(opcional — padrão: hóspede escolhe)</small>
         <select
-          [value]="lkIdacom"
-          (change)="lkIdacom = $any($event.target).valueAsNumber || +$any($event.target).value"
+          [value]="lkIdacom()"
+          (change)="lkIdacom.set(+$any($event.target).value)"
           aria-label="Quarto do link de reserva"
         >
-          <option [value]="0" disabled>Selecione o quarto…</option>
+          <option [value]="0">O hóspede escolhe no site</option>
           @for (a of cmsQuartos(); track a.id) {
             <option [value]="a.id">{{ a.nome }} — Nº {{ a.numero }}</option>
           }
@@ -742,16 +742,16 @@
           >Entrada
           <input
             type="date"
-            [value]="lkIni"
-            (input)="lkIni = $any($event.target).value"
+            [value]="lkIni()"
+            (input)="lkIni.set($any($event.target).value)"
             aria-label="Entrada do link"
         /></label>
         <label
           >Saída
           <input
             type="date"
-            [value]="lkFim"
-            (input)="lkFim = $any($event.target).value"
+            [value]="lkFim()"
+            (input)="lkFim.set($any($event.target).value)"
             aria-label="Saída do link"
         /></label>
       </div>
@@ -759,8 +759,8 @@
       <label
         >Hóspedes
         <select
-          [value]="lkHosp"
-          (change)="lkHosp = +$any($event.target).value"
+          [value]="lkHosp()"
+          (change)="lkHosp.set(+$any($event.target).value)"
           aria-label="Quantidade de hóspedes do link"
         >
           @for (n of [1, 2, 3, 4]; track n) {
@@ -778,7 +778,7 @@
           (click)="$any($event.target).select()"
         />
       } @else {
-        <p class="lnk-vazio">Escolha o quarto e um período válido para gerar o link.</p>
+        <p class="lnk-vazio">Informe um período válido para gerar o link.</p>
       }
 
       <div class="bloq-acoes">

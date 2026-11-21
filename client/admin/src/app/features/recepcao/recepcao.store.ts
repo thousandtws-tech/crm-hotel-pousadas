@@ -452,18 +452,20 @@ export abstract class RecepcaoStore implements OnInit {
   protected readonly modalLinkRes = signal(false);
   protected readonly cmsQuartos = signal<AcomodacaoCmsView[]>([]);
   private cmsCarregado = false;
-  protected lkIdacom = 0;
-  protected lkIni = '';
-  protected lkFim = '';
-  protected lkHosp = 2;
+  /** 0 = o hóspede escolhe o quarto no site (padrão — igual /reservar). */
+  protected readonly lkIdacom = signal(0);
+  protected readonly lkIni = signal('');
+  protected readonly lkFim = signal('');
+  protected readonly lkHosp = signal(2);
 
-  /** Modal "Link de reserva" — gera /reservar?suite&checkIn&checkOut&guests
-   *  para enviar ao hóspede; ele completa os dados e paga sozinho. */
+  /** Modal "Link de reserva" — gera /reservar?checkIn&checkOut&guests
+   *  (suite opcional) para enviar ao hóspede; ele completa os dados e
+   *  paga sozinho. */
   abrirLinkReserva(): void {
-    this.lkIni = this.isoLocal(this.hoje);
+    this.lkIni.set(this.isoLocal(this.hoje));
     const fim = new Date(this.hoje);
     fim.setDate(fim.getDate() + 2);
-    this.lkFim = this.isoLocal(fim);
+    this.lkFim.set(this.isoLocal(fim));
     if (!this.cmsCarregado) {
       this.cmsCarregado = true;
       this.cmsApi.listarCms().subscribe({
@@ -475,19 +477,20 @@ export abstract class RecepcaoStore implements OnInit {
   }
 
   protected readonly linkResSel = computed(
-    () => this.cmsQuartos().find((a) => a.id === this.lkIdacom) ?? null,
+    () => this.cmsQuartos().find((a) => a.id === this.lkIdacom()) ?? null,
   );
 
-  linkResUrl(): string {
-    const sel = this.linkResSel();
-    if (!sel?.cms?.slug || !this.lkIni || !this.lkFim || this.lkFim <= this.lkIni) return '';
+  protected readonly linkResUrl = computed(() => {
+    const ini = this.lkIni();
+    const fim = this.lkFim();
+    if (!ini || !fim || fim <= ini) return '';
     return linkReserva({
-      slug: sel.cms.slug,
-      entrada: this.lkIni,
-      saida: this.lkFim,
-      hospedes: this.lkHosp,
+      slug: this.linkResSel()?.cms?.slug ?? undefined,
+      entrada: ini,
+      saida: fim,
+      hospedes: this.lkHosp(),
     });
-  }
+  });
 
   async copiarLinkRes(): Promise<void> {
     const url = this.linkResUrl();
@@ -503,13 +506,13 @@ export abstract class RecepcaoStore implements OnInit {
   waLinkRes(): void {
     const sel = this.linkResSel();
     const url = this.linkResUrl();
-    if (!sel || !url) return;
+    if (!url) return;
     const wa = whatsappUrl(
       null,
       msgLinkReserva({
-        acomodacao: `${sel.nome} Nº${sel.numero}`,
-        entrada: this.lkIni,
-        saida: this.lkFim,
+        acomodacao: sel ? `${sel.nome} Nº${sel.numero}` : 'o quarto que preferir',
+        entrada: this.lkIni(),
+        saida: this.lkFim(),
         url,
       }),
     );
