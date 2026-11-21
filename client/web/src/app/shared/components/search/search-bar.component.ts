@@ -122,25 +122,22 @@ const PRESETS: Record<StayPreset, { quando: string; curto: string }> = {
           </span>
         </button>
 
-        <!-- Buscar — navy da marca com lupa branca; cresce de leve ao abrir o painel -->
+        <!-- Buscar — navy da marca com lupa branca -->
         <div class="relative p-2 sm:p-2.5">
           <button
             type="button"
-            class="flex h-12 w-12 sm:h-[52px] items-center justify-center rounded-full bg-[#054054] text-white font-semibold hover:bg-[#032B38] transition-all duration-300 ease-out disabled:opacity-40 disabled:cursor-not-allowed"
-            [class]="painel() !== null ? 'gap-2 sm:px-7 sm:text-[15px]' : 'gap-0 sm:px-4'"
+            class="flex items-center justify-center gap-2 rounded-full bg-[#054054] text-white font-semibold hover:bg-[#032B38] transition disabled:opacity-40 disabled:cursor-not-allowed"
+            [class]="painel() !== null
+              ? 'w-12 h-12 sm:w-auto sm:h-auto sm:px-7 sm:py-3.5 sm:text-[15px]'
+              : 'w-12 h-12 sm:w-[52px] sm:h-[52px]'"
             [disabled]="state.loading()"
             [attr.aria-label]="state.loading() ? 'Buscando…' : 'Buscar'"
             (click)="buscar.emit()"
           >
-            <span class="shrink-0 text-white"><app-icon name="search" [size]="20" aria-hidden="true" /></span>
-            <!-- 0fr→1fr: o rótulo se expande de leve sem depender de width:auto -->
-            <span
-              class="hidden sm:grid transition-[grid-template-columns] duration-300 ease-out"
-              [style.grid-template-columns]="painel() !== null ? '1fr' : '0fr'"
-              aria-hidden="true"
-            >
-              <span class="min-w-0 overflow-hidden whitespace-nowrap">{{ state.loading() ? 'Buscando…' : 'Buscar' }}</span>
-            </span>
+            <span class="text-white"><app-icon name="search" [size]="20" aria-hidden="true" /></span>
+            @if (painel() !== null) {
+              <span class="hidden sm:inline">{{ state.loading() ? 'Buscando…' : 'Buscar' }}</span>
+            }
           </button>
         </div>
       </div>
