@@ -96,11 +96,11 @@ const PRESETS: Record<StayPreset, { quando: string; curto: string }> = {
           </span>
         </button>
 
-        <!-- Buscar — verde com lupa branca -->
+        <!-- Buscar — navy da marca com lupa branca -->
         <div class="p-2 sm:p-2.5">
           <button
             type="button"
-            class="flex items-center justify-center gap-2 rounded-full bg-[#1F8A4C] text-white font-semibold hover:bg-[#17703D] transition disabled:opacity-40 disabled:cursor-not-allowed"
+            class="flex items-center justify-center gap-2 rounded-full bg-[#054054] text-white font-semibold hover:bg-[#032B38] transition disabled:opacity-40 disabled:cursor-not-allowed"
             [class]="painel() !== null
               ? 'w-12 h-12 sm:w-auto sm:h-auto sm:px-7 sm:py-3.5 sm:text-[15px]'
               : 'w-12 h-12 sm:w-[52px] sm:h-[52px]'"
