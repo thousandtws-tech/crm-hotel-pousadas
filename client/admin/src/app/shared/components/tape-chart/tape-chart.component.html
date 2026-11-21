@@ -54,8 +54,92 @@
           <div class="tape-room" [style.border-left-color]="a.cor || '#8fa3ab'">
             <strong>{{ a.nome }}</strong>
             <small>Nº {{ a.numero }}</small>
+            @if (quartoDe(a.id); as q) {
+              <i
+                class="room-st"
+                [class]="'room-st ' + statusQuarto(a.id)"
+                [title]="rotuloQuarto(a.id)"
+              ></i>
+              <span class="room-aux">
+                @if (q.limpeza_pendente > 0) {
+                  <button
+                    type="button"
+                    class="room-ico ic-limp"
+                    [disabled]="!q.idtarefa_limpeza"
+                    [title]="
+                      q.idtarefa_limpeza
+                        ? 'Marcar limpeza como concluída'
+                        : 'Limpeza pendente'
+                    "
+                    [attr.aria-label]="
+                      q.idtarefa_limpeza
+                        ? 'Marcar limpeza de ' + a.nome + ' como concluída'
+                        : 'Limpeza pendente em ' + a.nome
+                    "
+                    (click)="acaoNoQuarto(q, 'limpar')"
+                  >
+                    <mat-icon>cleaning_services</mat-icon>
+                  </button>
+                }
+                @if (q.manut_aberta > 0) {
+                  <button
+                    type="button"
+                    class="room-ico ic-manut"
+                    title="Manutenção aberta — ver OS"
+                    [attr.aria-label]="'Manutenção aberta em ' + a.nome"
+                    (click)="acaoNoQuarto(q, 'manut')"
+                  >
+                    <mat-icon>build</mat-icon>
+                  </button>
+                }
+                @if (q.bloqueado) {
+                  <button
+                    type="button"
+                    class="room-ico ic-lock"
+                    title="Desbloquear quarto"
+                    [attr.aria-label]="'Desbloquear ' + a.nome"
+                    (click)="acaoNoQuarto(q, 'desbloquear')"
+                  >
+                    <mat-icon>lock</mat-icon>
+                  </button>
+                } @else {
+                  <button
+                    type="button"
+                    class="room-ico"
+                    title="Bloquear quarto"
+                    [attr.aria-label]="'Bloquear ' + a.nome"
+                    (click)="acaoNoQuarto(q, 'bloquear')"
+                  >
+                    <mat-icon>lock_open</mat-icon>
+                  </button>
+                }
+              </span>
+            }
           </div>
           <div class="tape-track">
+            @for (b of bloqueiosDe(a.id); track b.id) {
+              @if (bloqGeo(b); as g) {
+                <div
+                  class="tape-bloq"
+                  [style.left.px]="g.l"
+                  [style.width.px]="g.w"
+                  [title]="
+                    'Bloqueado — ' +
+                    b.motivo +
+                    ' (' +
+                    (parseDia(b.inicio) | date: 'dd/MM') +
+                    ' → ' +
+                    (parseDia(b.fim) | date: 'dd/MM') +
+                    ')'
+                  "
+                >
+                  <mat-icon>lock</mat-icon>
+                  @if (g.w >= 60) {
+                    <span>{{ b.motivo }}</span>
+                  }
+                </div>
+              }
+            }
             @for (d of dias(); track d.getTime()) {
               <button
                 type="button"
@@ -129,6 +213,10 @@
     <span><i class="lg st-i"></i> Hospedado</span>
     <span><i class="lg st-f"></i> Finalizada</span>
     <span><i class="lg st-c"></i> Cancelada</span>
+    <span><i class="lg lg-bloq"></i> Bloqueado</span>
+    <span><i class="lg lg-dot lg-ocup"></i> Ocupado</span>
+    <span><i class="lg lg-dot lg-pend"></i> Chega hoje</span>
+    <span><i class="lg lg-dot lg-livre"></i> Livre</span>
     <span><i class="lg lg-hj"></i> Hoje</span>
     <span><i class="lg lg-fds"></i> Fim de semana</span>
     <span class="tape-hint"><i class="lg lg-drag"></i> Arraste para remanejar</span>

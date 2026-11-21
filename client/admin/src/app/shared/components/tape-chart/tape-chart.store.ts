@@ -1,11 +1,22 @@
 // Lógica e estado do tape chart reutilizável — separada da UI (tape-chart.component.ts).
-import { Directive, OnInit, computed, effect, inject, output, signal } from '@angular/core';
+import {
+  Directive,
+  InputSignal,
+  OnInit,
+  OutputEmitterRef,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { AcomodacoesApi } from '@core/api/acomodacoes.api';
 import { ReservasApi } from '@core/api/reservas.api';
 import { Acomodacao } from '@core/models/catalogo.models';
 import { StatusReserva } from '@core/models/comum.models';
-import { ReservaResumo } from '@core/models/reservas.models';
+import { Bloqueio, MapaQuarto, ReservaResumo } from '@core/models/reservas.models';
 import { NotifyService } from '@core/services/notify.service';
 import { RealtimeService } from '@core/services/realtime.service';
 
@@ -30,11 +41,20 @@ export abstract class TapeChartStore implements OnInit {
     saida: string;
   }>>;
 
+  /** Estado operacional por quarto (mapa da recepção) — opcional; sem ele o chart
+      mostra apenas reservas/bloqueios. */
+  readonly mapa: InputSignal<MapaQuarto[]> = input<MapaQuarto[]>([]);
+
+  /** Ação operacional no quarto — o hospedeiro decide o que executar. */
+  readonly quartoAcao: OutputEmitterRef<{ q: MapaQuarto; acao: 'bloquear' | 'desbloquear' | 'limpar' | 'manut' }> =
+    output<{ q: MapaQuarto; acao: 'bloquear' | 'desbloquear' | 'limpar' | 'manut' }>();
+
   protected readonly janelaInicio = signal<Date>(this.hoje());
   protected readonly dias = computed(() =>
     Array.from({ length: JANELA_DIAS }, (_, i) => this.addDias(this.janelaInicio(), i)),
   );
   protected readonly eventos = signal<ReservaResumo[]>([]);
+  protected readonly bloqueios = signal<Bloqueio[]>([]);
   protected readonly acomodacoes = signal<Acomodacao[]>([]);
   /** Tarifa do dia por acomodação — `${idacomodacao}|${iso}` → valor. */
   protected readonly precos = signal<Map<string, number>>(new Map());
@@ -121,6 +141,10 @@ export abstract class TapeChartStore implements OnInit {
         this.notify.erro(e);
       },
     });
+    this.reservasApi.bloqueios().subscribe({
+      next: (b) => this.bloqueios.set(b),
+      error: () => this.bloqueios.set([]),
+    });
     this.reservasApi.precosGrade(ini, fim).subscribe({
       next: (ps) =>
         this.precos.set(
@@ -143,7 +167,7 @@ export abstract class TapeChartStore implements OnInit {
     });
   }
 
-  /** Quantas acomodações seguem livres no dia (sem reserva pendente/hospedada). */
+  /** Quantas acomodações seguem livres no dia (sem reserva nem bloqueio). */
   livresEm(d: Date): number {
     const iso = this.isoLocal(d);
     const ocupadas = new Set<number>();
@@ -151,7 +175,52 @@ export abstract class TapeChartStore implements OnInit {
       if (e.status === 'c' || e.status === 'f') continue;
       if (e.entradaprevista <= iso && iso < e.saidaprevista) ocupadas.add(e.idacomodacao);
     }
+    for (const b of this.bloqueios()) {
+      if (b.inicio <= iso && iso < b.fim) ocupadas.add(b.idacomodacao);
+    }
     return Math.max(0, this.acomodacoes().length - ocupadas.size);
+  }
+
+  // ---- mapa de quartos unificado ---------------------------------------------
+
+  quartoDe(idacomodacao: number): MapaQuarto | undefined {
+    return this.mapa().find((q) => q.id === idacomodacao);
+  }
+
+  /** Mesma semântica do mapa: bloqueado > hospedado > chega hoje > livre. */
+  statusQuarto(idacomodacao: number): 'bloq' | 'ocup' | 'pend' | 'livre' {
+    const q = this.quartoDe(idacomodacao);
+    if (!q) return 'livre';
+    if (q.bloqueado) return 'bloq';
+    if (q.status_hoje === 'i') return 'ocup';
+    if (q.status_hoje === 'p') return 'pend';
+    return 'livre';
+  }
+
+  rotuloQuarto(idacomodacao: number): string {
+    switch (this.statusQuarto(idacomodacao)) {
+      case 'bloq':
+        return 'Bloqueado';
+      case 'ocup':
+        return 'Ocupado';
+      case 'pend':
+        return 'Chega hoje';
+      default:
+        return 'Livre';
+    }
+  }
+
+  bloqueiosDe(idacomodacao: number): Bloqueio[] {
+    return this.bloqueios().filter((b) => b.idacomodacao === idacomodacao);
+  }
+
+  /** Geometria do overlay de bloqueio — mesma régua das barras de reserva. */
+  bloqGeo(b: Bloqueio): { l: number; w: number } | null {
+    return this.geoIntervalo(b.inicio, b.fim);
+  }
+
+  acaoNoQuarto(q: MapaQuarto, acao: 'bloquear' | 'desbloquear' | 'limpar' | 'manut'): void {
+    this.quartoAcao.emit({ q, acao });
   }
 
   eventosDe(idacomodacao: number): ReservaResumo[] {
@@ -159,8 +228,13 @@ export abstract class TapeChartStore implements OnInit {
   }
 
   barGeo(r: ReservaResumo): { l: number; w: number } | null {
-    const ini = this.parseDia(r.entradaprevista);
-    const fim = this.parseDia(r.saidaprevista);
+    return this.geoIntervalo(r.entradaprevista, r.saidaprevista);
+  }
+
+  /** Posição de qualquer intervalo [ini, fim) sobre a janela de dias. */
+  protected geoIntervalo(inicio: string, fimIso: string): { l: number; w: number } | null {
+    const ini = this.parseDia(inicio);
+    const fim = this.parseDia(fimIso);
     const jIni = this.dias()[0];
     const jFim = this.addDias(jIni, JANELA_DIAS);
     const s = ini < jIni ? jIni : ini;

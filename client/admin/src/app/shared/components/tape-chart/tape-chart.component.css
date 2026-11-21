@@ -176,6 +176,115 @@
   font-size: 0.75rem;
   color: #8a99a4;
 }
+/* ---- status do quarto no rótulo (mapa unificado) ---- */
+.room-st {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.room-st.livre {
+  background: #2e8f6a;
+}
+.room-st.ocup {
+  background: #1a6f8a;
+}
+.room-st.pend {
+  background: #e0a62e;
+}
+.room-st.bloq {
+  background: #b3261e;
+}
+.room-aux {
+  position: absolute;
+  right: 6px;
+  bottom: 5px;
+  display: inline-flex;
+  gap: 2px;
+}
+.room-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #8a99a4;
+  cursor: pointer;
+}
+.room-ico mat-icon {
+  font-size: 14px;
+  width: 14px;
+  height: 14px;
+}
+.room-ico:hover {
+  background: #eef4f6;
+  color: #054054;
+}
+.room-ico:focus-visible {
+  outline: 2px solid #1a6f8a;
+  outline-offset: -2px;
+}
+.room-ico.ic-limp {
+  color: #c9822e;
+}
+.room-ico.ic-manut,
+.room-ico.ic-lock {
+  color: #b3261e;
+}
+.room-ico:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+/* ---- overlay de bloqueio no trilho ---- */
+.tape-bloq {
+  position: absolute;
+  top: 8px;
+  height: 30px;
+  border-radius: 6px;
+  background: repeating-linear-gradient(45deg, #d9dee2, #d9dee2 6px, #c7ced3 6px, #c7ced3 12px);
+  color: #5d6d7e;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: not-allowed;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.tape-bloq mat-icon {
+  font-size: 14px;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.tape-bloq span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lg-bloq {
+  background: repeating-linear-gradient(45deg, #d9dee2, #d9dee2 3px, #c7ced3 3px, #c7ced3 6px);
+  border: 1px solid #c0c9cf;
+}
+.lg-dot {
+  border-radius: 50%;
+}
+.lg-dot.lg-ocup {
+  background: #1a6f8a;
+}
+.lg-dot.lg-pend {
+  background: #e0a62e;
+}
+.lg-dot.lg-livre {
+  background: #2e8f6a;
+}
 .tape-track {
   position: relative;
   height: 46px;

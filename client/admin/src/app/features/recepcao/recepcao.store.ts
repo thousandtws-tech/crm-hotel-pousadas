@@ -47,11 +47,11 @@ export abstract class RecepcaoStore implements OnInit {
   protected bInicio = '';
   protected bFim = '';
   protected bMot = '';
-  protected readonly filtroMapa = signal<'todos' | 'livre' | 'ocupado' | 'atencao'>('todos');
+
   protected readonly aguardando = signal<number | null>(null);
   protected readonly carregando = signal(true);
   protected readonly skel = [1, 2, 3];
-  protected readonly skelMapa = Array.from({ length: 18 }, (_, i) => i);
+
 
   // ---- central de reservas (unificada na recepção) ------------------------------
   protected readonly items = signal<ReservaResumo[]>([]);
@@ -102,36 +102,6 @@ export abstract class RecepcaoStore implements OnInit {
     f: { rotulo: 'Finalizado', bg: '#eef2f5', fg: '#40525d' },
     c: { rotulo: 'Cancelada', bg: '#eef2f5', fg: '#7d97a1' },
   };
-
-  /** Mapa idreserva → resumo para exibir hóspede e datas direto no card do quarto. */
-  protected readonly reservaPorId = computed(() => {
-    const m = new Map<number, ReservaResumo>();
-    for (const r of this.chegadas()) m.set(r.id, r);
-    for (const r of this.naCasa()) m.set(r.id, r);
-    return m;
-  });
-
-  protected readonly livresCount = computed(
-    () => this.mapa().filter((q) => !q.bloqueado && !q.status_hoje).length,
-  );
-
-  protected readonly andares = computed(() => {
-    const f = this.filtroMapa();
-    const porAndar = new Map<number, MapaQuarto[]>();
-    for (const q of this.mapa()) {
-      if (f === 'livre' && (q.bloqueado || !!q.status_hoje)) continue;
-      if (f === 'ocupado' && q.status_hoje !== 'i' && q.status_hoje !== 'p') continue;
-      if (f === 'atencao' && q.limpeza_pendente === 0 && q.manut_aberta === 0 && !q.bloqueado) {
-        continue;
-      }
-      const l = porAndar.get(q.andar) ?? [];
-      l.push(q);
-      porAndar.set(q.andar, l);
-    }
-    return [...porAndar.entries()]
-      .sort(([a], [b]) => b - a)
-      .map(([andar, quartos]) => ({ andar, quartos }));
-  });
 
   protected readonly ocupados = computed(
     () => this.mapa().filter((q) => q.status_hoje === 'i').length,
@@ -433,8 +403,8 @@ export abstract class RecepcaoStore implements OnInit {
   }
 
   /** Abre o modal de bloqueio com a semana corrente pré-preenchida. */
-  abrirBloqueio(q: MapaQuarto, ev: Event): void {
-    ev.stopPropagation();
+  abrirBloqueio(q: MapaQuarto, ev?: Event): void {
+    ev?.stopPropagation();
     this.bInicio = this.isoLocal(this.hoje);
     const fim = new Date(this.hoje);
     fim.setDate(fim.getDate() + 7);
@@ -461,8 +431,8 @@ export abstract class RecepcaoStore implements OnInit {
     });
   }
 
-  desbloquearQuarto(q: MapaQuarto, ev: Event): void {
-    ev.stopPropagation();
+  desbloquearQuarto(q: MapaQuarto, ev?: Event): void {
+    ev?.stopPropagation();
     const b = this.bloqueioDe(q);
     if (!b) return;
     this.reservasApi.desbloquear(b.id).subscribe({
@@ -475,14 +445,14 @@ export abstract class RecepcaoStore implements OnInit {
   }
 
   /** Chip de manutenção leva ao módulo com a OS filtrada por lá. */
-  irManutencao(ev: Event): void {
-    ev.stopPropagation();
+  irManutencao(ev?: Event): void {
+    ev?.stopPropagation();
     void this.router.navigate(['/operacao/manutencao']);
   }
 
   /** Conclui a tarefa de limpeza de hoje do quarto, direto no mapa. */
-  marcarLimpa(q: MapaQuarto, ev: Event): void {
-    ev.stopPropagation();
+  marcarLimpa(q: MapaQuarto, ev?: Event): void {
+    ev?.stopPropagation();
     if (!q.idtarefa_limpeza) return;
     this.operacaoApi.govStatus(q.idtarefa_limpeza, 'concluida').subscribe({
       next: () => {
@@ -509,38 +479,30 @@ export abstract class RecepcaoStore implements OnInit {
     });
   }
 
-  statusQuarto(q: MapaQuarto): string {
-    if (q.bloqueado) return 'qt-bloq';
-    if (q.status_hoje === 'i') return 'qt-ocup';
-    if (q.status_hoje === 'p') return 'qt-pend';
-    return 'qt-livre';
-  }
-
-  rotuloQuarto(q: MapaQuarto): string {
-    if (q.bloqueado) return 'Bloqueado';
-    if (q.status_hoje === 'i') return 'Ocupado';
-    if (q.status_hoje === 'p') return 'Chega hoje';
-    return 'Livre';
-  }
-
-  reservaDoQuarto(q: MapaQuarto): ReservaResumo | null {
-    return q.idreserva_hoje ? (this.reservaPorId().get(q.idreserva_hoje) ?? null) : null;
-  }
-
-  cliqueQuarto(q: MapaQuarto): void {
-    if (q.idreserva_hoje) {
-      void this.router.navigate(['/reservas', q.idreserva_hoje]);
-      return;
+  /** Ação operacional emitida pelo calendário unificado (rótulo da linha do quarto). */
+  acaoQuarto(e: {
+    q: MapaQuarto;
+    acao: 'bloquear' | 'desbloquear' | 'limpar' | 'manut';
+  }): void {
+    switch (e.acao) {
+      case 'bloquear':
+        this.abrirBloqueio(e.q);
+        break;
+      case 'desbloquear':
+        this.desbloquearQuarto(e.q);
+        break;
+      case 'limpar':
+        this.marcarLimpa(e.q);
+        break;
+      case 'manut':
+        this.irManutencao();
+        break;
     }
-    if (q.bloqueado) return;
-    const ini = this.isoLocal(this.hoje);
-    const amanha = new Date(this.hoje);
-    amanha.setDate(amanha.getDate() + 1);
-    this.abrirNovaReserva({
-      idacomodacao: q.id,
-      entrada: ini,
-      saida: this.isoLocal(amanha),
-    });
+  }
+
+  /** KPI "Em atenção" leva ao calendário unificado (status por quarto/dia). */
+  rolarParaTape(): void {
+    document.getElementById('tape')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   /** Célula vazia do tape chart ou quarto livre → walk-in, sem sair da tela. */
