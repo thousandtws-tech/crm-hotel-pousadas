@@ -39,36 +39,40 @@ export function msgLinkPagamento(c: MsgCtx): string {
   );
 }
 
-/** Link de reserva pré-preenchido — o hóspede abre /reservar já com
- *  datas e hóspedes definidos; `slug` vazio deixa o quarto por conta
- *  dele (a página lista todas as acomodações, igual o site). */
+/** Link de reserva — só leva os parâmetros preenchidos pela recepção;
+ *  o que ficar vazio o hóspede decide no site (quarto, datas, hóspedes). */
 export function linkReserva(p: {
   slug?: string;
-  entrada: string;
-  saida: string;
-  hospedes: number;
+  entrada?: string;
+  saida?: string;
+  hospedes?: number;
 }): string {
-  const q = new URLSearchParams({
-    checkIn: p.entrada,
-    checkOut: p.saida,
-    guests: String(p.hospedes),
-  });
+  const q = new URLSearchParams();
+  if (p.entrada && p.saida) {
+    q.set('checkIn', p.entrada);
+    q.set('checkOut', p.saida);
+  }
+  if (p.hospedes) q.set('guests', String(p.hospedes));
   if (p.slug) q.set('suite', p.slug);
-  return `${environment.siteUrl}/reservar?${q.toString()}`;
+  const qs = q.toString();
+  return `${environment.siteUrl}/reservar${qs ? `?${qs}` : ''}`;
 }
 
 interface MsgReservaCtx {
   acomodacao: string;
-  entrada: string;
-  saida: string;
+  entrada?: string;
+  saida?: string;
   url: string;
 }
 
 /** Texto do convite de reserva por link (o hóspede é quem reserva). */
 export function msgLinkReserva(c: MsgReservaCtx): string {
+  const detalhe =
+    c.entrada && c.saida
+      ? `${c.acomodacao}, de ${br(c.entrada)} a ${br(c.saida)}`
+      : `${c.acomodacao} — datas e detalhes você escolhe no link`;
   return (
-    `Olá! Segue o link para reservar na Pousada Espírito do Mar — ` +
-    `${c.acomodacao}, de ${br(c.entrada)} a ${br(c.saida)}. ` +
+    `Olá! Segue o link para reservar na Pousada Espírito do Mar: ${detalhe}. ` +
     `Abra, complete seus dados e garanta com cartão ou Pix: ${c.url}`
   );
 }

@@ -456,16 +456,14 @@ export abstract class RecepcaoStore implements OnInit {
   protected readonly lkIdacom = signal(0);
   protected readonly lkIni = signal('');
   protected readonly lkFim = signal('');
-  protected readonly lkHosp = signal(2);
+  /** 0 = o hóspede decide quantos hóspedes no site (padrão). */
+  protected readonly lkHosp = signal(0);
 
-  /** Modal "Link de reserva" — gera /reservar?checkIn&checkOut&guests
-   *  (suite opcional) para enviar ao hóspede; ele completa os dados e
-   *  paga sozinho. */
+  /** Modal "Link de reserva" — gera /reservar com o que a recepção
+   *  preencher (tudo opcional — o hóspede decide o que ficar vazio). */
   abrirLinkReserva(): void {
-    this.lkIni.set(this.isoLocal(this.hoje));
-    const fim = new Date(this.hoje);
-    fim.setDate(fim.getDate() + 2);
-    this.lkFim.set(this.isoLocal(fim));
+    this.lkIni.set('');
+    this.lkFim.set('');
     if (!this.cmsCarregado) {
       this.cmsCarregado = true;
       this.cmsApi.listarCms().subscribe({
@@ -480,15 +478,22 @@ export abstract class RecepcaoStore implements OnInit {
     () => this.cmsQuartos().find((a) => a.id === this.lkIdacom()) ?? null,
   );
 
-  protected readonly linkResUrl = computed(() => {
+  /** Período: as duas datas válidas ou as duas vazias (hóspede decide);
+   *  só uma preenchida é estado inválido — o link não gera. */
+  protected readonly linkResPeriodoOk = computed(() => {
     const ini = this.lkIni();
     const fim = this.lkFim();
-    if (!ini || !fim || fim <= ini) return '';
+    if (!ini && !fim) return true;
+    return Boolean(ini) && Boolean(fim) && fim > ini;
+  });
+
+  protected readonly linkResUrl = computed(() => {
+    if (!this.linkResPeriodoOk()) return '';
     return linkReserva({
       slug: this.linkResSel()?.cms?.slug ?? undefined,
-      entrada: ini,
-      saida: fim,
-      hospedes: this.lkHosp(),
+      entrada: this.lkIni() || undefined,
+      saida: this.lkFim() || undefined,
+      hospedes: this.lkHosp() || undefined,
     });
   });
 
@@ -511,8 +516,8 @@ export abstract class RecepcaoStore implements OnInit {
       null,
       msgLinkReserva({
         acomodacao: sel ? `${sel.nome} Nº${sel.numero}` : 'o quarto que preferir',
-        entrada: this.lkIni(),
-        saida: this.lkFim(),
+        entrada: this.lkIni() || undefined,
+        saida: this.lkFim() || undefined,
         url,
       }),
     );

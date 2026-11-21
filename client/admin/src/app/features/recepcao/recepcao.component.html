@@ -719,8 +719,9 @@
     >
       <h3><mat-icon>link</mat-icon> Link de reserva</h3>
       <p class="lnk-hint">
-        O hóspede abre o link já com datas e hóspedes — escolhe o quarto no
-        site, completa os dados e paga com cartão ou Pix.
+        Deixe vazio o que o hóspede deve decidir — quarto, datas e hóspedes
+        são todos opcionais. Ele escolhe no site, completa os dados e paga
+        com cartão ou Pix.
       </p>
 
       <label
@@ -739,7 +740,7 @@
 
       <div class="bloq-datas">
         <label
-          >Entrada
+          >Entrada <small class="lnk-opc">(opcional)</small>
           <input
             type="date"
             [value]="lkIni()"
@@ -747,7 +748,7 @@
             aria-label="Entrada do link"
         /></label>
         <label
-          >Saída
+          >Saída <small class="lnk-opc">(opcional)</small>
           <input
             type="date"
             [value]="lkFim()"
@@ -757,12 +758,13 @@
       </div>
 
       <label
-        >Hóspedes
+        >Hóspedes <small class="lnk-opc">(opcional — padrão: hóspede escolhe)</small>
         <select
           [value]="lkHosp()"
           (change)="lkHosp.set(+$any($event.target).value)"
           aria-label="Quantidade de hóspedes do link"
         >
+          <option [value]="0">O hóspede escolhe no site</option>
           @for (n of [1, 2, 3, 4]; track n) {
             <option [value]="n">{{ n }} {{ n === 1 ? 'hóspede' : 'hóspedes' }}</option>
           }
@@ -778,7 +780,10 @@
           (click)="$any($event.target).select()"
         />
       } @else {
-        <p class="lnk-vazio">Informe um período válido para gerar o link.</p>
+        <p class="lnk-vazio">
+          Preencha entrada <strong>e</strong> saída — ou deixe as duas em
+          branco para o hóspede escolher as datas.
+        </p>
       }
 
       <div class="bloq-acoes">
