@@ -36,6 +36,20 @@ import { IconComponent } from '../icons/icon.component';
       color: #fff;
       box-shadow: 0 4px 14px rgba(3, 43, 56, 0.35);
       transition: transform 0.18s ease, box-shadow 0.18s ease;
+      animation:
+        fab-ring 1.8s ease-out infinite,
+        fab-blink 1.8s ease-in-out infinite;
+    }
+    /* Anel verde que se expande — chama atenção sem mover o layout. */
+    @keyframes fab-ring {
+      0% { box-shadow: 0 4px 14px rgba(3, 43, 56, 0.35), 0 0 0 0 rgba(37, 211, 102, 0.55); }
+      70% { box-shadow: 0 4px 14px rgba(3, 43, 56, 0.35), 0 0 0 14px rgba(37, 211, 102, 0); }
+      100% { box-shadow: 0 4px 14px rgba(3, 43, 56, 0.35), 0 0 0 0 rgba(37, 211, 102, 0); }
+    }
+    /* Piscada de brilho no próprio botão. */
+    @keyframes fab-blink {
+      0%, 100% { filter: brightness(1); }
+      50% { filter: brightness(1.22); }
     }
     .fab:hover {
       transform: scale(1.08);
@@ -46,7 +60,7 @@ import { IconComponent } from '../icons/icon.component';
       outline-offset: 3px;
     }
     @media (prefers-reduced-motion: reduce) {
-      .fab { transition: none; }
+      .fab { transition: none; animation: none; }
     }
   `,
 })
