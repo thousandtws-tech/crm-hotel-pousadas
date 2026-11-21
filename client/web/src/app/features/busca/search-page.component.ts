@@ -25,6 +25,7 @@ const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' 
   selector: 'app-search-page',
   imports: [SearchBarComponent, CardSlideshowComponent, IconComponent, DatePipe],
   template: `
+    <div class="bg-[#EEF3F5] min-h-[100svh]">
     <section class="pt-24 sm:pt-28 pb-2">
       <app-search-bar (buscar)="refazer()" />
     </section>
@@ -157,6 +158,7 @@ const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' 
         }
       }
     </section>
+    </div>
   `,
 })
 export class SearchPageComponent implements OnInit {
