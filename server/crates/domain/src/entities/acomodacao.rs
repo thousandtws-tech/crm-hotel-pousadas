@@ -56,6 +56,12 @@ pub struct TarifaOcupacao {
     pub idtipo_acomodacao: i64,
     pub hospedes: i32,
     pub valor: Decimal,
+    /// TRUE = noites de sexta e sábado; FALSE = domingo a quinta.
+    pub fim_semana: bool,
+    /// Janela de vigência (ambos NULL = regra permanente).
+    pub inicio: Option<NaiveDate>,
+    pub fim: Option<NaiveDate>,
+    pub rotulo: Option<String>,
     pub criado_em: DateTime<Utc>,
     pub atualizado_em: DateTime<Utc>,
 }

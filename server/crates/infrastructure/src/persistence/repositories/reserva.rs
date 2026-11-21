@@ -186,7 +186,9 @@ impl ReservaRepository for PgReservaRepository {
                     COALESCE((SELECT t.valor FROM tarifa_ocupacao t
                                WHERE t.idtipo_acomodacao = a.idtipo_acomodacao
                                  AND t.hospedes <= $3
-                               ORDER BY t.hospedes DESC LIMIT 1),
+                               ORDER BY (t.inicio IS NULL) DESC,
+                                        t.fim_semana ASC,
+                                        t.hospedes DESC LIMIT 1),
                              a.valor) AS valor,
                     a.capacidade, a.idtipo_acomodacao
              FROM acomodacao a
@@ -241,7 +243,13 @@ impl ReservaRepository for PgReservaRepository {
                         (SELECT t.valor FROM tarifa_ocupacao t
                           WHERE t.idtipo_acomodacao = a.idtipo_acomodacao
                             AND t.hospedes <= $4
-                          ORDER BY t.hospedes DESC LIMIT 1),
+                            AND (t.inicio IS NULL OR noites.dia >= t.inicio)
+                            AND (t.fim    IS NULL OR noites.dia <= t.fim)
+                          ORDER BY (t.inicio IS NOT NULL) DESC,
+                                   (t.fim_semana =
+                                      (extract(isodow from noites.dia) IN (5, 6))
+                                   ) DESC,
+                                   t.hospedes DESC LIMIT 1),
                         a.valor)) AS total
              FROM acomodacao a
              CROSS JOIN noites
@@ -282,7 +290,13 @@ impl ReservaRepository for PgReservaRepository {
                         (SELECT t.valor FROM tarifa_ocupacao t
                           WHERE t.idtipo_acomodacao = a.idtipo_acomodacao
                             AND t.hospedes <= $4
-                          ORDER BY t.hospedes DESC LIMIT 1),
+                            AND (t.inicio IS NULL OR noites.dia >= t.inicio)
+                            AND (t.fim    IS NULL OR noites.dia <= t.fim)
+                          ORDER BY (t.inicio IS NOT NULL) DESC,
+                                   (t.fim_semana =
+                                      (extract(isodow from noites.dia) IN (5, 6))
+                                   ) DESC,
+                                   t.hospedes DESC LIMIT 1),
                         a.valor) AS valor
              FROM acomodacao a
              CROSS JOIN noites

@@ -399,9 +399,16 @@ impl AcomodacaoRepository for PgAcomodacaoRepository {
     }
 
     async fn tarifas_ocupacao(&self, idtipo: i64) -> Result<Vec<TarifaOcupacao>, DomainError> {
+        // O painel admin edita a escada permanente de dia de semana —
+        // faixas de fim de semana e janelas promocionais são geridas por
+        // seed/SQL até a UI ganhar os campos correspondentes.
         sqlx::query_as::<_, TarifaOcupacao>(
-            "SELECT id, idtipo_acomodacao, hospedes, valor, criado_em, atualizado_em
-             FROM tarifa_ocupacao WHERE idtipo_acomodacao = $1 ORDER BY hospedes",
+            "SELECT id, idtipo_acomodacao, hospedes, valor, fim_semana,
+                    inicio, fim, rotulo, criado_em, atualizado_em
+             FROM tarifa_ocupacao
+             WHERE idtipo_acomodacao = $1
+               AND NOT fim_semana AND inicio IS NULL AND fim IS NULL
+             ORDER BY hospedes",
         )
         .bind(idtipo)
         .fetch_all(&self.pool)
@@ -415,11 +422,15 @@ impl AcomodacaoRepository for PgAcomodacaoRepository {
         faixas: &[(i32, Decimal)],
     ) -> Result<(), DomainError> {
         let mut tx = self.pool.begin().await.map_err(map_db_err)?;
-        sqlx::query("DELETE FROM tarifa_ocupacao WHERE idtipo_acomodacao = $1")
-            .bind(idtipo)
-            .execute(&mut *tx)
-            .await
-            .map_err(map_db_err)?;
+        sqlx::query(
+            "DELETE FROM tarifa_ocupacao
+             WHERE idtipo_acomodacao = $1
+               AND NOT fim_semana AND inicio IS NULL AND fim IS NULL",
+        )
+        .bind(idtipo)
+        .execute(&mut *tx)
+        .await
+        .map_err(map_db_err)?;
         for (hospedes, valor) in faixas {
             sqlx::query(
                 "INSERT INTO tarifa_ocupacao (idtipo_acomodacao, hospedes, valor)
@@ -444,10 +455,14 @@ impl AcomodacaoRepository for PgAcomodacaoRepository {
             "SELECT COALESCE(
                  (SELECT t.valor FROM tarifa_ocupacao t
                    WHERE t.idtipo_acomodacao = $1 AND t.hospedes <= $2
-                   ORDER BY t.hospedes DESC LIMIT 1),
+                   ORDER BY (t.inicio IS NULL) DESC,
+                            t.fim_semana ASC,
+                            t.hospedes DESC LIMIT 1),
                  (SELECT t.valor FROM tarifa_ocupacao t
                    WHERE t.idtipo_acomodacao = $1
-                   ORDER BY t.hospedes ASC LIMIT 1))",
+                   ORDER BY (t.inicio IS NULL) DESC,
+                            t.fim_semana ASC,
+                            t.hospedes ASC LIMIT 1))",
         )
         .bind(idtipo)
         .bind(hospedes)
