@@ -1033,6 +1033,9 @@ impl ReservaService {
             .into());
         }
 
+        let periodo = PeriodoEstadia::new(input.check_in, input.check_out)?;
+        let diarias = Decimal::from(time::diarias(periodo.entrada, periodo.saida));
+
         // id explícito → slug do CMS → primeira acomodação ativa.
         let acomodacao = if let Some(id) = input.idacomodacao {
             self.acomodacoes.buscar(id).await?.filter(|a| a.ativo)
@@ -1046,12 +1049,40 @@ impl ReservaService {
         } else {
             None
         };
-        let acomodacao = match acomodacao {
+        let mut acomodacao = match acomodacao {
             Some(a) => a,
             None => self.acomodacoes.primeira_ativa().await?.ok_or_else(|| {
                 DomainError::nao_encontrado("Nenhuma acomodação ativa encontrada.")
             })?,
         };
+        // O site oferece a categoria, não a unidade numerada — o slug vem
+        // da unidade representativa. Se ela estiver ocupada no período,
+        // atribui outra unidade livre do mesmo tipo; categoria esgotada
+        // impede a reserva em vez de sobrepor outra.
+        if let Some(tipo) = acomodacao.idtipo_acomodacao {
+            let livres = self
+                .reservas
+                .disponibilidade(periodo, None, None, None)
+                .await?;
+            match livres
+                .iter()
+                .find(|l| l.id == acomodacao.id)
+                .or_else(|| livres.iter().find(|l| l.idtipo_acomodacao == Some(tipo)))
+            {
+                Some(l) if l.id != acomodacao.id => {
+                    if let Some(outra) = self.acomodacoes.buscar(l.id).await?.filter(|a| a.ativo) {
+                        acomodacao = outra;
+                    }
+                }
+                Some(_) => {}
+                None => {
+                    return Err(DomainError::validacao(
+                        "Não há disponibilidade nesta categoria para o período escolhido.",
+                    )
+                    .into())
+                }
+            }
+        }
 
         let hospedes = input.hospedes.clamp(1, acomodacao.capacidade.max(1));
 
@@ -1094,8 +1125,6 @@ impl ReservaService {
             Some(o) => format!("[Site] Tel: {telefone} | E-mail: {email} | Obs: {o}"),
             None => format!("[Reserva pelo Site] Tel: {telefone} | E-mail: {email}"),
         };
-        let periodo = PeriodoEstadia::new(input.check_in, input.check_out)?;
-        let diarias = Decimal::from(time::diarias(periodo.entrada, periodo.saida));
         let early = input.early_checkin.unwrap_or(false);
         let late = input.late_checkout.unwrap_or(false);
         let taxas = self

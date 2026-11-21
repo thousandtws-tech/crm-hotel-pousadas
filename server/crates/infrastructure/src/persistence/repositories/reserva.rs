@@ -188,7 +188,7 @@ impl ReservaRepository for PgReservaRepository {
                                  AND t.hospedes <= $3
                                ORDER BY t.hospedes DESC LIMIT 1),
                              a.valor) AS valor,
-                    a.capacidade
+                    a.capacidade, a.idtipo_acomodacao
              FROM acomodacao a
              WHERE a.ativo
                AND ($4::bigint IS NULL OR a.id = $4)

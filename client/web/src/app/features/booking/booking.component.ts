@@ -11,6 +11,19 @@ import { IconComponent } from '../../shared/components/icons/icon.component';
 import { HOTEL_CONFIG } from '../../core/config/hotel-config';
 import { MotionService } from '../../core/services/motion.service';
 
+/** Categoria de acomodação — o hóspede escolhe o tipo e o servidor
+ * atribui uma unidade livre; `slug` é só a unidade representativa. */
+interface CategoriaAcomodacao {
+  key: string;
+  nome: string;
+  slug: string;
+  coverImage: string;
+  view: string;
+  maxGuests: number;
+  minPreco: number | null;
+  priceLabel: string;
+  unidades: Accommodation[];
+}
 
 @Component({
   selector: 'app-booking',
@@ -116,7 +129,8 @@ import { MotionService } from '../../core/services/motion.service';
               <!-- Step 2: Choose Accommodation -->
               <div class="bg-white p-5 sm:p-7 border border-[#DCE6EA] shadow-sm">
                 <span class="type-eyebrow text-[#8A5A1E] block mb-2">02 · Categoria</span>
-                <h2 class="font-serif text-2xl text-[#054054] mb-4 sm:mb-5">Escolha a acomodação</h2>
+                <h2 class="font-serif text-2xl text-[#054054] mb-1">Escolha a categoria</h2>
+                <p class="type-caption text-[#536B73] mb-4 sm:mb-5">Você escolhe o tipo de acomodação — nós reservamos uma unidade livre para as suas datas.</p>
 
                 @if (accommodationService.loading()) {
                   <div class="space-y-3" aria-busy="true" aria-label="Carregando acomodações">
@@ -137,35 +151,58 @@ import { MotionService } from '../../core/services/motion.service';
                 }
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" role="radiogroup" aria-label="Categorias de acomodação">
-                  @for (acc of accommodationService.accommodations(); track acc.id) {
+                  @for (cat of categorias(); track cat.key) {
                     <button
                       type="button"
                       role="radio"
-                      [attr.aria-checked]="selectedSuiteSlug() === acc.slug"
-                      (click)="selectedSuiteSlug.set(acc.slug)"
-                      [class]="'relative text-left border transition-all duration-200 overflow-hidden cursor-pointer group flex flex-col ' +
-                        (selectedSuiteSlug() === acc.slug
-                          ? 'border-[#054054] ring-1 ring-[#054054] bg-[#EEF3F5]'
-                          : 'border-[#DCE6EA] hover:border-[#054054]/40 bg-white')"
+                      [attr.aria-checked]="selectedCategory()?.key === cat.key"
+                      [disabled]="!catDisponivel(cat)"
+                      (click)="selectedSuiteSlug.set(cat.slug)"
+                      [class]="'relative text-left border transition-all duration-200 overflow-hidden group flex flex-col ' +
+                        (!catDisponivel(cat)
+                          ? 'border-[#DCE6EA] opacity-60 cursor-not-allowed bg-white'
+                          : selectedCategory()?.key === cat.key
+                            ? 'border-[#054054] ring-1 ring-[#054054] bg-[#EEF3F5] cursor-pointer'
+                            : 'border-[#DCE6EA] hover:border-[#054054]/40 bg-white cursor-pointer')"
                     >
                       <div class="relative">
                         <img
-                          [src]="acc.coverImage"
-                          [alt]="acc.name + ' (imagem ilustrativa)'"
+                          [src]="cat.coverImage"
+                          [alt]="cat.nome + ' (imagem ilustrativa)'"
                           class="w-full aspect-[16/10] object-cover"
                           loading="lazy"
                         />
-                        @if (selectedSuiteSlug() === acc.slug) {
-                          <span class="absolute top-2 right-2 w-6 h-6 rounded-full bg-[#054054] text-white flex items-center justify-center">
-                            <app-icon name="check" [size]="14"></app-icon>
+                        @if (!catDisponivel(cat)) {
+                          <span class="absolute top-2 left-2 px-2.5 py-1 bg-[#032B38]/85 text-white text-[11px] font-medium tracking-wide uppercase">
+                            Esgotada nas datas
                           </span>
                         }
                       </div>
                       <div class="p-3.5 flex flex-col gap-1 flex-1">
-                        <h3 class="font-serif text-base text-[#054054] font-medium leading-snug">{{ acc.name }}</h3>
-                        <span class="type-caption block text-[#536B73]">{{ acc.view }} · Até {{ acc.guests }} hóspedes</span>
-                        <span class="font-serif text-sm text-[#054054] mt-auto pt-1">
-                          {{ acc.priceLabel }}
+                        <h3 class="font-serif text-base text-[#054054] font-medium leading-snug">{{ cat.nome }}</h3>
+                        <span class="type-caption block text-[#536B73]">{{ cat.view }} · Até {{ cat.maxGuests }} hóspedes</span>
+                        <span class="font-serif text-sm text-[#054054] pt-1">
+                          @if (catTotal(cat); as total) {
+                            {{ brl(total) }} <span class="type-caption text-[#536B73] font-sans">total da estadia</span>
+                          } @else {
+                            <span class="type-caption text-[#536B73] font-sans">a partir de</span> {{ cat.priceLabel }}
+                          }
+                        </span>
+                        <span class="mt-2 pt-2 border-t border-[#DCE6EA] mt-auto flex items-center justify-between text-xs">
+                          @if (selectedCategory()?.key === cat.key) {
+                            <span class="inline-flex items-center gap-1.5 font-semibold text-[#054054]">
+                              <app-icon name="check" [size]="14"></app-icon> Selecionada
+                            </span>
+                          } @else if (catDisponivel(cat)) {
+                            <span class="inline-flex items-center gap-1.5 font-semibold text-[#8A5A1E] group-hover:text-[#054054]">
+                              Escolher esta categoria
+                            </span>
+                          } @else {
+                            <span class="text-[#536B73]">Escolha outras datas</span>
+                          }
+                          @if (dispSlugs() !== null && catDisponivel(cat) && cat.unidades.length > 1) {
+                            <span class="type-caption text-[#536B73]">{{ catLivres(cat) }} livres</span>
+                          }
                         </span>
                       </div>
                     </button>
@@ -335,8 +372,8 @@ import { MotionService } from '../../core/services/motion.service';
 
                 @if (selectedAccommodation(); as acc) {
                   <div class="mb-5 pb-5 border-b border-[#DCE6EA]">
-                    <img [src]="acc.coverImage" [alt]="acc.name + ' (imagem ilustrativa)'" class="w-full aspect-[16/10] object-cover mb-3" />
-                    <h4 class="font-serif text-xl text-[#054054]">{{ acc.name }}</h4>
+                    <img [src]="acc.coverImage" [alt]="(selectedCategory()?.nome || acc.name) + ' (imagem ilustrativa)'" class="w-full aspect-[16/10] object-cover mb-3" />
+                    <h4 class="font-serif text-xl text-[#054054]">{{ selectedCategory()?.nome || acc.name }}</h4>
                     <span class="type-caption block text-[#536B73]">{{ acc.view }} · {{ acc.beds }}</span>
                   </div>
 
@@ -385,7 +422,7 @@ import { MotionService } from '../../core/services/motion.service';
             <span class="type-eyebrow text-[#8A5A1E] block mb-2">Reserva &amp; Consulta Registrada</span>
             <h2 class="font-serif text-3xl text-[#054054] mb-4">Agradecemos o seu contato</h2>
             <p class="type-body text-sm max-w-md mx-auto mb-8">
-              {{ serverMessage() || ('Registramos seu interesse na categoria ' + (selectedAccommodation()?.name || 'selecionada') + '.') }}
+              {{ serverMessage() || ('Registramos seu interesse na categoria ' + (selectedCategory()?.nome || 'selecionada') + '.') }}
             </p>
 
             @if (reservaToken()) {
@@ -484,6 +521,11 @@ export class BookingComponent implements OnInit {
   public readonly precoReal = signal<number | null>(null);
   private precoReq = 0;
 
+  /** Unidades livres no período consultado (slug → total em centavos).
+   * `null` = período inválido/ainda não consultado → categorias sem selo. */
+  public readonly dispSlugs = signal<Set<string> | null>(null);
+  private readonly dispPrecos = signal<Record<string, number>>({});
+
   public readonly checkIn = signal<string>(this.bookingService.filter().checkIn);
   public readonly checkOut = signal<string>(this.bookingService.filter().checkOut);
   public readonly guests = signal<number>(this.bookingService.filter().guests);
@@ -555,6 +597,8 @@ export class BookingComponent implements OnInit {
       const g = this.guests();
       const slug = this.selectedSuiteSlug();
       if (!this.datesValid()) {
+        this.dispSlugs.set(null);
+        this.dispPrecos.set({});
         this.precoReal.set(null);
         return;
       }
@@ -567,12 +611,23 @@ export class BookingComponent implements OnInit {
         })
         .then((resp) => {
           if (req !== this.precoReq) return;
-          const acc = resp.alternativas
+          const unidades = resp.alternativas
             .find((a) => a.inicio === ci && a.fim === co)
-            ?.acomodacoes.find((x) => x.slug === slug);
-          this.precoReal.set(acc?.valor_total ? Math.round(Number(acc.valor_total) * 100) : null);
+            ?.acomodacoes ?? [];
+          this.dispSlugs.set(new Set(unidades.map((u) => u.slug)));
+          const precos: Record<string, number> = {};
+          for (const u of unidades) {
+            if (u.valor_total) precos[u.slug] = Math.round(Number(u.valor_total) * 100);
+          }
+          this.dispPrecos.set(precos);
+          const livre = this.selectedCategory()?.unidades.find((u) => precos[u.slug] !== undefined);
+          this.precoReal.set(precos[slug] ?? (livre ? precos[livre.slug] : null));
         })
-        .catch(() => this.precoReal.set(null));
+        .catch(() => {
+          this.dispSlugs.set(null);
+          this.dispPrecos.set({});
+          this.precoReal.set(null);
+        });
     });
   }
 
@@ -620,6 +675,74 @@ export class BookingComponent implements OnInit {
   public readonly selectedAccommodation = computed<Accommodation | undefined>(() => {
     return this.accommodationService.getBySlug(this.selectedSuiteSlug()) || this.accommodationService.accommodations()[0];
   });
+
+  /** Chave da categoria — nome da unidade sem o número final
+   * ("Standard 101" → "Standard"). Sem número, o nome inteiro é a chave. */
+  private catKey(acc: Accommodation): string {
+    return acc.name.replace(/\s*\d+\s*$/, '').trim() || acc.name;
+  }
+
+  /** Acomodações agrupadas por categoria, ordenadas da mais barata à
+   * mais cara — o hóspede compara tipos, não unidades numeradas. */
+  public readonly categorias = computed<CategoriaAcomodacao[]>(() => {
+    const grupos = new Map<string, CategoriaAcomodacao>();
+    for (const acc of this.accommodationService.accommodations()) {
+      const key = this.catKey(acc);
+      const cat = grupos.get(key);
+      if (cat) {
+        cat.unidades.push(acc);
+        cat.maxGuests = Math.max(cat.maxGuests, acc.guests);
+        if (acc.price != null && (cat.minPreco == null || acc.price < cat.minPreco)) {
+          cat.minPreco = acc.price;
+        }
+      } else {
+        grupos.set(key, {
+          key,
+          nome: key,
+          slug: acc.slug,
+          coverImage: acc.coverImage,
+          view: acc.view,
+          maxGuests: acc.guests,
+          minPreco: acc.price ?? null,
+          priceLabel: acc.priceLabel,
+          unidades: [acc],
+        });
+      }
+    }
+    return [...grupos.values()].sort((a, b) => (a.minPreco ?? 0) - (b.minPreco ?? 0));
+  });
+
+  public readonly selectedCategory = computed<CategoriaAcomodacao | undefined>(() => {
+    const acc = this.selectedAccommodation();
+    if (!acc) return undefined;
+    const key = this.catKey(acc);
+    return this.categorias().find((c) => c.key === key);
+  });
+
+  /** Categoria com ao menos uma unidade livre no período — `null` no
+   * conjunto de disponíveis (período não consultado) libera todas. */
+  public catDisponivel(cat: CategoriaAcomodacao): boolean {
+    const slugs = this.dispSlugs();
+    return slugs === null || cat.unidades.some((u) => slugs.has(u.slug));
+  }
+
+  /** Total exato da estadia na categoria (centavos) quando consultado. */
+  public catTotal(cat: CategoriaAcomodacao): number | null {
+    const precos = this.dispPrecos();
+    const livre = cat.unidades.find((u) => precos[u.slug] !== undefined);
+    return livre ? precos[livre.slug] : null;
+  }
+
+  /** Unidades livres da categoria no período consultado. */
+  public catLivres(cat: CategoriaAcomodacao): number {
+    const slugs = this.dispSlugs();
+    if (slugs === null) return cat.unidades.length;
+    return cat.unidades.filter((u) => slugs.has(u.slug)).length;
+  }
+
+  public brl(centavos: number): string {
+    return (centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  }
 
   private toIsoDate(d: Date): string {
     const y = d.getFullYear();
@@ -676,7 +799,7 @@ export class BookingComponent implements OnInit {
       checkOut: this.checkOut(),
       guests: this.guests(),
       accommodationSlug: acc.slug,
-      accommodationName: acc.name,
+      accommodationName: this.selectedCategory()?.nome ?? acc.name,
       guestName: this.guestName(),
       guestEmail: this.guestEmail(),
       guestPhone: this.guestPhone(),

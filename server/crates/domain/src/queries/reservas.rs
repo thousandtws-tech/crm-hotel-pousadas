@@ -115,4 +115,7 @@ pub struct AcomodacaoDisponivel {
     pub numero: i32,
     pub valor: Decimal,
     pub capacidade: i32,
+    /// Tipo/categoria — a reserva pelo site escolhe a categoria e o
+    /// servidor atribui uma unidade livre deste tipo.
+    pub idtipo_acomodacao: Option<i64>,
 }
