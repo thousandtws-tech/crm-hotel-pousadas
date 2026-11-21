@@ -10,6 +10,8 @@ import { SeoService } from '../../core/services/seo.service';
 import { IconComponent } from '../../shared/components/icons/icon.component';
 import { HOTEL_CONFIG } from '../../core/config/hotel-config';
 import { MotionService } from '../../core/services/motion.service';
+import { SearchBarComponent } from '../../shared/components/search/search-bar.component';
+import { SearchStateService } from '../../core/services/search-state.service';
 
 /** Categoria de acomodação — o hóspede escolhe o tipo e o servidor
  * atribui uma unidade livre; `slug` é só a unidade representativa. */
@@ -27,7 +29,7 @@ interface CategoriaAcomodacao {
 
 @Component({
   selector: 'app-booking',
-  imports: [RouterLink, FormsModule, IconComponent],
+  imports: [RouterLink, FormsModule, IconComponent, SearchBarComponent],
   template: `
     <header class="booking-page-header relative pt-28 pb-12 sm:pt-32 sm:pb-14 lg:pt-36 lg:pb-16 bg-[#032B38] text-white overflow-hidden">
       <div class="absolute inset-0 z-0">
@@ -64,49 +66,7 @@ interface CategoriaAcomodacao {
                 <span class="type-eyebrow text-[#8A5A1E] block mb-2">01 · Período</span>
                 <h2 class="font-serif text-2xl text-[#054054] mb-4 sm:mb-5">Datas da viagem</h2>
 
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-5 items-end">
-                  <div>
-                    <label for="booking-checkin" class="type-eyebrow block mb-1 text-xs whitespace-nowrap">Check-in · 13h</label>
-                    <input
-                      id="booking-checkin"
-                      type="date"
-                      [ngModel]="checkIn()"
-                      (ngModelChange)="checkIn.set($event)"
-                      [min]="todayIso"
-                      name="checkIn"
-                      class="w-full bg-[#F7F5F0] border border-[#DCE6EA] p-3 text-sm text-[#054054] focus:outline-none focus:border-[#054054]"
-                    />
-                  </div>
-
-                  <div>
-                    <label for="booking-checkout" class="type-eyebrow block mb-1 text-xs whitespace-nowrap">Check-out · 11h</label>
-                    <input
-                      id="booking-checkout"
-                      type="date"
-                      [ngModel]="checkOut()"
-                      (ngModelChange)="checkOut.set($event)"
-                      [min]="minCheckOutIso()"
-                      name="checkOut"
-                      class="w-full bg-[#F7F5F0] border border-[#DCE6EA] p-3 text-sm text-[#054054] focus:outline-none focus:border-[#054054]"
-                    />
-                  </div>
-
-                  <div>
-                    <label for="booking-guests" class="type-eyebrow block mb-1 text-xs whitespace-nowrap">Hóspedes</label>
-                    <select
-                      id="booking-guests"
-                      [ngModel]="guests()"
-                      (ngModelChange)="guests.set($event)"
-                      name="guests"
-                      class="w-full bg-[#F7F5F0] border border-[#DCE6EA] p-3 text-sm text-[#054054] focus:outline-none focus:border-[#054054]"
-                    >
-                      <option [value]="1">1 Hóspede</option>
-                      <option [value]="2">2 Hóspedes</option>
-                      <option [value]="3">3 Hóspedes</option>
-                      <option [value]="4">4 Hóspedes</option>
-                    </select>
-                  </div>
-                </div>
+                <app-search-bar (buscar)="aplicarBusca()" />
 
                 <div class="mt-4 pt-4 border-t border-[#DCE6EA] text-xs text-[#536B73] flex items-center justify-between">
                   <span>Duração:</span>
@@ -515,6 +475,7 @@ export class BookingComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly motion = inject(MotionService);
   private readonly availability = inject(AvailabilityService);
+  private readonly searchState = inject(SearchStateService);
 
   /** Total exato da estadia (centavos) — a busca pública soma noite a
    * noite com tarifa de período; `null` cai na estimativa por diária. */
@@ -632,13 +593,6 @@ export class BookingComponent implements OnInit {
   }
 
   public readonly todayIso = this.toIsoDate(new Date());
-
-  public readonly minCheckOutIso = computed(() => {
-    const base = this.checkIn() || this.todayIso;
-    const d = new Date(`${base}T00:00:00`);
-    d.setDate(d.getDate() + 1);
-    return this.toIsoDate(d);
-  });
 
   /** Datas válidas: ambas preenchidas, check-in não no passado, saída após entrada. */
   public readonly datesValid = computed(() => {
@@ -774,7 +728,52 @@ export class BookingComponent implements OnInit {
       if (checkIn) this.checkIn.set(checkIn);
       if (checkOut) this.checkOut.set(checkOut);
       if (guests) this.guests.set(Number(guests));
+
+      // A pílula espelha o link — hóspede vê as datas/hóspedes já preenchidos.
+      if (checkIn) this.searchState.checkIn.set(checkIn);
+      if (checkOut) this.searchState.checkOut.set(checkOut);
+      if (guests) {
+        this.searchState.guests.set({ adults: Number(guests), children: 0, infants: 0, pets: 0 });
+      }
     });
+  }
+
+  /** A pílula aplica o critério à reserva. Datas exatas vão direto aos
+   * campos; modo flexível resolve a primeira janela com unidade livre —
+   * a reserva sempre precisa de check-in/check-out concretos. */
+  public async aplicarBusca(): Promise<void> {
+    const g = this.searchState.guests();
+    this.guests.set(Math.max(1, g.adults + g.children));
+
+    if (this.searchState.mode() === 'dates') {
+      this.checkIn.set(this.searchState.checkIn());
+      this.checkOut.set(this.searchState.checkOut());
+      return;
+    }
+
+    this.searchState.loading.set(true);
+    this.errorMessage.set('');
+    try {
+      const resp = await this.availability.buscar({
+        date: {
+          mode: 'flexible',
+          stayPreset: this.searchState.stayPreset(),
+          months: this.searchState.months(),
+        },
+        guests: { adults: g.adults, children: g.children, infants: g.infants, pets: g.pets },
+      });
+      const janela = resp.alternativas.find((a) => a.acomodacoes.length > 0);
+      if (!janela) {
+        this.errorMessage.set('Não encontramos disponibilidade nesses critérios — ajuste as datas ou fale com a recepção.');
+        return;
+      }
+      this.checkIn.set(janela.inicio);
+      this.checkOut.set(janela.fim);
+    } catch {
+      this.errorMessage.set('Não foi possível consultar a disponibilidade agora. Tente novamente.');
+    } finally {
+      this.searchState.loading.set(false);
+    }
   }
 
   public async onSubmitBooking(): Promise<void> {
