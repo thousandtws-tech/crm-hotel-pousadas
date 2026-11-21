@@ -1,8 +1,9 @@
-import { Component } from '@angular/core';
+import { Component, afterNextRender, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { HeaderComponent } from '../shared/components/header/header.component';
 import { FooterComponent } from '../shared/components/footer/footer.component';
 import { WhatsappFloatComponent } from '../shared/components/whatsapp-float/whatsapp-float.component';
+import { MotionService } from '../core/services/motion.service';
 
 @Component({
   selector: 'app-public-layout',
@@ -19,4 +20,11 @@ import { WhatsappFloatComponent } from '../shared/components/whatsapp-float/what
     </div>
   `
 })
-export class PublicLayoutComponent {}
+export class PublicLayoutComponent {
+  private readonly motion = inject(MotionService);
+
+  public constructor() {
+    // Lenis só vive no browser — SSR nunca instancia scroll suave.
+    afterNextRender(() => this.motion.iniciarLenis());
+  }
+}

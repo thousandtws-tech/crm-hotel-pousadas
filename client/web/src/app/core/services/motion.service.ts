@@ -1,7 +1,8 @@
-import { Injectable, inject, PLATFORM_ID, DestroyRef } from '@angular/core';
+import { Injectable, inject, PLATFORM_ID, DestroyRef, OnDestroy } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import Lenis from 'lenis';
 
 export interface ScrollRevealOptions {
   y?: number;
@@ -23,9 +24,11 @@ export interface ParallaxOptions {
 @Injectable({
   providedIn: 'root'
 })
-export class MotionService {
+export class MotionService implements OnDestroy {
   private readonly platformId = inject(PLATFORM_ID);
   private isRegistered = false;
+  private lenis: Lenis | null = null;
+  private lenisTick: ((time: number) => void) | null = null;
 
   constructor() {
     if (this.isBrowser) {
@@ -51,6 +54,32 @@ export class MotionService {
         ro.observe(document.body);
       }
     }
+  }
+
+  public ngOnDestroy(): void {
+    if (this.lenisTick) gsap.ticker.remove(this.lenisTick);
+    this.lenisTick = null;
+    this.lenis?.destroy();
+    this.lenis = null;
+  }
+
+  /**
+   * Smooth scroll (Lenis) com ponte para o ScrollTrigger: o raf do Lenis
+   * roda no ticker do gsap e cada frame informa o ScrollTrigger. Idempotente;
+   * desligado em prefers-reduced-motion.
+   */
+  public iniciarLenis(): void {
+    if (!this.isBrowser || this.prefersReducedMotion || this.lenis) return;
+    this.ensurePluginRegistered();
+    this.lenis = new Lenis({
+      duration: 1.15,
+      easing: (t: number) => Math.min(1, 1.001 - 2 ** (-10 * t)),
+      smoothWheel: true,
+    });
+    this.lenis.on('scroll', ScrollTrigger.update);
+    this.lenisTick = (time: number) => this.lenis?.raf(time * 1000);
+    gsap.ticker.add(this.lenisTick);
+    gsap.ticker.lagSmoothing(0);
   }
 
   public get isBrowser(): boolean {
