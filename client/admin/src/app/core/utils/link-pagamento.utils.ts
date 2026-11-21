@@ -38,3 +38,36 @@ export function msgLinkPagamento(c: MsgCtx): string {
     `(cartão ou Pix). Qualquer dúvida, estamos por aqui.`
   );
 }
+
+/** Link de reserva pré-preenchido — o hóspede abre /reservar já com
+ *  suíte, datas e hóspedes definidos; só completa os dados e paga. */
+export function linkReserva(p: {
+  slug: string;
+  entrada: string;
+  saida: string;
+  hospedes: number;
+}): string {
+  const q = new URLSearchParams({
+    suite: p.slug,
+    checkIn: p.entrada,
+    checkOut: p.saida,
+    guests: String(p.hospedes),
+  });
+  return `${environment.siteUrl}/reservar?${q.toString()}`;
+}
+
+interface MsgReservaCtx {
+  acomodacao: string;
+  entrada: string;
+  saida: string;
+  url: string;
+}
+
+/** Texto do convite de reserva por link (o hóspede é quem reserva). */
+export function msgLinkReserva(c: MsgReservaCtx): string {
+  return (
+    `Olá! Segue o link para reservar na Pousada Espírito do Mar — ` +
+    `${c.acomodacao}, de ${br(c.entrada)} a ${br(c.saida)}. ` +
+    `Abra, complete seus dados e garanta com cartão ou Pix: ${c.url}`
+  );
+}

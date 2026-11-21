@@ -10,6 +10,7 @@ import { AcomodacoesApi } from '@core/api/acomodacoes.api';
 import { OperacaoApi } from '@core/api/operacao.api';
 import { OperadorasApi } from '@core/api/operadoras.api';
 import { ReservasApi } from '@core/api/reservas.api';
+import { CmsApi } from '@core/api/cms.api';
 import { Acomodacao, Grupo, GrupoUnidadeView } from '@core/models/catalogo.models';
 import { Operadora } from '@core/models/comercial.models';
 import { Bloqueio, MapaQuarto, ReservaResumo } from '@core/models/reservas.models';
@@ -19,6 +20,8 @@ import { RealtimeService } from '@core/services/realtime.service';
 import { ConfirmService } from '@core/services/confirm.service';
 import { AuthStore } from '@core/services/auth.store';
 import { num } from '@core/utils/num.utils';
+import { linkReserva, msgLinkReserva, whatsappUrl } from '@core/utils/link-pagamento.utils';
+import { AcomodacaoCmsView } from '@core/models/cms.models';
 
 const DIA_MS = 86_400_000;
 
@@ -28,6 +31,7 @@ export abstract class RecepcaoStore implements OnInit {
   private readonly reservasApi = inject(ReservasApi);
   private readonly operacaoApi = inject(OperacaoApi);
   private readonly acomodacoesApi = inject(AcomodacoesApi);
+  private readonly cmsApi = inject(CmsApi);
   private readonly operadorasApi = inject(OperadorasApi);
   private readonly notify = inject(NotifyService);
   private readonly router = inject(Router);
@@ -442,6 +446,74 @@ export abstract class RecepcaoStore implements OnInit {
       },
       error: (e) => this.notify.erro(e),
     });
+  }
+
+  // ---- link de reserva pré-preenchido (o hóspede reserva sozinho) ----
+  protected readonly modalLinkRes = signal(false);
+  protected readonly cmsQuartos = signal<AcomodacaoCmsView[]>([]);
+  private cmsCarregado = false;
+  protected lkIdacom = 0;
+  protected lkIni = '';
+  protected lkFim = '';
+  protected lkHosp = 2;
+
+  /** Modal "Link de reserva" — gera /reservar?suite&checkIn&checkOut&guests
+   *  para enviar ao hóspede; ele completa os dados e paga sozinho. */
+  abrirLinkReserva(): void {
+    this.lkIni = this.isoLocal(this.hoje);
+    const fim = new Date(this.hoje);
+    fim.setDate(fim.getDate() + 2);
+    this.lkFim = this.isoLocal(fim);
+    if (!this.cmsCarregado) {
+      this.cmsCarregado = true;
+      this.cmsApi.listarCms().subscribe({
+        next: (l) => this.cmsQuartos.set(l.filter((a) => a.cms?.status === 'publicado')),
+        error: () => this.notify.aviso('Não foi possível carregar os quartos do site.'),
+      });
+    }
+    this.modalLinkRes.set(true);
+  }
+
+  protected readonly linkResSel = computed(
+    () => this.cmsQuartos().find((a) => a.id === this.lkIdacom) ?? null,
+  );
+
+  linkResUrl(): string {
+    const sel = this.linkResSel();
+    if (!sel?.cms?.slug || !this.lkIni || !this.lkFim || this.lkFim <= this.lkIni) return '';
+    return linkReserva({
+      slug: sel.cms.slug,
+      entrada: this.lkIni,
+      saida: this.lkFim,
+      hospedes: this.lkHosp,
+    });
+  }
+
+  async copiarLinkRes(): Promise<void> {
+    const url = this.linkResUrl();
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      this.notify.ok('Link de reserva copiado.');
+    } catch {
+      this.notify.aviso('Não foi possível copiar — selecione e copie manualmente.');
+    }
+  }
+
+  waLinkRes(): void {
+    const sel = this.linkResSel();
+    const url = this.linkResUrl();
+    if (!sel || !url) return;
+    const wa = whatsappUrl(
+      null,
+      msgLinkReserva({
+        acomodacao: `${sel.nome} Nº${sel.numero}`,
+        entrada: this.lkIni,
+        saida: this.lkFim,
+        url,
+      }),
+    );
+    window.open(wa, '_blank', 'noopener');
   }
 
   /** Chip de manutenção leva ao módulo com a OS filtrada por lá. */

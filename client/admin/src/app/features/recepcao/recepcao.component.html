@@ -17,6 +17,14 @@
       >
         <mat-icon>refresh</mat-icon>
       </button>
+      <button
+        class="btn-ghost"
+        type="button"
+        (click)="abrirLinkReserva()"
+        title="Gerar link de reserva pré-preenchido para enviar ao hóspede"
+      >
+        <mat-icon>link</mat-icon> Link de reserva
+      </button>
       <button class="btn-pri" type="button" (click)="novaReserva()">
         <mat-icon>add</mat-icon> Nova reserva
       </button>
@@ -694,6 +702,104 @@
           (click)="salvarBloqueio()"
         >
           {{ salvandoBloq() ? 'Bloqueando…' : 'Confirmar bloqueio' }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (modalLinkRes()) {
+  <div class="bloq-ovl" (click)="modalLinkRes.set(false)">
+    <div
+      class="bloq-dlg"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Gerar link de reserva"
+      (click)="$event.stopPropagation()"
+    >
+      <h3><mat-icon>link</mat-icon> Link de reserva</h3>
+      <p class="lnk-hint">
+        O hóspede abre o link já com quarto e datas — completa os dados e paga
+        com cartão ou Pix. A reserva entra confirmada sozinha.
+      </p>
+
+      <label
+        >Quarto
+        <select
+          [value]="lkIdacom"
+          (change)="lkIdacom = $any($event.target).valueAsNumber || +$any($event.target).value"
+          aria-label="Quarto do link de reserva"
+        >
+          <option [value]="0" disabled>Selecione o quarto…</option>
+          @for (a of cmsQuartos(); track a.id) {
+            <option [value]="a.id">{{ a.nome }} — Nº {{ a.numero }}</option>
+          }
+        </select>
+      </label>
+
+      <div class="bloq-datas">
+        <label
+          >Entrada
+          <input
+            type="date"
+            [value]="lkIni"
+            (input)="lkIni = $any($event.target).value"
+            aria-label="Entrada do link"
+        /></label>
+        <label
+          >Saída
+          <input
+            type="date"
+            [value]="lkFim"
+            (input)="lkFim = $any($event.target).value"
+            aria-label="Saída do link"
+        /></label>
+      </div>
+
+      <label
+        >Hóspedes
+        <select
+          [value]="lkHosp"
+          (change)="lkHosp = +$any($event.target).value"
+          aria-label="Quantidade de hóspedes do link"
+        >
+          @for (n of [1, 2, 3, 4]; track n) {
+            <option [value]="n">{{ n }} {{ n === 1 ? 'hóspede' : 'hóspedes' }}</option>
+          }
+        </select>
+      </label>
+
+      @if (linkResUrl(); as url) {
+        <input
+          class="lnk-url"
+          readonly
+          [value]="url"
+          aria-label="URL gerada"
+          (click)="$any($event.target).select()"
+        />
+      } @else {
+        <p class="lnk-vazio">Escolha o quarto e um período válido para gerar o link.</p>
+      }
+
+      <div class="bloq-acoes">
+        <button type="button" class="bloq-cancela" (click)="modalLinkRes.set(false)">
+          Fechar
+        </button>
+        <button
+          type="button"
+          class="btn-ghost"
+          [disabled]="!linkResUrl()"
+          (click)="copiarLinkRes()"
+        >
+          <mat-icon>content_copy</mat-icon> Copiar
+        </button>
+        <button
+          type="button"
+          class="btn-pri"
+          [disabled]="!linkResUrl()"
+          (click)="waLinkRes()"
+        >
+          <mat-icon>chat</mat-icon> WhatsApp
         </button>
       </div>
     </div>

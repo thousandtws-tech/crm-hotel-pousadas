@@ -563,3 +563,32 @@
   letter-spacing: 0.02em;
   vertical-align: middle;
 }
+
+/* ---- modal link de reserva ---- */
+.lnk-hint {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #6b7f8f;
+  line-height: 1.45;
+}
+.bloq-dlg select {
+  border: 1px solid #d7e0e6;
+  border-radius: 8px;
+  padding: 8px;
+  font: inherit;
+  font-size: 0.875rem;
+  color: #22333d;
+  background: #fff;
+}
+.lnk-url {
+  font-size: 0.72rem;
+  color: #2a5f75;
+  text-overflow: ellipsis;
+  background: #f2f7f9;
+}
+.lnk-vazio {
+  margin: 0;
+  font-size: 0.75rem;
+  color: #8aa3b5;
+  text-align: center;
+}
