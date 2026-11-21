@@ -406,6 +406,23 @@
   animation: scrollPulse 2.4s ease-in-out infinite;
 }
 
+/* Phone CTA — anel pulsante que chama atenção para a reserva por telefone */
+@keyframes ctaPhonePulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(5, 64, 84, 0.35);
+  }
+  70% {
+    box-shadow: 0 0 0 16px rgba(5, 64, 84, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(5, 64, 84, 0);
+  }
+}
+
+.animate-cta-phone {
+  animation: ctaPhonePulse 2s ease-out infinite;
+}
+
 /* Minimal Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 5px;
@@ -566,7 +583,8 @@ footer a.bg-\[\#DDA554\] {
     top: 0 !important;
     transform: none !important;
   }
-  .animate-scroll-cue {
+  .animate-scroll-cue,
+  .animate-cta-phone {
     animation: none !important;
   }
 }
