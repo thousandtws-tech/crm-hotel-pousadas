@@ -407,7 +407,7 @@ interface CategoriaAcomodacao {
                     @if (isLoading()) {
                       <span>Enviando consulta...</span>
                     } @else {
-                      <span>Solicitar cotação e disponibilidade</span>
+                      <span>Reservar agora</span>
                     }
                   </button>
                 </form>
