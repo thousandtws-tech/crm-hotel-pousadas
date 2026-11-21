@@ -11,7 +11,7 @@ type Estado = 'carregando' | 'confirmado' | 'processando' | 'nao_concluido' | 'e
   selector: 'app-payment-status',
   imports: [RouterLink, IconComponent],
   template: `
-    <div class="bg-[#EEF3F5] min-h-[100svh]">
+    <div class="bg-gradient-to-b from-[#DCE8ED] via-[#E6EFF2] to-[#EEF3F5] min-h-[100svh]">
       <section class="relative">
         <img
           src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1600&q=75"
@@ -19,8 +19,8 @@ type Estado = 'carregando' | 'confirmado' | 'processando' | 'nao_concluido' | 'e
           aria-hidden="true"
           class="absolute inset-0 h-full w-full object-cover object-center"
         />
-        <div class="absolute inset-0 bg-gradient-to-b from-[#032B38]/72 via-[#032B38]/55 to-[#032B38]/35" aria-hidden="true"></div>
-        <div class="relative pt-36 sm:pt-40 pb-28 sm:pb-32 px-4 text-center">
+        <div class="absolute inset-0 bg-gradient-to-b from-[#032B38]/72 via-[#032B38]/55 to-[#DCE8ED]" aria-hidden="true"></div>
+        <div class="relative pt-40 sm:pt-44 pb-40 sm:pb-44 px-4 text-center">
           <p class="type-eyebrow !text-white/75">Pousada Espírito do Mar · Peró, Cabo Frio</p>
         </div>
       </section>
