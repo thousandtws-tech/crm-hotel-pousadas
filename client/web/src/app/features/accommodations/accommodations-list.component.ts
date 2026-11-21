@@ -82,7 +82,7 @@ import { MotionService } from '../../core/services/motion.service';
                   </div>
                 }
                 <span class="absolute top-3 right-3 z-10 inline-flex items-center gap-1.5 bg-[#032B38]/85 backdrop-blur-sm text-white text-[11px] font-medium px-2.5 py-1 rounded-lg">
-                  <app-icon name="users" [size]="11" class="text-[#8A5A1E]"></app-icon>
+                  <app-icon name="users" [size]="11" class="text-white"></app-icon>
                   Até {{ acc.guests }} hóspedes
                 </span>
               </a>
