@@ -9,7 +9,6 @@ import { VisualBreakComponent } from './components/visual-break/visual-break.com
 import { GalleryPreviewComponent } from './components/gallery-preview/gallery-preview.component';
 import { TestimonialsComponent } from './components/testimonials/testimonials.component';
 import { LocationPreviewComponent } from './components/location-preview/location-preview.component';
-import { StatsStripComponent } from './components/stats-strip/stats-strip.component';
 import { PhoneCtaComponent } from './components/phone-cta/phone-cta.component';
 import { FaqComponent } from './components/faq/faq.component';
 import { SeoService } from '../../core/services/seo.service';
@@ -35,7 +34,6 @@ const DEFAULT_SEO_KEYWORDS =
     GalleryPreviewComponent,
     TestimonialsComponent,
     LocationPreviewComponent,
-    StatsStripComponent,
     PhoneCtaComponent,
     FaqComponent
   ],
@@ -48,7 +46,6 @@ const DEFAULT_SEO_KEYWORDS =
     <app-essence></app-essence>
     <app-featured-accommodations></app-featured-accommodations>
     <app-featured-experiences></app-featured-experiences>
-    <app-stats-strip></app-stats-strip>
     <app-visual-break></app-visual-break>
     <app-gallery-preview></app-gallery-preview>
     <app-testimonials></app-testimonials>
