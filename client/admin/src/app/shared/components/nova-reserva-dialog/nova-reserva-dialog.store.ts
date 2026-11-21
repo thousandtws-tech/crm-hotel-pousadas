@@ -44,6 +44,15 @@ export abstract class NovaReservaDialogStore implements OnInit {
   protected readonly num = num;
 
   protected readonly buscaCliente = this.fb.nonNullable.control('');
+  /** Cadastro rápido de hóspede (walk-in) — sem sair do drawer. */
+  protected readonly novoCli = signal(false);
+  protected readonly salvandoCli = signal(false);
+  protected readonly formCli = this.fb.nonNullable.group({
+    nome: ['', Validators.required],
+    cpf: ['', [Validators.required, Validators.minLength(14)]],
+    data_nascimento: ['', Validators.required],
+    telefone: [''],
+  });
   protected readonly form = this.fb.nonNullable.group({
     entrada: ['', Validators.required],
     saida: ['', Validators.required],
@@ -96,6 +105,61 @@ export abstract class NovaReservaDialogStore implements OnInit {
   limparCliente(): void {
     this.clienteSel.set(null);
     this.buscaCliente.setValue('');
+  }
+
+  /** Abre o mini-cadastro levando o que já foi digitado na busca (nome ou CPF). */
+  abrirNovoCliente(): void {
+    this.novoCli.set(true);
+    const v = this.buscaCliente.value.trim();
+    if (!v) return;
+    if (/^\d[\d.\-]*$/.test(v) && v.replace(/\D/g, '').length >= 3) {
+      this.mascaraCpf(v);
+    } else {
+      this.formCli.patchValue({ nome: v });
+    }
+  }
+
+  mascaraCpf(v: string): void {
+    const d = v.replace(/\D/g, '').slice(0, 11);
+    const m =
+      d.length > 9
+        ? `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`
+        : d.length > 6
+          ? `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6)}`
+          : d.length > 3
+            ? `${d.slice(0, 3)}.${d.slice(3)}`
+            : d;
+    this.formCli.controls.cpf.setValue(m, { emitEvent: false });
+  }
+
+  criarClienteRapido(): void {
+    if (this.formCli.invalid) {
+      this.notify.aviso('Preencha nome, CPF e data de nascimento.');
+      return;
+    }
+    this.salvandoCli.set(true);
+    const v = this.formCli.getRawValue();
+    this.clientesApi
+      .criarCliente({
+        nome: v.nome.trim(),
+        cpf: v.cpf.replace(/\D/g, ''),
+        data_nascimento: v.data_nascimento,
+        telefone: v.telefone.trim() || null,
+      })
+      .subscribe({
+        next: (c) => {
+          this.salvandoCli.set(false);
+          this.novoCli.set(false);
+          this.clienteSel.set(c);
+          this.clientes.set([]);
+          this.buscaCliente.setValue('', { emitEvent: false });
+          this.notify.ok(`Hóspede ${c.nome} cadastrado e selecionado.`);
+        },
+        error: (e) => {
+          this.salvandoCli.set(false);
+          this.notify.erro(e);
+        },
+      });
   }
 
   datasValidas(): boolean {

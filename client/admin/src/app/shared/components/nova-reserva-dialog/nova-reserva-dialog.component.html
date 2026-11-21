@@ -33,39 +33,127 @@
               </button>
             </div>
           } @else {
-            <div class="nr-busca" [class.foco]="buscaFoco()">
-              <mat-icon class="nr-busca-ic">search</mat-icon>
-              <input
-                id="res-cli"
-                class="nr-busca-in"
-                type="search"
-                [formControl]="buscaCliente"
-                placeholder="Nome ou CPF do hóspede…"
-                aria-label="Buscar cliente por nome ou CPF"
-                autocomplete="off"
-                (focus)="buscaFoco.set(true)"
-                (blur)="buscaFoco.set(false)"
-              />
-            </div>
-            @if (buscaCliente.value && buscaCliente.value.length >= 2) {
-              <div class="cli-drop" role="listbox" aria-label="Clientes encontrados">
-                @for (c of clientes(); track c.id) {
+            @if (novoCli()) {
+              <div class="cli-novo" role="group" aria-label="Cadastro rápido de hóspede">
+                <div class="nr-duo">
+                  <div class="nr-campo">
+                    <label class="nr-lbl" for="nc-nome">Nome completo <em class="req">*</em></label>
+                    <input
+                      id="nc-nome"
+                      class="nr-in"
+                      type="text"
+                      [value]="formCli.controls.nome.value"
+                      (input)="formCli.controls.nome.setValue($any($event.target).value)"
+                      autocomplete="off"
+                    />
+                  </div>
+                  <div class="nr-campo">
+                    <label class="nr-lbl" for="nc-cpf">CPF <em class="req">*</em></label>
+                    <input
+                      id="nc-cpf"
+                      class="nr-in"
+                      type="text"
+                      inputmode="numeric"
+                      placeholder="000.000.000-00"
+                      [value]="formCli.controls.cpf.value"
+                      (input)="mascaraCpf($any($event.target).value)"
+                      autocomplete="off"
+                    />
+                  </div>
+                </div>
+                <div class="nr-duo">
+                  <div class="nr-campo">
+                    <label class="nr-lbl" for="nc-nasc">Nascimento <em class="req">*</em></label>
+                    <input
+                      id="nc-nasc"
+                      class="nr-in"
+                      type="date"
+                      [value]="formCli.controls.data_nascimento.value"
+                      (change)="formCli.controls.data_nascimento.setValue($any($event.target).value)"
+                    />
+                  </div>
+                  <div class="nr-campo">
+                    <label class="nr-lbl" for="nc-tel"
+                      >Telefone <small class="opc">(opcional)</small></label
+                    >
+                    <input
+                      id="nc-tel"
+                      class="nr-in"
+                      type="tel"
+                      placeholder="(00) 90000-0000"
+                      [value]="formCli.controls.telefone.value"
+                      (input)="formCli.controls.telefone.setValue($any($event.target).value)"
+                      autocomplete="off"
+                    />
+                  </div>
+                </div>
+                <div class="cli-novo-ft">
                   <button
                     type="button"
-                    class="cli-opt"
-                    role="option"
-                    [attr.aria-selected]="false"
-                    (click)="selecionarCliente(c)"
+                    class="btn-ghost-txt"
+                    (click)="novoCli.set(false)"
                   >
-                    <span class="cli-av mini">{{ iniciais(c.nome) }}</span>
-                    <span
-                      >{{ c.nome }} <small>— {{ c.cpf }}</small></span
-                    >
+                    Voltar à busca
                   </button>
-                } @empty {
-                  <div class="cli-vazio">Nenhum cliente encontrado.</div>
-                }
+                  <button
+                    type="button"
+                    class="btn-criar"
+                    [disabled]="salvandoCli()"
+                    (click)="criarClienteRapido()"
+                  >
+                    <mat-icon>{{ salvandoCli() ? 'hourglass_top' : 'person_add' }}</mat-icon>
+                    {{ salvandoCli() ? 'Cadastrando…' : 'Cadastrar e selecionar' }}
+                  </button>
+                </div>
               </div>
+            } @else {
+              <div class="nr-busca" [class.foco]="buscaFoco()">
+                <mat-icon class="nr-busca-ic">search</mat-icon>
+                <input
+                  id="res-cli"
+                  class="nr-busca-in"
+                  type="search"
+                  [formControl]="buscaCliente"
+                  placeholder="Nome ou CPF do hóspede…"
+                  aria-label="Buscar cliente por nome ou CPF"
+                  autocomplete="off"
+                  (focus)="buscaFoco.set(true)"
+                  (blur)="buscaFoco.set(false)"
+                />
+              </div>
+              @if (buscaCliente.value && buscaCliente.value.length >= 2) {
+                <div class="cli-drop" role="listbox" aria-label="Clientes encontrados">
+                  @for (c of clientes(); track c.id) {
+                    <button
+                      type="button"
+                      class="cli-opt"
+                      role="option"
+                      [attr.aria-selected]="false"
+                      (click)="selecionarCliente(c)"
+                    >
+                      <span class="cli-av mini">{{ iniciais(c.nome) }}</span>
+                      <span
+                        >{{ c.nome }} <small>— {{ c.cpf }}</small></span
+                      >
+                    </button>
+                  } @empty {
+                    <div class="cli-vazio">
+                      Nenhum cliente encontrado —
+                      <button type="button" class="cli-link" (click)="abrirNovoCliente()">
+                        cadastrar hóspede
+                      </button>
+                    </div>
+                  }
+                </div>
+              }
+              <button
+                type="button"
+                class="cli-add"
+                (click)="abrirNovoCliente()"
+                title="Cadastrar novo hóspede sem sair da reserva"
+              >
+                <mat-icon>person_add</mat-icon> Novo hóspede
+              </button>
             }
           }
         </section>
