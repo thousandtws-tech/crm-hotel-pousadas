@@ -3,11 +3,12 @@ import { RouterOutlet } from '@angular/router';
 import { HeaderComponent } from '../shared/components/header/header.component';
 import { FooterComponent } from '../shared/components/footer/footer.component';
 import { WhatsappFloatComponent } from '../shared/components/whatsapp-float/whatsapp-float.component';
+import { CookieConsentComponent } from '../shared/components/cookie-consent/cookie-consent.component';
 import { MotionService } from '../core/services/motion.service';
 
 @Component({
   selector: 'app-public-layout',
-  imports: [RouterOutlet, HeaderComponent, FooterComponent, WhatsappFloatComponent],
+  imports: [RouterOutlet, HeaderComponent, FooterComponent, WhatsappFloatComponent, CookieConsentComponent],
   template: `
     <a href="#main-content" class="skip-link">Ir para o conteúdo</a>
     <div class="min-h-screen flex flex-col bg-white text-[#054054]">
@@ -17,6 +18,7 @@ import { MotionService } from '../core/services/motion.service';
       </main>
       <app-footer></app-footer>
       <app-whatsapp-float></app-whatsapp-float>
+      <app-cookie-consent></app-cookie-consent>
     </div>
   `
 })

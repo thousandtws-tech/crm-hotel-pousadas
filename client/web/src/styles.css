@@ -597,6 +597,19 @@ html.lenis body {
   --mdc-filled-button-container-color: #032B38;
 }
 
+/* Cookie consent — sobe com fade ao aparecer */
+.cookie-in {
+  opacity: 0;
+  transform: translateY(18px);
+  animation: cookieIn 0.5s cubic-bezier(0.25, 0.6, 0.3, 1) 0.05s forwards;
+}
+@keyframes cookieIn {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 
 .cdk-overlay-pane .mat-mdc-select-panel {
   border-radius: 0.75rem !important;
