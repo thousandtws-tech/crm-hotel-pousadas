@@ -168,6 +168,57 @@ interface CategoriaAcomodacao {
                   }
                 </div>
               </div>
+            </div>
+
+            <!-- Right: Resumo + dados do hóspede (col 8-12) -->
+            <div class="lg:col-span-5 flex flex-col gap-6 sm:gap-8">
+
+              <aside aria-label="Resumo da Consulta">
+                <div class="bg-white p-5 sm:p-7 border border-[#DCE6EA] shadow-sm">
+                  <span class="type-eyebrow text-[#8A5A1E] block mb-2">Resumo da Consulta</span>
+                  <h3 class="font-serif text-2xl text-[#054054] mb-4 sm:mb-5">Pousada Espírito do Mar</h3>
+
+                  @if (selectedAccommodation(); as acc) {
+                    <div class="mb-5 pb-5 border-b border-[#DCE6EA]">
+                      <img [src]="acc.coverImage" [alt]="(selectedCategory()?.nome || acc.name) + ' (imagem ilustrativa)'" class="w-full aspect-[16/10] object-cover mb-3" />
+                      <h4 class="font-serif text-xl text-[#054054]">{{ selectedCategory()?.nome || acc.name }}</h4>
+                      <span class="type-caption block text-[#536B73]">{{ acc.view }} · {{ acc.beds }}</span>
+                    </div>
+
+                    <div class="space-y-2 text-xs text-[#536B73] mb-5 pb-5 border-b border-[#DCE6EA]">
+                      <div class="flex justify-between">
+                        <span>Período:</span>
+                        <span class="text-[#054054] font-medium">{{ formatDateBr(checkIn()) }} a {{ formatDateBr(checkOut()) }}</span>
+                      </div>
+                      <div class="flex justify-between">
+                        <span>Diárias:</span>
+                        <span class="text-[#054054] font-medium">{{ datesValid() ? calculatedNights() : '—' }}</span>
+                      </div>
+                      <div class="flex justify-between">
+                        <span>Hóspedes:</span>
+                        <span class="text-[#054054] font-medium">{{ guests() }}</span>
+                      </div>
+                      <div class="flex justify-between">
+                        <span>Tarifa:</span>
+                        <span class="text-[#054054] font-medium">{{ acc.priceLabel }}</span>
+                      </div>
+                    </div>
+                  }
+
+                  <div class="pt-2 text-center space-y-2">
+                    <a
+                      [href]="'tel:' + hotelConfig.phoneHref"
+                      class="btn-secondary w-full"
+                    >
+                      <span>Atendimento por Telefone: {{ hotelConfig.phone }}</span>
+                    </a>
+                    <span class="type-caption block text-[#536B73]">
+                      Bairro Peró · Cabo Frio, RJ
+                    </span>
+                  </div>
+
+                </div>
+              </aside>
 
               <!-- Step 3: Guest Contact Information -->
               <div class="bg-white p-5 sm:p-7 border border-[#DCE6EA] shadow-sm">
@@ -322,55 +373,6 @@ interface CategoriaAcomodacao {
               </div>
 
             </div>
-
-            <!-- Right: Order Summary (Col 8-12) -->
-            <aside class="lg:col-span-5 sticky top-24" aria-label="Resumo da Consulta">
-              <div class="bg-white p-5 sm:p-7 border border-[#DCE6EA] shadow-sm">
-                <span class="type-eyebrow text-[#8A5A1E] block mb-2">Resumo da Consulta</span>
-                <h3 class="font-serif text-2xl text-[#054054] mb-4 sm:mb-5">Pousada Espírito do Mar</h3>
-
-                @if (selectedAccommodation(); as acc) {
-                  <div class="mb-5 pb-5 border-b border-[#DCE6EA]">
-                    <img [src]="acc.coverImage" [alt]="(selectedCategory()?.nome || acc.name) + ' (imagem ilustrativa)'" class="w-full aspect-[16/10] object-cover mb-3" />
-                    <h4 class="font-serif text-xl text-[#054054]">{{ selectedCategory()?.nome || acc.name }}</h4>
-                    <span class="type-caption block text-[#536B73]">{{ acc.view }} · {{ acc.beds }}</span>
-                  </div>
-
-                  <div class="space-y-2 text-xs text-[#536B73] mb-5 pb-5 border-b border-[#DCE6EA]">
-                    <div class="flex justify-between">
-                      <span>Período:</span>
-                      <span class="text-[#054054] font-medium">{{ formatDateBr(checkIn()) }} a {{ formatDateBr(checkOut()) }}</span>
-                    </div>
-                    <div class="flex justify-between">
-                      <span>Diárias:</span>
-                      <span class="text-[#054054] font-medium">{{ datesValid() ? calculatedNights() : '—' }}</span>
-                    </div>
-                    <div class="flex justify-between">
-                      <span>Hóspedes:</span>
-                      <span class="text-[#054054] font-medium">{{ guests() }}</span>
-                    </div>
-                    <div class="flex justify-between">
-                      <span>Tarifa:</span>
-                      <span class="text-[#054054] font-medium">{{ acc.priceLabel }}</span>
-                    </div>
-                  </div>
-                }
-
-                <div class="pt-2 text-center space-y-2">
-                  <a
-                    [href]="'tel:' + hotelConfig.phoneHref"
-                    class="btn-secondary w-full"
-                  >
-                    <span>Atendimento por Telefone: {{ hotelConfig.phone }}</span>
-                  </a>
-                  <span class="type-caption block text-[#536B73]">
-                    Bairro Peró · Cabo Frio, RJ
-                  </span>
-                </div>
-
-              </div>
-            </aside>
-
           </div>
         } @else {
           <!-- Confirmation Screen -->
