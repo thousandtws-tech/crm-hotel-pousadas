@@ -3,11 +3,12 @@ import { RouterLink } from '@angular/router';
 import { AccommodationService } from '../../../../core/services/accommodation.service';
 import { HOTEL_CONFIG } from '../../../../core/config/hotel-config';
 import { IconComponent } from '../../../../shared/components/icons/icon.component';
+import { CardSlideshowComponent } from '../../../../shared/components/card-slideshow/card-slideshow.component';
 import { MotionService } from '../../../../core/services/motion.service';
 
 @Component({
   selector: 'app-featured-accommodations',
-  imports: [RouterLink, IconComponent],
+  imports: [RouterLink, IconComponent, CardSlideshowComponent],
   template: `
     <section class="py-16 sm:py-20 lg:py-24 bg-[#EEF3F5]" aria-labelledby="accommodations-heading">
       <div class="container-editorial">
@@ -114,11 +115,10 @@ import { MotionService } from '../../../../core/services/motion.service';
             @for (acc of secondarySuites(); track acc.id) {
               <article class="suite-card group bg-white border border-[#DCE6EA] rounded-xl overflow-hidden shadow-raised hover:shadow-[0_14px_40px_rgba(5,64,84,0.10)] transition-shadow">
                 <a [routerLink]="['/acomodacoes', acc.slug]" class="block editorial-image-container aspect-[4/3] relative">
-                  <img
-                    [src]="acc.coverImage"
+                  <app-card-slideshow
+                    [images]="acc.images"
                     [alt]="acc.name + ' na Pousada Espírito do Mar (imagem ilustrativa)'"
-                    loading="lazy"
-                    class="w-full h-full object-cover"
+                    class="block w-full h-full"
                   />
                   <span class="absolute top-4 right-4 z-10 inline-flex items-center gap-1.5 bg-[#032B38]/85 backdrop-blur-sm text-white text-xs font-medium px-3 py-1.5 rounded-lg">
                     <app-icon name="users" [size]="12" class="text-white"></app-icon>

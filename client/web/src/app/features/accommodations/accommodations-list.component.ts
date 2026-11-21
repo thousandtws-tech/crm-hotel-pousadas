@@ -4,11 +4,12 @@ import { AccommodationService } from '../../core/services/accommodation.service'
 import { SeoService } from '../../core/services/seo.service';
 import { HOTEL_CONFIG } from '../../core/config/hotel-config';
 import { IconComponent } from '../../shared/components/icons/icon.component';
+import { CardSlideshowComponent } from '../../shared/components/card-slideshow/card-slideshow.component';
 import { MotionService } from '../../core/services/motion.service';
 
 @Component({
   selector: 'app-accommodations-list',
-  imports: [RouterLink, IconComponent],
+  imports: [RouterLink, IconComponent, CardSlideshowComponent],
   template: `
     <!-- Header Hero -->
     <header class="suites-page-header relative pt-28 pb-12 sm:pt-32 sm:pb-14 lg:pt-36 lg:pb-16 bg-[#032B38] text-white overflow-hidden">
@@ -70,11 +71,10 @@ import { MotionService } from '../../core/services/motion.service';
               <!-- Photo + capacity badge -->
               <a [routerLink]="['/acomodacoes', acc.slug]" class="block editorial-image-container aspect-[4/3] relative">
                 @if (acc.coverImage) {
-                  <img
-                    [src]="acc.coverImage"
+                  <app-card-slideshow
+                    [images]="acc.images"
                     [alt]="acc.name + ' (imagem ilustrativa)'"
-                    loading="lazy"
-                    class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                    class="block w-full h-full"
                   />
                 } @else {
                   <div class="w-full h-full bg-[#EEF3F5] flex items-center justify-center text-[#054054]/30">

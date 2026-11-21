@@ -11,6 +11,7 @@ import { IconComponent } from '../../shared/components/icons/icon.component';
 import { HOTEL_CONFIG } from '../../core/config/hotel-config';
 import { MotionService } from '../../core/services/motion.service';
 import { SearchBarComponent } from '../../shared/components/search/search-bar.component';
+import { CardSlideshowComponent } from '../../shared/components/card-slideshow/card-slideshow.component';
 import { SearchStateService } from '../../core/services/search-state.service';
 
 /** Categoria de acomodação — o hóspede escolhe o tipo e o servidor
@@ -29,7 +30,7 @@ interface CategoriaAcomodacao {
 
 @Component({
   selector: 'app-booking',
-  imports: [RouterLink, FormsModule, IconComponent, SearchBarComponent],
+  imports: [RouterLink, FormsModule, IconComponent, SearchBarComponent, CardSlideshowComponent],
   template: `
     <header class="booking-page-header relative pt-28 pb-12 sm:pt-32 sm:pb-14 lg:pt-36 lg:pb-16 bg-[#032B38] text-white overflow-hidden">
       <div class="absolute inset-0 z-0">
@@ -191,11 +192,10 @@ interface CategoriaAcomodacao {
                             : 'border-[#DCE6EA] hover:border-[#054054]/50 bg-white cursor-pointer')"
                     >
                       <span class="relative block">
-                        <img
-                          [src]="acc.coverImage"
+                        <app-card-slideshow
+                          [images]="acc.images"
                           [alt]="acc.name + ' (imagem ilustrativa)'"
-                          class="w-full aspect-[4/3] object-cover"
-                          loading="lazy"
+                          class="block w-full aspect-[4/3]"
                         />
                         @if (!accDisponivel(acc)) {
                           <span class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-[#032B38]/90 text-white text-[10px] font-semibold tracking-wide uppercase">Esgotado</span>
