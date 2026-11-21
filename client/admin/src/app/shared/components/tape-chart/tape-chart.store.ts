@@ -223,6 +223,17 @@ export abstract class TapeChartStore implements OnInit {
     this.quartoAcao.emit({ q, acao });
   }
 
+  /** Clicar na faixa hachurada remove o bloqueio daquele quarto. */
+  desbloquear(b: Bloqueio): void {
+    this.reservasApi.desbloquear(b.id).subscribe({
+      next: () => {
+        this.notify.ok('Bloqueio removido.');
+        this.carregarEventos();
+      },
+      error: (e) => this.notify.erro(e),
+    });
+  }
+
   eventosDe(idacomodacao: number): ReservaResumo[] {
     return this.eventosPorAcom().get(idacomodacao) ?? [];
   }

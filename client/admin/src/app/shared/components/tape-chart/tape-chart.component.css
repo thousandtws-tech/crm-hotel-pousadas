@@ -208,22 +208,27 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   padding: 0;
-  border: 0;
+  border: 1px solid #dbe4e9;
   border-radius: 6px;
-  background: transparent;
-  color: #8a99a4;
+  background: #f2f7f9;
+  color: #5d6d7e;
   cursor: pointer;
+  transition:
+    background-color 0.12s,
+    border-color 0.12s,
+    color 0.12s;
 }
 .room-ico mat-icon {
-  font-size: 14px;
-  width: 14px;
-  height: 14px;
+  font-size: 15px;
+  width: 15px;
+  height: 15px;
 }
 .room-ico:hover {
-  background: #eef4f6;
+  background: #e2eef2;
+  border-color: #1a6f8a;
   color: #054054;
 }
 .room-ico:focus-visible {
@@ -231,33 +236,51 @@
   outline-offset: -2px;
 }
 .room-ico.ic-limp {
-  color: #c9822e;
+  background: #fdf3e1;
+  border-color: #eed9ac;
+  color: #a06a12;
 }
 .room-ico.ic-manut,
 .room-ico.ic-lock {
+  background: #fbe7e5;
+  border-color: #efc4c0;
   color: #b3261e;
 }
 .room-ico:disabled {
   cursor: default;
   opacity: 0.7;
 }
-/* ---- overlay de bloqueio no trilho ---- */
+/* ---- faixa de bloqueio no trilho — é o próprio botão de desbloquear ---- */
 .tape-bloq {
   position: absolute;
   top: 8px;
   height: 30px;
+  border: 1px solid #b9c3ca;
   border-radius: 6px;
   background: repeating-linear-gradient(45deg, #d9dee2, #d9dee2 6px, #c7ced3 6px, #c7ced3 12px);
-  color: #5d6d7e;
+  color: #42525c;
   display: flex;
   align-items: center;
   gap: 4px;
   padding: 0 6px;
+  font: inherit;
   font-size: 0.75rem;
   font-weight: 600;
-  cursor: not-allowed;
+  cursor: pointer;
   overflow: hidden;
   white-space: nowrap;
+  transition:
+    filter 0.12s,
+    box-shadow 0.12s;
+}
+.tape-bloq:hover {
+  filter: brightness(0.94);
+  box-shadow: 0 3px 8px rgba(5, 64, 84, 0.25);
+  z-index: 3;
+}
+.tape-bloq:focus-visible {
+  outline: 2px solid #1a6f8a;
+  outline-offset: -2px;
 }
 .tape-bloq mat-icon {
   font-size: 14px;
