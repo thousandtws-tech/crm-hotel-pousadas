@@ -61,14 +61,14 @@ const PRESETS: Record<StayPreset, { quando: string; curto: string }> = {
 
       <!-- Pílula principal -->
       <div
-        class="search-pill grid grid-cols-[1fr_1fr_auto] items-center rounded-full border shadow-raised transition-colors"
+        class="search-pill grid grid-cols-[1fr_auto_1fr_auto] items-center rounded-full border shadow-raised transition-colors"
         [class]="painel() !== null ? 'bg-[#EEF3F5] border-[#DCE6EA]' : 'bg-white border-[#DCE6EA]'"
       >
         <!-- Quando -->
         <button
           id="search-gatilho-quando"
           type="button"
-          class="min-w-0 text-left pl-5 sm:pl-8 pr-3 sm:pr-4 py-3.5 sm:py-4 rounded-lg transition-colors"
+          class="min-w-0 text-left pl-5 sm:pl-7 pr-3 sm:pr-4 py-3 sm:py-3.5 rounded-full m-1.5 sm:m-2 transition-colors duration-200"
           [class]="painel() === 'quando' ? 'bg-white shadow-md' : 'hover:bg-[#F0F5F6]'"
           [attr.aria-expanded]="painel() === 'quando'"
           aria-haspopup="dialog"
@@ -80,11 +80,14 @@ const PRESETS: Record<StayPreset, { quando: string; curto: string }> = {
           </span>
         </button>
 
+        <!-- Divisória entre segmentos (estilo Airbnb) -->
+        <span class="w-px self-stretch bg-[#DCE6EA] my-4" aria-hidden="true"></span>
+
         <!-- Quem -->
         <button
           id="search-gatilho-quem"
           type="button"
-          class="min-w-0 text-left pl-5 sm:pl-8 pr-3 sm:pr-4 py-3.5 sm:py-4 rounded-lg transition-colors border-l border-[#DCE6EA]"
+          class="min-w-0 text-left pl-5 sm:pl-7 pr-3 sm:pr-4 py-3 sm:py-3.5 rounded-full m-1.5 sm:m-2 transition-colors duration-200"
           [class]="painel() === 'quem' ? 'bg-white shadow-md' : 'hover:bg-[#F0F5F6]'"
           [attr.aria-expanded]="painel() === 'quem'"
           aria-haspopup="dialog"
