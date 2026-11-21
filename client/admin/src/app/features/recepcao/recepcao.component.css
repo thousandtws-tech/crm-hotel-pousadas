@@ -183,23 +183,25 @@
   transition: width 0.4s ease;
 }
 
-/* ---------- grade principal ---------- */
+/* ---------- turno do dia: chegadas | saídas | na casa ---------- */
+.fd-turnos {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 1024px) {
+  .fd-turnos {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- grade principal (mapa ocupa a largura toda) ---------- */
 .fd-grid {
   display: grid;
   gap: 16px;
   align-items: start;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-}
-@media (max-width: 1024px) {
-  .fd-grid {
-    grid-template-columns: 1fr;
-  }
-}
-.fd-col {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
+  grid-template-columns: 1fr;
 }
 
 .fd-card {
