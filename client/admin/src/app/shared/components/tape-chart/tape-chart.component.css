@@ -240,11 +240,21 @@
   border-color: #eed9ac;
   color: #a06a12;
 }
-.room-ico.ic-manut,
-.room-ico.ic-lock {
+.room-ico.ic-manut {
   background: #fbe7e5;
   border-color: #efc4c0;
   color: #b3261e;
+}
+/* Quarto bloqueado: ação é DESBLOQUEAR — verde "go" com cadeado aberto. */
+.room-ico.ic-lock {
+  background: #1f8a4c;
+  border-color: #1f8a4c;
+  color: #fff;
+}
+.room-ico.ic-lock:hover {
+  background: #17703d;
+  border-color: #17703d;
+  color: #fff;
 }
 .room-ico:disabled {
   cursor: default;
