@@ -69,25 +69,31 @@ import { MotionService } from '../../core/services/motion.service';
 
               <!-- Photo + capacity badge -->
               <a [routerLink]="['/acomodacoes', acc.slug]" class="block editorial-image-container aspect-[4/3] relative">
-                <img
-                  [src]="acc.coverImage"
-                  [alt]="acc.name + ' (imagem ilustrativa)'"
-                  loading="lazy"
-                  class="w-full h-full object-cover"
-                />
-                <span class="absolute top-4 right-4 z-10 inline-flex items-center gap-1.5 bg-[#032B38]/85 backdrop-blur-sm text-white text-xs font-medium px-3 py-1.5 rounded-lg">
-                  <app-icon name="users" [size]="12" class="text-[#8A5A1E]"></app-icon>
+                @if (acc.coverImage) {
+                  <img
+                    [src]="acc.coverImage"
+                    [alt]="acc.name + ' (imagem ilustrativa)'"
+                    loading="lazy"
+                    class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                  />
+                } @else {
+                  <div class="w-full h-full bg-[#EEF3F5] flex items-center justify-center text-[#054054]/30">
+                    <app-icon name="bed" [size]="30"></app-icon>
+                  </div>
+                }
+                <span class="absolute top-3 right-3 z-10 inline-flex items-center gap-1.5 bg-[#032B38]/85 backdrop-blur-sm text-white text-[11px] font-medium px-2.5 py-1 rounded-lg">
+                  <app-icon name="users" [size]="11" class="text-[#8A5A1E]"></app-icon>
                   Até {{ acc.guests }} hóspedes
                 </span>
               </a>
 
               <!-- Card body -->
               <div class="flex flex-col flex-1 p-4 xl:p-3.5">
-                <span class="type-eyebrow text-[#8A5A1E] block mb-1.5 truncate">
-                  {{ acc.view }} · Até {{ acc.guests }} hóspedes
+                <span class="type-eyebrow text-[#8A5A1E] block mb-1 truncate">
+                  {{ acc.view || 'Acomodação' }}
                 </span>
 
-                <h3 class="font-serif text-xl text-[#054054] group-hover:text-[#8A5A1E] transition-colors mb-1.5 leading-snug">
+                <h3 class="font-serif text-lg xl:text-base text-[#054054] group-hover:text-[#8A5A1E] transition-colors mb-1.5 leading-snug truncate">
                   <a [routerLink]="['/acomodacoes', acc.slug]">
                     {{ acc.name }}
                   </a>
@@ -114,16 +120,16 @@ import { MotionService } from '../../core/services/motion.service';
                 </div>
 
                 <!-- Price + CTA -->
-                <div class="flex items-center justify-between gap-2 mt-auto">
+                <div class="flex items-center justify-between gap-3 mt-auto pt-2 xl:flex-col xl:items-stretch xl:gap-2">
                   <div class="flex flex-col min-w-0">
                     <span class="type-caption text-[#536B73] text-[11px]">Tarifa</span>
-                    <span class="font-serif text-lg text-[#054054] leading-tight">
+                    <span class="font-serif text-lg xl:text-base text-[#054054] leading-tight truncate">
                       {{ acc.priceLabel }}
                     </span>
                   </div>
                   <a
                     [routerLink]="['/acomodacoes', acc.slug]"
-                    class="btn-secondary !px-3 !py-2 text-[11px] shrink-0"
+                    class="btn-secondary !px-3 !py-2 text-[11px] shrink-0 xl:w-full xl:justify-center"
                   >
                     <span>Ver detalhes</span>
                     <app-icon name="arrow-right" [size]="11"></app-icon>

@@ -49,9 +49,22 @@ function absolutize(url: string, origem: string): string {
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
+// Fotos ilustrativas de contingência — usadas quando a unidade ainda não tem
+// mídia cadastrada no CMS. Mesmas imagens Unsplash do FALLBACK; a escolha é
+// determinística por id para o mesmo quarto manter sempre a mesma foto.
+const FOTOS_ILUSTRATIVAS = [
+  'https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=1200&q=80',
+  'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&w=1200&q=80',
+  'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=80',
+  'https://images.unsplash.com/photo-1618773928121-c32242e63f39?auto=format&fit=crop&w=1200&q=80',
+];
+
 function mapItem(a: AcomodacaoPublica, origem: string): Accommodation {
   const fotos = a.midias.filter((m) => m.tipo === 'foto').sort((x, y) => x.ordem - y.ordem);
   const capa = fotos.find((m) => m.capa) ?? fotos[0];
+  const capaUrl = capa
+    ? absolutize(capa.url, origem)
+    : FOTOS_ILUSTRATIVAS[Math.abs(a.id) % FOTOS_ILUSTRATIVAS.length];
   const valor = Number(a.valor);
   const temPreco = Number.isFinite(valor) && valor > 0;
   return {
@@ -70,8 +83,8 @@ function mapItem(a: AcomodacaoPublica, origem: string): Accommodation {
     size: a.metragem ? Number(a.metragem) : null,
     view: a.vista ?? '',
     floor: a.andar ?? '',
-    coverImage: capa ? absolutize(capa.url, origem) : '',
-    images: fotos.map((m) => absolutize(m.url, origem)),
+    coverImage: capaUrl,
+    images: fotos.length > 0 ? fotos.map((m) => absolutize(m.url, origem)) : [capaUrl],
     videos: a.midias.filter((m) => m.tipo === 'video').map((m) => absolutize(m.url, origem)),
     amenities: a.comodidades.map((c, i) => ({
       id: String(i + 1), name: c.name, icon: c.icon, highlight: c.highlight,
