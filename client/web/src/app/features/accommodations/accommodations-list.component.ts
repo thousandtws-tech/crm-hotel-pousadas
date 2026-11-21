@@ -37,8 +37,8 @@ import { MotionService } from '../../core/services/motion.service';
         <h2 id="suites-list-title" class="sr-only">Lista de Acomodações</h2>
 
         @if (accommodationService.loading()) {
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8" aria-busy="true" aria-label="Carregando acomodações">
-            @for (ph of [1, 2, 3]; track ph) {
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 sm:gap-5" aria-busy="true" aria-label="Carregando acomodações">
+            @for (ph of [1, 2, 3, 4, 5]; track ph) {
               <div class="bg-white border border-[#DCE6EA] rounded-xl overflow-hidden">
                 <div class="aspect-[4/3] bg-[#EEF3F5] animate-pulse"></div>
                 <div class="p-5 sm:p-6 space-y-3">
@@ -63,7 +63,7 @@ import { MotionService } from '../../core/services/motion.service';
             </a>
           </div>
         } @else {
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 sm:gap-5">
           @for (acc of accommodationService.accommodations(); track acc.id) {
             <article class="suite-article group flex flex-col bg-white border border-[#DCE6EA] rounded-xl overflow-hidden shadow-raised hover:shadow-[0_16px_44px_rgba(5,64,84,0.12)] transition-shadow">
 
@@ -82,23 +82,23 @@ import { MotionService } from '../../core/services/motion.service';
               </a>
 
               <!-- Card body -->
-              <div class="flex flex-col flex-1 p-5 sm:p-6">
-                <span class="type-eyebrow text-[#8A5A1E] block mb-1.5">
+              <div class="flex flex-col flex-1 p-4 xl:p-3.5">
+                <span class="type-eyebrow text-[#8A5A1E] block mb-1.5 truncate">
                   {{ acc.view }} · Até {{ acc.guests }} hóspedes
                 </span>
 
-                <h3 class="font-serif text-2xl text-[#054054] group-hover:text-[#8A5A1E] transition-colors mb-1.5">
+                <h3 class="font-serif text-xl text-[#054054] group-hover:text-[#8A5A1E] transition-colors mb-1.5 leading-snug">
                   <a [routerLink]="['/acomodacoes', acc.slug]">
                     {{ acc.name }}
                   </a>
                 </h3>
 
-                <p class="type-body text-xs sm:text-sm line-clamp-2 mb-4 text-[#536B73]">
+                <p class="type-body text-xs sm:text-sm line-clamp-2 mb-4 text-[#536B73] xl:hidden">
                   {{ acc.shortDescription || acc.subtitle }}
                 </p>
 
                 <!-- Meta row -->
-                <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#536B73] mb-5 pb-5 border-b border-[#DCE6EA]">
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#536B73] mb-5 pb-5 border-b border-[#DCE6EA] xl:hidden">
                   <span class="inline-flex items-center gap-1.5">
                     <app-icon name="users" [size]="13" class="text-[#054054]"></app-icon>
                     {{ acc.beds }}
@@ -114,19 +114,19 @@ import { MotionService } from '../../core/services/motion.service';
                 </div>
 
                 <!-- Price + CTA -->
-                <div class="flex items-center justify-between gap-4 mt-auto">
-                  <div class="flex flex-col">
-                    <span class="type-caption text-[#536B73] text-xs">Tarifa</span>
-                    <span class="font-serif text-xl text-[#054054]">
+                <div class="flex items-center justify-between gap-2 mt-auto">
+                  <div class="flex flex-col min-w-0">
+                    <span class="type-caption text-[#536B73] text-[11px]">Tarifa</span>
+                    <span class="font-serif text-lg text-[#054054] leading-tight">
                       {{ acc.priceLabel }}
                     </span>
                   </div>
                   <a
                     [routerLink]="['/acomodacoes', acc.slug]"
-                    class="btn-secondary !px-4 !py-2.5 text-xs shrink-0"
+                    class="btn-secondary !px-3 !py-2 text-[11px] shrink-0"
                   >
                     <span>Ver detalhes</span>
-                    <app-icon name="arrow-right" [size]="12"></app-icon>
+                    <app-icon name="arrow-right" [size]="11"></app-icon>
                   </a>
                 </div>
               </div>
