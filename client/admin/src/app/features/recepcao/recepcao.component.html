@@ -719,9 +719,8 @@
     >
       <h3><mat-icon>link</mat-icon> Link de reserva</h3>
       <p class="lnk-hint">
-        Deixe vazio o que o hóspede deve decidir — quarto, datas e hóspedes
-        são todos opcionais. Ele escolhe no site, completa os dados e paga
-        com cartão ou Pix.
+        O hóspede escolhe quarto, datas e hóspedes no site, completa os
+        dados e paga com cartão ou Pix. Se quiser, sugira um quarto.
       </p>
 
       <label
@@ -738,39 +737,6 @@
         </select>
       </label>
 
-      <div class="bloq-datas">
-        <label
-          >Entrada <small class="lnk-opc">(opcional)</small>
-          <input
-            type="date"
-            [value]="lkIni()"
-            (input)="lkIni.set($any($event.target).value)"
-            aria-label="Entrada do link"
-        /></label>
-        <label
-          >Saída <small class="lnk-opc">(opcional)</small>
-          <input
-            type="date"
-            [value]="lkFim()"
-            (input)="lkFim.set($any($event.target).value)"
-            aria-label="Saída do link"
-        /></label>
-      </div>
-
-      <label
-        >Hóspedes <small class="lnk-opc">(opcional — padrão: hóspede escolhe)</small>
-        <select
-          [value]="lkHosp()"
-          (change)="lkHosp.set(+$any($event.target).value)"
-          aria-label="Quantidade de hóspedes do link"
-        >
-          <option [value]="0">O hóspede escolhe no site</option>
-          @for (n of [1, 2, 3, 4]; track n) {
-            <option [value]="n">{{ n }} {{ n === 1 ? 'hóspede' : 'hóspedes' }}</option>
-          }
-        </select>
-      </label>
-
       @if (linkResUrl(); as url) {
         <input
           class="lnk-url"
@@ -779,11 +745,6 @@
           aria-label="URL gerada"
           (click)="$any($event.target).select()"
         />
-      } @else {
-        <p class="lnk-vazio">
-          Preencha entrada <strong>e</strong> saída — ou deixe as duas em
-          branco para o hóspede escolher as datas.
-        </p>
       }
 
       <div class="bloq-acoes">

@@ -600,12 +600,6 @@
   text-overflow: ellipsis;
   background: #f2f7f9;
 }
-.lnk-vazio {
-  margin: 0;
-  font-size: 0.75rem;
-  color: #8aa3b5;
-  text-align: center;
-}
 .lnk-opc {
   font-weight: 400;
   text-transform: none;

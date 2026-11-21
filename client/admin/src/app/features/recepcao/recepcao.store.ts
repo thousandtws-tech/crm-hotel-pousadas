@@ -454,16 +454,10 @@ export abstract class RecepcaoStore implements OnInit {
   private cmsCarregado = false;
   /** 0 = o hóspede escolhe o quarto no site (padrão — igual /reservar). */
   protected readonly lkIdacom = signal(0);
-  protected readonly lkIni = signal('');
-  protected readonly lkFim = signal('');
-  /** 0 = o hóspede decide quantos hóspedes no site (padrão). */
-  protected readonly lkHosp = signal(0);
 
-  /** Modal "Link de reserva" — gera /reservar com o que a recepção
-   *  preencher (tudo opcional — o hóspede decide o que ficar vazio). */
+  /** Modal "Link de reserva" — /reservar com suite opcional; datas e
+   *  hóspedes são sempre decisão do hóspede no site. */
   abrirLinkReserva(): void {
-    this.lkIni.set('');
-    this.lkFim.set('');
     if (!this.cmsCarregado) {
       this.cmsCarregado = true;
       this.cmsApi.listarCms().subscribe({
@@ -478,24 +472,9 @@ export abstract class RecepcaoStore implements OnInit {
     () => this.cmsQuartos().find((a) => a.id === this.lkIdacom()) ?? null,
   );
 
-  /** Período: as duas datas válidas ou as duas vazias (hóspede decide);
-   *  só uma preenchida é estado inválido — o link não gera. */
-  protected readonly linkResPeriodoOk = computed(() => {
-    const ini = this.lkIni();
-    const fim = this.lkFim();
-    if (!ini && !fim) return true;
-    return Boolean(ini) && Boolean(fim) && fim > ini;
-  });
-
-  protected readonly linkResUrl = computed(() => {
-    if (!this.linkResPeriodoOk()) return '';
-    return linkReserva({
-      slug: this.linkResSel()?.cms?.slug ?? undefined,
-      entrada: this.lkIni() || undefined,
-      saida: this.lkFim() || undefined,
-      hospedes: this.lkHosp() || undefined,
-    });
-  });
+  protected readonly linkResUrl = computed(() =>
+    linkReserva({ slug: this.linkResSel()?.cms?.slug ?? undefined }),
+  );
 
   async copiarLinkRes(): Promise<void> {
     const url = this.linkResUrl();
@@ -516,8 +495,6 @@ export abstract class RecepcaoStore implements OnInit {
       null,
       msgLinkReserva({
         acomodacao: sel ? `${sel.nome} Nº${sel.numero}` : 'o quarto que preferir',
-        entrada: this.lkIni() || undefined,
-        saida: this.lkFim() || undefined,
         url,
       }),
     );
