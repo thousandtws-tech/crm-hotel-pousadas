@@ -49,7 +49,7 @@
       position: fixed;
       inset: 0;
       z-index: 200;
-      background: #032B38;
+      background: #032B38 url('https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1600&q=75') center/cover no-repeat;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -57,10 +57,23 @@
       will-change: transform;
       animation: edSplashOut 0.56s cubic-bezier(0.65, 0, 0.35, 1) 1.95s forwards;
     }
+    /* Véu navy sobre a foto — logo branco com contraste AA */
+    #ed-splash::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(rgba(3, 43, 56, 0.62), rgba(3, 43, 56, 0.8));
+    }
+    #ed-splash img,
+    #ed-splash .ed-word {
+      position: relative;
+      z-index: 1;
+    }
     #ed-splash img {
       display: block;
       width: min(74vw, 300px);
       height: auto;
+      filter: drop-shadow(0 4px 18px rgba(3, 43, 56, 0.45));
     }
     #ed-splash .ed-word {
       margin-top: 1.75rem;
@@ -75,6 +88,7 @@
       font-size: clamp(1.35rem, 3vw, 1.9rem);
       letter-spacing: 0.24em;
       color: #fff;
+      text-shadow: 0 2px 14px rgba(3, 43, 56, 0.55);
     }
     #ed-splash .ed-word span {
       display: block;
@@ -83,7 +97,8 @@
       font-size: 11px;
       letter-spacing: 0.34em;
       text-transform: uppercase;
-      color: #DDA554;
+      color: rgba(255, 255, 255, 0.78);
+      text-shadow: 0 1px 10px rgba(3, 43, 56, 0.5);
     }
     @keyframes edSplashOut {
       to {
