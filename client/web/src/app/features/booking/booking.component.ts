@@ -127,8 +127,30 @@ interface CategoriaAcomodacao {
               <!-- Step 2: Choose Accommodation -->
               <div class="bg-white p-5 sm:p-7 border border-[#DCE6EA] shadow-sm">
                 <span class="type-eyebrow text-[#8A5A1E] block mb-2">02 · Categoria</span>
-                <h2 class="font-serif text-2xl text-[#054054] mb-1">Escolha a categoria</h2>
-                <p class="type-caption text-[#536B73] mb-4 sm:mb-5">Você escolhe o tipo de acomodação — nós reservamos uma unidade livre para as suas datas.</p>
+                <div class="flex items-start justify-between gap-3 mb-4 sm:mb-5">
+                  <div>
+                    <h2 class="font-serif text-2xl text-[#054054] mb-1">Escolha a acomodação</h2>
+                    <p class="type-caption text-[#536B73]">Navegue pelos quartos — os livres nas suas datas mostram o total da estadia.</p>
+                  </div>
+                  <div class="flex gap-2 shrink-0 pt-1">
+                    <button
+                      type="button"
+                      class="w-9 h-9 rounded-full border border-[#DCE6EA] bg-white text-[#054054] flex items-center justify-center hover:border-[#054054] transition-colors cursor-pointer"
+                      aria-label="Quartos anteriores"
+                      (click)="rolarQuartos(-1)"
+                    >
+                      <app-icon name="chevron-left" [size]="18"></app-icon>
+                    </button>
+                    <button
+                      type="button"
+                      class="w-9 h-9 rounded-full border border-[#DCE6EA] bg-white text-[#054054] flex items-center justify-center hover:border-[#054054] transition-colors cursor-pointer"
+                      aria-label="Próximos quartos"
+                      (click)="rolarQuartos(1)"
+                    >
+                      <app-icon name="chevron-right" [size]="18"></app-icon>
+                    </button>
+                  </div>
+                </div>
 
                 @if (accommodationService.loading()) {
                   <div class="space-y-3" aria-busy="true" aria-label="Carregando acomodações">
@@ -148,50 +170,55 @@ interface CategoriaAcomodacao {
                   </p>
                 }
 
-                <div class="grid grid-cols-2 gap-3 sm:gap-4" role="radiogroup" aria-label="Categorias de acomodação">
-                  @for (cat of categorias(); track cat.key) {
+                <div
+                  id="trilhaQuartos"
+                  class="flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-1 -mx-1 px-1"
+                  role="radiogroup"
+                  aria-label="Quartos disponíveis"
+                >
+                  @for (acc of accommodationService.accommodations(); track acc.id) {
                     <button
                       type="button"
                       role="radio"
-                      [attr.aria-checked]="selectedCategory()?.key === cat.key"
-                      [disabled]="!catDisponivel(cat)"
-                      (click)="selectedSuiteSlug.set(cat.slug)"
-                      [class]="'relative text-left border rounded-xl overflow-hidden transition-all duration-200 flex flex-col group ' +
-                        (!catDisponivel(cat)
+                      [attr.aria-checked]="selectedSuiteSlug() === acc.slug"
+                      [disabled]="!accDisponivel(acc)"
+                      (click)="selectedSuiteSlug.set(acc.slug)"
+                      [class]="'qt-card shrink-0 snap-start w-[46%] relative text-left border rounded-xl overflow-hidden transition-all duration-200 flex flex-col group ' +
+                        (!accDisponivel(acc)
                           ? 'border-[#DCE6EA] opacity-60 cursor-not-allowed bg-white'
-                          : selectedCategory()?.key === cat.key
+                          : selectedSuiteSlug() === acc.slug
                             ? 'border-[#054054] ring-2 ring-[#054054]/60 bg-[#EEF3F5] cursor-pointer'
                             : 'border-[#DCE6EA] hover:border-[#054054]/50 bg-white cursor-pointer')"
                     >
                       <span class="relative block">
                         <img
-                          [src]="cat.coverImage"
-                          [alt]="cat.nome + ' (imagem ilustrativa)'"
+                          [src]="acc.coverImage"
+                          [alt]="acc.name + ' (imagem ilustrativa)'"
                           class="w-full aspect-[4/3] object-cover"
                           loading="lazy"
                         />
-                        @if (!catDisponivel(cat)) {
-                          <span class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-[#032B38]/90 text-white text-[10px] font-semibold tracking-wide uppercase">Esgotada</span>
+                        @if (!accDisponivel(acc)) {
+                          <span class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-[#032B38]/90 text-white text-[10px] font-semibold tracking-wide uppercase">Esgotado</span>
                         }
                       </span>
                       <span class="p-3 flex flex-col gap-0.5 flex-1">
-                        <span class="font-serif text-sm sm:text-base text-[#054054] font-medium leading-snug">{{ cat.nome }}</span>
-                        <span class="type-caption text-[#536B73] truncate">{{ cat.view }} · Até {{ cat.maxGuests }}</span>
+                        <span class="font-serif text-sm sm:text-base text-[#054054] font-medium leading-snug">{{ acc.name }}</span>
+                        <span class="type-caption text-[#536B73] truncate">{{ acc.view }} · Até {{ acc.guests }}</span>
                         <span class="font-serif text-sm text-[#054054] mt-1">
-                          @if (catTotal(cat); as total) {
+                          @if (accTotal(acc); as total) {
                             {{ brl(total) }}
                             <span class="type-caption text-[#536B73] font-sans block">total da estadia</span>
                           } @else {
-                            {{ cat.priceLabel }}
+                            {{ acc.priceLabel }}
                             <span class="type-caption text-[#536B73] font-sans block">a partir de</span>
                           }
                         </span>
                         <span class="mt-auto pt-2">
-                          @if (selectedCategory()?.key === cat.key) {
+                          @if (selectedSuiteSlug() === acc.slug) {
                             <span class="w-full inline-flex items-center justify-center gap-1.5 px-2 py-2 rounded-full bg-[#054054] text-white text-xs font-semibold">
-                              <app-icon name="check" [size]="13"></app-icon> Selecionada
+                              <app-icon name="check" [size]="13"></app-icon> Selecionado
                             </span>
-                          } @else if (catDisponivel(cat)) {
+                          } @else if (accDisponivel(acc)) {
                             <span class="w-full inline-flex items-center justify-center px-2 py-2 rounded-full border border-[#8A5A1E] text-[#8A5A1E] text-xs font-semibold group-hover:bg-[#054054] group-hover:border-[#054054] group-hover:text-white transition-colors">
                               Escolher
                             </span>
@@ -756,18 +783,25 @@ export class BookingComponent implements OnInit {
     return this.categorias().find((c) => c.key === key);
   });
 
-  /** Categoria com ao menos uma unidade livre no período — `null` no
-   * conjunto de disponíveis (período não consultado) libera todas. */
-  public catDisponivel(cat: CategoriaAcomodacao): boolean {
+  /** Unidade livre no período — `null` no conjunto (período não
+   * consultado ainda) libera todas. */
+  public accDisponivel(acc: Accommodation): boolean {
     const slugs = this.dispSlugs();
-    return slugs === null || cat.unidades.some((u) => slugs.has(u.slug));
+    return slugs === null || slugs.has(acc.slug);
   }
 
-  /** Total exato da estadia na categoria (centavos) quando consultado. */
-  public catTotal(cat: CategoriaAcomodacao): number | null {
-    const precos = this.dispPrecos();
-    const livre = cat.unidades.find((u) => precos[u.slug] !== undefined);
-    return livre ? precos[livre.slug] : null;
+  /** Total exato da estadia da unidade (centavos) quando consultado. */
+  public accTotal(acc: Accommodation): number | null {
+    return this.dispPrecos()[acc.slug] ?? null;
+  }
+
+  /** Carrossel de quartos — rola um card por clique na seta. */
+  public rolarQuartos(dir: 1 | -1): void {
+    const track: HTMLElement | null = this.el.nativeElement.querySelector('#trilhaQuartos');
+    if (!track) return;
+    const card = track.querySelector('.qt-card');
+    const passo = card ? (card as HTMLElement).clientWidth + 12 : track.clientWidth / 2;
+    track.scrollBy({ left: passo * dir, behavior: 'smooth' });
   }
 
   public brl(centavos: number): string {
