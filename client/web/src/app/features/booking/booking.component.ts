@@ -110,7 +110,7 @@ interface CategoriaAcomodacao {
                   </p>
                 }
 
-                <div class="flex flex-col gap-3" role="radiogroup" aria-label="Categorias de acomodação">
+                <div class="grid grid-cols-2 gap-3 sm:gap-4" role="radiogroup" aria-label="Categorias de acomodação">
                   @for (cat of categorias(); track cat.key) {
                     <button
                       type="button"
@@ -118,45 +118,49 @@ interface CategoriaAcomodacao {
                       [attr.aria-checked]="selectedCategory()?.key === cat.key"
                       [disabled]="!catDisponivel(cat)"
                       (click)="selectedSuiteSlug.set(cat.slug)"
-                      [class]="'w-full text-left border rounded-xl overflow-hidden transition-all duration-200 flex items-stretch group ' +
+                      [class]="'relative text-left border rounded-xl overflow-hidden transition-all duration-200 flex flex-col group ' +
                         (!catDisponivel(cat)
                           ? 'border-[#DCE6EA] opacity-60 cursor-not-allowed bg-white'
                           : selectedCategory()?.key === cat.key
-                            ? 'border-[#054054] ring-1 ring-[#054054] bg-[#EEF3F5] cursor-pointer'
+                            ? 'border-[#054054] ring-2 ring-[#054054]/60 bg-[#EEF3F5] cursor-pointer'
                             : 'border-[#DCE6EA] hover:border-[#054054]/50 bg-white cursor-pointer')"
                     >
-                      <img
-                        [src]="cat.coverImage"
-                        [alt]="cat.nome + ' (imagem ilustrativa)'"
-                        class="w-24 sm:w-32 shrink-0 object-cover self-stretch"
-                        loading="lazy"
-                      />
-                      <span class="flex-1 min-w-0 p-3 sm:p-4 flex flex-col gap-1">
-                        <span class="flex items-start justify-between gap-2">
-                          <span class="font-serif text-base sm:text-lg text-[#054054] font-medium leading-snug">{{ cat.nome }}</span>
-                          @if (!catDisponivel(cat)) {
-                            <span class="shrink-0 px-2 py-0.5 rounded-full bg-[#032B38] text-white text-[10px] font-semibold tracking-wide uppercase">Esgotada</span>
+                      <span class="relative block">
+                        <img
+                          [src]="cat.coverImage"
+                          [alt]="cat.nome + ' (imagem ilustrativa)'"
+                          class="w-full aspect-[4/3] object-cover"
+                          loading="lazy"
+                        />
+                        @if (!catDisponivel(cat)) {
+                          <span class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-[#032B38]/90 text-white text-[10px] font-semibold tracking-wide uppercase">Esgotada</span>
+                        }
+                      </span>
+                      <span class="p-3 flex flex-col gap-0.5 flex-1">
+                        <span class="font-serif text-sm sm:text-base text-[#054054] font-medium leading-snug">{{ cat.nome }}</span>
+                        <span class="type-caption text-[#536B73] truncate">{{ cat.view }} · Até {{ cat.maxGuests }}</span>
+                        <span class="font-serif text-sm text-[#054054] mt-1">
+                          @if (catTotal(cat); as total) {
+                            {{ brl(total) }}
+                            <span class="type-caption text-[#536B73] font-sans block">total da estadia</span>
+                          } @else {
+                            {{ cat.priceLabel }}
+                            <span class="type-caption text-[#536B73] font-sans block">a partir de</span>
                           }
                         </span>
-                        <span class="type-caption text-[#536B73]">{{ cat.view }} · Até {{ cat.maxGuests }} hóspedes</span>
-                        <span class="mt-auto pt-2 flex items-end justify-between gap-2">
-                          <span class="font-serif text-sm sm:text-base text-[#054054] leading-tight">
-                            @if (catTotal(cat); as total) {
-                              {{ brl(total) }}<span class="type-caption text-[#536B73] font-sans block">total da estadia</span>
-                            } @else {
-                              {{ cat.priceLabel }}<span class="type-caption text-[#536B73] font-sans block">a partir de</span>
-                            }
-                          </span>
+                        <span class="mt-auto pt-2">
                           @if (selectedCategory()?.key === cat.key) {
-                            <span class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#054054] text-white text-xs font-semibold">
+                            <span class="w-full inline-flex items-center justify-center gap-1.5 px-2 py-2 rounded-full bg-[#054054] text-white text-xs font-semibold">
                               <app-icon name="check" [size]="13"></app-icon> Selecionada
                             </span>
                           } @else if (catDisponivel(cat)) {
-                            <span class="shrink-0 inline-flex items-center px-3 py-1.5 rounded-full border border-[#8A5A1E] text-[#8A5A1E] text-xs font-semibold group-hover:bg-[#054054] group-hover:border-[#054054] group-hover:text-white transition-colors">
+                            <span class="w-full inline-flex items-center justify-center px-2 py-2 rounded-full border border-[#8A5A1E] text-[#8A5A1E] text-xs font-semibold group-hover:bg-[#054054] group-hover:border-[#054054] group-hover:text-white transition-colors">
                               Escolher
                             </span>
                           } @else {
-                            <span class="shrink-0 type-caption text-[#536B73]">Outras datas</span>
+                            <span class="w-full inline-flex items-center justify-center px-2 py-2 rounded-full bg-[#EEF3F5] text-[#536B73] text-xs font-medium">
+                              Outras datas
+                            </span>
                           }
                         </span>
                       </span>
