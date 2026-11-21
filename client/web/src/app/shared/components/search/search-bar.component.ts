@@ -65,22 +65,31 @@ const PRESETS: Record<StayPreset, { quando: string; curto: string }> = {
         [class]="painel() !== null ? 'bg-[#EEF3F5] border-[#DCE6EA]' : 'bg-white border-[#DCE6EA]'"
         (mouseleave)="sairHover()"
       >
-        <!-- Fundo que viaja entre os segmentos (efeito Airbnb) -->
+        <!-- Fundo cinza do hover — viaja entre os segmentos -->
         <span
           aria-hidden="true"
           class="absolute top-1.5 bottom-1.5 left-0 rounded-full transition-all duration-200 ease-out pointer-events-none"
           [class]="painel() !== null ? 'bg-[#E2EAEE]' : 'bg-[#F0F5F6]'"
-          [class.opacity-0]="hoverPos() === null"
+          [class.opacity-0]="hoverPos() === null || hoverPos()?.id === painel()"
           [style.left.px]="hoverPos()?.l ?? 0"
           [style.width.px]="hoverPos()?.w ?? 0"
+        ></span>
+
+        <!-- Indicador branco do segmento ativo — anda entre Quando e Quem -->
+        <span
+          aria-hidden="true"
+          class="absolute top-1.5 bottom-1.5 left-0 rounded-full bg-white shadow-md duration-200 ease-out pointer-events-none"
+          [class.transition-all]="ativoPronto()"
+          [class.opacity-0]="ativoPos() === null"
+          [style.left.px]="ativoPos()?.l ?? 0"
+          [style.width.px]="ativoPos()?.w ?? 0"
         ></span>
 
         <!-- Quando -->
         <button
           id="search-gatilho-quando"
           type="button"
-          class="relative min-w-0 text-left pl-5 sm:pl-7 pr-3 sm:pr-4 py-3 sm:py-3.5 rounded-full m-1.5 sm:m-2 transition-colors duration-200"
-          [class]="painel() === 'quando' ? 'bg-white shadow-md' : ''"
+          class="relative min-w-0 text-left pl-5 sm:pl-7 pr-3 sm:pr-4 py-3 sm:py-3.5 rounded-full m-1.5 sm:m-2"
           [attr.aria-expanded]="painel() === 'quando'"
           aria-haspopup="dialog"
           (mouseenter)="viajarPara($event)"
@@ -100,8 +109,7 @@ const PRESETS: Record<StayPreset, { quando: string; curto: string }> = {
         <button
           id="search-gatilho-quem"
           type="button"
-          class="relative min-w-0 text-left pl-5 sm:pl-7 pr-3 sm:pr-4 py-3 sm:py-3.5 rounded-full m-1.5 sm:m-2 transition-colors duration-200"
-          [class]="painel() === 'quem' ? 'bg-white shadow-md' : ''"
+          class="relative min-w-0 text-left pl-5 sm:pl-7 pr-3 sm:pr-4 py-3 sm:py-3.5 rounded-full m-1.5 sm:m-2"
           [attr.aria-expanded]="painel() === 'quem'"
           aria-haspopup="dialog"
           (mouseenter)="viajarPara($event)"
@@ -241,6 +249,7 @@ const PRESETS: Record<StayPreset, { quando: string; curto: string }> = {
   `,
   host: {
     '(document:keydown.escape)': 'fecharPainel(true)',
+    '(window:resize)': 'sincronizarAtivo()',
   },
 })
 export class SearchBarComponent {
@@ -259,24 +268,50 @@ export class SearchBarComponent {
 
   protected alternarPainel(p: Exclude<Painel, null>): void {
     this.painel.update((atual) => (atual === p ? null : p));
+    this.sincronizarAtivo();
   }
 
-  /** Fundo que desliza até o segmento em hover/foco (efeito Airbnb). */
-  protected readonly hoverPos = signal<{ l: number; w: number } | null>(null);
+  /** Fundo cinza que desliza até o segmento em hover/foco (efeito Airbnb). */
+  protected readonly hoverPos = signal<{ id: 'quando' | 'quem'; l: number; w: number } | null>(null);
+  /** Pílula branca do segmento ativo — anda quando o painel muda de lado. */
+  protected readonly ativoPos = signal<{ l: number; w: number } | null>(null);
+  /** Deslize só depois do primeiro posicionamento — evita "vir de x=0" na abertura. */
+  protected readonly ativoPronto = signal(false);
 
   protected viajarPara(ev: Event): void {
     const el = ev.currentTarget as HTMLElement;
-    this.hoverPos.set({ l: el.offsetLeft, w: el.offsetWidth });
+    this.hoverPos.set({
+      id: el.id === 'search-gatilho-quem' ? 'quem' : 'quando',
+      l: el.offsetLeft,
+      w: el.offsetWidth,
+    });
   }
 
   protected sairHover(): void {
     this.hoverPos.set(null);
   }
 
+  protected sincronizarAtivo(): void {
+    const p = this.painel();
+    if (p === null) {
+      this.ativoPos.set(null);
+      this.ativoPronto.set(false);
+      return;
+    }
+    const el = this.host.nativeElement.querySelector(
+      p === 'quando' ? '#search-gatilho-quando' : '#search-gatilho-quem',
+    ) as HTMLElement | null;
+    if (!el) return;
+    // Já posicionado → desliza (troca Quando↔Quem ou resize). Primeira abertura → aparece direto.
+    this.ativoPronto.set(this.ativoPos() !== null);
+    this.ativoPos.set({ l: el.offsetLeft, w: el.offsetWidth });
+  }
+
   protected fecharPainel(devolverFoco: boolean): void {
     const qual = this.painel();
     if (qual === null) return;
     this.painel.set(null);
+    this.ativoPos.set(null);
     if (devolverFoco) {
       const ref = qual === 'quando' ? '#search-gatilho-quando' : '#search-gatilho-quem';
       (this.host.nativeElement.querySelector(ref) as HTMLElement | null)?.focus();
