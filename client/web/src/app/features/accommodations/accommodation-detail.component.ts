@@ -36,7 +36,7 @@ import { MotionService } from '../../core/services/motion.service';
             <span>Todas as acomodações</span>
           </a>
 
-          <h1 class="type-title text-4xl sm:text-5xl lg:text-6xl text-white font-normal mb-3">
+          <h1 class="type-hero mb-3">
             {{ acc.name }}
           </h1>
 
