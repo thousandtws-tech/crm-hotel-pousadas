@@ -42,8 +42,76 @@
   <link rel="preconnect" href="https://api-production-19dc.up.railway.app">
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400;1,500&family=Manrope:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+  <style>
+    /* Splash de abertura — fora do app-root: anima no parse do HTML, sem disputar
+       main thread com a hidratação do Angular. */
+    #ed-splash {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: #032B38;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      will-change: transform;
+      animation: edSplashOut 0.56s cubic-bezier(0.65, 0, 0.35, 1) 1.95s forwards;
+    }
+    #ed-splash img {
+      display: block;
+      width: min(74vw, 300px);
+      height: auto;
+    }
+    #ed-splash .ed-word {
+      margin-top: 1.75rem;
+      text-align: center;
+      opacity: 0;
+      transform: translateY(14px);
+      animation: edWord 0.6s cubic-bezier(0.25, 0.6, 0.3, 1) 0.85s forwards;
+    }
+    #ed-splash .ed-word p {
+      margin: 0;
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: clamp(1.35rem, 3vw, 1.9rem);
+      letter-spacing: 0.24em;
+      color: #fff;
+    }
+    #ed-splash .ed-word span {
+      display: block;
+      margin-top: 0.6rem;
+      font-family: Manrope, system-ui, sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.34em;
+      text-transform: uppercase;
+      color: #DDA554;
+    }
+    @keyframes edSplashOut {
+      to {
+        transform: translateY(-100%);
+        visibility: hidden;
+      }
+    }
+    @keyframes edWord {
+      to {
+        opacity: 1;
+        transform: none;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #ed-splash {
+        display: none;
+      }
+    }
+  </style>
 </head>
 <body class="bg-white text-[#054054] font-sans antialiased selection:bg-[#DDA554]/25 selection:text-[#054054] overflow-x-clip min-h-screen">
   <app-root></app-root>
+  <div id="ed-splash" aria-hidden="true">
+    <img src="/logo-splash.svg" alt="" />
+    <div class="ed-word">
+      <p>ESPÍRITO DO MAR</p>
+      <span>Pousada · Peró, Cabo Frio</span>
+    </div>
+  </div>
 </body>
 </html>
