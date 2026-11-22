@@ -59,8 +59,12 @@ interface CategoriaAcomodacao {
         @if (!isSuccess()) {
           <div class="booking-workflow-grid grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
             
-            <!-- Workflow Steps — coluna única centralizada -->
-            <div class="lg:col-span-8 lg:col-start-3 flex flex-col gap-6 sm:gap-8">
+            <!-- Workflow Steps — passo 2 (galeria) usa a largura toda;
+                 os demais passos ficam centralizados -->
+            <div
+              [class]="'flex flex-col gap-6 sm:gap-8 ' +
+                (etapa() === 2 ? 'lg:col-span-12' : 'lg:col-span-8 lg:col-start-3')"
+            >
 
               <!-- Stepper -->
               <ol class="flex items-center" aria-label="Etapas da reserva">
@@ -134,7 +138,7 @@ interface CategoriaAcomodacao {
                 </div>
 
                 @if (accommodationService.loading()) {
-                  <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-x-5 gap-y-7" aria-busy="true" aria-label="Carregando acomodações">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5 gap-x-5 gap-y-7" aria-busy="true" aria-label="Carregando acomodações">
                     @for (ph of [1, 2, 3, 4]; track ph) {
                       <div>
                         <div class="aspect-[20/19] bg-[#EEF3F5] animate-pulse rounded-xl"></div>
@@ -151,7 +155,7 @@ interface CategoriaAcomodacao {
 
                 <!-- Galeria estilo Airbnb — grade de quartos, fotos atravessam no hover -->
                 <div
-                  class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-x-5 gap-y-7"
+                  class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5 gap-x-5 gap-y-7"
                   role="radiogroup"
                   aria-label="Quartos disponíveis"
                 >
