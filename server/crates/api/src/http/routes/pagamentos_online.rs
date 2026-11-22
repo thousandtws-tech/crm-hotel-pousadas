@@ -14,7 +14,7 @@ use axum::Json;
 use clarituz_application::actor::Ator;
 use clarituz_application::dto::{
     CheckoutPublicoInput, CheckoutPublicoOutput, ReembolsarPagamentoInput, ReembolsoOutput,
-    StatusPublicoOutput,
+    StatusPublicoOutput, SyncPendentesOutput,
 };
 use clarituz_domain::entities::{AmbienteIntegracao, ProvedorIntegracao};
 use clarituz_domain::enums::StatusPagamento;
@@ -513,6 +513,32 @@ pub async fn receita_acomodacoes(
         s.services
             .pagamentos_online
             .receita_por_acomodacao(&ator, q.inicio, q.fim)
+            .await?,
+    ))
+}
+
+/// Refresh manual de UM pagamento — consulta o provedor agora (Pix
+/// compensado, cartão autorizado, sessão expirada) e devolve o estado
+/// persistido atualizado pra linha da tabela.
+pub async fn sincronizar_pagamento(
+    State(s): State<AppState>,
+    ator: Ator,
+    Path(id): Path<i64>,
+) -> Result<Json<clarituz_domain::entities::PagamentoOnline>, AppError> {
+    Ok(Json(
+        s.services.pagamentos_online.sincronizar(&ator, id).await?,
+    ))
+}
+
+/// Refresh em lote dos pendentes — botão "sincronizar" da listagem.
+pub async fn sincronizar_pendentes(
+    State(s): State<AppState>,
+    ator: Ator,
+) -> Result<Json<SyncPendentesOutput>, AppError> {
+    Ok(Json(
+        s.services
+            .pagamentos_online
+            .sincronizar_pendentes(&ator)
             .await?,
     ))
 }

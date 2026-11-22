@@ -25,6 +25,8 @@ export abstract class FinPagamentosOnlineStore implements OnInit {
   protected readonly carregando = signal(true);
   protected readonly modal = signal<PagOnlineResumo | null>(null);
   protected readonly reembolsando = signal(false);
+  protected readonly sincronizando = signal(false);
+  protected readonly sincronizandoId = signal<number | null>(null);
   protected valorReembolso: number | null = null;
   protected motivoReembolso = '';
   protected de = '';
@@ -65,6 +67,48 @@ export abstract class FinPagamentosOnlineStore implements OnInit {
           this.notify.erro('Não foi possível listar os pagamentos.');
         },
       });
+  }
+
+  /** Status consultável no provedor — só o que ainda não liquidou. */
+  protected podeSincronizar(p: PagOnlineResumo): boolean {
+    return p.status === 'pendente';
+  }
+
+  /** Botão do cabeçalho: reconsulta todos os pendentes no Stripe/MP/PagBank. */
+  protected sincronizarTudo(): void {
+    if (this.sincronizando()) return;
+    this.sincronizando.set(true);
+    this.pagamentosApi.sincronizarPendentes().subscribe({
+      next: (r) => {
+        this.sincronizando.set(false);
+        this.notify.ok(
+          r.atualizados > 0
+            ? `${r.atualizados} de ${r.consultados} pendentes atualizados no provedor.`
+            : `${r.consultados} pendentes consultados — nenhuma mudança.`,
+        );
+        this.carregar();
+      },
+      error: (e) => {
+        this.sincronizando.set(false);
+        this.notify.erro(e?.error?.erro?.mensagem ?? 'Sincronização indisponível.');
+      },
+    });
+  }
+
+  /** Refresh da linha — confere o status daquele pagamento no provedor. */
+  protected sincronizarUm(p: PagOnlineResumo): void {
+    if (this.sincronizandoId()) return;
+    this.sincronizandoId.set(p.id);
+    this.pagamentosApi.sincronizarPagamento(p.id).subscribe({
+      next: () => {
+        this.sincronizandoId.set(null);
+        this.carregar();
+      },
+      error: (e) => {
+        this.sincronizandoId.set(null);
+        this.notify.erro(e?.error?.erro?.mensagem ?? 'Falha ao consultar o provedor.');
+      },
+    });
   }
 
   protected podeReembolsar(p: PagOnlineResumo): boolean {

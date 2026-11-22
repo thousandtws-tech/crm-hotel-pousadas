@@ -61,3 +61,11 @@ pub struct ReembolsoOutput {
     pub refund_id: Option<String>,
     pub status: String,
 }
+
+/// Resultado do "sincronizar status" do financeiro — pagamentos
+/// consultados no provedor vs. os que mudaram de status.
+#[derive(Debug, Default, Serialize)]
+pub struct SyncPendentesOutput {
+    pub consultados: u32,
+    pub atualizados: u32,
+}

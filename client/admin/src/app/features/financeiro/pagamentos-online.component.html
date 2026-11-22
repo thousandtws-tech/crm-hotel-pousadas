@@ -15,6 +15,15 @@
         <option value="expirado">Expirados</option>
         <option value="reembolsado">Reembolsados</option>
       </select>
+      <button
+        class="btn-mini"
+        type="button"
+        [disabled]="sincronizando()"
+        (click)="sincronizarTudo()"
+        title="Consulta o status dos pendentes no provedor (Pix/cartão)"
+      >
+        {{ sincronizando() ? 'Sincronizando…' : '↻ Sincronizar' }}
+      </button>
     </div>
   </header>
 
@@ -105,6 +114,16 @@
               </td>
               <td>{{ p.paid_em || p.criado_em | date: 'dd/MM/yy HH:mm' }}</td>
               <td>
+                @if (podeSincronizar(p)) {
+                  <button
+                    class="btn-mini"
+                    (click)="sincronizarUm(p)"
+                    [disabled]="sincronizandoId() === p.id"
+                    title="Consulta o status deste pagamento no provedor"
+                  >
+                    {{ sincronizandoId() === p.id ? '…' : '↻' }}
+                  </button>
+                }
                 @if (podeReembolsar(p)) {
                   <button class="btn-mini" (click)="abrirReembolso(p)">Reembolsar</button>
                 }

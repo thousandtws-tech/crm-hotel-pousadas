@@ -364,6 +364,14 @@ pub fn build(state: AppState) -> Router {
             get(routes::pagamentos_online::listar_pagamentos),
         )
         .route(
+            "/pagamentos/sincronizar",
+            post(routes::pagamentos_online::sincronizar_pendentes),
+        )
+        .route(
+            "/pagamentos/{id}/sincronizar",
+            post(routes::pagamentos_online::sincronizar_pagamento),
+        )
+        .route(
             "/pagamentos/{id}/reembolsos",
             post(routes::pagamentos_online::reembolsar_pagamento),
         )

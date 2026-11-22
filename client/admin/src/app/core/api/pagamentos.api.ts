@@ -49,6 +49,16 @@ export class PagamentosApi extends ApiHttp {
     return this.get<M.PagOnlineResumo[]>(`/reservas/${idreserva}/pagamentos`);
   }
 
+  /** Refresh do status de UM pagamento contra o provedor (Pix/cartão). */
+  sincronizarPagamento(id: number) {
+    return this.post<{ status: string }>(`/pagamentos/${id}/sincronizar`, {});
+  }
+
+  /** Refresh em lote dos pendentes — botão "sincronizar" da listagem. */
+  sincronizarPendentes() {
+    return this.post<{ consultados: number; atualizados: number }>('/pagamentos/sincronizar', {});
+  }
+
   reembolsarPagamento(id: number, valorCentavos: number | null, motivo: string) {
     return this.post<{ idreembolso: number }>(`/pagamentos/${id}/reembolsos`, {
       valor_centavos: valorCentavos,

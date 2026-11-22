@@ -14,7 +14,7 @@
 use crate::actor::Ator;
 use crate::dto::{
     CheckoutPublicoInput, CheckoutPublicoOutput, PagamentoResumoPublico, ReembolsarPagamentoInput,
-    ReembolsoOutput, StatusPublicoOutput,
+    ReembolsoOutput, StatusPublicoOutput, SyncPendentesOutput,
 };
 use crate::error::AppResult;
 use clarituz_domain::entities::{AmbienteIntegracao, ProvedorIntegracao};
@@ -1018,92 +1018,140 @@ impl PagamentosOnlineService {
         }
 
         // Reconciliador: cada pendente consulta o SEU provedor (webhook
-        // perdido recuperado). Ref de busca: `pi_id` quando existe; no
-        // Mercado Pago o `external_reference` é o próprio idpagamento —
-        // cobre Checkout Pro pago sem webhook configurado.
+        // perdido recuperado) — mesma lógica do refresh manual do
+        // financeiro.
         for p in self.pagamentos.pendentes_reconciliaveis(50).await? {
-            let ref_id = match &p.pi_id {
-                Some(pi) => pi.clone(),
-                None if p.provedor == "mercadopago" => p.id.to_string(),
-                // Stripe sem pi: a última sessão de checkout (`cs_…`)
-                // resolve o estado — cobre pagamento feito com webhook
-                // ainda não configurado ou evento perdido.
-                None if p.provedor == "stripe" => {
-                    match self.pagamentos.ultima_tentativa(p.id).await {
-                        Ok(Some(t)) => t.session_id,
-                        Ok(None) => continue,
-                        Err(e) => {
-                            warn!(idpagamento = p.id, erro = %e, "conciliação: tentativa não lida");
-                            continue;
-                        }
-                    }
-                }
-                None => continue,
-            };
-            let gateway = match self.gateway_do_pagamento(&p).await {
-                Ok(g) => g,
-                Err(e) => {
-                    warn!(idpagamento = p.id, erro = %e, "conciliação sem gateway");
-                    continue;
-                }
-            };
-            match gateway.consultar_pagamento(&ref_id).await {
-                Err(e) => warn!(idpagamento = p.id, erro = %e, "conciliação falhou"),
-                Ok(consulta) => {
-                    // Busca por referência pode devolver outro pagamento da
-                    // conta — confirma só quando a referência bate (ou o
-                    // provedor não a retorna).
-                    if let Some(r) = &consulta.referencia {
-                        if r != &p.id.to_string() {
-                            continue;
-                        }
-                    }
-                    // `id_provedor` é o id canônico — a ref de busca nunca
-                    // vira pi_id.
-                    let pi = consulta.id_provedor.clone().unwrap_or(ref_id.clone());
-                    match consulta.status {
-                        StatusPi::Pago => {
-                            if self
-                                .pagamentos
-                                .confirmar_pago(
-                                    p.id,
-                                    &pi,
-                                    consulta.metodo.as_deref(),
-                                    NovaAuditoriaPagamento {
-                                        idpagamento: p.id,
-                                        ator_tipo: "sistema",
-                                        ator_id: None,
-                                        acao: "pago_conciliado",
-                                        dados: Some(json!({"ref": ref_id, "pi": pi})),
-                                    },
-                                )
-                                .await?
-                            {
-                                self.pos_liquidacao(&p).await?;
-                            }
-                            info!(idpagamento = p.id, "pagamento confirmado via conciliação");
-                        }
-                        StatusPi::Cancelado => {
-                            self.pagamentos
-                                .marcar_status(
-                                    p.id,
-                                    StatusPagamento::Cancelado,
-                                    NovaAuditoriaPagamento {
-                                        idpagamento: p.id,
-                                        ator_tipo: "sistema",
-                                        ator_id: None,
-                                        acao: "cancelado_conciliado",
-                                        dados: Some(json!({"ref": ref_id})),
-                                    },
-                                )
-                                .await?;
-                        }
-                        _ => {}
-                    }
-                }
+            if let Err(e) = self.sincronizar_um(&p, "sistema", None).await {
+                warn!(idpagamento = p.id, erro = %e, "conciliação falhou");
             }
         }
         Ok(())
+    }
+
+    /// Sincroniza UM pagamento pendente com o provedor — compartilhado
+    /// pelo sweeper (`conciliar`, ator 'sistema') e pelo refresh manual
+    /// do financeiro (ator do operador). Ref de busca: `pi_id` quando
+    /// existe; MP consulta pelo próprio `external_reference`; Stripe
+    /// sem pi resolve pela última sessão `cs_…` — cobre webhook perdido.
+    /// Retorna `(consultou_provedor, status_mudou)`.
+    async fn sincronizar_um(
+        &self,
+        p: &PagamentoOnline,
+        ator_tipo: &'static str,
+        ator_id: Option<i64>,
+    ) -> AppResult<(bool, bool)> {
+        let ref_id = match &p.pi_id {
+            Some(pi) => pi.clone(),
+            None if p.provedor == "mercadopago" => p.id.to_string(),
+            None if p.provedor == "stripe" => match self.pagamentos.ultima_tentativa(p.id).await {
+                Ok(Some(t)) => t.session_id,
+                Ok(None) => return Ok((false, false)),
+                Err(e) => {
+                    warn!(idpagamento = p.id, erro = %e, "sync: tentativa não lida");
+                    return Ok((false, false));
+                }
+            },
+            None => return Ok((false, false)),
+        };
+        let gateway = match self.gateway_do_pagamento(p).await {
+            Ok(g) => g,
+            Err(e) => {
+                warn!(idpagamento = p.id, erro = %e, "sync sem gateway");
+                return Ok((false, false));
+            }
+        };
+        let consulta = match gateway.consultar_pagamento(&ref_id).await {
+            Err(e) => {
+                warn!(idpagamento = p.id, erro = %e, "sync: consulta falhou");
+                return Ok((false, false));
+            }
+            Ok(c) => c,
+        };
+        // Busca por referência pode devolver outro pagamento da conta —
+        // confirma só quando a referência bate (ou o provedor a omite).
+        if let Some(r) = &consulta.referencia {
+            if r != &p.id.to_string() {
+                return Ok((false, false));
+            }
+        }
+        // `id_provedor` é o id canônico — a ref de busca nunca vira pi_id.
+        let pi = consulta.id_provedor.clone().unwrap_or(ref_id.clone());
+        let mut atualizado = false;
+        match consulta.status {
+            StatusPi::Pago => {
+                if self
+                    .pagamentos
+                    .confirmar_pago(
+                        p.id,
+                        &pi,
+                        consulta.metodo.as_deref(),
+                        NovaAuditoriaPagamento {
+                            idpagamento: p.id,
+                            ator_tipo,
+                            ator_id,
+                            acao: "pago_conciliado",
+                            dados: Some(json!({"ref": ref_id, "pi": pi})),
+                        },
+                    )
+                    .await?
+                {
+                    atualizado = true;
+                    self.pos_liquidacao(p).await?;
+                }
+                info!(idpagamento = p.id, "pagamento confirmado via sync");
+            }
+            StatusPi::Cancelado => {
+                self.pagamentos
+                    .marcar_status(
+                        p.id,
+                        StatusPagamento::Cancelado,
+                        NovaAuditoriaPagamento {
+                            idpagamento: p.id,
+                            ator_tipo,
+                            ator_id,
+                            acao: "cancelado_conciliado",
+                            dados: Some(json!({"ref": ref_id})),
+                        },
+                    )
+                    .await?;
+                atualizado = true;
+            }
+            _ => {}
+        }
+        Ok((true, atualizado))
+    }
+
+    /// Refresh manual de um pagamento — botão do financeiro. Consulta o
+    /// provedor enquanto não estiver liquidado (cobre Pix compensado e
+    /// até expirado pago depois do prazo); devolve o estado persistido.
+    pub async fn sincronizar(&self, ator: &Ator, idpagamento: i64) -> AppResult<PagamentoOnline> {
+        ator.exigir_financeiro()?;
+        let p = self
+            .pagamentos
+            .buscar(idpagamento)
+            .await?
+            .ok_or_else(|| DomainError::nao_encontrado("Pagamento não encontrado."))?;
+        if !p.status.liquidado() {
+            self.sincronizar_um(&p, "operador", Some(ator.id)).await?;
+        }
+        Ok(self
+            .pagamentos
+            .buscar(idpagamento)
+            .await?
+            .ok_or_else(|| DomainError::nao_encontrado("Pagamento não encontrado."))?)
+    }
+
+    /// Refresh em lote dos pendentes — botão "sincronizar" da listagem.
+    /// Bounded em 50: o sweeper de 5min continua cobrindo o restante.
+    pub async fn sincronizar_pendentes(&self, ator: &Ator) -> AppResult<SyncPendentesOutput> {
+        ator.exigir_financeiro()?;
+        let mut out = SyncPendentesOutput::default();
+        for p in self.pagamentos.pendentes_reconciliaveis(50).await? {
+            let (consultou, mudou) = self.sincronizar_um(&p, "operador", Some(ator.id)).await?;
+            out.consultados += u32::from(consultou);
+            out.atualizados += u32::from(mudou);
+        }
+        Ok(out)
     }
 
     // -- admin -----------------------------------------------------------------
