@@ -245,4 +245,94 @@ export abstract class IntegracaoGoogleStore {
   protected segredoCampo(campo: string): FormControl<string> {
     return campo === 'api_key' ? this.fApiKey : this.fClientSecret;
   }
+
+  // ---------------------------------------------------------------------
+  // "Ver dados" — amostra real da API dentro do card (conectores já
+  // implementados). Prova viva de operação, não mock.
+  // ---------------------------------------------------------------------
+
+  protected readonly dadosAberto = signal<string | null>(null);
+  protected readonly dadosCarregando = signal<string | null>(null);
+  protected readonly dadosErro = signal<string | null>(null);
+  protected readonly dados = signal<Record<string, { titulo: string; sub: string }[]>>({});
+
+  protected alternarDados(c: M.GoogleConectorView): void {
+    if (this.dadosAberto() === c.id) {
+      this.dadosAberto.set(null);
+      return;
+    }
+    this.dadosAberto.set(c.id);
+    this.dadosErro.set(null);
+    if (this.dados()[c.id]) return;
+    const fetch = this.fonteDados(c.id);
+    if (!fetch) return;
+    this.dadosCarregando.set(c.id);
+    fetch.subscribe({
+      next: (res) => {
+        this.dados.update((m) => ({ ...m, [c.id]: this.mapearDados(c.id, res) }));
+        this.dadosCarregando.set(null);
+      },
+      error: (e) => {
+        this.dadosCarregando.set(null);
+        this.dadosErro.set(
+          e instanceof HttpErrorResponse && e.status === 403
+            ? 'Sem permissão — conecte este conector para autorizar os scopes.'
+            : 'Falha ao consultar o Google.',
+        );
+      },
+    });
+  }
+
+  private fonteDados(id: string) {
+    const de = new Date().toISOString();
+    const ate = new Date(Date.now() + 30 * 864e5).toISOString();
+    switch (id) {
+      case 'contacts':
+        return this.api.googleContatos();
+      case 'drive':
+        return this.api.googleDrive();
+      case 'sheets':
+        return this.api.googlePlanilhas();
+      case 'calendar':
+        return this.api.googleEventos('primary', de, ate);
+      case 'docs':
+        return this.api.googleDocumentos();
+      default:
+        return null;
+    }
+  }
+
+  private mapearDados(id: string, res: Record<string, unknown>): { titulo: string; sub: string }[] {
+    const arr = (k: string): Record<string, unknown>[] =>
+      Array.isArray(res[k]) ? (res[k] as Record<string, unknown>[]) : [];
+    const prim = (v: unknown): Record<string, unknown> =>
+      Array.isArray(v) && v.length ? (v[0] as Record<string, unknown>) : {};
+    switch (id) {
+      case 'contacts': {
+        const fonte = arr('connections').length ? arr('connections') : arr('results');
+        return fonte.slice(0, 8).map((p) => {
+          const alvo = (p['person'] as Record<string, unknown>) ?? p;
+          const nome = (prim(alvo['names'])['displayName'] as string) ?? 'Sem nome';
+          const email = (prim(alvo['emailAddresses'])['value'] as string) ?? '';
+          return { titulo: nome, sub: email };
+        });
+      }
+      case 'eventos':
+      case 'calendar':
+        return arr('items')
+          .slice(0, 8)
+          .map((e) => {
+            const ini = (e['start'] as Record<string, unknown>) ?? {};
+            const quando = (ini['dateTime'] ?? ini['date'] ?? '') as string;
+            return { titulo: (e['summary'] as string) ?? 'Evento', sub: quando.slice(0, 16).replace('T', ' ') };
+          });
+      default:
+        return arr('files')
+          .slice(0, 8)
+          .map((f) => ({
+            titulo: (f['name'] as string) ?? 'Arquivo',
+            sub: ((f['modifiedTime'] as string) ?? '').slice(0, 10),
+          }));
+    }
+  }
 }

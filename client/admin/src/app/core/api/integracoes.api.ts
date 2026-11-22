@@ -114,6 +114,42 @@ export class IntegracoesApi extends ApiHttp {
     return this.post<null>('/integracoes/google/oauth/desconectar', {});
   }
 
+  // ---- Adapters de Produtividade — resposta é o JSON nativo da API Google.
+  // Tipagem solta de propósito: o Hub exibe os campos que a API devolve.
+
+  /** People API — `q` vazio lista conexões; preenchido usa searchContacts. */
+  googleContatos(q?: string) {
+    return this.get<Record<string, unknown>>('/integracoes/google/contacts', {
+      q: q ?? '',
+    });
+  }
+
+  googleDrive(q?: string) {
+    return this.get<Record<string, unknown>>('/integracoes/google/drive', {
+      q: q ?? '',
+    });
+  }
+
+  googlePlanilhas() {
+    return this.get<Record<string, unknown>>('/integracoes/google/planilhas');
+  }
+
+  googleAgendas() {
+    return this.get<Record<string, unknown>>('/integracoes/google/agendas');
+  }
+
+  googleEventos(cal = 'primary', de = '', ate = '') {
+    return this.get<Record<string, unknown>>('/integracoes/google/eventos', {
+      cal,
+      de,
+      ate,
+    });
+  }
+
+  googleDocumentos() {
+    return this.get<Record<string, unknown>>('/integracoes/google/documentos');
+  }
+
   // -----------------------------------------------------------------------
   // Spedy — configuração da empresa/município/webhook (categoria 'fiscal').
   // -----------------------------------------------------------------------

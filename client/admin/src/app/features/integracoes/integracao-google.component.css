@@ -693,3 +693,28 @@
   background: #fbf0ef;
   border-color: #d5adaa;
 }
+
+/* ---- dados ao vivo dentro do card ------------------------------------ */
+.dados-vivos {
+  border-top: 1px solid #e3ebee;
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dado-linha {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 0.8125rem;
+  color: #1f3d47;
+}
+.dado-linha .mini {
+  white-space: nowrap;
+}
+.mini-btn.on {
+  background: #eef4f6;
+  border-color: #9fb8c1;
+  color: #054054;
+}

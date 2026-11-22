@@ -297,6 +297,14 @@ pub fn build_services(settings: &Settings, pool: &PgPool, eventos: &EventBus) ->
             settings.stripe_secret_key.is_some(),
         ))
     });
+    // Google Hub — adapters sobre o Identity Core (token auto-renovado).
+    let google_svc = integracoes_svc.clone().map(|i| {
+        Arc::new(clarituz_application::services::google::GoogleService::new(
+            i,
+            Arc::new(crate::integrations::google::GoogleApiClient::new())
+                as Arc<dyn clarituz_domain::ports::GoogleApi>,
+        ))
+    });
     let pre_reserva_svc = Arc::new(PreReservaService::new(
         Arc::new(PgPreReservaRepository::new(pool.clone())),
         reserva_repo.clone(),
@@ -401,6 +409,7 @@ pub fn build_services(settings: &Settings, pool: &PgPool, eventos: &EventBus) ->
         reserva_busca: Arc::new(BuscaReservaService::new(reserva_repo.clone(), cms_repo)),
         pagamentos_online: pagamentos_online_svc,
         integracoes: integracoes_svc,
+        google: google_svc,
         estoque: Arc::new(
             EstoqueService::new(Arc::new(PgEstoqueRepository::new(pool.clone())))
                 .com_etiquetas(impressora_repo.clone(), impressora_gw.clone()),

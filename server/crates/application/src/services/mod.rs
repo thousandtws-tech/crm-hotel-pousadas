@@ -27,6 +27,7 @@ pub mod financeiro;
 pub mod fiscal;
 pub mod frigobar;
 pub mod funcionarios;
+pub mod google;
 pub mod governanca;
 pub mod impressoras;
 pub mod infobip;
@@ -118,6 +119,9 @@ pub struct Services {
     /// `None` sem `INTEGRACOES_MASTER_KEY` — rotas respondem 503
     /// explícito (nunca cofre improvisado).
     pub integracoes: Option<Arc<IntegracoesService>>,
+    /// Google Hub — adapters People/Drive/Sheets/Calendar/Docs sobre o
+    /// Identity Core (`google_token_acesso` do IntegracoesService).
+    pub google: Option<Arc<crate::services::google::GoogleService>>,
     pub financeiro: Arc<FinanceiroService>,
     pub dashboard: Arc<DashboardService>,
     pub auditoria: Arc<AuditoriaService>,

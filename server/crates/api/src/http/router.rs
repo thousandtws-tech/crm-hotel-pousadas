@@ -454,6 +454,81 @@ pub fn build(state: AppState) -> Router {
             "/integracoes/google/oauth/desconectar",
             post(routes::integracoes::google_desconectar),
         )
+        // ---- Google Hub — adapters de Produtividade (admin) --------------
+        .route(
+            "/integracoes/google/contacts",
+            get(routes::google::contatos).post(routes::google::contatos_criar),
+        )
+        .route(
+            "/integracoes/google/contatos/atualizar",
+            post(routes::google::contatos_atualizar),
+        )
+        .route(
+            "/integracoes/google/contatos/remover",
+            post(routes::google::contatos_remover),
+        )
+        .route(
+            "/integracoes/google/contatos/grupos",
+            get(routes::google::contatos_grupos),
+        )
+        .route("/integracoes/google/drive", get(routes::google::drive))
+        .route(
+            "/integracoes/google/drive/pasta",
+            post(routes::google::drive_pasta),
+        )
+        .route(
+            "/integracoes/google/drive/upload",
+            post(routes::google::drive_upload),
+        )
+        .route(
+            "/integracoes/google/drive/compartilhar",
+            post(routes::google::drive_compartilhar),
+        )
+        .route(
+            "/integracoes/google/drive/remover",
+            post(routes::google::drive_remover),
+        )
+        .route(
+            "/integracoes/google/planilhas",
+            get(routes::google::planilhas).post(routes::google::planilhas_criar),
+        )
+        .route(
+            "/integracoes/google/planilhas/valores",
+            get(routes::google::planilhas_valores),
+        )
+        .route(
+            "/integracoes/google/planilhas/escrever",
+            post(routes::google::planilhas_escrever),
+        )
+        .route(
+            "/integracoes/google/planilhas/acrescentar",
+            post(routes::google::planilhas_acrescentar),
+        )
+        .route("/integracoes/google/agendas", get(routes::google::agendas))
+        .route(
+            "/integracoes/google/eventos",
+            get(routes::google::eventos).post(routes::google::eventos_criar),
+        )
+        .route(
+            "/integracoes/google/eventos/remover",
+            post(routes::google::eventos_remover),
+        )
+        .route(
+            "/integracoes/google/documentos",
+            get(routes::google::documentos).post(routes::google::documentos_criar),
+        )
+        .route(
+            "/integracoes/google/documento",
+            get(routes::google::documento),
+        )
+        .route(
+            "/integracoes/google/documentos/acrescentar",
+            post(routes::google::documentos_acrescentar),
+        )
+        .route(
+            "/integracoes/google/documentos/exportar",
+            get(routes::google::documentos_exportar),
+        )
         // ---- Fiscal (Spedy/NFS-e) — config + documentos -------------------
         .route(
             "/integracoes/spedy/{ambiente}/empresa",

@@ -130,7 +130,7 @@ pub const CONECTORES: &[ConectorGoogle] = &[
         grupo: "produtividade",
         descricao: "Pastas, upload e compartilhamento de documentos.",
         scopes: DRIVE,
-        implementado: false,
+        implementado: true,
     },
     ConectorGoogle {
         id: "sheets",
@@ -138,7 +138,7 @@ pub const CONECTORES: &[ConectorGoogle] = &[
         grupo: "produtividade",
         descricao: "Leitura/escrita de planilhas e exportações.",
         scopes: SHEETS,
-        implementado: false,
+        implementado: true,
     },
     ConectorGoogle {
         id: "calendar",
@@ -146,7 +146,7 @@ pub const CONECTORES: &[ConectorGoogle] = &[
         grupo: "produtividade",
         descricao: "Eventos, participantes e sincronização incremental.",
         scopes: CAL,
-        implementado: false,
+        implementado: true,
     },
     ConectorGoogle {
         id: "docs",
@@ -154,7 +154,7 @@ pub const CONECTORES: &[ConectorGoogle] = &[
         grupo: "produtividade",
         descricao: "Criação e edição de documentos com templates.",
         scopes: DOCS,
-        implementado: false,
+        implementado: true,
     },
     ConectorGoogle {
         id: "contacts",
@@ -162,7 +162,7 @@ pub const CONECTORES: &[ConectorGoogle] = &[
         grupo: "produtividade",
         descricao: "People API — contatos, grupos e sync bidirecional.",
         scopes: PEOPLE,
-        implementado: false,
+        implementado: true,
     },
 ];
 

@@ -297,10 +297,40 @@
                         Conectar
                       </button>
                     }
+                    @if (c.autorizado && c.implementado) {
+                      <button
+                        type="button"
+                        class="mini-btn"
+                        [class.on]="dadosAberto() === c.id"
+                        (click)="alternarDados(c)"
+                        [attr.aria-expanded]="dadosAberto() === c.id"
+                        title="Listar dados reais da API"
+                      >
+                        {{ dadosAberto() === c.id ? 'Fechar' : 'Ver dados' }}
+                      </button>
+                    }
                   } @else {
                     <span class="mini">Autentica por API Key — aba Maps</span>
                   }
                 </div>
+                @if (dadosAberto() === c.id) {
+                  <div class="dados-vivos">
+                    @if (dadosCarregando() === c.id) {
+                      <p class="vazio">Consultando o Google…</p>
+                    } @else if (dadosErro(); as erro) {
+                      <p class="mini erro" role="alert">{{ erro }}</p>
+                    } @else if (!(dados()[c.id]?.length)) {
+                      <p class="vazio">Nenhum registro retornado.</p>
+                    } @else {
+                      @for (d of dados()[c.id]; track $index) {
+                        <div class="dado-linha">
+                          <span>{{ d.titulo }}</span>
+                          <span class="mini">{{ d.sub }}</span>
+                        </div>
+                      }
+                    }
+                  </div>
+                }
               </div>
             }
           </div>

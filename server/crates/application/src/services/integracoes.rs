@@ -1711,7 +1711,7 @@ impl IntegracoesService {
 }
 
 /// Percent-encoding mínimo (unreserved RFC 3986) — sem dep extra.
-fn url_enc(v: &str) -> String {
+pub(crate) fn url_enc(v: &str) -> String {
     let mut out = String::with_capacity(v.len() + 16);
     for b in v.bytes() {
         match b {

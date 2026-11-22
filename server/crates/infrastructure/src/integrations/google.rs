@@ -14,7 +14,7 @@ use reqwest::Client;
 use serde::Deserialize;
 
 use clarituz_domain::error::DomainError;
-use clarituz_domain::ports::{GoogleAuth, GoogleConta, GoogleTokens};
+use clarituz_domain::ports::{GoogleApi, GoogleAuth, GoogleConta, GoogleTokens};
 
 const TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
 const REVOKE_URL: &str = "https://oauth2.googleapis.com/revoke";
@@ -177,5 +177,169 @@ impl GoogleAuth for GoogleAuthClient {
             return Err(DomainError::Infra);
         }
         Ok(())
+    }
+}
+
+// ---------------------------------------------------------------------------
+// GoogleApi — chamadas autenticadas às APIs de dados. Host travado em
+// *.googleapis.com: uma URL fora da allowlist é rejeitada antes de montar
+// a requisição (SSRF). O access token nunca sai para outro host.
+// ---------------------------------------------------------------------------
+
+const UPLOAD_URL: &str = "https://www.googleapis.com/upload/drive/v3/files";
+
+pub struct GoogleApiClient;
+
+impl GoogleApiClient {
+    pub fn new() -> Self {
+        Self
+    }
+}
+
+/// Host oficial das APIs de dados — `*.googleapis.com` apenas.
+fn url_googleapis(url: &str) -> Result<(), DomainError> {
+    let ok = url.starts_with("https://")
+        && url[8..]
+            .split('/')
+            .next()
+            .is_some_and(|h| h == "googleapis.com" || h.ends_with(".googleapis.com"));
+    if ok {
+        Ok(())
+    } else {
+        tracing::warn!(url, "google api: host fora da allowlist rejeitado");
+        Err(DomainError::regra("URL fora dos hosts oficiais do Google."))
+    }
+}
+
+fn erro_google_api(ctx: &str, status: reqwest::StatusCode, corpo: &str) -> DomainError {
+    // O corpo do Google pode ecoar parâmetros — só o código do erro sai.
+    let codigo = serde_json::from_str::<serde_json::Value>(corpo)
+        .ok()
+        .and_then(|v| v["error"]["status"].as_str().map(String::from))
+        .unwrap_or_else(|| status.as_u16().to_string());
+    tracing::warn!(ctx, %status, erro = codigo, "google api: chamada negada");
+    match status.as_u16() {
+        401 | 403 => DomainError::regra(
+            "Google recusou o acesso — reconecte a conta ou revise as permissões do conector.",
+        ),
+        404 => DomainError::nao_encontrado("Recurso não encontrado no Google."),
+        429 => DomainError::regra("Cota da API Google excedida — aguarde e tente novamente."),
+        _ => DomainError::Infra,
+    }
+}
+
+#[async_trait]
+impl GoogleApi for GoogleApiClient {
+    async fn chamar(
+        &self,
+        token: &str,
+        metodo: &str,
+        url: &str,
+        query: &[(String, String)],
+        body: Option<serde_json::Value>,
+    ) -> Result<serde_json::Value, DomainError> {
+        url_googleapis(url)?;
+        let m = reqwest::Method::from_bytes(metodo.as_bytes())
+            .map_err(|_| DomainError::regra("Método HTTP inválido."))?;
+        let mut req = http().request(m, url).bearer_auth(token).query(query);
+        if let Some(b) = body {
+            req = req.json(&b);
+        }
+        let resp = req.send().await.map_err(|e| {
+            tracing::warn!(%e, url, "google api: falha de transporte");
+            DomainError::Infra
+        })?;
+        let status = resp.status();
+        let texto = resp.text().await.map_err(|e| {
+            tracing::warn!(%e, "google api: corpo ilegível");
+            DomainError::Infra
+        })?;
+        if !status.is_success() {
+            return Err(erro_google_api("chamar", status, &texto));
+        }
+        if texto.is_empty() {
+            return Ok(serde_json::Value::Null);
+        }
+        texto.parse::<serde_json::Value>().map_err(|e| {
+            tracing::warn!(%e, "google api: JSON ilegível");
+            DomainError::Infra
+        })
+    }
+
+    async fn chamar_texto(
+        &self,
+        token: &str,
+        url: &str,
+        query: &[(String, String)],
+    ) -> Result<String, DomainError> {
+        url_googleapis(url)?;
+        let resp = http()
+            .get(url)
+            .bearer_auth(token)
+            .query(query)
+            .send()
+            .await
+            .map_err(|e| {
+                tracing::warn!(%e, url, "google api: falha de transporte");
+                DomainError::Infra
+            })?;
+        let status = resp.status();
+        let texto = resp.text().await.map_err(|e| {
+            tracing::warn!(%e, "google api: corpo ilegível");
+            DomainError::Infra
+        })?;
+        if !status.is_success() {
+            return Err(erro_google_api("chamar_texto", status, &texto));
+        }
+        Ok(texto)
+    }
+
+    async fn upload(
+        &self,
+        token: &str,
+        nome: &str,
+        mime: &str,
+        bytes: Vec<u8>,
+        pasta: Option<&str>,
+    ) -> Result<serde_json::Value, DomainError> {
+        let meta = serde_json::json!({
+            "name": nome,
+            "parents": pasta.map(|p| vec![p]).unwrap_or_default(),
+        });
+        let meta_part = reqwest::multipart::Part::text(meta.to_string())
+            .mime_str("application/json; charset=UTF-8")
+            .map_err(|_| DomainError::Infra)?;
+        let dados = reqwest::multipart::Part::bytes(bytes)
+            .mime_str(mime)
+            .map_err(|_| DomainError::Infra)?;
+        let form = reqwest::multipart::Form::new()
+            .part("metadata", meta_part)
+            .part("file", dados);
+        let resp = http()
+            .post(UPLOAD_URL)
+            .bearer_auth(token)
+            .query(&[
+                ("uploadType", "multipart"),
+                ("fields", "id,name,mimeType,webViewLink,size"),
+            ])
+            .multipart(form)
+            .send()
+            .await
+            .map_err(|e| {
+                tracing::warn!(%e, "google drive upload: falha de transporte");
+                DomainError::Infra
+            })?;
+        let status = resp.status();
+        let texto = resp.text().await.map_err(|e| {
+            tracing::warn!(%e, "google drive upload: corpo ilegível");
+            DomainError::Infra
+        })?;
+        if !status.is_success() {
+            return Err(erro_google_api("upload", status, &texto));
+        }
+        texto.parse::<serde_json::Value>().map_err(|e| {
+            tracing::warn!(%e, "google drive upload: JSON ilegível");
+            DomainError::Infra
+        })
     }
 }
