@@ -1,8 +1,9 @@
 // Lógica e estado de inteligencia — separada da camada de UI (inteligencia.component.ts).
 // O componente herda os membros; templates e comportamento não mudam.
-import { OnInit, inject, signal, Directive } from '@angular/core';
+import { OnInit, effect, inject, signal, Directive } from '@angular/core';
 import { InteligenciaApi } from '@core/api/inteligencia.api';
 import { NotifyService } from '@core/services/notify.service';
+import { RealtimeService } from '@core/services/realtime.service';
 import {
   IaEscalaDia,
   IaEstoquePrev,
@@ -29,6 +30,7 @@ const CLASSE_ROTULO: Record<string, string> = {
 export abstract class InteligenciaStore implements OnInit {
   private readonly inteligenciaApi = inject(InteligenciaApi);
   private readonly notify = inject(NotifyService);
+  private readonly rt = inject(RealtimeService);
 
   readonly aba = signal<Aba>('visao');
   readonly resumo = signal<IaResumo | null>(null);
@@ -44,7 +46,44 @@ export abstract class InteligenciaStore implements OnInit {
   readonly classesOrdenadas = ['vip', 'ativo', 'em_risco', 'churn', 'novo'];
   private carregadas = new Set<Aba>();
 
+  constructor() {
+    // deltas das fontes do BI → recarrega a aba ativa
+    let ultimo = -1;
+    effect(() => {
+      const v = this.rt.mudanca(
+        'reserva',
+        'consumo',
+        'pagamento',
+        'lancamento',
+        'avaliacao',
+        'cliente',
+        'manutencao_ordem',
+        'governanca_tarefa',
+        'funcionario_jornada',
+        'escala_turno',
+        'estoque',
+        'movimento_estoque',
+      );
+      if (ultimo < 0) {
+        ultimo = v;
+        return;
+      }
+      if (v !== ultimo) {
+        ultimo = v;
+        const a = this.aba();
+        this.carregadas.delete(a);
+        if (a === 'visao') this.carregarVisao();
+        else this.trocar(a);
+      }
+    });
+  }
+
   ngOnInit() {
+    this.carregarVisao();
+    this.carregadas.add('visao');
+  }
+
+  private carregarVisao() {
     this.inteligenciaApi.iaResumo().subscribe({
       next: (r) => this.resumo.set(r),
       error: (e) => this.notify.erro(e),
@@ -53,7 +92,6 @@ export abstract class InteligenciaStore implements OnInit {
       next: (h) => this.historico.set(h),
       error: () => {},
     });
-    this.carregadas.add('visao');
   }
 
   trocar(aba: Aba) {
