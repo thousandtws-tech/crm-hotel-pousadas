@@ -227,11 +227,11 @@ interface CategoriaAcomodacao {
               <!-- ===== Detalhe do quarto — modal estilo Airbnb ===== -->
               @if (quartoAberto(); as q) {
                 <div
-                  class="fixed inset-0 z-50 bg-[#032B38]/60 flex items-end sm:items-center justify-center sm:p-6"
+                  class="fixed inset-0 z-50 bg-[#032B38]/60 flex items-center justify-center p-3 sm:p-6"
                   (click)="quartoAberto.set(null)"
                 >
                   <div
-                    class="bg-white w-full sm:max-w-3xl max-h-[94dvh] sm:max-h-[90dvh] sm:rounded-2xl overflow-y-auto overscroll-contain shadow-2xl flex flex-col"
+                    class="bg-white w-full sm:max-w-3xl max-h-[92dvh] rounded-2xl overflow-y-auto overscroll-contain shadow-2xl flex flex-col"
                     role="dialog"
                     aria-modal="true"
                     [attr.aria-label]="'Fotos e detalhes de ' + q.name"
