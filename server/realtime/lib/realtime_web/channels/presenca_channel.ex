@@ -27,4 +27,18 @@ defmodule RealtimeWeb.PresencaChannel do
     push(socket, "presence_state", Presence.list(socket))
     {:noreply, socket}
   end
+
+  # O cliente informa a rota atual — soft-lock: a tela mostra "Fulano está
+  # vendo esta reserva" e evita edição/check-in simultâneos.
+  @impl true
+  def handle_in("tela", %{"rota" => rota}, socket) when is_binary(rota) do
+    {:ok, _} =
+      Presence.update(socket, socket.assigns.funcionario_id, fn meta ->
+        Map.put(meta, :tela, String.slice(rota, 0, 200))
+      end)
+
+    {:reply, :ok, socket}
+  end
+
+  def handle_in(_event, _params, socket), do: {:reply, :ok, socket}
 end

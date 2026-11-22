@@ -12,6 +12,7 @@
 // tentativa (params é função) — refresh de token entra no próximo retry.
 
 import { Service, inject, signal } from '@angular/core';
+import { NavigationEnd, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import type { Socket, Channel } from 'phoenix';
 import { environment } from '../../../environments/environment';
@@ -36,12 +37,13 @@ export interface Aviso {
 export class RealtimeService {
   private readonly auth = inject(AuthStore);
   private readonly notify = inject(NotifyService);
+  private readonly router = inject(Router);
 
   /** true enquanto o socket está aberto — indicador "ao vivo" no shell. */
   readonly online = signal(false);
 
-  /** Equipe conectada agora (canal `presenca`) — chips no shell. */
-  readonly presentes = signal<{ id: string; nome: string }[]>([]);
+  /** Equipe conectada agora (canal `presenca`) — chips no shell + soft-lock por tela. */
+  readonly presentes = signal<{ id: string; nome: string; tela?: string }[]>([]);
 
   /** Último aviso recebido — o sino (`NotificacoesService`) assina via effect(). */
   readonly ultimoAviso = signal<Aviso | null>(null);
@@ -49,6 +51,11 @@ export class RealtimeService {
 
   /** tabela → contador de mudanças; páginas leem via `delta(tabela)`. */
   private readonly _deltas = signal<Record<string, number>>({});
+  /**
+   * Resync do hub: o listener PG caiu e deltas podem ter se perdido —
+   * incrementa o total de `mudanca()` para TODA tabela → telas refazem fetch.
+   */
+  private readonly _resync = signal(0);
   private readonly pendentes = new Map<string, ReturnType<typeof setTimeout>>();
 
   private socket: Socket | null = null;
@@ -76,7 +83,15 @@ export class RealtimeService {
    * ```
    */
   mudanca(...tabelas: string[]): number {
-    return tabelas.reduce((acc, t) => acc + (this._deltas()[t] ?? 0), 0);
+    return this._resync() + tabelas.reduce((acc, t) => acc + (this._deltas()[t] ?? 0), 0);
+  }
+
+  /**
+   * Informa a rota atual à lane de presença — outras telas mostram
+   * "Fulano está vendo isto" (soft-lock de edição/check-in).
+   */
+  tela(rota: string): void {
+    this.canalPresenca?.push('tela', { rota: rota.split('?')[0] });
   }
 
   iniciar(): void {
@@ -124,6 +139,7 @@ export class RealtimeService {
     // Lane deltas — todas as tabelas (mesmo contrato do SSE antigo).
     this.canalDeltas = socket.channel('deltas');
     this.canalDeltas.on('delta', (d) => this.bump((d as Delta).tabela));
+    this.canalDeltas.on('resync', () => this._resync.update((v) => v + 1));
     this.canalDeltas.join().receive('error', () => void this.tentarRefreshEReconectar());
 
     // Lane avisos — o hub filtra por nivel; aqui só vira toast/badge.
@@ -131,21 +147,28 @@ export class RealtimeService {
     this.canalAvisos.on('aviso', (a) => this.onAviso(a as Aviso));
     this.canalAvisos.join().receive('error', () => void this.tentarRefreshEReconectar());
 
-    // Lane presença — quem está online (inclusive eu; o shell esconde o próprio).
+    // Lane presença — quem está online e em qual tela (inclusive eu;
+    // as telas filtram o próprio id para o soft-lock).
     this.canalPresenca = socket.channel('presenca');
     const presenca = new Presence(this.canalPresenca);
     presenca.onSync(() => {
       const lista = (
         presenca.list((id, m) => {
-          const metas = (m as { metas?: { nome?: string }[] })['metas'];
-          return { id: String(id), nome: metas?.[0]?.nome ?? 'Equipe' };
-        }) as { id: string; nome: string }[]
+          const metas = (m as { metas?: { nome?: string; tela?: string }[] })['metas'];
+          return { id: String(id), nome: metas?.[0]?.nome ?? 'Equipe', tela: metas?.[0]?.tela };
+        }) as { id: string; nome: string; tela?: string }[]
       ).filter((p) => p.nome);
       this.presentes.set(lista);
     });
     this.canalPresenca
       .join()
+      .receive('ok', () => this.tela(this.router.url))
       .receive('error', () => void this.tentarRefreshEReconectar());
+
+    // Presença por tela — a rota acompanha a navegação enquanto o socket vive.
+    this.router.events.subscribe((e) => {
+      if (e instanceof NavigationEnd) this.tela(e.urlAfterRedirects);
+    });
 
     socket.connect();
   }

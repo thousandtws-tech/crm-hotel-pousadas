@@ -36,7 +36,7 @@ defmodule Realtime.PgListener do
 
   @impl true
   def init(_opts) do
-    {:ok, %{listener: nil, monitor: nil, backoff: 1_000}, {:continue, :connect}}
+    {:ok, %{listener: nil, monitor: nil, backoff: 1_000, resync: false}, {:continue, :connect}}
   end
 
   @impl true
@@ -51,7 +51,13 @@ defmodule Realtime.PgListener do
     Process.send_after(self(), :reconnect, state.backoff)
 
     {:noreply,
-     %{state | listener: nil, monitor: nil, backoff: min(state.backoff * 2, @max_backoff)}}
+     %{
+       state
+       | listener: nil,
+         monitor: nil,
+         backoff: min(state.backoff * 2, @max_backoff),
+         resync: true
+     }}
   end
 
   def handle_info({:notification, _pid, _ref, "clarituz_delta", payload}, state) do
@@ -85,7 +91,22 @@ defmodule Realtime.PgListener do
       {:ok, pid} ->
         Enum.each(@channels, &Postgrex.Notifications.listen(pid, &1))
         Logger.info("realtime: LISTEN #{Enum.join(@channels, ", ")}")
-        %{state | listener: pid, monitor: Process.monitor(pid), backoff: 1_000}
+
+        # NOTIFY não é durável: deltas emitidos enquanto o listener estava
+        # caído se perderam. Em vez de outbox/replay, avisamos os clientes
+        # para refazerem o fetch das telas abertas (resync = refetch).
+        if state[:resync] do
+          broadcast("deltas", "resync", %{})
+          Logger.info("realtime: resync broadcast — deltas podem ter se perdido")
+        end
+
+        %{
+          state
+          | listener: pid,
+            monitor: Process.monitor(pid),
+            backoff: 1_000,
+            resync: false
+        }
 
       {:error, reason} ->
         Logger.warning(

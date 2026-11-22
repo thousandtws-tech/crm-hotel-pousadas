@@ -1,7 +1,7 @@
 // Lógica e estado de reserva-detail — separada da camada de UI (reserva-detail.component.ts).
 // O componente herda os membros; templates e comportamento não mudam.
 import { inject, signal, computed, OnInit, effect, Directive } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, Validators } from '@angular/forms';
 import { EstabelecimentoApi } from '@core/api/estabelecimento.api';
 import { FrigobaresApi } from '@core/api/frigobares.api';
@@ -72,6 +72,7 @@ interface AdicionalLinha {
 @Directive()
 export abstract class ReservaDetailStore implements OnInit {
   private readonly rt = inject(RealtimeService);
+  private readonly router = inject(Router);
 
   constructor() {
     let ultimo = -1;
@@ -110,6 +111,16 @@ export abstract class ReservaDetailStore implements OnInit {
 
   protected readonly id = signal(0);
   protected readonly r = signal<ReservaDetalhe | null>(null);
+
+  /** Soft-lock: colegas com esta mesma reserva aberta (presença por tela). */
+  protected readonly colegasVendo = computed(() => {
+    const meu = String(this.auth.user()?.id ?? '');
+    const rota = this.router.url.split('?')[0];
+    return this.rt
+      .presentes()
+      .filter((p) => p.id !== meu && p.tela === rota)
+      .map((p) => p.nome);
+  });
   protected readonly itens = signal<ItemConsumido[]>([]);
   protected readonly adicionaisList = signal<AdicionalConsumo[]>([]);
   protected readonly itensFrigobar = signal<ItemFrigobarView[]>([]);

@@ -617,6 +617,26 @@ table.plain td {
   word-break: break-word;
 }
 
+/* -- soft-lock por presença ------------------------------------------------ */
+.presenca-aviso {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.85rem;
+  margin-bottom: 0.75rem;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  background: rgba(221, 165, 84, 0.14);
+  border: 1px solid rgba(221, 165, 84, 0.45);
+  color: var(--txt, #1d2733);
+}
+.presenca-aviso mat-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  color: #b07f2e;
+}
+
 /* -- QR pré-check-in ------------------------------------------------------- */
 .qr-body {
   display: flex;

@@ -74,4 +74,23 @@ defmodule RealtimeWeb.ChannelsTest do
     {:ok, _reply, _socket} = subscribe_and_join(socket, "presenca")
     assert_push "presence_state", _state
   end
+
+  test "presenca atualiza tela via push \"tela\"" do
+    {:ok, socket} = connect_socket(3)
+    {:ok, _reply, socket} = subscribe_and_join(socket, "presenca")
+
+    ref = push(socket, "tela", %{"rota" => "/reservas/142"})
+    assert_reply ref, :ok
+
+    # a presença passa a carregar a rota — o diff é empurrado aos assinantes
+    assert_push "presence_diff", _diff
+  end
+
+  test "presenca ignora eventos desconhecidos" do
+    {:ok, socket} = connect_socket(3)
+    {:ok, _reply, socket} = subscribe_and_join(socket, "presenca")
+
+    ref = push(socket, "evento_inexistente", %{})
+    assert_reply ref, :ok
+  end
 end

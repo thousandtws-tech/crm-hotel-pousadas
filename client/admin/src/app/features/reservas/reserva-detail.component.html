@@ -9,6 +9,16 @@
   @if (carregando()) {
     <div class="center"><mat-spinner diameter="48" /></div>
   } @else if (r(); as res) {
+    @if (colegasVendo().length) {
+      <div class="presenca-aviso" role="status">
+        <mat-icon aria-hidden="true">visibility</mat-icon>
+        <span>
+          {{ colegasVendo().join(', ') }}
+          {{ colegasVendo().length > 1 ? 'estão' : 'está' }}
+          vendo esta reserva — edições simultâneas podem conflitar.
+        </span>
+      </div>
+    }
     <!-- ===== Dados da reserva ===== -->
     <div class="inner-card">
       <div class="inner-card-header">
