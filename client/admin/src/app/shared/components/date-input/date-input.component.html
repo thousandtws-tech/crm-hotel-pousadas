@@ -6,17 +6,17 @@
     placeholder="dd/mm/aaaa"
     [attr.aria-label]="rotulo()"
     [matDatepicker]="dp"
-    [formControl]="ctrl"
-    [min]="minDate()"
-    [max]="maxDate()"
-    (input)="mascarar($event)"
-    (blur)="toque()"
+    [formControl]="store.ctrl"
+    [min]="store.minDate()"
+    [max]="store.maxDate()"
+    (input)="store.mascarar($event)"
+    (blur)="store.toque()"
   />
   <button
     type="button"
     class="dw-btn"
     (click)="dp.open()"
-    [disabled]="desabilitado()"
+    [disabled]="store.desabilitado()"
     tabindex="-1"
     aria-label="Abrir calendário"
   >

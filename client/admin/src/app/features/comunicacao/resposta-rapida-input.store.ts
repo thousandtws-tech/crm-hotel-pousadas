@@ -1,101 +1,120 @@
-// Lógica e estado de resposta-rapida-input — separada da camada de UI
-// (resposta-rapida-input.component.ts). O componente herda os membros;
-// templates e comportamento não mudam.
-import { Directive, computed, signal } from '@angular/core';
+// Textarea com expansão de respostas rápidas — NgRx SignalStore.
+// Digitar '/atalho' abre o menu filtrado (setas navegam, Enter/Tab
+// confirma, Esc fecha). O texto substitui o token '/consulta' e o
+// atendente revisa antes de enviar. Signals do componente são ligados
+// uma vez via `vincular` no construtor.
+import { computed, signal } from '@angular/core';
 import type { ElementRef, InputSignal, ModelSignal, Signal } from '@angular/core';
+import { patchState, signalStore, withMethods, withProps, withState } from '@ngrx/signals';
 import { RespostaRapida } from '@core/models/comunicacao.models';
 
-/**
- * Textarea com expansão de respostas rápidas — digitar '/atalho' abre o
- * menu filtrado (setas navegam, Enter/Tab confirma, Esc fecha). O texto
- * substitui o token '/consulta' e o atendente revisa antes de enviar.
- */
-@Directive()
-export abstract class RespostaRapidaInputStore {
-  /** Texto do campo — `[(texto)]` bidirecional. */
-  declare protected readonly texto: ModelSignal<string>;
-  /** Catálogo de respostas (já carregado pelo store pai). */
-  declare protected readonly respostas: InputSignal<RespostaRapida[]>;
-  declare protected readonly rows: InputSignal<number>;
-  declare protected readonly placeholder: InputSignal<string>;
-  declare protected readonly ta: Signal<ElementRef<HTMLTextAreaElement> | undefined>;
-
-  protected readonly menuAberto = signal(false);
-  protected readonly indice = signal(0);
+interface RRState {
+  menuAberto: boolean;
+  indice: number;
   /** Token '/consulta' em edição — posições no valor atual. */
-  private readonly token = signal<{ ini: number; fim: number } | null>(null);
-  private readonly consulta = signal('');
-
-  protected readonly sugestoes = computed(() => {
-    const q = this.consulta().toLowerCase();
-    return this.respostas()
-      .filter((r) => r.ativo)
-      .filter((r) => !q || r.atalho.includes(q) || r.titulo.toLowerCase().includes(q))
-      .slice(0, 8);
-  });
-
-  protected readonly ativoDesc = computed(() =>
-    this.menuAberto() && this.sugestoes().length
-      ? `rr-op-${this.sugestoes()[this.indice()]?.id}`
-      : null,
-  );
-
-  digitar(e: Event): void {
-    const el = e.target as HTMLTextAreaElement;
-    this.texto.set(el.value);
-    this.avaliar(el.selectionStart);
-  }
-
-  tecla(e: KeyboardEvent): void {
-    if (!this.menuAberto()) return;
-    const n = this.sugestoes().length;
-    if (e.key === 'Escape') {
-      this.fechar();
-      e.preventDefault();
-    } else if (e.key === 'ArrowDown' && n > 0) {
-      this.indice.set((this.indice() + 1) % n);
-      e.preventDefault();
-    } else if (e.key === 'ArrowUp' && n > 0) {
-      this.indice.set((this.indice() - 1 + n) % n);
-      e.preventDefault();
-    } else if ((e.key === 'Enter' || e.key === 'Tab') && n > 0) {
-      this.escolher(this.sugestoes()[this.indice()]);
-      e.preventDefault();
-    }
-  }
-
-  escolher(r: RespostaRapida): void {
-    const t = this.token();
-    const el = this.ta()?.nativeElement;
-    if (!t || !el) return;
-    const v = this.texto();
-    const nova = v.slice(0, t.ini) + r.texto + ' ' + v.slice(t.fim);
-    this.texto.set(nova);
-    el.value = nova;
-    this.fechar();
-    const pos = t.ini + r.texto.length + 1;
-    el.focus();
-    el.setSelectionRange(pos, pos);
-  }
-
-  /** '/xyz' conta como token só no início de uma palavra (evita disparar
-   *  em datas, URLs ou frações digitadas no meio do texto). */
-  private avaliar(caret: number): void {
-    const antes = this.texto().slice(0, caret);
-    const m = /(?:^|\s)\/([a-zA-Z0-9_-]*)$/.exec(antes);
-    if (!m) {
-      this.fechar();
-      return;
-    }
-    this.token.set({ ini: caret - m[1].length - 1, fim: caret });
-    this.consulta.set(m[1].toLowerCase());
-    this.indice.set(0);
-    this.menuAberto.set(true);
-  }
-
-  private fechar(): void {
-    this.menuAberto.set(false);
-    this.token.set(null);
-    this.consulta.set('');
-  }
+  token: { ini: number; fim: number } | null;
+  consulta: string;
 }
+
+export interface RRRefs {
+  texto: ModelSignal<string>;
+  respostas: InputSignal<RespostaRapida[]>;
+  ta: Signal<ElementRef<HTMLTextAreaElement> | undefined>;
+}
+
+export const RespostaRapidaInputStore = signalStore(
+  withState<RRState>({ menuAberto: false, indice: 0, token: null, consulta: '' }),
+
+  withProps(() => ({
+    /** Sugestões filtradas — criada de verdade em `vincular` (depende do input). */
+    sugestoes: signal<RespostaRapida[]>([]).asReadonly(),
+    ativoDesc: signal<string | null>(null).asReadonly(),
+  })),
+
+  withMethods((store) => {
+    let refs: RRRefs | null = null;
+
+    const fechar = (): void =>
+      patchState(store, { menuAberto: false, token: null, consulta: '' });
+
+    /** '/xyz' conta como token só no início de uma palavra (evita disparar
+     *  em datas, URLs ou frações digitadas no meio do texto). */
+    const avaliar = (caret: number): void => {
+      if (!refs) return;
+      const antes = refs.texto().slice(0, caret);
+      const m = /(?:^|\s)\/([a-zA-Z0-9_-]*)$/.exec(antes);
+      if (!m) {
+        fechar();
+        return;
+      }
+      patchState(store, {
+        token: { ini: caret - m[1].length - 1, fim: caret },
+        consulta: m[1].toLowerCase(),
+        indice: 0,
+        menuAberto: true,
+      });
+    };
+
+    return {
+      /** Liga os signals do componente ao store — chamar no construtor. */
+      vincular(r: RRRefs): void {
+        refs = r;
+        store.sugestoes = computed(() => {
+          const q = store.consulta().toLowerCase();
+          return r
+            .respostas()
+            .filter((x) => x.ativo)
+            .filter((x) => !q || x.atalho.includes(q) || x.titulo.toLowerCase().includes(q))
+            .slice(0, 8);
+        });
+        store.ativoDesc = computed(() =>
+          store.menuAberto() && store.sugestoes().length
+            ? `rr-op-${store.sugestoes()[store.indice()]?.id}`
+            : null,
+        );
+      },
+
+      fecharMenu(): void {
+        patchState(store, { menuAberto: false });
+      },
+
+      digitar(e: Event): void {
+        const el = e.target as HTMLTextAreaElement;
+        refs?.texto.set(el.value);
+        avaliar(el.selectionStart);
+      },
+
+      tecla(e: KeyboardEvent): void {
+        if (!store.menuAberto()) return;
+        const n = store.sugestoes().length;
+        if (e.key === 'Escape') {
+          fechar();
+          e.preventDefault();
+        } else if (e.key === 'ArrowDown' && n > 0) {
+          patchState(store, { indice: (store.indice() + 1) % n });
+          e.preventDefault();
+        } else if (e.key === 'ArrowUp' && n > 0) {
+          patchState(store, { indice: (store.indice() - 1 + n) % n });
+          e.preventDefault();
+        } else if ((e.key === 'Enter' || e.key === 'Tab') && n > 0) {
+          this.escolher(store.sugestoes()[store.indice()]);
+          e.preventDefault();
+        }
+      },
+
+      escolher(r: RespostaRapida): void {
+        const t = store.token();
+        const el = refs?.ta()?.nativeElement;
+        if (!t || !el || !refs) return;
+        const v = refs.texto();
+        const nova = v.slice(0, t.ini) + r.texto + ' ' + v.slice(t.fim);
+        refs.texto.set(nova);
+        el.value = nova;
+        fechar();
+        const pos = t.ini + r.texto.length + 1;
+        el.focus();
+        el.setSelectionRange(pos, pos);
+      },
+    };
+  }),
+);
