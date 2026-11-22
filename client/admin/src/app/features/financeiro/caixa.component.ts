@@ -1,6 +1,7 @@
 // UI de caixa — template, estilos e bindings. A lógica vive em caixa.store.ts.
 import { Component } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { DataGridComponent } from '@shared/data-grid/data-grid.component';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { num } from '@core/utils/num.utils';
@@ -11,7 +12,15 @@ import { FinCaixaStore } from './caixa.store';
 
 @Component({
   selector: 'app-fin-caixa',
-  imports: [FinNavComponent, DatePipe, DecimalPipe, ReactiveFormsModule, MatIconModule, RouterLink],
+  imports: [
+    FinNavComponent,
+    DatePipe,
+    DecimalPipe,
+    ReactiveFormsModule,
+    MatIconModule,
+    RouterLink,
+    DataGridComponent,
+  ],
   templateUrl: './caixa.component.html',
   styleUrl: './caixa.component.css',
 })

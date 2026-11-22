@@ -231,101 +231,24 @@
     <mat-tab-group animationDuration="200ms" mat-stretch-tabs="false">
       <mat-tab label="Reservas do período">
         <div class="fin-tabela-wrap">
-          <table class="fin-tabela">
-            <thead>
-              <tr>
-                <th>Reserva</th>
-                <th>Hóspede</th>
-                <th>Acomodação</th>
-                <th>Período</th>
-                <th class="tc">Status</th>
-                <th class="tr">Valor final</th>
-                <th class="tc">Ação</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (r of reservas(); track r.id) {
-                <tr>
-                  <td class="td-id">Nº {{ r.id }}</td>
-                  <td>
-                    <div class="fin-cell">
-                      <span class="fin-avatar">{{ iniciais(r.cliente_nome) }}</span>
-                      <span class="fin-cell-nome">{{ r.cliente_nome }}</span>
-                    </div>
-                  </td>
-                  <td>{{ r.acomodacao_nome }}</td>
-                  <td class="td-per">
-                    {{ r.entradaprevista | date: 'dd/MM/yy' }}
-                    <mat-icon>arrow_forward</mat-icon>
-                    {{ r.saidaprevista | date: 'dd/MM/yy' }}
-                  </td>
-                  <td class="tc">
-                    <span
-                      class="status-chip"
-                      [style.background]="statusCor(r.status)"
-                      [style.color]="statusTexto(r.status)"
-                      >{{ statusRotulo(r.status) }}</span
-                    >
-                  </td>
-                  <td class="tr td-valor">{{ fmt(num(r.valor_estadia)) }}</td>
-                  <td class="tc">
-                    <a
-                      class="badge-acao bg-blue1"
-                      [routerLink]="['/reservas', r.id]"
-                      title="Abrir reserva"
-                    >
-                      <mat-icon>visibility</mat-icon>
-                    </a>
-                  </td>
-                </tr>
-              } @empty {
-                <tr>
-                  <td colspan="7" class="fin-vazio-tab">Nenhuma reserva no período.</td>
-                </tr>
-              }
-            </tbody>
-          </table>
+          <app-data-grid
+            [dados]="reservas()"
+            [colunas]="colReservas"
+            vazioIcone="event_busy"
+            vazioTexto="Nenhuma reserva no período."
+          />
         </div>
       </mat-tab>
 
       <mat-tab label="Vendas do período">
         <div class="fin-tabela-wrap">
-          <table class="fin-tabela">
-            <thead>
-              <tr>
-                <th>Reserva</th>
-                <th>Produto</th>
-                <th class="tc">Qtd.</th>
-                <th class="tr">Valor</th>
-                <th>Data</th>
-                <th class="tc">Ação</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (v of vendasItens(); track $index) {
-                <tr>
-                  <td class="td-id">Nº {{ v.idreserva }}</td>
-                  <td>{{ v.item }}</td>
-                  <td class="tc">{{ v.quantidade }}</td>
-                  <td class="tr td-valor">{{ fmt(num(v.valor_total)) }}</td>
-                  <td>{{ v.criado_em | date: 'dd/MM/yy HH:mm' }}</td>
-                  <td class="tc">
-                    <a
-                      class="badge-acao bg-blue1"
-                      [routerLink]="['/reservas', v.idreserva]"
-                      title="Abrir reserva"
-                    >
-                      <mat-icon>visibility</mat-icon>
-                    </a>
-                  </td>
-                </tr>
-              } @empty {
-                <tr>
-                  <td colspan="6" class="fin-vazio-tab">Nenhuma venda no período.</td>
-                </tr>
-              }
-            </tbody>
-          </table>
+          <app-data-grid
+            [dados]="vendasItens()"
+            [colunas]="colVendas"
+            [chave]="chaveVenda"
+            vazioIcone="shopping_cart_off"
+            vazioTexto="Nenhuma venda no período."
+          />
         </div>
       </mat-tab>
     </mat-tab-group>

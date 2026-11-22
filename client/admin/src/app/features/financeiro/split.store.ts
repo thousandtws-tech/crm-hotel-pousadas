@@ -8,9 +8,12 @@ import { num } from '@core/utils/num.utils';
 import {
   SplitEventoView,
   SplitResumo,
+  StatusSplit,
   TributoApuracao,
   TributoConfig,
 } from '@core/models/financeiro.models';
+import type { ColDef } from 'ag-grid-community';
+import { StatusChipCell } from '@shared/data-grid/grid-cells';
 import { NotifyService } from '@core/services/notify.service';
 
 const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -58,6 +61,118 @@ export abstract class FinSplitStore implements OnInit {
   readonly page = signal(1);
   readonly total = signal(0);
   readonly totalPaginas = computed(() => Math.max(1, Math.ceil(this.total() / 20)));
+
+  // -- AG Grid -----------------------------------------------------------------
+  private static readonly TOM: Record<StatusSplit, 'ok' | 'aviso' | 'info' | 'neutro'> = {
+    provisionado: 'aviso',
+    segregado: 'info',
+    recolhido: 'ok',
+  };
+
+  readonly colApuracoes: ColDef<TributoApuracao>[] = [
+    {
+      headerName: 'Competência',
+      field: 'competencia',
+      width: 130,
+      valueFormatter: (p) => (p.value ? `${p.value.slice(5, 7)}/${p.value.slice(0, 4)}` : '—'),
+    },
+    {
+      headerName: 'IBS',
+      field: 'valor_ibs',
+      width: 130,
+      type: 'numericColumn',
+      valueFormatter: (p) => fmt(p.value),
+    },
+    {
+      headerName: 'CBS',
+      field: 'valor_cbs',
+      width: 130,
+      type: 'numericColumn',
+      valueFormatter: (p) => fmt(p.value),
+    },
+    {
+      headerName: 'Total',
+      width: 140,
+      type: 'numericColumn',
+      valueGetter: (p) => num(p.data?.valor_ibs) + num(p.data?.valor_cbs),
+      valueFormatter: (p) => fmt(p.value),
+    },
+    {
+      headerName: 'Status',
+      field: 'status',
+      width: 130,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (a: TributoApuracao) =>
+          a.status === 'recolhido' ? 'Recolhido' : 'Provisionado',
+        tom: (a: TributoApuracao) => (a.status === 'recolhido' ? 'ok' : 'aviso'),
+      },
+    },
+  ];
+
+  readonly colEventos: ColDef<SplitEventoView>[] = [
+    {
+      headerName: 'Origem',
+      field: 'origem',
+      width: 115,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (e: SplitEventoView) => (e.origem === 'consumo' ? 'Consumo' : 'Baixa'),
+        tom: () => 'info',
+      },
+    },
+    {
+      headerName: 'Descrição',
+      field: 'descricao',
+      flex: 2,
+      minWidth: 180,
+      valueFormatter: (p) => p.value ?? '—',
+    },
+    {
+      headerName: 'Competência',
+      field: 'competencia',
+      width: 120,
+      valueFormatter: (p) => (p.value ? `${p.value.slice(5, 7)}/${p.value.slice(0, 4)}` : '—'),
+    },
+    {
+      headerName: 'Base',
+      field: 'base',
+      width: 115,
+      type: 'numericColumn',
+      valueFormatter: (p) => fmt(p.value),
+    },
+    {
+      headerName: 'IBS',
+      field: 'valor_ibs',
+      width: 110,
+      type: 'numericColumn',
+      valueFormatter: (p) => fmt(p.value),
+    },
+    {
+      headerName: 'CBS',
+      field: 'valor_cbs',
+      width: 110,
+      type: 'numericColumn',
+      valueFormatter: (p) => fmt(p.value),
+    },
+    {
+      headerName: 'Líquido',
+      field: 'valor_liquido',
+      width: 120,
+      type: 'numericColumn',
+      valueFormatter: (p) => fmt(p.value),
+    },
+    {
+      headerName: 'Status',
+      field: 'status',
+      width: 125,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (e: SplitEventoView) => e.status,
+        tom: (e: SplitEventoView) => FinSplitStore.TOM[e.status] ?? 'neutro',
+      },
+    },
+  ];
 
   readonly cfgForm = new FormGroup({
     aliq_ibs: new FormControl<number | null>(null, {

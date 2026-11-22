@@ -110,36 +110,12 @@
       </form>
     }
     <div class="tab-wrap">
-      <table class="tab">
-        <thead>
-          <tr>
-            <th>Competência</th>
-            <th class="tr">IBS</th>
-            <th class="tr">CBS</th>
-            <th class="tr">Total</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (a of apuracoes(); track a.id) {
-            <tr>
-              <td class="nw">{{ a.competencia | date: 'MM/yyyy' }}</td>
-              <td class="tr">{{ fmt(a.valor_ibs) }}</td>
-              <td class="tr">{{ fmt(a.valor_cbs) }}</td>
-              <td class="tr fw">{{ fmt(num(a.valor_ibs) + num(a.valor_cbs)) }}</td>
-              <td>
-                <span class="st st-conc">{{
-                  a.status === 'recolhido' ? 'Recolhido' : 'Provisionado'
-                }}</span>
-              </td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="5" class="vazio">Nenhuma apuração fechada ainda.</td>
-            </tr>
-          }
-        </tbody>
-      </table>
+      <app-data-grid
+        [dados]="apuracoes()"
+        [colunas]="colApuracoes"
+        vazioIcone="request_quote"
+        vazioTexto="Nenhuma apuração fechada ainda."
+      />
     </div>
   </section>
 
@@ -150,42 +126,12 @@
       <small>{{ resumo()?.qtd_eventos ?? 0 }} eventos</small>
     </header>
     <div class="tab-wrap">
-      <table class="tab">
-        <thead>
-          <tr>
-            <th>Origem</th>
-            <th>Descrição</th>
-            <th>Competência</th>
-            <th class="tr">Base</th>
-            <th class="tr">IBS</th>
-            <th class="tr">CBS</th>
-            <th class="tr">Líquido</th>
-            <th class="tc">Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (e of eventos(); track e.id) {
-            <tr>
-              <td>
-                <span class="chip">{{ e.origem === 'consumo' ? 'Consumo' : 'Baixa' }}</span>
-              </td>
-              <td class="td-desc">{{ e.descricao ?? '—' }}</td>
-              <td class="nw">{{ e.competencia | date: 'MM/yyyy' }}</td>
-              <td class="tr">{{ fmt(e.base) }}</td>
-              <td class="tr">{{ fmt(e.valor_ibs) }}</td>
-              <td class="tr">{{ fmt(e.valor_cbs) }}</td>
-              <td class="tr fw">{{ fmt(e.valor_liquido) }}</td>
-              <td class="tc">
-                <span class="st" [class]="'st st-' + e.status">{{ e.status }}</span>
-              </td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="8" class="vazio">Nenhum evento no período.</td>
-            </tr>
-          }
-        </tbody>
-      </table>
+      <app-data-grid
+        [dados]="eventos()"
+        [colunas]="colEventos"
+        vazioIcone="receipt_long"
+        vazioTexto="Nenhum evento no período."
+      />
     </div>
     <footer class="pag">
       <button type="button" class="btn-ghost" [disabled]="page() <= 1" (click)="pagina(page() - 1)">

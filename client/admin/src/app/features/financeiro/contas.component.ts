@@ -1,6 +1,7 @@
 // UI de contas — template, estilos e bindings. A lógica vive em contas.store.ts.
 import { Component } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { DataGridComponent } from '@shared/data-grid/data-grid.component';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { DateInputComponent } from '@shared/components/date-input/date-input.component';
@@ -10,7 +11,14 @@ import { FinContasStore } from './contas.store';
 
 @Component({
   selector: 'app-fin-contas',
-  imports: [FinNavComponent, DatePipe, ReactiveFormsModule, MatIconModule, DateInputComponent],
+  imports: [
+    FinNavComponent,
+    DatePipe,
+    ReactiveFormsModule,
+    MatIconModule,
+    DateInputComponent,
+    DataGridComponent,
+  ],
   templateUrl: './contas.component.html',
   styleUrl: './contas.component.css',
 })

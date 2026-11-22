@@ -13,6 +13,7 @@ import { num } from '@core/utils/num.utils';
 import { EChartComponent } from '@shared/components/echart/echart.component';
 import { FinNavComponent } from './fin-nav.component';
 import { FinanceiroStore } from './financeiro.store';
+import { DataGridComponent } from '@shared/data-grid/data-grid.component';
 
 @Component({
   selector: 'app-financeiro',
@@ -28,6 +29,7 @@ import { FinanceiroStore } from './financeiro.store';
     MatTabsModule,
     EChartComponent,
     FinNavComponent,
+    DataGridComponent,
   ],
   templateUrl: './financeiro.component.html',
   styleUrl: './financeiro.component.css',

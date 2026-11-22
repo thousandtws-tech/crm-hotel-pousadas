@@ -61,36 +61,13 @@
     <section class="card">
       <header class="card-head"><h3>Detalhamento por dia</h3></header>
       <div class="tab-wrap">
-        <table class="tab">
-          <thead>
-            <tr>
-              <th>Data</th>
-              <th class="tr">Entradas</th>
-              <th class="tr">Saídas</th>
-              <th class="tr">Saldo do dia</th>
-              <th class="tr">Acumulado</th>
-              <th class="tr">Prev. entradas</th>
-              <th class="tr">Prev. saídas</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (d of f.dias; track d.data) {
-              <tr>
-                <td>{{ d.data | date: 'EEE dd/MM' }}</td>
-                <td class="tr pos">{{ fmt(d.entradas) }}</td>
-                <td class="tr neg">{{ fmt(d.saidas) }}</td>
-                <td class="tr" [class.neg]="num(d.saldo) < 0">{{ fmt(d.saldo) }}</td>
-                <td class="tr fw" [class.neg]="num(d.acumulado) < 0">{{ fmt(d.acumulado) }}</td>
-                <td class="tr prev">{{ fmt(d.prev_entradas) }}</td>
-                <td class="tr prev">{{ fmt(d.prev_saidas) }}</td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="7" class="vazio">Sem dados no período.</td>
-              </tr>
-            }
-          </tbody>
-        </table>
+        <app-data-grid
+          [dados]="f.dias"
+          [colunas]="colDias"
+          campoId="data"
+          vazioIcone="water"
+          vazioTexto="Sem dados no período."
+        />
       </div>
     </section>
   } @else {

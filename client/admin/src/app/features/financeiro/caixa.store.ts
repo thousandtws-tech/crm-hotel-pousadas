@@ -9,6 +9,8 @@ import { ReservasApi } from '@core/api/reservas.api';
 import { num } from '@core/utils/num.utils';
 import {
   ConferenciaCaixa,
+  ConferenciaLinha,
+  MovimentoCaixaView,
   PendenciaReserva,
   PendenciasFechamento,
   TipoMovimentoCaixa,
@@ -16,6 +18,12 @@ import {
 } from '@core/models/caixa.models';
 import { ContaFinanceira } from '@core/models/financeiro.models';
 import { NotifyService } from '@core/services/notify.service';
+import type { ColDef } from 'ag-grid-community';
+import {
+  fmtDataHoraGrid,
+  StatusChipCell,
+  ValorSinalCell,
+} from '@shared/data-grid/grid-cells';
 
 const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const fmt = (v: string | number | null | undefined) => BRL.format(num(v));
@@ -58,6 +66,119 @@ export abstract class FinCaixaStore implements OnInit {
   readonly conferencia = signal<ConferenciaCaixa | null>(null);
   readonly carregando = signal(false);
   readonly historico = signal<{ items: TurnoView[]; total: number }>({ items: [], total: 0 });
+
+  // -- AG Grid -----------------------------------------------------------------
+  readonly colMov: ColDef<MovimentoCaixaView>[] = [
+    {
+      headerName: 'Quando',
+      field: 'criado_em',
+      width: 120,
+      valueFormatter: (p) => fmtDataHoraGrid(p.value),
+    },
+    {
+      headerName: 'Tipo',
+      field: 'tipo',
+      width: 115,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (m: MovimentoCaixaView) => m.tipo,
+        tom: (m: MovimentoCaixaView) => (m.tipo === 'sangria' ? 'erro' : 'ok'),
+      },
+    },
+    { headerName: 'Motivo', field: 'motivo', flex: 2, minWidth: 160 },
+    { headerName: 'Por', field: 'funcionario', flex: 1, minWidth: 120 },
+    {
+      headerName: 'Valor',
+      field: 'valor',
+      width: 120,
+      cellRenderer: ValorSinalCell,
+      cellRendererParams: {
+        valor: (m: MovimentoCaixaView) => (m.tipo === 'sangria' ? -num(m.valor) : num(m.valor)),
+        fmt: (v: number | string | null) => fmt(v),
+      },
+    },
+  ];
+
+  readonly colLinhas: ColDef<ConferenciaLinha>[] = [
+    {
+      headerName: 'Quando',
+      field: 'criado_em',
+      width: 120,
+      valueFormatter: (p) => fmtDataHoraGrid(p.value),
+    },
+    { headerName: 'Evento', field: 'descricao', flex: 2, minWidth: 200 },
+    {
+      headerName: 'Valor',
+      field: 'valor',
+      width: 130,
+      cellRenderer: ValorSinalCell,
+      cellRendererParams: {
+        valor: (l: ConferenciaLinha) => num(l.valor) * l.sinal,
+        fmt: (v: number | string | null) => {
+          const n = num(v);
+          return `${n > 0 ? '+' : n < 0 ? '−' : ''}${fmt(Math.abs(n))}`;
+        },
+      },
+    },
+  ];
+
+  readonly colTurnos: ColDef<TurnoView>[] = [
+    {
+      headerName: 'Abertura',
+      field: 'aberto_em',
+      width: 140,
+      valueFormatter: (p) => fmtDataHoraGrid(p.value, true),
+    },
+    {
+      headerName: 'Fechamento',
+      field: 'fechado_em',
+      width: 140,
+      valueFormatter: (p) => fmtDataHoraGrid(p.value, true),
+    },
+    { headerName: 'Operador', field: 'operador', flex: 1, minWidth: 130 },
+    { headerName: 'Gaveta', field: 'conta_financeira', flex: 1, minWidth: 120 },
+    {
+      headerName: 'Fundo',
+      field: 'saldo_inicial',
+      width: 105,
+      type: 'numericColumn',
+      valueFormatter: (p) => fmt(p.value),
+    },
+    {
+      headerName: 'Esperado',
+      field: 'valor_esperado',
+      width: 115,
+      type: 'numericColumn',
+      valueFormatter: (p) => (p.value === null ? '—' : fmt(p.value)),
+    },
+    {
+      headerName: 'Contado',
+      field: 'valor_contado',
+      width: 110,
+      type: 'numericColumn',
+      valueFormatter: (p) => (p.value === null ? '—' : fmt(p.value)),
+    },
+    {
+      headerName: 'Quebra',
+      field: 'quebra',
+      width: 110,
+      cellRenderer: ValorSinalCell,
+      cellRendererParams: {
+        valor: (t: TurnoView) => (t.quebra === null ? null : num(t.quebra)),
+        fmt: (v: number | string | null) => (v === null ? '—' : fmt(v)),
+      },
+    },
+    {
+      headerName: 'Status',
+      field: 'status',
+      width: 105,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (t: TurnoView) => t.status,
+        tom: (t: TurnoView) => (t.status === 'aberto' ? 'ok' : 'neutro'),
+      },
+    },
+  ];
   private histPagina = 1;
 
   readonly selGaveta = new FormControl<number | null>(null);

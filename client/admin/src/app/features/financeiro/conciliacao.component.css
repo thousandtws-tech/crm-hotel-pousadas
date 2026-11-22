@@ -274,9 +274,15 @@
 .bg-gray {
   background: #8a99a4;
 }
-.tr-det td {
+.tr-det td,
+.det-panel {
   background: #f7fafb;
   padding: 12px 16px;
+}
+.det-panel {
+  margin-top: 0.5rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
 }
 .sug-lista {
   display: flex;

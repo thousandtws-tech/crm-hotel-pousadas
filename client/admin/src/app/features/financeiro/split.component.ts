@@ -7,10 +7,18 @@ import { DateInputComponent } from '@shared/components/date-input/date-input.com
 import { num } from '@core/utils/num.utils';
 import { FinNavComponent } from './fin-nav.component';
 import { FinSplitStore } from './split.store';
+import { DataGridComponent } from '@shared/data-grid/data-grid.component';
 
 @Component({
   selector: 'app-fin-split',
-  imports: [FinNavComponent, DatePipe, ReactiveFormsModule, MatIconModule, DateInputComponent],
+  imports: [
+    FinNavComponent,
+    DatePipe,
+    ReactiveFormsModule,
+    MatIconModule,
+    DateInputComponent,
+    DataGridComponent,
+  ],
   templateUrl: './split.component.html',
   styleUrl: './split.component.css',
 })

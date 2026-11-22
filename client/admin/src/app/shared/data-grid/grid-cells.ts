@@ -1,6 +1,26 @@
 // Cell renderers Angular p/ AG Grid — estilos autossuficientes (as classes
 // originais eram duplicadas por feature; aqui viram componentes únicos).
 // Params sempre recebem a linha via função: (d: TRow) => valor.
+
+/** dd/MM/yy (data ISO ou Date). */
+export function fmtDataGrid(v: string | null | undefined): string {
+  if (!v) return '—';
+  const d = new Date(v.length <= 10 ? `${v}T00:00:00` : v);
+  if (Number.isNaN(d.getTime())) return v;
+  return d.toLocaleDateString('pt-BR');
+}
+
+/** "dd/MM HH:mm" ou "dd/MM/yy HH:mm" (comAno). */
+export function fmtDataHoraGrid(v: string | null | undefined, comAno = false): string {
+  if (!v) return '—';
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) return v;
+  const p = (n: number) => String(n).padStart(2, '0');
+  const data = comAno
+    ? `${p(d.getDate())}/${p(d.getMonth() + 1)}/${String(d.getFullYear()).slice(2)}`
+    : `${p(d.getDate())}/${p(d.getMonth() + 1)}`;
+  return `${data} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
 import { Component } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { ICellRendererAngularComp } from 'ag-grid-angular';
@@ -36,7 +56,10 @@ export interface AcaoDef<T> {
       width:30px; height:30px; border:1px solid #d7e0e6; border-radius:6px;
       background:#fff; color:#5d6d7e; cursor:pointer; padding:0; }
     .dg-acao:hover { background:#eef4f7; color:#054054; }
-    .dg-acao.perigo:hover { background:#fdecea; color:#b3261e; border-color:#f3c1bd; }
+    .dg-acao.perigo { color:#b3261e; }
+    .dg-acao.perigo:hover { background:#fdecea; border-color:#f3c1bd; }
+    .dg-acao.ok { color:#146c2e; }
+    .dg-acao.ok:hover { background:#e4f6e8; border-color:#b7e2c1; }
     .dg-acao mat-icon { font-size:18px; width:18px; height:18px; }
   `,
 })
@@ -61,6 +84,8 @@ export interface StatusCellParams<T> {
   rotulo: (d: T) => string;
   /** Classes do chip — ex.: (d) => d.ativo ? 'ok' : 'off'. Mapeadas p/ dg-st-<x>. */
   tom: (d: T) => 'ok' | 'aviso' | 'erro' | 'neutro' | 'info';
+  /** Cores customizadas (sobrepõe o tom) — ex.: mapa de status por cor do domínio. */
+  cor?: (d: T) => { fundo: string; texto: string } | null;
   onClick?: (d: T) => void;
   title?: (d: T) => string;
 }
@@ -69,11 +94,25 @@ export interface StatusCellParams<T> {
 @Component({
   template: `
     @if (acao) {
-      <button type="button" class="dg-st dg-btn" [class]="tom" [title]="dica" (click)="clicar($event)">
+      <button
+        type="button"
+        class="dg-st dg-btn"
+        [class]="corCustom ? '' : tom"
+        [style.background]="corCustom?.fundo"
+        [style.color]="corCustom?.texto"
+        [title]="dica"
+        (click)="clicar($event)"
+      >
         {{ texto }}
       </button>
     } @else {
-      <span class="dg-st" [class]="tom">{{ texto }}</span>
+      <span
+        class="dg-st"
+        [class]="corCustom ? '' : tom"
+        [style.background]="corCustom?.fundo"
+        [style.color]="corCustom?.texto"
+        >{{ texto }}</span
+      >
     }
   `,
   styles: `
@@ -92,6 +131,7 @@ export interface StatusCellParams<T> {
 export class StatusChipCell<T = unknown> implements ICellRendererAngularComp {
   protected texto = '';
   protected tom = 'neutro';
+  protected corCustom: { fundo: string; texto: string } | null = null;
   protected dica = '';
   protected acao: ((d: T) => void) | null = null;
   private dado!: T;
@@ -100,6 +140,7 @@ export class StatusChipCell<T = unknown> implements ICellRendererAngularComp {
     this.dado = params.data as T;
     this.texto = params.rotulo(this.dado);
     this.tom = params.tom(this.dado);
+    this.corCustom = params.cor?.(this.dado) ?? null;
     this.dica = params.title?.(this.dado) ?? '';
     this.acao = params.onClick ?? null;
   }
@@ -161,6 +202,150 @@ export class AvatarNomeCell<T = unknown> implements ICellRendererAngularComp {
     this.letras = params.iniciais?.(d) ?? '';
     this.titulo = params.titulo(d);
     this.sub = params.subtitulo?.(d) ?? '';
+  }
+  refresh(): boolean {
+    return false;
+  }
+}
+
+export interface TextoSubParams<T> {
+  titulo: (d: T) => string;
+  sub?: (d: T) => string;
+}
+
+/** Título + subtítulo pequeno embaixo — célula de texto rico sem avatar. */
+@Component({
+  template: `
+    <span class="dg-ts">
+      <strong>{{ titulo }}</strong>
+      @if (sub) {
+        <small>{{ sub }}</small>
+      }
+    </span>
+  `,
+  styles: `
+    :host { display:flex; align-items:center; height:100%; min-width:0; }
+    .dg-ts { display:flex; flex-direction:column; min-width:0; line-height:1.2; }
+    .dg-ts strong { font-size:.85rem; color:#1c313a; font-weight:600; white-space:nowrap;
+      overflow:hidden; text-overflow:ellipsis; }
+    .dg-ts small { font-size:.72rem; color:#78909c; white-space:nowrap;
+      overflow:hidden; text-overflow:ellipsis; }
+  `,
+})
+export class TextoSubCell<T = unknown> implements ICellRendererAngularComp {
+  protected titulo = '';
+  protected sub = '';
+
+  agInit(params: ICellRendererParams<T> & TextoSubParams<T>): void {
+    const d = params.data as T;
+    this.titulo = params.titulo(d);
+    this.sub = params.sub?.(d) ?? '';
+  }
+  refresh(): boolean {
+    return false;
+  }
+}
+
+export interface DataAlertaParams<T> {
+  /** Data ISO (yyyy-MM-dd) — formatada p/ dd/MM/yy. */
+  data: (d: T) => string | null | undefined;
+  /** true → texto vermelho + ícone de alerta (ex.: vencido). */
+  alerta: (d: T) => boolean;
+}
+
+/** Data com indicador de alerta (vencimento, SLA…). */
+@Component({
+  imports: [MatIconModule],
+  template: `
+    <span class="dg-data" [class.venc]="venc">{{ txt }}</span>
+    @if (venc) {
+      <mat-icon class="dg-alerta" aria-label="Vencido">warning</mat-icon>
+    }
+  `,
+  styles: `
+    :host { display:flex; align-items:center; gap:.3rem; height:100%; }
+    .dg-data { font-size:.84rem; color:#455a64; }
+    .dg-data.venc { color:#b3261e; font-weight:600; }
+    .dg-alerta { font-size:16px; width:16px; height:16px; color:#b3261e; }
+  `,
+})
+export class DataAlertaCell<T = unknown> implements ICellRendererAngularComp {
+  protected txt = '';
+  protected venc = false;
+
+  agInit(params: ICellRendererParams<T> & DataAlertaParams<T>): void {
+    const d = params.data as T;
+    const iso = params.data(d);
+    this.venc = params.alerta(d);
+    if (!iso) {
+      this.txt = '—';
+      return;
+    }
+    const dt = new Date(`${iso.slice(0, 10)}T00:00:00`);
+    this.txt = Number.isNaN(dt.getTime()) ? iso : dt.toLocaleDateString('pt-BR');
+  }
+  refresh(): boolean {
+    return false;
+  }
+}
+
+/** Valor monetário com sinal — positivo verde, negativo vermelho (direita). */
+@Component({
+  template: `<span [class]="cls">{{ txt }}</span>`,
+  styles: `
+    :host { display:flex; align-items:center; justify-content:flex-end; height:100%; }
+    .pos { color:#146c2e; font-weight:600; font-variant-numeric:tabular-nums; }
+    .neg { color:#b3261e; font-weight:600; font-variant-numeric:tabular-nums; }
+    .zero { color:#455a64; font-variant-numeric:tabular-nums; }
+  `,
+})
+export class ValorSinalCell<T = unknown> implements ICellRendererAngularComp {
+  protected txt = '';
+  protected cls = 'zero';
+
+  agInit(
+    params: ICellRendererParams<T> & {
+      valor: (d: T) => number | string | null;
+      fmt: (v: number | string | null) => string;
+    },
+  ): void {
+    const v = Number(params.valor(params.data as T));
+    this.txt = params.fmt(params.valor(params.data as T));
+    this.cls = v > 0 ? 'pos' : v < 0 ? 'neg' : 'zero';
+  }
+  refresh(): boolean {
+    return false;
+  }
+}
+
+/** Score percentual em pill — ≥80% verde (match forte). */
+@Component({
+  template: `@if (tem) {
+      <span class="dg-score" [class.alto]="alto">{{ txt }}</span>
+    } @else {
+      <span class="dg-nada">—</span>
+    }`,
+  styles: `
+    :host { display:flex; align-items:center; justify-content:center; height:100%; }
+    .dg-score { padding:.12rem .5rem; border-radius:999px; background:#eceff1;
+      color:#546e7a; font-size:.75rem; font-weight:700; }
+    .dg-score.alto { background:#e4f6e8; color:#146c2e; }
+    .dg-nada { color:#b0bec5; }
+  `,
+})
+export class ScoreCell<T = unknown> implements ICellRendererAngularComp {
+  protected tem = false;
+  protected alto = false;
+  protected txt = '';
+
+  agInit(params: ICellRendererParams<T> & { score: (d: T) => number | string | null }): void {
+    const v = params.score(params.data as T);
+    if (v === null || v === undefined || v === '') return;
+    const n = Number(v);
+    if (Number.isNaN(n)) return;
+    this.tem = true;
+    this.alto = n >= 80;
+    this.txt = `${n.toFixed(0)}%`;
   }
   refresh(): boolean {
     return false;

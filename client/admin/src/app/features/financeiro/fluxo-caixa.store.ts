@@ -5,8 +5,10 @@ import { RealtimeService } from '@core/services/realtime.service';
 import { FormControl, FormGroup } from '@angular/forms';
 import { FinanceiroApi } from '@core/api/financeiro.api';
 import { num } from '@core/utils/num.utils';
-import { FluxoCaixa } from '@core/models/financeiro.models';
+import { FluxoCaixa, FluxoCaixaDia } from '@core/models/financeiro.models';
 import { NotifyService } from '@core/services/notify.service';
+import type { ColDef } from 'ag-grid-community';
+import { ValorSinalCell } from '@shared/data-grid/grid-cells';
 import { EChartOption } from '@shared/components/echart/echart.component';
 
 const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -56,6 +58,71 @@ export abstract class FinFluxoCaixaStore implements OnInit {
   readonly fmt = fmt;
   readonly num = num;
   readonly fx = signal<FluxoCaixa | null>(null);
+
+  // -- AG Grid -----------------------------------------------------------------
+  readonly colDias: ColDef<FluxoCaixaDia>[] = [
+    {
+      headerName: 'Data',
+      field: 'data',
+      width: 130,
+      valueFormatter: (p) => {
+        const d = new Date(`${p.value}T00:00:00`);
+        return Number.isNaN(d.getTime())
+          ? p.value
+          : d
+              .toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })
+              .replace('.', '');
+      },
+    },
+    {
+      headerName: 'Entradas',
+      field: 'entradas',
+      width: 125,
+      cellRenderer: ValorSinalCell,
+      cellRendererParams: {
+        valor: (d: FluxoCaixaDia) => Math.abs(num(d.entradas)),
+        fmt,
+      },
+    },
+    {
+      headerName: 'Saídas',
+      field: 'saidas',
+      width: 125,
+      cellRenderer: ValorSinalCell,
+      cellRendererParams: {
+        valor: (d: FluxoCaixaDia) => -Math.abs(num(d.saidas)),
+        fmt,
+      },
+    },
+    {
+      headerName: 'Saldo do dia',
+      field: 'saldo',
+      width: 130,
+      cellRenderer: ValorSinalCell,
+      cellRendererParams: { valor: (d: FluxoCaixaDia) => num(d.saldo), fmt },
+    },
+    {
+      headerName: 'Acumulado',
+      field: 'acumulado',
+      width: 135,
+      cellRenderer: ValorSinalCell,
+      cellRendererParams: { valor: (d: FluxoCaixaDia) => num(d.acumulado), fmt },
+    },
+    {
+      headerName: 'Prev. entradas',
+      field: 'prev_entradas',
+      width: 135,
+      type: 'numericColumn',
+      valueFormatter: (p) => fmt(p.value),
+    },
+    {
+      headerName: 'Prev. saídas',
+      field: 'prev_saidas',
+      width: 125,
+      type: 'numericColumn',
+      valueFormatter: (p) => fmt(p.value),
+    },
+  ];
 
   readonly range = new FormGroup({
     inicio: new FormControl<Date | null>(

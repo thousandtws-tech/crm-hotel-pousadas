@@ -5,6 +5,12 @@ import { PagamentosApi } from '@core/api/pagamentos.api';
 import { AuthStore } from '@core/services/auth.store';
 import { NotifyService } from '@core/services/notify.service';
 import { RealtimeService } from '@core/services/realtime.service';
+import type { ColDef } from 'ag-grid-community';
+import {
+  AcaoDef,
+  AcoesCell,
+  StatusChipCell,
+} from '@shared/data-grid/grid-cells';
 import {
   PagOnlineResumo,
   ReceitaAcomodacao,
@@ -34,6 +40,106 @@ export abstract class FinPagamentosOnlineStore implements OnInit {
   protected de = '';
   protected ate = '';
   protected status = '';
+
+  // -- AG Grid -----------------------------------------------------------------
+  private static readonly TOM: Record<StatusPagOnline, 'ok' | 'aviso' | 'erro' | 'neutro' | 'info'> =
+    {
+      pendente: 'aviso',
+      pago: 'ok',
+      expirado: 'neutro',
+      falhou: 'erro',
+      cancelado: 'neutro',
+      reembolso_parcial: 'info',
+      reembolsado: 'info',
+    };
+
+  protected readonly colunas: ColDef<PagOnlineResumo>[] = [
+    { headerName: 'Reserva', field: 'idreserva', width: 105, valueFormatter: (p) => `#${p.value}` },
+    { headerName: 'Hóspede', field: 'cliente_nome', flex: 1.4, minWidth: 160 },
+    { headerName: 'Acomodação', field: 'acomodacao_nome', flex: 1, minWidth: 130 },
+    {
+      headerName: 'Tipo',
+      field: 'tipo',
+      width: 105,
+      valueFormatter: (p) => this.rotTipo(p.value),
+    },
+    {
+      headerName: 'Método',
+      field: 'metodo',
+      width: 95,
+      valueFormatter: (p) => (p.value === 'pix' ? 'Pix' : p.value ? 'Cartão' : '—'),
+    },
+    {
+      headerName: 'Valor',
+      field: 'valor_centavos',
+      width: 115,
+      type: 'numericColumn',
+      valueFormatter: (p) => this.brl(p.value),
+    },
+    {
+      headerName: 'Status',
+      field: 'status',
+      width: 135,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (x: PagOnlineResumo) => this.rotStatus(x.status),
+        tom: (x: PagOnlineResumo) => FinPagamentosOnlineStore.TOM[x.status],
+        title: (x: PagOnlineResumo) => x.motivo ?? '',
+      },
+    },
+    {
+      headerName: 'Data',
+      width: 135,
+      valueGetter: (p) => p.data?.paid_em || p.data?.criado_em,
+      valueFormatter: (p) => {
+        const d = new Date(p.value);
+        return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('pt-BR');
+      },
+    },
+    {
+      headerName: '',
+      width: 120,
+      sortable: false,
+      filter: false,
+      resizable: false,
+      cellRenderer: AcoesCell,
+      cellRendererParams: {
+        acoes: (x: PagOnlineResumo): AcaoDef<PagOnlineResumo>[] => [
+          ...(this.podeSincronizar(x)
+            ? [
+                {
+                  icone: 'sync',
+                  titulo: 'Consultar status no provedor',
+                  onClick: (p: PagOnlineResumo) => this.sincronizarUm(p),
+                },
+              ]
+            : []),
+          ...(this.podeReembolsar(x)
+            ? [
+                {
+                  icone: 'undo',
+                  titulo: 'Reembolsar',
+                  classe: 'perigo',
+                  onClick: (p: PagOnlineResumo) => this.abrirReembolso(p),
+                },
+              ]
+            : []),
+        ],
+      },
+    },
+  ];
+
+  protected readonly colAcomod: ColDef<ReceitaAcomodacao>[] = [
+    { headerName: 'Acomodação', field: 'nome', flex: 2, minWidth: 160 },
+    { headerName: 'Pagamentos', field: 'total_pagos', width: 130, type: 'numericColumn' },
+    {
+      headerName: 'Recebido',
+      field: 'recebido_centavos',
+      width: 140,
+      type: 'numericColumn',
+      valueFormatter: (p) => this.brl(p.value),
+    },
+  ];
 
   constructor() {
     // delta de `pagamento` (webhook, sync, conciliação, reembolso) →

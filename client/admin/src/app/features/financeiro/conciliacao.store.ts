@@ -14,6 +14,16 @@ import {
   SugestaoConciliacao,
 } from '@core/models/financeiro.models';
 import { NotifyService } from '@core/services/notify.service';
+import type { ColDef } from 'ag-grid-community';
+import {
+  AcaoDef,
+  AcoesCell,
+  DataAlertaCell,
+  ScoreCell,
+  StatusChipCell,
+  TextoSubCell,
+  ValorSinalCell,
+} from '@shared/data-grid/grid-cells';
 
 const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const fmt = (v: string | number | null | undefined) => BRL.format(num(v));
@@ -60,6 +70,105 @@ export abstract class FinConciliacaoStore implements OnInit {
   readonly totalPaginas = computed(() => Math.max(1, Math.ceil(this.total() / 30)));
 
   readonly contaCtrl = new FormControl<number | null>(null);
+
+  // -- AG Grid -----------------------------------------------------------------
+  /** Extrato com o painel de sugestões aberto (renderizado sob o grid). */
+  readonly extratoSug = computed(
+    () => this.itens().find((i) => i.id === this.aberto()) ?? null,
+  );
+  /** Extrato com o formulário de classificação aberto. */
+  readonly extratoCls = computed(
+    () => this.itens().find((i) => i.id === this.classAberto()) ?? null,
+  );
+
+  private static readonly TOM: Record<StatusExtrato, 'ok' | 'aviso' | 'neutro'> = {
+    pendente: 'aviso',
+    conciliado: 'ok',
+    ignorado: 'neutro',
+  };
+
+  readonly colunas: ColDef<ExtratoView>[] = [
+    {
+      headerName: 'Data',
+      field: 'data',
+      width: 115,
+      cellRenderer: DataAlertaCell,
+      cellRendererParams: {
+        data: (e: ExtratoView) => e.data,
+        alerta: () => false,
+      },
+    },
+    {
+      headerName: 'Descrição',
+      field: 'descricao',
+      flex: 2,
+      minWidth: 220,
+      cellRenderer: TextoSubCell,
+      cellRendererParams: {
+        titulo: (e: ExtratoView) => e.descricao,
+        sub: (e: ExtratoView) => e.documento ?? '',
+      },
+    },
+    {
+      headerName: 'Valor',
+      field: 'valor',
+      width: 130,
+      cellRenderer: ValorSinalCell,
+      cellRendererParams: {
+        valor: (e: ExtratoView) => e.valor,
+        fmt: (v: number | string | null) => fmt(v),
+      },
+    },
+    {
+      headerName: 'Status',
+      field: 'status',
+      width: 120,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (e: ExtratoView) => this.rotulo(e.status),
+        tom: (e: ExtratoView) => FinConciliacaoStore.TOM[e.status],
+      },
+    },
+    {
+      headerName: 'Match',
+      field: 'melhor_score',
+      width: 95,
+      cellRenderer: ScoreCell,
+      cellRendererParams: { score: (e: ExtratoView) => e.melhor_score },
+    },
+    {
+      headerName: 'Ações',
+      width: 140,
+      sortable: false,
+      filter: false,
+      resizable: false,
+      cellRenderer: AcoesCell,
+      cellRendererParams: {
+        acoes: (e: ExtratoView): AcaoDef<ExtratoView>[] =>
+          e.status === 'pendente'
+            ? [
+                {
+                  icone: 'psychology',
+                  titulo: 'Ver sugestões',
+                  onClick: (x) => this.toggleSugestoes(x),
+                },
+                {
+                  icone: 'label',
+                  titulo: 'Classificar direto',
+                  classe: 'ok',
+                  onClick: (x) => this.toggleClassificar(x),
+                },
+                {
+                  icone: 'visibility_off',
+                  titulo: 'Ignorar',
+                  onClick: (x) => this.ignorar(x),
+                },
+              ]
+            : [],
+      },
+    },
+  ];
+
   readonly clsForm = new FormGroup({
     idplano_conta: new FormControl<number | null>(null),
     descricao: new FormControl('', { nonNullable: true }),

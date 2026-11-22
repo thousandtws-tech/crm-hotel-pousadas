@@ -95,6 +95,8 @@ export class DataGridComponent<T = unknown> {
   /** null → autoHeight: grid cresce com as linhas e a página rola inteira. */
   readonly altura = input<string | null>(null);
   readonly campoId = input('id');
+  /** Chave composta custom (quando não há `id` único) — sobrepõe `campoId`. */
+  readonly chave = input<((d: T) => string | number) | null>(null);
   readonly vazioIcone = input('inbox');
   readonly vazioTexto = input('Nenhum registro.');
   readonly clicou = output<RowClickedEvent<T>>();
@@ -114,6 +116,10 @@ export class DataGridComponent<T = unknown> {
     suppressHeaderMenuButton: true,
   };
 
-  protected readonly rowId = (p: GetRowIdParams<T>) =>
-    String((p.data as Record<string, unknown>)[this.campoId()]);
+  protected readonly rowId = (p: GetRowIdParams<T>) => {
+    const f = this.chave();
+    return f
+      ? String(f(p.data as T))
+      : String((p.data as Record<string, unknown>)[this.campoId()]);
+  };
 }

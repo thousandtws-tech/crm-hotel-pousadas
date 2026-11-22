@@ -16,6 +16,14 @@ import {
 } from '@core/models/financeiro.models';
 import { FormaPagamento } from '@core/models/pagamentos.models';
 import { NotifyService } from '@core/services/notify.service';
+import type { ColDef } from 'ag-grid-community';
+import {
+  AcaoDef,
+  AcoesCell,
+  DataAlertaCell,
+  StatusChipCell,
+  TextoSubCell,
+} from '@shared/data-grid/grid-cells';
 
 const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const fmt = (v: string | number | null | undefined) => BRL.format(num(v));
@@ -86,6 +94,115 @@ export abstract class FinContasStore implements OnInit {
   readonly statusCtrl = new FormControl<string>('', { nonNullable: true });
   readonly vencidosCtrl = new FormControl<boolean>(false, { nonNullable: true });
   readonly buscaCtrl = new FormControl<string>('', { nonNullable: true });
+
+  // -- AG Grid -----------------------------------------------------------------
+  /** Lançamento com o formulário de baixa aberto (painel sob o grid). */
+  readonly lancBaixa = computed(
+    () => this.itens().find((i) => i.id === this.baixaAberta()) ?? null,
+  );
+  /** Lançamento com a lista de baixas aberta. */
+  readonly lancBaixas = computed(
+    () => this.itens().find((i) => i.id === this.baixasAbertas()) ?? null,
+  );
+
+  private static readonly STATUS_TOM: Record<
+    StatusLancamento,
+    'ok' | 'aviso' | 'erro' | 'neutro' | 'info'
+  > = { aberto: 'aviso', parcial: 'info', liquidado: 'ok', cancelado: 'neutro' };
+
+  readonly colunas: ColDef<LancamentoView>[] = [
+    {
+      headerName: 'Descrição',
+      field: 'descricao',
+      flex: 2,
+      minWidth: 220,
+      cellRenderer: TextoSubCell,
+      cellRendererParams: {
+        titulo: (l: LancamentoView) => l.descricao,
+        sub: (l: LancamentoView) => (l.idreserva ? `Reserva Nº${l.idreserva}` : ''),
+      },
+    },
+    {
+      headerName: 'Favorecido',
+      field: 'favorecido',
+      flex: 1.2,
+      minWidth: 150,
+      valueGetter: (p) => p.data?.favorecido ?? p.data?.cliente_nome ?? '—',
+    },
+    {
+      headerName: 'Classificação',
+      field: 'plano_conta',
+      width: 160,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (l: LancamentoView) => l.plano_conta ?? '—',
+        tom: () => 'info',
+      },
+    },
+    {
+      headerName: 'Vencimento',
+      field: 'vencimento',
+      width: 130,
+      cellRenderer: DataAlertaCell,
+      cellRendererParams: {
+        data: (l: LancamentoView) => l.vencimento,
+        alerta: (l: LancamentoView) => l.vencido,
+      },
+    },
+    {
+      headerName: 'Valor',
+      field: 'valor',
+      width: 120,
+      type: 'numericColumn',
+      valueFormatter: (p) => fmt(p.value),
+    },
+    {
+      headerName: 'Saldo',
+      field: 'saldo',
+      width: 120,
+      type: 'numericColumn',
+      valueFormatter: (p) => fmt(p.value),
+    },
+    {
+      headerName: 'Status',
+      field: 'status',
+      width: 115,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (l: LancamentoView) => STATUS[l.status].rotulo,
+        tom: (l: LancamentoView) => FinContasStore.STATUS_TOM[l.status],
+      },
+    },
+    {
+      headerName: 'Ações',
+      width: 132,
+      sortable: false,
+      filter: false,
+      resizable: false,
+      cellRenderer: AcoesCell,
+      cellRendererParams: {
+        acoes: (l: LancamentoView): AcaoDef<LancamentoView>[] => [
+          ...(l.status === 'aberto' || l.status === 'parcial'
+            ? [
+                {
+                  icone: 'payments',
+                  titulo: 'Dar baixa',
+                  classe: 'ok',
+                  onClick: (x: LancamentoView) => this.abrirBaixa(x),
+                },
+                {
+                  icone: 'block',
+                  titulo: 'Cancelar',
+                  classe: 'perigo',
+                  onClick: (x: LancamentoView) => this.cancelar(x),
+                },
+              ]
+            : []),
+          { icone: 'list', titulo: 'Ver baixas', onClick: (x) => this.toggleBaixas(x.id) },
+        ],
+      },
+    },
+  ];
 
   readonly form = new FormGroup({
     tipo: new FormControl<TipoLancamento>('receber', { nonNullable: true }),

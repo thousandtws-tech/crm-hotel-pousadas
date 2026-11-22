@@ -246,45 +246,12 @@
             </button>
           </form>
           <div class="tab-wrap">
-            <table class="tab">
-              <thead>
-                <tr>
-                  <th>Quando</th>
-                  <th>Tipo</th>
-                  <th>Motivo</th>
-                  <th>Por</th>
-                  <th class="tr">Valor</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (m of c.movimentos; track m.id) {
-                  <tr>
-                    <td>{{ m.criado_em | date: 'dd/MM HH:mm' }}</td>
-                    <td>
-                      <span
-                        class="tag"
-                        [class.san]="m.tipo === 'sangria'"
-                        [class.sup]="m.tipo === 'suprimento'"
-                        >{{ m.tipo }}</span
-                      >
-                    </td>
-                    <td>{{ m.motivo }}</td>
-                    <td>{{ m.funcionario }}</td>
-                    <td
-                      class="tr"
-                      [class.pos]="m.tipo === 'suprimento'"
-                      [class.neg]="m.tipo === 'sangria'"
-                    >
-                      {{ fmt(m.valor) }}
-                    </td>
-                  </tr>
-                } @empty {
-                  <tr>
-                    <td colspan="5" class="vazio">Nenhum movimento ainda.</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
+            <app-data-grid
+              [dados]="c.movimentos"
+              [colunas]="colMov"
+              vazioIcone="sync_alt"
+              vazioTexto="Nenhum movimento ainda."
+            />
           </div>
         </section>
 
@@ -295,30 +262,12 @@
             <small>{{ c.linhas.length }} evento(s) no período</small>
           </header>
           <div class="tab-wrap linhas">
-            <table class="tab">
-              <thead>
-                <tr>
-                  <th>Quando</th>
-                  <th>Evento</th>
-                  <th class="tr">Valor</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (l of c.linhas; track $index) {
-                  <tr>
-                    <td>{{ l.criado_em | date: 'dd/MM HH:mm' }}</td>
-                    <td>{{ l.descricao }}</td>
-                    <td class="tr" [class.pos]="l.sinal > 0" [class.neg]="l.sinal < 0">
-                      {{ l.sinal > 0 ? '+' : '−' }}{{ fmt(l.valor) }}
-                    </td>
-                  </tr>
-                } @empty {
-                  <tr>
-                    <td colspan="3" class="vazio">Nenhum recebimento/pagamento no período.</td>
-                  </tr>
-                }
-              </tbody>
-            </table>
+            <app-data-grid
+              [dados]="c.linhas"
+              [colunas]="colLinhas"
+              vazioIcone="fact_check"
+              vazioTexto="Nenhum recebimento/pagamento no período."
+            />
           </div>
           <form class="fe-form" [formGroup]="feForm" (ngSubmit)="fechar()">
             <label class="lbl"
@@ -366,49 +315,12 @@
       <small>{{ historico().total }} turno(s)</small>
     </header>
     <div class="tab-wrap">
-      <table class="tab">
-        <thead>
-          <tr>
-            <th>Abertura</th>
-            <th>Fechamento</th>
-            <th>Operador</th>
-            <th>Gaveta</th>
-            <th class="tr">Fundo</th>
-            <th class="tr">Esperado</th>
-            <th class="tr">Contado</th>
-            <th class="tr">Quebra</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (t of historico().items; track t.id) {
-            <tr>
-              <td>{{ t.aberto_em | date: 'dd/MM/yy HH:mm' }}</td>
-              <td>{{ t.fechado_em ? (t.fechado_em | date: 'dd/MM/yy HH:mm') : '—' }}</td>
-              <td>{{ t.operador }}</td>
-              <td>{{ t.conta_financeira }}</td>
-              <td class="tr">{{ fmt(t.saldo_inicial) }}</td>
-              <td class="tr">{{ t.valor_esperado === null ? '—' : fmt(t.valor_esperado) }}</td>
-              <td class="tr">{{ t.valor_contado === null ? '—' : fmt(t.valor_contado) }}</td>
-              <td class="tr" [class.neg]="num(t.quebra) < 0" [class.pos]="num(t.quebra) > 0">
-                {{ t.quebra === null ? '—' : fmt(t.quebra) }}
-              </td>
-              <td>
-                <span
-                  class="tag"
-                  [class.ab]="t.status === 'aberto'"
-                  [class.fe]="t.status === 'fechado'"
-                  >{{ t.status }}</span
-                >
-              </td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="9" class="vazio">Nenhum turno registrado.</td>
-            </tr>
-          }
-        </tbody>
-      </table>
+      <app-data-grid
+        [dados]="historico().items"
+        [colunas]="colTurnos"
+        vazioIcone="history"
+        vazioTexto="Nenhum turno registrado."
+      />
     </div>
     @if (historico().total > historico().items.length) {
       <button class="btn-ghost" (click)="maisHistorico()">

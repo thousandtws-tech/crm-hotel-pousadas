@@ -223,165 +223,94 @@
       <div class="skel sk-tab"></div>
     } @else {
       <div class="tab-wrap">
-        <table class="tab">
-          <thead>
-            <tr>
-              <th>Descrição</th>
-              <th>Favorecido</th>
-              <th>Classificação</th>
-              <th>Vencimento</th>
-              <th class="tr">Valor</th>
-              <th class="tr">Saldo</th>
-              <th class="tc">Status</th>
-              <th class="tc">Ações</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (l of itens(); track l.id) {
-              <tr [class.linha-vencida]="l.vencido">
-                <td>
-                  <div class="td-desc">{{ l.descricao }}</div>
-                  @if (l.idreserva) {
-                    <span class="td-mini">Reserva Nº{{ l.idreserva }}</span>
+        <app-data-grid
+          [dados]="itens()"
+          [colunas]="colunas"
+          [carregando]="carregando()"
+          vazioIcone="receipt_long"
+          vazioTexto="Nenhum lançamento encontrado."
+        />
+
+        @if (lancBaixa(); as l) {
+          <div class="bx-panel">
+            <form class="bx-form" [formGroup]="baixaForm" (ngSubmit)="confirmarBaixa(l)">
+              <strong>Baixa de {{ fmt(l.saldo) }} — {{ l.descricao }}</strong>
+              <select
+                class="inp"
+                formControlName="idconta_financeira"
+                aria-label="Conta de destino"
+              >
+                @for (c of contas(); track c.id) {
+                  @if (c.ativo) {
+                    <option [ngValue]="c.id">{{ c.nome }}</option>
                   }
-                </td>
-                <td>{{ l.favorecido ?? l.cliente_nome ?? '—' }}</td>
-                <td>
-                  <span class="chip-conta">{{ l.plano_conta ?? '—' }}</span>
-                </td>
-                <td [class.td-venc]="l.vencido">
-                  {{ l.vencimento | date: 'dd/MM/yy' }}
-                  @if (l.vencido) {
-                    <mat-icon class="ic-alerta" aria-label="Vencido">warning</mat-icon>
+                }
+              </select>
+              <input
+                class="inp"
+                formControlName="valor"
+                type="number"
+                step="0.01"
+                min="0.01"
+                [max]="num(l.saldo)"
+                aria-label="Valor da baixa"
+              />
+              <app-date class="inp-date" formControlName="data" rotulo="Data da baixa" />
+              <select
+                class="inp"
+                formControlName="idforma_pagamento"
+                aria-label="Forma de pagamento"
+              >
+                <option [ngValue]="null">Pagamento…</option>
+                @for (f of pagamentos(); track f.id) {
+                  <option [ngValue]="f.id">{{ f.nome }}</option>
+                }
+              </select>
+              <input
+                class="inp"
+                formControlName="observacao"
+                placeholder="Observação"
+                aria-label="Observação"
+              />
+              <button class="btn-prim" type="submit" [disabled]="baixaForm.invalid">
+                Confirmar
+              </button>
+              <button class="btn-ghost" type="button" (click)="fecharBaixa()">Fechar</button>
+            </form>
+          </div>
+        }
+
+        @if (lancBaixas(); as lb) {
+          <div class="bx-panel">
+            <p class="bx-titulo">Baixas — {{ lb.descricao }}</p>
+            @if (baixas().length) {
+              <table class="tab tab-mini">
+                <thead>
+                  <tr>
+                    <th>Data</th>
+                    <th>Conta</th>
+                    <th>Pagamento</th>
+                    <th>Por</th>
+                    <th class="tr">Valor</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (b of baixas(); track b.id) {
+                    <tr>
+                      <td>{{ b.data | date: 'dd/MM/yy' }}</td>
+                      <td>{{ b.conta_financeira ?? '—' }}</td>
+                      <td>{{ b.forma_pagamento ?? '—' }}</td>
+                      <td>{{ b.funcionario ?? '—' }}</td>
+                      <td class="tr">{{ fmt(b.valor) }}</td>
+                    </tr>
                   }
-                </td>
-                <td class="tr td-valor">{{ fmt(l.valor) }}</td>
-                <td class="tr td-valor">{{ fmt(l.saldo) }}</td>
-                <td class="tc">
-                  <span class="st" [class]="'st ' + STATUS[l.status].cls">{{
-                    STATUS[l.status].rotulo
-                  }}</span>
-                </td>
-                <td class="tc td-acoes">
-                  @if (l.status === 'aberto' || l.status === 'parcial') {
-                    <button
-                      type="button"
-                      class="badge-acao bg-green"
-                      title="Dar baixa"
-                      (click)="abrirBaixa(l)"
-                    >
-                      <mat-icon>payments</mat-icon>
-                    </button>
-                    <button
-                      type="button"
-                      class="badge-acao bg-red"
-                      title="Cancelar"
-                      (click)="cancelar(l)"
-                    >
-                      <mat-icon>block</mat-icon>
-                    </button>
-                  }
-                  <button
-                    type="button"
-                    class="badge-acao bg-blue1"
-                    title="Ver baixas"
-                    (click)="toggleBaixas(l.id)"
-                  >
-                    <mat-icon>list</mat-icon>
-                  </button>
-                </td>
-              </tr>
-              @if (baixaAberta() === l.id) {
-                <tr class="tr-baixa">
-                  <td colspan="8">
-                    <form class="bx-form" [formGroup]="baixaForm" (ngSubmit)="confirmarBaixa(l)">
-                      <strong>Baixa de {{ fmt(l.saldo) }}</strong>
-                      <select
-                        class="inp"
-                        formControlName="idconta_financeira"
-                        aria-label="Conta de destino"
-                      >
-                        @for (c of contas(); track c.id) {
-                          @if (c.ativo) {
-                            <option [ngValue]="c.id">{{ c.nome }}</option>
-                          }
-                        }
-                      </select>
-                      <input
-                        class="inp"
-                        formControlName="valor"
-                        type="number"
-                        step="0.01"
-                        min="0.01"
-                        [max]="num(l.saldo)"
-                        aria-label="Valor da baixa"
-                      />
-                      <app-date class="inp-date" formControlName="data" rotulo="Data da baixa" />
-                      <select
-                        class="inp"
-                        formControlName="idforma_pagamento"
-                        aria-label="Forma de pagamento"
-                      >
-                        <option [ngValue]="null">Pagamento…</option>
-                        @for (f of pagamentos(); track f.id) {
-                          <option [ngValue]="f.id">{{ f.nome }}</option>
-                        }
-                      </select>
-                      <input
-                        class="inp"
-                        formControlName="observacao"
-                        placeholder="Observação"
-                        aria-label="Observação"
-                      />
-                      <button class="btn-prim" type="submit" [disabled]="baixaForm.invalid">
-                        Confirmar
-                      </button>
-                      <button class="btn-ghost" type="button" (click)="fecharBaixa()">
-                        Fechar
-                      </button>
-                    </form>
-                  </td>
-                </tr>
-              }
-              @if (baixasAbertas() === l.id) {
-                <tr class="tr-baixas">
-                  <td colspan="8">
-                    @if (baixas().length) {
-                      <table class="tab tab-mini">
-                        <thead>
-                          <tr>
-                            <th>Data</th>
-                            <th>Conta</th>
-                            <th>Pagamento</th>
-                            <th>Por</th>
-                            <th class="tr">Valor</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          @for (b of baixas(); track b.id) {
-                            <tr>
-                              <td>{{ b.data | date: 'dd/MM/yy' }}</td>
-                              <td>{{ b.conta_financeira ?? '—' }}</td>
-                              <td>{{ b.forma_pagamento ?? '—' }}</td>
-                              <td>{{ b.funcionario ?? '—' }}</td>
-                              <td class="tr">{{ fmt(b.valor) }}</td>
-                            </tr>
-                          }
-                        </tbody>
-                      </table>
-                    } @else {
-                      <p class="vazio">Sem baixas registradas.</p>
-                    }
-                  </td>
-                </tr>
-              }
-            } @empty {
-              <tr>
-                <td colspan="8" class="vazio">Nenhum lançamento encontrado.</td>
-              </tr>
+                </tbody>
+              </table>
+            } @else {
+              <p class="vazio">Sem baixas registradas.</p>
             }
-          </tbody>
-        </table>
+          </div>
+        }
       </div>
       <footer class="pag">
         <button

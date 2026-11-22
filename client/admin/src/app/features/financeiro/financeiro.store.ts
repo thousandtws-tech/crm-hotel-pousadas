@@ -2,6 +2,16 @@
 // O componente herda os membros; templates e comportamento não mudam.
 import { computed, inject, signal, OnInit, effect, Directive } from '@angular/core';
 import { FormControl, FormGroup } from '@angular/forms';
+import { Router } from '@angular/router';
+import type { ColDef } from 'ag-grid-community';
+import {
+  AcaoDef,
+  AcoesCell,
+  AvatarNomeCell,
+  fmtDataGrid,
+  fmtDataHoraGrid,
+  StatusChipCell,
+} from '@shared/data-grid/grid-cells';
 import { debounceTime } from 'rxjs';
 import { RelatoriosApi } from '@core/api/relatorios.api';
 import { STATUS_RESERVA } from '@core/models/reservas.models';
@@ -88,6 +98,110 @@ export abstract class FinanceiroStore implements OnInit {
   protected readonly resumo = signal<ResumoFinanceiro | null>(null);
   protected readonly reservas = signal<ReservaResumo[]>([]);
   protected readonly vendasItens = signal<VendaItem[]>([]);
+
+  // -- AG Grid -----------------------------------------------------------------
+  private readonly router = inject(Router);
+
+  protected readonly colReservas: ColDef<ReservaResumo>[] = [
+    { headerName: 'Reserva', field: 'id', width: 105, valueFormatter: (p) => `Nº ${p.value}` },
+    {
+      headerName: 'Hóspede',
+      field: 'cliente_nome',
+      flex: 1.6,
+      minWidth: 180,
+      cellRenderer: AvatarNomeCell,
+      cellRendererParams: {
+        iniciais: (r: ReservaResumo) => this.iniciais(r.cliente_nome),
+        titulo: (r: ReservaResumo) => r.cliente_nome,
+      },
+    },
+    { headerName: 'Acomodação', field: 'acomodacao_nome', flex: 1, minWidth: 130 },
+    {
+      headerName: 'Período',
+      width: 190,
+      sortable: false,
+      valueGetter: (p) =>
+        `${fmtDataGrid(p.data?.entradaprevista)} → ${fmtDataGrid(p.data?.saidaprevista)}`,
+    },
+    {
+      headerName: 'Status',
+      field: 'status',
+      width: 130,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (r: ReservaResumo) => this.statusRotulo(r.status),
+        tom: () => 'neutro',
+        cor: (r: ReservaResumo) => ({
+          fundo: this.statusCor(r.status),
+          texto: this.statusTexto(r.status),
+        }),
+      },
+    },
+    {
+      headerName: 'Valor final',
+      field: 'valor_estadia',
+      width: 130,
+      type: 'numericColumn',
+      valueFormatter: (p) => this.fmt(num(p.value)),
+    },
+    {
+      headerName: 'Ação',
+      width: 90,
+      sortable: false,
+      filter: false,
+      resizable: false,
+      cellRenderer: AcoesCell,
+      cellRendererParams: {
+        acoes: (): AcaoDef<ReservaResumo>[] => [
+          {
+            icone: 'visibility',
+            titulo: 'Abrir reserva',
+            onClick: (r) => void this.router.navigate(['/reservas', r.id]),
+          },
+        ],
+      },
+    },
+  ];
+
+  /** Linhas de venda não têm id próprio — chave composta p/ identidade no grid. */
+  protected readonly chaveVenda = (v: VendaItem) =>
+    `${v.idreserva}-${v.item}-${v.criado_em}`;
+
+  protected readonly colVendas: ColDef<VendaItem>[] = [
+    { headerName: 'Reserva', field: 'idreserva', width: 105, valueFormatter: (p) => `Nº ${p.value}` },
+    { headerName: 'Produto', field: 'item', flex: 2, minWidth: 180 },
+    { headerName: 'Qtd.', field: 'quantidade', width: 90, type: 'numericColumn' },
+    {
+      headerName: 'Valor',
+      field: 'valor_total',
+      width: 120,
+      type: 'numericColumn',
+      valueFormatter: (p) => this.fmt(num(p.value)),
+    },
+    {
+      headerName: 'Data',
+      field: 'criado_em',
+      width: 135,
+      valueFormatter: (p) => fmtDataHoraGrid(p.value, true),
+    },
+    {
+      headerName: 'Ação',
+      width: 90,
+      sortable: false,
+      filter: false,
+      resizable: false,
+      cellRenderer: AcoesCell,
+      cellRendererParams: {
+        acoes: (): AcaoDef<VendaItem>[] => [
+          {
+            icone: 'visibility',
+            titulo: 'Abrir reserva',
+            onClick: (v) => void this.router.navigate(['/reservas', v.idreserva]),
+          },
+        ],
+      },
+    },
+  ];
   protected readonly itensVendidos = signal<ItemMaisVendido[]>([]);
   protected readonly serieRecebido = signal<PontoSerie[]>([]);
   protected readonly serieReservasFat = signal<PontoSerie[]>([]);
