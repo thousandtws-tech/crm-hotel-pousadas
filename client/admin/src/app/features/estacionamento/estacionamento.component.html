@@ -5,8 +5,9 @@
       <div class="est-titulo-linha">
         <h2 class="est-titulo">Estacionamento</h2>
         <span class="est-contador" title="Total de vagas e quantas estão livres">
-          {{ vagas().length }} {{ vagas().length === 1 ? 'vaga' : 'vagas' }} · {{ livres() }}
-          {{ livres() === 1 ? 'livre' : 'livres' }}
+          {{ store.vagas().length }} {{ store.vagas().length === 1 ? 'vaga' : 'vagas' }} ·
+          {{ store.livres() }}
+          {{ store.livres() === 1 ? 'livre' : 'livres' }}
         </span>
       </div>
     </div>
@@ -14,7 +15,7 @@
       <button
         class="btn-tour"
         type="button"
-        (click)="iniciarTour()"
+        (click)="store.iniciarTour()"
         aria-label="Ver tutorial da tela"
       >
         <mat-icon>school</mat-icon> Tutorial
@@ -54,7 +55,7 @@
     <form
       id="tour-form"
       class="est-form"
-      (submit)="$event.preventDefault(); criar()"
+      (submit)="$event.preventDefault(); store.criar()"
       autocomplete="off"
     >
       <span class="est-form-icone"><mat-icon>local_parking</mat-icon></span>
@@ -68,35 +69,35 @@
         type="number"
         min="1"
         required
-        [formControl]="numero"
+        [formControl]="store.numero"
         placeholder="Nº da vaga (ex.: 12)"
         title="Número da vaga"
         aria-label="Número da vaga"
       />
-      <button class="btn-dark-blue" type="submit" [disabled]="numero.invalid">
+      <button class="btn-dark-blue" type="submit" [disabled]="store.numero.invalid">
         <mat-icon>add</mat-icon> Cadastrar
       </button>
     </form>
 
     <div class="est-toolbar">
-      <div id="tour-busca" class="est-busca" [class.foco]="buscaFoco()">
+      <div id="tour-busca" class="est-busca" [class.foco]="store.buscaFoco()">
         <mat-icon class="est-busca-icone">search</mat-icon>
         <input
           class="est-busca-input"
           type="search"
-          [formControl]="busca"
+          [formControl]="store.busca"
           placeholder="Buscar por número ou acomodação… (dica: “livre”)"
           aria-label="Buscar vaga"
           autocomplete="off"
-          (focus)="buscaFoco.set(true)"
-          (blur)="buscaFoco.set(false)"
+          (focus)="store.focarBusca(true)"
+          (blur)="store.focarBusca(false)"
         />
-        @if (termo()) {
+        @if (store.termo()) {
           <button
             type="button"
             class="est-limpar"
             aria-label="Limpar busca"
-            (click)="busca.setValue('')"
+            (click)="store.busca.setValue('')"
           >
             <mat-icon>close</mat-icon>
           </button>
@@ -106,10 +107,10 @@
         id="tour-ativas"
         type="button"
         class="est-toggle"
-        [class.on]="apenasAtivas()"
+        [class.on]="store.apenasAtivas()"
         role="switch"
-        [attr.aria-checked]="apenasAtivas()"
-        (click)="apenasAtivas.set(!apenasAtivas())"
+        [attr.aria-checked]="store.apenasAtivas()"
+        (click)="store.alternarApenasAtivas()"
       >
         <span class="est-trilho"><span class="est-bolinha"></span></span>
         Somente ativas
@@ -118,9 +119,9 @@
 
     <div id="tour-tabela" class="est-tabela-wrap">
       <app-data-grid
-        [dados]="vagasFiltradas()"
-        [colunas]="colunas"
-        [carregando]="carregando()"
+        [dados]="store.vagasFiltradas()"
+        [colunas]="store.colunas"
+        [carregando]="store.carregando()"
         vazioIcone="local_parking"
         vazioTexto="Nenhuma vaga cadastrada."
       />
