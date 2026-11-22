@@ -24,6 +24,7 @@ interface MidiaQuarto {
   imports: [IconComponent],
   host: {
     class: 'flex flex-col max-h-[88dvh] w-full',
+    'data-lenis-prevent': '',
     '(keydown.arrowleft)': 'nav(-1)',
     '(keydown.arrowright)': 'nav(1)',
   },
@@ -34,7 +35,11 @@ interface MidiaQuarto {
     </div>
 
     <!-- corpo rolável: stage 100% + mini-galeria (fotos + vídeos) + descrição + comodidades -->
-    <div class="qt-corpo flex-1 min-h-0 overflow-y-auto overscroll-contain">
+    <div
+      class="qt-corpo flex-1 min-h-0 overflow-y-auto overscroll-contain"
+      data-lenis-prevent
+      tabindex="0"
+    >
       <!-- stage principal — sempre preenche 100% da largura -->
       <div class="px-3 sm:px-4">
         <div class="relative w-full h-[34vh] sm:h-[42vh] bg-[#032B38] rounded-xl overflow-hidden">

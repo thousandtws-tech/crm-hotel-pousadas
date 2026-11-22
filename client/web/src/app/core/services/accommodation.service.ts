@@ -37,7 +37,7 @@ interface AcomodacaoPublica {
   metragem: string | null;
   vista: string | null;
   andar: string | null;
-  comodidades: { name: string; icon: string; highlight?: boolean }[];
+  comodidades: (string | { name?: string; nome?: string; icon?: string; highlight?: boolean })[];
   destaque: boolean;
   ordem: number;
   midias: MidiaApi[];
@@ -86,9 +86,19 @@ function mapItem(a: AcomodacaoPublica, origem: string): Accommodation {
     coverImage: capaUrl,
     images: fotos.length > 0 ? fotos.map((m) => absolutize(m.url, origem)) : [capaUrl],
     videos: a.midias.filter((m) => m.tipo === 'video').map((m) => absolutize(m.url, origem)),
-    amenities: a.comodidades.map((c, i) => ({
-      id: String(i + 1), name: c.name, icon: c.icon, highlight: c.highlight,
-    })),
+    amenities: (a.comodidades ?? [])
+      .map((c, i) => {
+        if (typeof c === 'string') {
+          return { id: String(i + 1), name: c, icon: 'check', highlight: false };
+        }
+        return {
+          id: String(i + 1),
+          name: c.name ?? c.nome ?? '',
+          icon: c.icon ?? 'check',
+          highlight: c.highlight,
+        };
+      })
+      .filter((c) => c.name.trim().length > 0),
     featured: a.destaque,
     order: a.ordem,
   };
