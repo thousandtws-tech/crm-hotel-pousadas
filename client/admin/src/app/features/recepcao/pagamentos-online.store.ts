@@ -119,8 +119,8 @@ export abstract class FinPagamentosOnlineStore implements OnInit {
           ...(this.podeReembolsar(x)
             ? [
                 {
-                  icone: 'undo',
-                  titulo: 'Reembolsar',
+                  icone: 'currency_exchange',
+                  titulo: 'Reembolsar pagamento',
                   classe: 'perigo',
                   onClick: (p: PagOnlineResumo) => this.abrirReembolso(p),
                 },

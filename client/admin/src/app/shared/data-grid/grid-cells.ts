@@ -53,13 +53,15 @@ export interface AcaoDef<T> {
   styles: `
     :host { display:flex; align-items:center; gap:2px; height:100%; justify-content:center; }
     .dg-acao { display:inline-flex; align-items:center; justify-content:center;
-      width:30px; height:30px; border:1px solid #d7e0e6; border-radius:6px;
-      background:#fff; color:#5d6d7e; cursor:pointer; padding:0; }
-    .dg-acao:hover { background:#eef4f7; color:#054054; }
-    .dg-acao.perigo { color:#b3261e; }
-    .dg-acao.perigo:hover { background:#fdecea; border-color:#f3c1bd; }
-    .dg-acao.ok { color:#146c2e; }
-    .dg-acao.ok:hover { background:#e4f6e8; border-color:#b7e2c1; }
+      width:30px; height:30px; border:1px solid #dde5ea; border-radius:8px;
+      background:#fff; color:#4e6270; cursor:pointer; padding:0;
+      transition:background-color .12s, border-color .12s, color .12s, box-shadow .12s; }
+    .dg-acao:hover { background:#eef4f7; border-color:#9db6c2; color:#054054; }
+    .dg-acao:focus-visible { outline:2px solid #054054; outline-offset:1px; }
+    .dg-acao.perigo { color:#b3261e; border-color:#f0d3d1; background:#fdf7f6; }
+    .dg-acao.perigo:hover { background:#fdecea; border-color:#e5a49f; box-shadow:0 1px 3px rgba(179,38,30,.18); }
+    .dg-acao.ok { color:#146c2e; border-color:#cde8d3; background:#f4faf5; }
+    .dg-acao.ok:hover { background:#e4f6e8; border-color:#9fd4ad; }
     .dg-acao mat-icon { font-size:18px; width:18px; height:18px; }
   `,
 })
