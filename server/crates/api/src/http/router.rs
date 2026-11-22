@@ -441,6 +441,19 @@ pub fn build(state: AppState) -> Router {
             "/integracoes/resend/{ambiente}/teste-msg",
             post(routes::integracoes::resend_teste),
         )
+        // ---- Google Hub — catálogo + OAuth (admin; callback é público) ---
+        .route(
+            "/integracoes/google/conectores",
+            get(routes::integracoes::google_conectores),
+        )
+        .route(
+            "/integracoes/google/oauth/iniciar",
+            post(routes::integracoes::google_oauth_iniciar),
+        )
+        .route(
+            "/integracoes/google/oauth/desconectar",
+            post(routes::integracoes::google_desconectar),
+        )
         // ---- Fiscal (Spedy/NFS-e) — config + documentos -------------------
         .route(
             "/integracoes/spedy/{ambiente}/empresa",
@@ -1407,6 +1420,12 @@ pub fn build(state: AppState) -> Router {
                 IpRateLimit::novo(10, Duration::from_secs(60)),
                 IpRateLimit::middleware,
             )),
+        )
+        // Callback OAuth Google — público; a prova é o `state` gravado
+        // no iniciar (anti-CSRF), igual a um webhook com segredo no path.
+        .route(
+            "/api/v1/integracoes/google/oauth/callback",
+            get(routes::integracoes::google_oauth_callback),
         )
         .route("/api/v1/midia/{id}", get(routes::cms::servir_midia))
         .route(

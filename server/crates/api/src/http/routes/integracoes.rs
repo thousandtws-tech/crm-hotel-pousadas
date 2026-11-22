@@ -7,12 +7,14 @@
 
 use crate::http::error::ApiError as AppError;
 use crate::http::state::AppState;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
+use axum::response::Redirect;
 use axum::Json;
 use clarituz_application::actor::Ator;
 use clarituz_application::dto::{
-    EmailTesteInput, HabilitacaoInput, MensagemTesteInput, SalvarIntegracaoInput,
+    EmailTesteInput, GoogleOauthIniciarInput, HabilitacaoInput, MensagemTesteInput,
+    SalvarIntegracaoInput,
 };
 use clarituz_application::services::integracoes::TesteConexaoOutput;
 use clarituz_application::services::IntegracoesService;
@@ -203,6 +205,74 @@ pub async fn resend_webhook(
     Ok(Json(
         svc(&s)?.resend_configurar_webhook(&ator, &base).await?,
     ))
+}
+
+// ---- Google Hub — OAuth + catálogo de conectores ---------------------
+
+/// Catálogo dos 16 conectores + estado real da conexão (admin).
+pub async fn google_conectores(
+    State(s): State<AppState>,
+    ator: Ator,
+) -> Result<Json<serde_json::Value>, AppError> {
+    Ok(Json(svc(&s)?.google_conectores(&ator).await?))
+}
+
+/// Início do Authorization Code Flow — devolve a URL de consent do
+/// Google (state anti-CSRF gravado no servidor, válido por 15 min).
+pub async fn google_oauth_iniciar(
+    State(s): State<AppState>,
+    ator: Ator,
+    Json(input): Json<GoogleOauthIniciarInput>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let base = s
+        .api_base
+        .clone()
+        .ok_or_else(|| DomainError::regra("PUBLIC_API_URL não configurada."))?;
+    Ok(Json(
+        svc(&s)?
+            .google_oauth_iniciar(&ator, &base, &input.conectores, &input.retorno)
+            .await?,
+    ))
+}
+
+/// Desconexão — revoga no Google (best-effort) e apaga tokens do cofre.
+pub async fn google_desconectar(
+    State(s): State<AppState>,
+    ator: Ator,
+) -> Result<StatusCode, AppError> {
+    svc(&s)?.google_desconectar(&ator).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Query do redirect do Google — tudo opcional (falha ≠ 5xx pro navegador).
+#[derive(serde::Deserialize)]
+pub struct GoogleCallbackQuery {
+    code: Option<String>,
+    state: Option<String>,
+    error: Option<String>,
+}
+
+/// Callback público do OAuth — a prova de legitimidade é o `state`
+/// gravado no iniciar (anti-CSRF). Sempre redireciona de volta ao
+/// retorno salvo (ou `/integracoes` sem retorno) — nunca responde erro
+/// HTTP ao navegador vindo do Google.
+pub async fn google_oauth_callback(
+    State(s): State<AppState>,
+    Query(q): Query<GoogleCallbackQuery>,
+) -> Redirect {
+    let destino = match s.services.integracoes.as_ref() {
+        Some(svc) => svc
+            .google_oauth_callback(
+                s.api_base.as_deref().unwrap_or_default(),
+                q.state.as_deref().unwrap_or(""),
+                q.code.as_deref().unwrap_or(""),
+                q.error.as_deref(),
+            )
+            .await
+            .unwrap_or_else(|_| "/integracoes?google=erro&motivo=interno".into()),
+        None => "/integracoes?google=erro&motivo=config".into(),
+    };
+    Redirect::to(&destino)
 }
 
 /// E-mail de teste único — destinatário preso à allowlist da config.

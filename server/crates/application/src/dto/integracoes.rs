@@ -34,3 +34,13 @@ pub struct EmailTesteInput {
     #[serde(default)]
     pub texto: Option<String>,
 }
+
+/// Início do OAuth Google — `conectores` = ids do catálogo (consent
+/// incremental); `retorno` é a página do Hub que o admin estava vendo,
+/// gravada junto do `state` (o callback nunca aceita destino arbitrário).
+#[derive(Debug, Deserialize)]
+pub struct GoogleOauthIniciarInput {
+    #[serde(default)]
+    pub conectores: Vec<String>,
+    pub retorno: String,
+}

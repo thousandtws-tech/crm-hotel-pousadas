@@ -96,6 +96,25 @@ export class IntegracoesApi extends ApiHttp {
   }
 
   // -----------------------------------------------------------------------
+  // Google Hub — catálogo dos 16 conectores + OAuth 2.0 (só produção).
+  // -----------------------------------------------------------------------
+
+  /** Estado real da conexão + catálogo (conector nunca "autorizado" sem scope). */
+  googleConectores() {
+    return this.get<M.GoogleHubView>('/integracoes/google/conectores');
+  }
+
+  /** Início do Authorization Code Flow — devolve a URL de consent do Google. */
+  googleOauthIniciar(input: M.GoogleOauthIniciarInput) {
+    return this.post<{ url: string }>('/integracoes/google/oauth/iniciar', input);
+  }
+
+  /** Revoga no Google e apaga os tokens do cofre (204). */
+  googleDesconectar() {
+    return this.post<null>('/integracoes/google/oauth/desconectar', {});
+  }
+
+  // -----------------------------------------------------------------------
   // Spedy — configuração da empresa/município/webhook (categoria 'fiscal').
   // -----------------------------------------------------------------------
 

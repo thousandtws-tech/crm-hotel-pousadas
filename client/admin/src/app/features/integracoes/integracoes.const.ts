@@ -277,6 +277,13 @@ export const CAMPOS_POR_PROVEDOR: Record<ProvedorIntegracao, CampoCredencial[]> 
       segredo: true,
       dica: 'Preenchido automaticamente pelo botão "Conectar" (fluxo OAuth)',
     },
+    {
+      nome: 'api_key',
+      rotulo: 'API Key (Maps Platform)',
+      segredo: true,
+      dica: 'Chave restrita por API — habilita os conectores Maps/Places/Routes/Geocoding',
+      placeholder: 'AIza…',
+    },
   ],
   // Spedy: a X-Api-Key é por empresa — gerada no painel Spedy da conta.
   // `webhook_secret` (formato whsec_...) valida a assinatura dos eventos.

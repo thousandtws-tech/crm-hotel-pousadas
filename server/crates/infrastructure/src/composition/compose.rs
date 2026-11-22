@@ -289,6 +289,10 @@ pub fn build_services(settings: &Settings, pool: &PgPool, eventos: &EventBus) ->
             verificacao_svc.clone(),
             distribuicao_svc.clone(),
             fnrh_resolver.clone(),
+            Some(
+                Arc::new(crate::integrations::google::GoogleAuthClient::new())
+                    as Arc<dyn clarituz_domain::ports::GoogleAuth>,
+            ),
             pag_online_repo as Arc<dyn clarituz_domain::ports::PagamentoRepository>,
             settings.stripe_secret_key.is_some(),
         ))

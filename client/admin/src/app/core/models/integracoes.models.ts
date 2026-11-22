@@ -432,3 +432,41 @@ export interface DistResumo {
   ultima_revisao_em: string | null;
   ultimo_envio_em: string | null;
 }
+
+// ---------------------------------------------------------------------------
+// Google Hub — catálogo dos 16 conectores + OAuth 2.0 (Identity Core).
+// `config`: `client_id`, `conta_email`, `conta_nome`, `scopes_concedidos`,
+// `conectado_em`, `token_expira_em`. Segredos: `client_secret`,
+// `refresh_token` (capturado no callback), `access_token` (cache),
+// `api_key` (Maps Platform — restrita por API).
+// ---------------------------------------------------------------------------
+
+/** Um conector do catálogo Google — `autorizado` = scopes concedidos
+ * (OAuth) ou api_key configurada (Maps). `implementado` = adapter real. */
+export interface GoogleConectorView {
+  id: string;
+  nome: string;
+  grupo: 'marketing' | 'maps' | 'produtividade';
+  descricao: string;
+  implementado: boolean;
+  scopes: string[];
+  autorizado: boolean;
+}
+
+/** GET /integracoes/google/conectores — estado real da conexão + catálogo. */
+export interface GoogleHubView {
+  conectado: boolean;
+  conta_email: string | null;
+  conta_nome: string | null;
+  conectado_em: string | null;
+  scopes_concedidos: string[];
+  api_key_configurada: boolean;
+  client_id_configurado: boolean;
+  conectores: GoogleConectorView[];
+}
+
+/** POST .../google/oauth/iniciar — ids dos conectores a autorizar. */
+export interface GoogleOauthIniciarInput {
+  conectores: string[];
+  retorno: string;
+}

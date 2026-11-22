@@ -306,6 +306,16 @@ export const routes: Routes = [
           ),
       },
       {
+        // Google Integration Hub — 16 conectores em abas + OAuth.
+        path: 'integracoes/google/:ambiente',
+        data: { preload: true },
+        canActivate: [adminGuard],
+        loadComponent: () =>
+          import('./features/integracoes/integracao-google.component').then(
+            (m) => m.IntegracaoGoogleComponent,
+          ),
+      },
+      {
         path: 'integracoes/:provedor/:ambiente',
         data: { preload: true },
         canActivate: [adminGuard],

@@ -1,13 +1,15 @@
 use crate::actor::Ator;
 use crate::dto::{EmailTesteInput, HabilitacaoInput, MensagemTesteInput, SalvarIntegracaoInput};
 use crate::error::AppResult;
+use chrono::{DateTime, Duration, Utc};
 use clarituz_domain::entities::{
     AmbienteIntegracao, Integracao, ProvedorIntegracao, StatusVerificacao,
 };
 use clarituz_domain::ports::{
     AtualizacaoIntegracao, ComunicacaoEventoRepository, ComunicacaoResolver, CredentialVault,
-    EstadoEfetivo, EventoIntegracaoView, GatewayResolver, IntegracaoRepository, IntegracaoView,
-    MapaSegredosView, NovaIntegracao, ResolucaoGateway, ZApiQrView, ESCOPO_PAGAMENTOS_SITE,
+    EstadoEfetivo, EventoIntegracaoView, GatewayResolver, GoogleAuth, IntegracaoRepository,
+    IntegracaoView, MapaSegredosView, NovaIntegracao, ResolucaoGateway, ZApiQrView,
+    ESCOPO_PAGAMENTOS_SITE,
 };
 use clarituz_domain::DomainError;
 use serde::Serialize;
@@ -35,9 +37,12 @@ fn campos_permitidos(provedor: ProvedorIntegracao) -> &'static [&'static str] {
         // vindo do provedor — capturado ao registrar o webhook ou
         // colado do dashboard.
         ProvedorIntegracao::Resend => &["api_key", "webhook_secret"],
-        // Google: `client_secret` do OAuth Client e `refresh_token`
-        // capturado no callback — access tokens são derivados sob demanda.
-        ProvedorIntegracao::Google => &["client_secret", "refresh_token"],
+        // Google: `client_secret` do OAuth Client, `refresh_token`
+        // capturado no callback, `access_token` cacheado e `api_key`
+        // restrita para os conectores Maps (sem OAuth).
+        ProvedorIntegracao::Google => {
+            &["client_secret", "refresh_token", "access_token", "api_key"]
+        }
         // SERPRO/FNRH: usuário + senha das "Chaves de API" do portal
         // FNRH (Basic Auth) e o CPF do responsável no Cadastur, que vai
         // no header `cpf_solicitante` — CPF é PII, fica no cofre.
@@ -127,6 +132,10 @@ fn config_permitida(provedor: ProvedorIntegracao) -> &'static [&'static str] {
             "scopes_concedidos",
             "conectado_em",
             "oauth_state",
+            "oauth_state_em",
+            "oauth_retorno",
+            "oauth_conectores",
+            "token_expira_em",
         ],
         _ => &[],
     }
@@ -253,6 +262,8 @@ pub struct IntegracoesService {
     distribuicao: Option<Arc<crate::services::channex::ChannexService>>,
     /// FNRH/SERPRO — resolve o adapter do cofre para o teste de conexão.
     fnrh: Option<Arc<dyn clarituz_domain::ports::FnrhResolver>>,
+    /// Google Identity Core — OAuth/token/revogação (infra implementa).
+    google: Option<Arc<dyn GoogleAuth>>,
     pagamentos: Arc<dyn clarituz_domain::ports::PagamentoRepository>,
     stripe_env_ativo: bool,
 }
@@ -276,6 +287,7 @@ impl IntegracoesService {
         verificacao: Option<Arc<crate::services::verificacao::VerificacaoService>>,
         distribuicao: Option<Arc<crate::services::channex::ChannexService>>,
         fnrh: Option<Arc<dyn clarituz_domain::ports::FnrhResolver>>,
+        google: Option<Arc<dyn GoogleAuth>>,
         pagamentos: Arc<dyn clarituz_domain::ports::PagamentoRepository>,
         stripe_env_ativo: bool,
     ) -> Self {
@@ -289,6 +301,7 @@ impl IntegracoesService {
             verificacao,
             distribuicao,
             fnrh,
+            google,
             pagamentos,
             stripe_env_ativo,
         }
@@ -1311,4 +1324,402 @@ impl IntegracoesService {
         info!(ator = %ator.login, "resend: e-mail de teste enviado");
         Ok(serde_json::json!({"enviado": msgid.is_some(), "id_provedor": msgid}))
     }
+
+    // ------------------------------------------------------------------
+    // Google Hub — Identity Core: OAuth 2.0 Authorization Code Flow com
+    // state anti-CSRF e consentimento incremental (scopes mínimos por
+    // conector; `include_granted_scopes` soma os já dados no Google).
+    // ------------------------------------------------------------------
+
+    fn google_auth(&self) -> AppResult<&Arc<dyn GoogleAuth>> {
+        self.google
+            .as_ref()
+            .ok_or_else(|| DomainError::regra("Cliente OAuth do Google indisponível.").into())
+    }
+
+    async fn google_integracao(&self) -> AppResult<Option<Integracao>> {
+        Ok(self
+            .repo
+            .buscar(ProvedorIntegracao::Google, AmbienteIntegracao::Producao)
+            .await?)
+    }
+
+    /// Catálogo dos 16 conectores + estado real da conexão — nenhum
+    /// conector é reportado como autorizado sem o scope concedido.
+    pub async fn google_conectores(&self, ator: &Ator) -> AppResult<serde_json::Value> {
+        ator.exigir_admin()?;
+        let i = self.google_integracao().await?;
+        let mut conectado = false;
+        let mut api_key = false;
+        let mut scopes: Vec<String> = Vec::new();
+        let mut conta_email = serde_json::Value::Null;
+        let mut conta_nome = serde_json::Value::Null;
+        let mut conectado_em = serde_json::Value::Null;
+        let mut client_id_ok = false;
+        if let Some(i) = &i {
+            let mapa = self.repo.mapa_segredos(i.id).await?;
+            conectado = mapa.campos.get("refresh_token").copied().unwrap_or(false);
+            api_key = mapa.campos.get("api_key").copied().unwrap_or(false);
+            client_id_ok = i
+                .config
+                .get("client_id")
+                .and_then(|v| v.as_str())
+                .is_some_and(|s| !s.is_empty());
+            conta_email = i.config.get("conta_email").cloned().unwrap_or_default();
+            conta_nome = i.config.get("conta_nome").cloned().unwrap_or_default();
+            conectado_em = i.config.get("conectado_em").cloned().unwrap_or_default();
+            scopes = i
+                .config
+                .get("scopes_concedidos")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .split_whitespace()
+                .map(String::from)
+                .collect();
+        }
+        let conectores: Vec<serde_json::Value> = clarituz_domain::entities::google::CONECTORES
+            .iter()
+            .map(|c| {
+                // Maps não usam OAuth — a credencial é a `api_key` do cofre.
+                let autorizado = if c.scopes.is_empty() {
+                    api_key
+                } else {
+                    conectado && c.scopes.iter().all(|s| scopes.iter().any(|g| g == s))
+                };
+                serde_json::json!({
+                    "id": c.id, "nome": c.nome, "grupo": c.grupo,
+                    "descricao": c.descricao, "implementado": c.implementado,
+                    "scopes": c.scopes, "autorizado": autorizado,
+                })
+            })
+            .collect();
+        Ok(serde_json::json!({
+            "conectado": conectado,
+            "conta_email": conta_email,
+            "conta_nome": conta_nome,
+            "conectado_em": conectado_em,
+            "scopes_concedidos": scopes,
+            "api_key_configurada": api_key,
+            "client_id_configurado": client_id_ok,
+            "conectores": conectores,
+        }))
+    }
+
+    /// Início do Authorization Code Flow — devolve a URL de consent do
+    /// Google com `state` anti-CSRF persistido (válido por 15 min) e a
+    /// página de retorno escolhida pelo admin (nunca arbitrária no
+    /// callback: o servidor só redireciona para o que foi gravado aqui).
+    pub async fn google_oauth_iniciar(
+        &self,
+        ator: &Ator,
+        api_base: &str,
+        conectores: &[String],
+        retorno: &str,
+    ) -> AppResult<serde_json::Value> {
+        ator.exigir_admin()?;
+        self.google_auth()?;
+        let i = self
+            .repo
+            .garantir(&NovaIntegracao {
+                provedor: ProvedorIntegracao::Google,
+                ambiente: AmbienteIntegracao::Producao,
+                criado_por: Some(ator.id),
+            })
+            .await?;
+        let client_id = i
+            .config
+            .get("client_id")
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| {
+                DomainError::regra("Configure o Client ID na integração Google antes de conectar.")
+            })?;
+        for id in conectores {
+            if !clarituz_domain::entities::google::CONECTORES
+                .iter()
+                .any(|c| c.id == id.as_str())
+            {
+                return Err(DomainError::validacao(format!("Conector desconhecido: {id}.")).into());
+            }
+            if clarituz_domain::entities::google::CONECTORES
+                .iter()
+                .find(|c| c.id == id.as_str())
+                .is_some_and(|c| c.scopes.is_empty())
+            {
+                return Err(DomainError::validacao(format!(
+                    "Conector '{id}' autentica por API Key — não passa pelo OAuth."
+                ))
+                .into());
+            }
+        }
+        let ids: Vec<&str> = conectores.iter().map(String::as_str).collect();
+        let scopes = clarituz_domain::entities::google::scopes_de(&ids);
+        let state = format!(
+            "{}{}",
+            uuid::Uuid::new_v4().simple(),
+            uuid::Uuid::new_v4().simple()
+        );
+        let redirect_uri = format!("{api_base}/api/v1/integracoes/google/oauth/callback");
+        self.repo
+            .mesclar_config(
+                i.id,
+                &serde_json::json!({
+                    "oauth_state": state,
+                    "oauth_state_em": Utc::now().to_rfc3339(),
+                    "oauth_retorno": retorno,
+                    "oauth_conectores": conectores,
+                }),
+            )
+            .await?;
+        let url = format!(
+            "https://accounts.google.com/o/oauth2/v2/auth?\
+             client_id={cid}&redirect_uri={ru}&response_type=code&\
+             scope={sc}&access_type=offline&prompt=consent&\
+             include_granted_scopes=true&state={st}",
+            cid = url_enc(client_id),
+            ru = url_enc(&redirect_uri),
+            sc = url_enc(&scopes.join(" ")),
+            st = url_enc(&state),
+        );
+        info!(ator = %ator.login, conectores = ?conectores, "google: oauth iniciado");
+        Ok(serde_json::json!({"url": url}))
+    }
+
+    /// Callback público — a prova de legitimidade é o `state` gravado no
+    /// iniciar. Retorna a URL de retorno (com `?google=conectado|erro`)
+    /// para a rota redirecionar; nunca lança para não vazar 5xx ao Google.
+    pub async fn google_oauth_callback(
+        &self,
+        api_base: &str,
+        state: &str,
+        code: &str,
+        error: Option<&str>,
+    ) -> AppResult<String> {
+        let fallback = "/integracoes?google=erro&motivo=config";
+        let Ok(Some(i)) = self.google_integracao().await else {
+            return Ok(fallback.into());
+        };
+        let retorno = i
+            .config
+            .get("oauth_retorno")
+            .and_then(|v| v.as_str())
+            .filter(|s| s.starts_with("https://") || s.starts_with("http://"))
+            .unwrap_or("");
+        let falhar = |motivo: &str| {
+            if retorno.is_empty() {
+                format!("/integracoes?google=erro&motivo={motivo}")
+            } else {
+                let sep = if retorno.contains('?') { '&' } else { '?' };
+                format!("{retorno}{sep}google=erro&motivo={motivo}")
+            }
+        };
+        if let Some(e) = error {
+            return Ok(falhar(match e {
+                "access_denied" => "negado",
+                _ => "provedor",
+            }));
+        }
+        let esperado = i.config.get("oauth_state").and_then(|v| v.as_str());
+        if esperado.is_none_or(|s| s.is_empty() || s != state) {
+            return Ok(falhar("state"));
+        }
+        let expirado = i
+            .config
+            .get("oauth_state_em")
+            .and_then(|v| v.as_str())
+            .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
+            .is_none_or(|em| Utc::now() - em.with_timezone(&Utc) > Duration::minutes(15));
+        if expirado {
+            return Ok(falhar("expirado"));
+        }
+        let (Some(client_id), Ok(Some(secret))) = (
+            i.config.get("client_id").and_then(|v| v.as_str()),
+            self.resolver.segredo(i.id, "client_secret").await,
+        ) else {
+            return Ok(falhar("credenciais"));
+        };
+        let redirect_uri = format!("{api_base}/api/v1/integracoes/google/oauth/callback");
+        let t = match self
+            .google_auth()?
+            .trocar_codigo(client_id, &secret, code, &redirect_uri)
+            .await
+        {
+            Ok(t) => t,
+            Err(_) => return Ok(falhar("troca")),
+        };
+        let conta = self.google_auth()?.userinfo(&t.access_token).await.ok();
+        let mut seg = HashMap::new();
+        if let Some(rt) = &t.refresh_token {
+            seg.insert(
+                "refresh_token".to_string(),
+                self.vault.selar(
+                    &contexto_aad(i.provedor, i.ambiente, "refresh_token", i.id),
+                    rt,
+                )?,
+            );
+        }
+        seg.insert(
+            "access_token".to_string(),
+            self.vault.selar(
+                &contexto_aad(i.provedor, i.ambiente, "access_token", i.id),
+                &t.access_token,
+            )?,
+        );
+        let expira = Utc::now() + Duration::seconds(t.expires_in.saturating_sub(60).max(0));
+        if self
+            .repo
+            .salvar(
+                i.id,
+                i.versao,
+                &AtualizacaoIntegracao {
+                    segredos: None,
+                    nome_conta: conta.as_ref().map(|c| c.email.clone()),
+                    webhook_url: None,
+                    config: Some(serde_json::json!({
+                        "conta_email": conta.as_ref().map(|c| c.email.clone()),
+                        "conta_nome": conta.as_ref().map(|c| c.nome.clone()),
+                        "scopes_concedidos": t.scope,
+                        "conectado_em": Utc::now().to_rfc3339(),
+                        "token_expira_em": expira.to_rfc3339(),
+                        "oauth_state": serde_json::Value::Null,
+                        "oauth_state_em": serde_json::Value::Null,
+                        "oauth_retorno": serde_json::Value::Null,
+                        "oauth_conectores": serde_json::Value::Null,
+                    })),
+                },
+                &seg,
+                None,
+            )
+            .await
+            .is_err()
+        {
+            return Ok(falhar("concorrencia"));
+        }
+        info!(conta = ?conta.map(|c| c.email), "google: conta conectada");
+        Ok(if retorno.is_empty() {
+            "/integracoes?google=conectado".into()
+        } else {
+            let sep = if retorno.contains('?') { '&' } else { '?' };
+            format!("{retorno}{sep}google=conectado")
+        })
+    }
+
+    /// Desconexão — revoga o refresh token no Google (best-effort) e
+    /// apaga os tokens do cofre (envelope vazio = remoção explícita).
+    pub async fn google_desconectar(&self, ator: &Ator) -> AppResult<()> {
+        ator.exigir_admin()?;
+        let Some(i) = self.google_integracao().await? else {
+            return Ok(());
+        };
+        if let Ok(Some(rt)) = self.resolver.segredo(i.id, "refresh_token").await {
+            if let Some(a) = &self.google {
+                if let Err(e) = a.revogar(&rt).await {
+                    tracing::warn!(erro = %e, "google: revogação remota falhou (tokens locais removidos)");
+                }
+            }
+        }
+        let mut seg = HashMap::new();
+        seg.insert("refresh_token".to_string(), Vec::new());
+        seg.insert("access_token".to_string(), Vec::new());
+        self.repo
+            .salvar(
+                i.id,
+                i.versao,
+                &AtualizacaoIntegracao {
+                    config: Some(serde_json::json!({
+                        "conta_email": serde_json::Value::Null,
+                        "conta_nome": serde_json::Value::Null,
+                        "scopes_concedidos": "",
+                        "conectado_em": serde_json::Value::Null,
+                        "token_expira_em": serde_json::Value::Null,
+                    })),
+                    ..Default::default()
+                },
+                &seg,
+                Some(ator.id),
+            )
+            .await?;
+        info!(ator = %ator.login, "google: conta desconectada");
+        Ok(())
+    }
+
+    /// Access token válido para os adapters — renova ~60s antes de
+    /// expirar via `grant_type=refresh_token` e re-sela no cofre.
+    /// `None` = conta não conectada. Não exposto por rota.
+    pub async fn google_token_acesso(&self) -> AppResult<Option<String>> {
+        let Some(i) = self.google_integracao().await? else {
+            return Ok(None);
+        };
+        let expira = i
+            .config
+            .get("token_expira_em")
+            .and_then(|v| v.as_str())
+            .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
+            .map(|d| d.with_timezone(&Utc));
+        let ainda_vale = expira.is_some_and(|e| e - Utc::now() > Duration::seconds(30));
+        if ainda_vale {
+            if let Some(at) = self.resolver.segredo(i.id, "access_token").await? {
+                return Ok(Some(at));
+            }
+        }
+        let Some(rt) = self.resolver.segredo(i.id, "refresh_token").await? else {
+            return Ok(None);
+        };
+        let (Some(client_id), Some(secret)) = (
+            i.config.get("client_id").and_then(|v| v.as_str()),
+            self.resolver.segredo(i.id, "client_secret").await?,
+        ) else {
+            return Ok(None);
+        };
+        let t = self.google_auth()?.renovar(client_id, &secret, &rt).await?;
+        let mut seg = HashMap::new();
+        seg.insert(
+            "access_token".to_string(),
+            self.vault.selar(
+                &contexto_aad(i.provedor, i.ambiente, "access_token", i.id),
+                &t.access_token,
+            )?,
+        );
+        // Refresh rotacionado (raro) — persiste o novo se veio.
+        if let Some(novo) = &t.refresh_token {
+            seg.insert(
+                "refresh_token".to_string(),
+                self.vault.selar(
+                    &contexto_aad(i.provedor, i.ambiente, "refresh_token", i.id),
+                    novo,
+                )?,
+            );
+        }
+        let expira = Utc::now() + Duration::seconds(t.expires_in.saturating_sub(60).max(0));
+        let _ = self
+            .repo
+            .salvar(
+                i.id,
+                i.versao,
+                &AtualizacaoIntegracao {
+                    config: Some(serde_json::json!({
+                        "token_expira_em": expira.to_rfc3339(),
+                    })),
+                    ..Default::default()
+                },
+                &seg,
+                None,
+            )
+            .await;
+        Ok(Some(t.access_token))
+    }
+}
+
+/// Percent-encoding mínimo (unreserved RFC 3986) — sem dep extra.
+fn url_enc(v: &str) -> String {
+    let mut out = String::with_capacity(v.len() + 16);
+    for b in v.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
+                out.push(b as char)
+            }
+            _ => out.push_str(&format!("%{b:02X}")),
+        }
+    }
+    out
 }

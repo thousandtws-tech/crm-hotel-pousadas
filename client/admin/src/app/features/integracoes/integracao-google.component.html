@@ -1,0 +1,338 @@
+<div class="pag">
+  <a class="volta" routerLink="/integracoes"> <mat-icon>arrow_back</mat-icon> Integrações </a>
+
+  @if (carregando()) {
+    <div class="inner-card" aria-hidden="true">
+      <span class="skel sk-t"></span>
+      <span class="skel sk-p"></span>
+      <span class="skel sk-m"></span>
+      <span class="skel sk-m"></span>
+    </div>
+  } @else if (falhou() || !hub()) {
+    <div class="inner-card vazio-card">
+      <mat-icon>cloud_off</mat-icon>
+      <p>Não foi possível carregar o Hub Google.</p>
+      <button type="button" class="btn-sec" (click)="carregar()">Tentar novamente</button>
+    </div>
+  } @else {
+    @if (hub(); as h) {
+      <div class="cab">
+        <div>
+          <p class="eyebrow">Configurações · Integrações · Google</p>
+          <h2 class="titulo">
+            Google · Integration Hub
+            <span class="env">Produção</span>
+          </h2>
+          <p class="sub">
+            16 conectores oficiais — Marketing, Maps e Produtividade. OAuth com
+            consentimento incremental: cada conector pede só as permissões que usa.
+          </p>
+        </div>
+        <div class="cab-pills">
+          @if (h.conectado) {
+            <span class="pill pill-ok">Conectado</span>
+            @if (h.conta_email) {
+              <span class="pill pill-info">{{ h.conta_email }}</span>
+            }
+          } @else {
+            <span class="pill pill-off">Não conectado</span>
+          }
+        </div>
+      </div>
+
+      @if (oauthOk()) {
+        <div class="res res-ok" role="status">
+          <mat-icon>check_circle</mat-icon>
+          <span>Conta Google conectada — os scopes concedidos já aparecem nos conectores.</span>
+        </div>
+      }
+      @if (oauthErro(); as erro) {
+        <div class="aviso" role="alert">
+          <mat-icon>warning</mat-icon>
+          <span>{{ erro }}</span>
+        </div>
+      }
+      @if (conflito()) {
+        <div class="aviso" role="alert">
+          <mat-icon>warning</mat-icon>
+          <span>
+            Outro administrador alterou esta integração. Recarregue antes de salvar.
+          </span>
+          <button type="button" class="mini-btn" (click)="carregar()">Recarregar</button>
+        </div>
+      }
+
+      <!-- ================= Conexão ================= -->
+      <div class="inner-card">
+        <h3 class="card-h">Conta Google</h3>
+        <p class="card-sub">
+          Authorization Code Flow com renovação automática — o refresh token fica
+          selado no cofre e nunca sai pela API.
+        </p>
+
+        @if (h.conectado) {
+          <div class="op-linha">
+            <div>
+              <strong>{{ h.conta_nome || h.conta_email }}</strong>
+              <p class="mini">
+                {{ h.conta_email }} · conectado
+                {{ h.conectado_em ? ('em ' + (h.conectado_em | date: 'dd/MM/yyyy HH:mm')) : '' }}
+                · {{ h.scopes_concedidos.length }} scopes concedidos
+              </p>
+            </div>
+            <button
+              type="button"
+              class="btn-sec perigo"
+              (click)="desconectar()"
+              [disabled]="desconectando()"
+            >
+              <mat-icon>link_off</mat-icon>
+              {{ desconectando() ? 'Desconectando…' : 'Desconectar' }}
+            </button>
+          </div>
+        } @else {
+          <p class="vazio">
+            Nenhuma conta conectada — salve as credenciais OAuth abaixo e conecte.
+          </p>
+        }
+
+        @if (!h.client_id_configurado) {
+          <div class="aviso" role="alert">
+            <mat-icon>info</mat-icon>
+            <span>
+              Configure o <b>OAuth Client ID</b> abaixo antes de conectar —
+              Google Cloud → Credentials → OAuth 2.0 Client ID (Web application),
+              com o redirect URI da API autorizado.
+            </span>
+          </div>
+        }
+
+        <div class="acoes">
+          <button
+            type="button"
+            class="btn-pri"
+            (click)="conectarConta()"
+            [disabled]="conectando() || !h.client_id_configurado"
+            [title]="
+              !h.client_id_configurado
+                ? 'Salve o OAuth Client ID antes de conectar'
+                : 'Autorizar os scopes dos conectores OAuth no Google'
+            "
+          >
+            <mat-icon>{{ h.conectado ? 'add_link' : 'login' }}</mat-icon>
+            {{
+              conectando()
+                ? 'Abrindo o Google…'
+                : h.conectado
+                  ? 'Autorizar mais permissões'
+                  : 'Conectar conta Google'
+            }}
+          </button>
+        </div>
+      </div>
+
+      <!-- ================= Credenciais ================= -->
+      @if (i(); as int) {
+        <div class="inner-card">
+          <h3 class="card-h">Credenciais OAuth e Maps</h3>
+          <p class="card-sub">
+            OAuth Client do Google Cloud + API Key restrita para os conectores
+            Maps. Campos de segredo são write-only — em branco mantém o atual.
+          </p>
+
+          <label class="dl">
+            <span class="dl-rotulo">Nome da conexão</span>
+            <input
+              class="input-inn"
+              [formControl]="fNomeConta"
+              placeholder="Ex.: Google da pousada"
+            />
+          </label>
+
+          <label class="dl">
+            <span class="dl-rotulo">OAuth Client ID *</span>
+            <input
+              class="input-inn mono"
+              [formControl]="fClientId"
+              placeholder="xxxxx.apps.googleusercontent.com"
+              autocomplete="off"
+            />
+            <span class="mini">
+              Google Cloud → Credentials → OAuth 2.0 Client ID (Web application).
+              Fica em config não-secreta — o redirect URI da API precisa estar autorizado.
+            </span>
+          </label>
+
+          <div class="dl">
+            <span class="dl-rotulo">
+              OAuth Client Secret *
+              @if (configurado('client_secret')) {
+                <span class="conf">•••••• configurado</span>
+              }
+            </span>
+            <span class="segredo-linha">
+              <input
+                class="input-inn"
+                type="password"
+                [formControl]="fClientSecret"
+                [placeholder]="
+                  limpar()['client_secret']
+                    ? 'Será removido ao salvar'
+                    : configurado('client_secret')
+                      ? 'Deixe em branco para manter'
+                      : 'GOCSPX-…'
+                "
+                [disabled]="!!limpar()['client_secret']"
+                autocomplete="new-password"
+                aria-label="OAuth Client Secret"
+              />
+              @if (configurado('client_secret')) {
+                <button
+                  type="button"
+                  class="mini-btn"
+                  [class.perigo]="limpar()['client_secret']"
+                  (click)="alternarLimpar('client_secret')"
+                >
+                  {{ limpar()['client_secret'] ? 'Desfazer' : 'Limpar' }}
+                </button>
+              }
+            </span>
+          </div>
+
+          <div class="dl">
+            <span class="dl-rotulo">
+              API Key — Maps Platform
+              @if (configurado('api_key')) {
+                <span class="conf">•••••• configurado</span>
+              }
+            </span>
+            <span class="segredo-linha">
+              <input
+                class="input-inn"
+                type="password"
+                [formControl]="fApiKey"
+                [placeholder]="
+                  limpar()['api_key']
+                    ? 'Será removido ao salvar'
+                    : configurado('api_key')
+                      ? 'Deixe em branco para manter'
+                      : 'AIza…'
+                "
+                [disabled]="!!limpar()['api_key']"
+                autocomplete="new-password"
+                aria-label="API Key do Maps Platform"
+              />
+              @if (configurado('api_key')) {
+                <button
+                  type="button"
+                  class="mini-btn"
+                  [class.perigo]="limpar()['api_key']"
+                  (click)="alternarLimpar('api_key')"
+                >
+                  {{ limpar()['api_key'] ? 'Desfazer' : 'Limpar' }}
+                </button>
+              }
+            </span>
+            <span class="mini">
+              Chave restrita por API (Maps, Places, Routes, Geocoding, Address
+              Validation) — habilita os 5 conectores da aba Maps sem OAuth.
+            </span>
+          </div>
+
+          <div class="acoes">
+            <button type="button" class="btn-pri" (click)="salvarCredenciais()" [disabled]="salvando()">
+              {{ salvando() ? 'Salvando…' : 'Salvar credenciais' }}
+            </button>
+          </div>
+        </div>
+
+        <!-- ================= Conectores ================= -->
+        <div class="inner-card">
+          <div class="hub-head">
+            <div>
+              <h3 class="card-h">Conectores</h3>
+              <p class="card-sub">
+                {{ autorizados() }} de 16 autorizados. Cada "Conectar" pede só os
+                scopes do conector — o Google soma os já concedidos.
+              </p>
+            </div>
+          </div>
+
+          <div class="abas" role="tablist" aria-label="Grupos de conectores">
+            @for (a of abas; track a.id) {
+              <button
+                type="button"
+                role="tab"
+                class="aba"
+                [class.on]="aba() === a.id"
+                [attr.aria-selected]="aba() === a.id"
+                (click)="aba.set(a.id)"
+              >
+                {{ a.rotulo }}
+              </button>
+            }
+          </div>
+
+          <div class="conectores">
+            @for (c of conectores(); track c.id) {
+              <div class="conector">
+                <div class="conector-top">
+                  <strong>{{ c.nome }}</strong>
+                  <span [class]="'pill ' + statusConector(c).pill">
+                    {{ statusConector(c).rotulo }}
+                  </span>
+                </div>
+                <p class="mini">{{ c.descricao }}</p>
+                <div class="conector-foot">
+                  @if (c.scopes.length > 0) {
+                    <span class="mini mono scopes">{{ c.scopes.length }} scope(s)</span>
+                    @if (!c.autorizado && h.client_id_configurado) {
+                      <button
+                        type="button"
+                        class="mini-btn"
+                        (click)="conectar([c.id])"
+                        [disabled]="conectando()"
+                        title="Autorizar os scopes deste conector no Google"
+                      >
+                        Conectar
+                      </button>
+                    }
+                  } @else {
+                    <span class="mini">Autentica por API Key — aba Maps</span>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+
+        <!-- ================= Operação ================= -->
+        <div class="inner-card">
+          <h3 class="card-h">Operação</h3>
+
+          <div class="op-linha">
+            <div>
+              <strong>Integração habilitada</strong>
+              <p class="mini">
+                Quando desabilitada, os conectores param de responder — conexão e
+                credenciais são mantidas.
+              </p>
+            </div>
+            <button
+              type="button"
+              class="sw"
+              [class.on]="int.habilitado"
+              role="switch"
+              [attr.aria-checked]="int.habilitado"
+              aria-label="Integração habilitada"
+              (click)="alternarHabilitado(int)"
+              [disabled]="alternando()"
+            >
+              <span class="sw-dot"></span>
+            </button>
+          </div>
+        </div>
+      }
+    }
+  }
+</div>
