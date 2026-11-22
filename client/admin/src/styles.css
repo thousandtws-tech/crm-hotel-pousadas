@@ -226,6 +226,35 @@ tr.clickable {
   color: #fff;
 }
 
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #fff;
+  color: #054054;
+  border: 1px solid #d7e0e6;
+  border-radius: 6px;
+  padding: 0 12px;
+  min-height: 32px;
+  font-weight: 600;
+  font-size: 0.8125rem;
+  font-family: inherit;
+  cursor: pointer;
+}
+.btn-ghost mat-icon {
+  font-size: 17px;
+  width: 17px;
+  height: 17px;
+}
+.btn-ghost:hover:not(:disabled) {
+  border-color: #1a6f8a;
+  color: #1a6f8a;
+}
+.btn-ghost:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 /* Bootstrap btn-primary (botão "Gravar" do legado) */
 .btn-primary {
   display: inline-flex;
