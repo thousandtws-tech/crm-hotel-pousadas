@@ -170,10 +170,8 @@ export class DataGridComponent<T = unknown> {
     this.api.autoSizeAllColumns(false);
     const cols = this.api.getAllDisplayedColumns();
     const larguraCols = cols.reduce((s, c) => s + c.getActualWidth(), 0);
-    const viewport =
-      (this.el.nativeElement as HTMLElement).querySelector<HTMLElement>('.ag-body-viewport')
-        ?.clientWidth ?? 0;
-    if (viewport > 0 && larguraCols < viewport - 2) {
+    const larguraGrid = (this.el.nativeElement as HTMLElement).clientWidth;
+    if (larguraGrid > 0 && larguraCols < larguraGrid - 2) {
       this.api.sizeColumnsToFit({ defaultMinWidth: 80 });
     }
   }
