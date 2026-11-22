@@ -6,269 +6,426 @@
       {{ dias()[0] | date: 'dd MMM' }} — {{ dias()[dias().length - 1] | date: 'dd MMM yyyy' }}
     </span>
   </div>
-  <div class="tc-nav">
-    <button type="button" class="tc-btn" (click)="nav(-7)" title="Semana anterior" aria-label="Semana anterior">
-      <mat-icon>chevron_left</mat-icon>
-    </button>
-    <button type="button" class="tc-btn tc-hoje" (click)="irHoje()">Hoje</button>
-    <button type="button" class="tc-btn" (click)="nav(7)" title="Próxima semana" aria-label="Próxima semana">
-      <mat-icon>chevron_right</mat-icon>
-    </button>
-    <div class="tc-zoom" role="group" aria-label="Período exibido">
-      @for (n of JANELA_OPCOES; track n) {
-        <button
-          type="button"
-          class="tc-zoom-btn"
-          [class.on]="janelaDias() === n"
-          [attr.aria-pressed]="janelaDias() === n"
-          (click)="zoom(n)"
-        >
-          {{ n }}d
+  <div class="tc-tools">
+    <label class="tc-busca">
+      <mat-icon>search</mat-icon>
+      <input
+        type="search"
+        [value]="busca()"
+        (input)="busca.set($any($event.target).value)"
+        placeholder="Hóspede, reserva ou acomodação…"
+        aria-label="Buscar hóspede, reserva ou acomodação"
+      />
+      @if (busca()) {
+        <button type="button" class="tc-busca-x" (click)="busca.set('')" aria-label="Limpar busca">
+          <mat-icon>close</mat-icon>
         </button>
       }
+    </label>
+    <div class="tc-nav">
+      <button type="button" class="tc-btn" (click)="nav(-7)" title="Semana anterior" aria-label="Semana anterior">
+        <mat-icon>chevron_left</mat-icon>
+      </button>
+      <button type="button" class="tc-btn tc-hoje" (click)="irHoje()">Hoje</button>
+      <button type="button" class="tc-btn" (click)="nav(7)" title="Próxima semana" aria-label="Próxima semana">
+        <mat-icon>chevron_right</mat-icon>
+      </button>
+      <input
+        type="date"
+        class="tc-date"
+        [value]="inicioIso()"
+        (change)="irPara($any($event.target).value)"
+        aria-label="Ir para data"
+      />
+      <div class="tc-zoom" role="group" aria-label="Período exibido">
+        @for (n of JANELA_OPCOES; track n) {
+          <button
+            type="button"
+            class="tc-zoom-btn"
+            [class.on]="janelaDias() === n"
+            [attr.aria-pressed]="janelaDias() === n"
+            (click)="zoom(n)"
+          >
+            {{ n }}d
+          </button>
+        }
+      </div>
     </div>
   </div>
 </div>
 
-<div class="tape-wrap">
-  <div class="tape" [style.min-width.px]="180 + janelaDias() * 92">
-    <div class="tape-head" [style.grid-template-columns]="colunasCss()">
-      <div class="tape-room tape-room-head">Acomodação</div>
-      @for (d of dias(); track d.getTime()) {
-        <div
-          class="tape-dia"
-          [class.hj]="isoLocal(d) === hojeIso"
-          [class.fds]="d.getDay() === 0 || d.getDay() === 6"
-        >
-          <small>{{ d | date: 'EEE' }}</small>
-          <strong>{{ d | date: 'dd' }}</strong>
-          <i
-            class="tape-livres"
-            [class.zerado]="livresEm(d) === 0"
-            [title]="livresEm(d) + ' acomodações livres'"
-          >{{ livresEm(d) }}</i>
-        </div>
-      }
-    </div>
-
-    @if (carregando()) {
-      @for (a of acomodacoes(); track a.id) {
-        <div class="tape-row">
-          <div class="tape-room" [style.border-left-color]="a.cor || '#8fa3ab'">
-            <strong>{{ a.nome }}</strong>
-            <small>Nº {{ a.numero }}</small>
-          </div>
-          <div class="tape-track"><span class="skel skel-bar"></span></div>
-        </div>
-      }
-    } @else {
-      @for (a of acomodacoes(); track a.id) {
-        <div class="tape-row">
-          <div class="tape-room" [style.border-left-color]="a.cor || '#8fa3ab'">
-            <strong>{{ a.nome }}</strong>
-            <small>Nº {{ a.numero }}</small>
-            @if (quartoDe(a.id); as q) {
-              <i
-                class="room-st"
-                [class]="'room-st ' + statusQuarto(a.id)"
-                [title]="rotuloQuarto(a.id)"
-              ></i>
-              <span class="room-aux">
-                @if (q.limpeza_pendente > 0) {
-                  <button
-                    type="button"
-                    class="room-ico ic-limp"
-                    [disabled]="!q.idtarefa_limpeza"
-                    [title]="
-                      q.idtarefa_limpeza
-                        ? 'Marcar limpeza como concluída'
-                        : 'Limpeza pendente'
-                    "
-                    [attr.aria-label]="
-                      q.idtarefa_limpeza
-                        ? 'Marcar limpeza de ' + a.nome + ' como concluída'
-                        : 'Limpeza pendente em ' + a.nome
-                    "
-                    (click)="acaoNoQuarto(q, 'limpar')"
-                  >
-                    <mat-icon>cleaning_services</mat-icon>
-                  </button>
-                }
-                @if (q.manut_aberta > 0) {
-                  <button
-                    type="button"
-                    class="room-ico ic-manut"
-                    title="Manutenção aberta — ver OS"
-                    [attr.aria-label]="'Manutenção aberta em ' + a.nome"
-                    (click)="acaoNoQuarto(q, 'manut')"
-                  >
-                    <mat-icon>build</mat-icon>
-                  </button>
-                }
-                @if (q.bloqueado) {
-                  <button
-                    type="button"
-                    class="room-ico ic-lock"
-                    title="Desbloquear quarto"
-                    [attr.aria-label]="'Desbloquear ' + a.nome"
-                    (click)="acaoNoQuarto(q, 'desbloquear')"
-                  >
-                    <mat-icon>lock_open</mat-icon>
-                  </button>
-                } @else {
-                  <button
-                    type="button"
-                    class="room-ico"
-                    title="Bloquear quarto"
-                    [attr.aria-label]="'Bloquear ' + a.nome"
-                    (click)="acaoNoQuarto(q, 'bloquear')"
-                  >
-                    <mat-icon>lock</mat-icon>
-                  </button>
-                }
-              </span>
-            }
-          </div>
-          <div class="tape-track">
-            @for (b of bloqueiosDe(a.id); track b.id) {
-              @if (bloqGeo(b); as g) {
-                <button
-                  type="button"
-                  class="tape-bloq"
-                  [style.left.px]="g.l"
-                  [style.width.px]="g.w"
-                  [title]="
-                    'Bloqueado — ' +
-                    b.motivo +
-                    ' (' +
-                    (parseDia(b.inicio) | date: 'dd/MM') +
-                    ' → ' +
-                    (parseDia(b.fim) | date: 'dd/MM') +
-                    ') · clique para desbloquear'
-                  "
-                  [attr.aria-label]="
-                    'Desbloquear ' + a.nome + ' — ' + b.motivo
-                  "
-                  (click)="$event.stopPropagation(); desbloquear(b)"
-                >
-                  <mat-icon>lock</mat-icon>
-                  @if (g.w >= 60) {
-                    <span>{{ b.motivo }}</span>
-                  }
-                </button>
-              }
-            }
-            @for (d of dias(); track d.getTime()) {
-              <button
-                type="button"
-                class="tape-cel"
-                [class.hj]="isoLocal(d) === hojeIso"
-                [class.fds]="d.getDay() === 0 || d.getDay() === 6"
-                [title]="'Nova reserva — ' + a.nome + ' · ' + (d | date: 'dd/MM')"
-                [attr.aria-label]="
-                  'Nova reserva em ' + a.nome + ' a partir de ' + (d | date: 'dd/MM/yyyy')
-                "
-                (click)="novaReservaEm(a, d)"
-              ><span class="tape-preco">{{ precoDe(a, d) }}</span></button>
-            }
-            @for (r of eventosDe(a.id); track r.id) {
-              @if (barGeo(r); as g) {
-                <button
-                  type="button"
-                  class="tape-bar"
-                  [class.st-p]="r.status === 'p'"
-                  [class.st-i]="r.status === 'i'"
-                  [class.st-f]="r.status === 'f'"
-                  [class.can]="r.status === 'c'"
-                  [class.drag]="arrastando()?.r.id === r.id"
-                  [class.conflito]="
-                    arrastando()?.r.id === r.id && arrasteInfo()?.conflito
-                  "
-                  [class.movel]="r.status === 'p'"
-                  [style.left.px]="g.l"
-                  [style.width.px]="g.w"
-                  [style.transform]="
-                    arrastando()?.r.id === r.id
-                      ? 'translate(' + arrastando()!.dx + 'px,' + arrastando()!.dy + 'px)'
-                      : null
-                  "
-                  [title]="
-                    r.cliente_nome +
-                    ' · ' +
-                    stRotulo(r.status) +
-                    ' (' +
-                    (parseDia(r.entradaprevista) | date: 'dd/MM') +
-                    ' → ' +
-                    (parseDia(r.saidaprevista) | date: 'dd/MM') +
-                    ')' +
-                    (r.status === 'p' ? ' — arraste para remanejar' : '')
-                  "
-                  (mousedown)="iniciarArraste(r, $event)"
-                  (click)="cliqueReserva(r)"
-                >
-                  @if (arrastando()?.r.id === r.id && arrasteInfo(); as p) {
-                    <span class="tape-bar-txt">
-                      @if (p.conflito && p.alvo) {
-                        ✕ {{ p.alvo.nome }} ocupada
-                      } @else {
-                        {{ p.entrada | date: 'dd/MM' }} → {{ p.saida | date: 'dd/MM' }}
-                        @if (p.alvo && p.alvo.id !== r.idacomodacao) {
-                          · {{ p.alvo.nome }}
-                        }
-                      }
-                    </span>
-                  } @else if (g.w >= 120) {
-                    <span class="tape-bar-txt">{{ nomeCompleto(r.cliente_nome) }}</span>
-                  } @else {
-                    <span class="tape-bar-ao">{{ nomeCompleto(r.cliente_nome) }}</span>
-                  }
-                </button>
-              }
-            }
-          </div>
-        </div>
-      } @empty {
-        <div class="vazio">
-          <mat-icon>hotel</mat-icon>
-          <p>Nenhuma acomodação ativa cadastrada.</p>
-        </div>
-      }
+<!-- Indicadores operacionais do dia -->
+<div class="tc-kpis" role="status" aria-label="Indicadores operacionais de hoje">
+  <span class="kpi kpi-ocup" [title]="kpis().ocupadas + ' de ' + acomodacoes().length + ' acomodações ocupadas hoje'">
+    <mat-icon>bed</mat-icon><b>{{ kpis().ocupadas }}</b> ocupadas
+  </span>
+  <span class="kpi kpi-livre" title="Acomodações livres hoje">
+    <mat-icon>door_open</mat-icon><b>{{ kpis().livres }}</b> livres
+  </span>
+  <span class="kpi kpi-in" title="Check-ins previstos para hoje">
+    <mat-icon>login</mat-icon><b>{{ kpis().chegadas }}</b> check-ins
+  </span>
+  <span class="kpi kpi-out" title="Check-outs previstos para hoje">
+    <mat-icon>logout</mat-icon><b>{{ kpis().saidas }}</b> check-outs
+  </span>
+  <span class="kpi" [class.kpi-alerta]="kpis().ocupPct >= 80" title="Taxa de ocupação hoje">
+    <mat-icon>monitoring</mat-icon><b>{{ kpis().ocupPct }}%</b> ocupação
+  </span>
+  @if (kpis().bloqueios > 0) {
+    <span class="kpi kpi-bloq" title="Bloqueios ativos ou futuros">
+      <mat-icon>lock</mat-icon><b>{{ kpis().bloqueios }}</b> bloqueios
+    </span>
+  }
+  <div class="tc-filtros" role="group" aria-label="Filtrar status das reservas">
+    @for (st of [
+      { k: 'p', r: 'Pendente' },
+      { k: 'i', r: 'Hospedado' },
+      { k: 'f', r: 'Finalizada' },
+      { k: 'c', r: 'Cancelada' },
+    ]; track st.k) {
+      <button
+        type="button"
+        [class]="'tc-chip tc-chip-' + st.k + (filtroStatus().has($any(st.k)) ? ' on' : '')"
+        [attr.aria-pressed]="filtroStatus().has($any(st.k))"
+        (click)="toggleFiltro($any(st.k))"
+      >
+        {{ st.r }}
+      </button>
     }
+  </div>
+</div>
 
-    @if (!carregando() && acomodacoes().length > 0) {
-      <div class="tape-foot" [style.grid-template-columns]="colunasCss()">
-        <div class="tape-foot-label">Ocupação</div>
+<div class="tape-wrap" [class.com-drawer]="selecionada() !== null">
+  <div class="tape-scroll">
+    <div class="tape" [style.min-width.px]="180 + janelaDias() * 92">
+      <div class="tape-head" [style.grid-template-columns]="colunasCss()">
+        <div class="tape-room tape-room-head">Acomodação</div>
         @for (d of dias(); track d.getTime()) {
           <div
-            class="tape-ocup"
-            [class.alta]="ocupacaoPct(d) >= 80"
-            [class.lotado]="ocupacaoPct(d) === 100"
+            class="tape-dia"
             [class.hj]="isoLocal(d) === hojeIso"
-            [title]="ocupacaoPct(d) + '% ocupado em ' + (d | date: 'dd/MM')"
+            [class.fds]="d.getDay() === 0 || d.getDay() === 6"
           >
-            {{ ocupacaoPct(d) }}%
+            <small>{{ d | date: 'EEE' }}</small>
+            <strong>{{ d | date: 'dd' }}</strong>
+            <i
+              class="tape-livres"
+              [class.zerado]="livresEm(d) === 0"
+              [title]="livresEm(d) + ' acomodações livres'"
+            >{{ livresEm(d) }}</i>
           </div>
         }
       </div>
-    }
 
-    @if (agoraL(); as l) {
-      <div class="tape-now" [style.left.px]="l"><i></i></div>
-    }
+      @if (carregando()) {
+        @for (a of acomodacoes(); track a.id) {
+          <div class="tape-row">
+            <div class="tape-room" [style.border-left-color]="a.cor || '#8fa3ab'">
+              <strong>{{ a.nome }}</strong>
+              <small>Nº {{ a.numero }}</small>
+            </div>
+            <div class="tape-track"><span class="skel skel-bar"></span></div>
+          </div>
+        }
+      } @else {
+        @for (g of grupos(); track g.tipo) {
+          @if (grupos().length > 1) {
+            <button
+              type="button"
+              class="tape-grupo"
+              [attr.aria-expanded]="!g.fechado"
+              (click)="toggleGrupo(g.tipo)"
+            >
+              <mat-icon>{{ g.fechado ? 'chevron_right' : 'expand_more' }}</mat-icon>
+              <b>{{ g.tipo }}</b>
+              <span>{{ g.itens.length }}</span>
+            </button>
+          }
+          @if (!g.fechado) {
+            @for (a of g.itens; track a.id) {
+              <div class="tape-row">
+                <div class="tape-room" [style.border-left-color]="a.cor || '#8fa3ab'">
+                  <strong>{{ a.nome }}</strong>
+                  <small>Nº {{ a.numero }}</small>
+                  @if (quartoDe(a.id); as q) {
+                    <i
+                      class="room-st"
+                      [class]="'room-st ' + statusQuarto(a.id)"
+                      [title]="rotuloQuarto(a.id)"
+                    ></i>
+                    <span class="room-aux">
+                      @if (q.limpeza_pendente > 0) {
+                        <button
+                          type="button"
+                          class="room-ico ic-limp"
+                          [disabled]="!q.idtarefa_limpeza"
+                          [title]="
+                            q.idtarefa_limpeza
+                              ? 'Marcar limpeza como concluída'
+                              : 'Limpeza pendente'
+                          "
+                          [attr.aria-label]="
+                            q.idtarefa_limpeza
+                              ? 'Marcar limpeza de ' + a.nome + ' como concluída'
+                              : 'Limpeza pendente em ' + a.nome
+                          "
+                          (click)="acaoNoQuarto(q, 'limpar')"
+                        >
+                          <mat-icon>cleaning_services</mat-icon>
+                        </button>
+                      }
+                      @if (q.manut_aberta > 0) {
+                        <button
+                          type="button"
+                          class="room-ico ic-manut"
+                          title="Manutenção aberta — ver OS"
+                          [attr.aria-label]="'Manutenção aberta em ' + a.nome"
+                          (click)="acaoNoQuarto(q, 'manut')"
+                        >
+                          <mat-icon>build</mat-icon>
+                        </button>
+                      }
+                      @if (q.bloqueado) {
+                        <button
+                          type="button"
+                          class="room-ico ic-lock"
+                          title="Desbloquear quarto"
+                          [attr.aria-label]="'Desbloquear ' + a.nome"
+                          (click)="acaoNoQuarto(q, 'desbloquear')"
+                        >
+                          <mat-icon>lock_open</mat-icon>
+                        </button>
+                      } @else {
+                        <button
+                          type="button"
+                          class="room-ico"
+                          title="Bloquear quarto"
+                          [attr.aria-label]="'Bloquear ' + a.nome"
+                          (click)="acaoNoQuarto(q, 'bloquear')"
+                        >
+                          <mat-icon>lock</mat-icon>
+                        </button>
+                      }
+                    </span>
+                  }
+                </div>
+                <div class="tape-track">
+                  @for (b of bloqueiosDe(a.id); track b.id) {
+                    @if (bloqGeo(b); as geo) {
+                      <button
+                        type="button"
+                        class="tape-bloq"
+                        [style.left.px]="geo.l"
+                        [style.width.px]="geo.w"
+                        [title]="
+                          'Bloqueado — ' +
+                          b.motivo +
+                          ' (' +
+                          (parseDia(b.inicio) | date: 'dd/MM') +
+                          ' → ' +
+                          (parseDia(b.fim) | date: 'dd/MM') +
+                          ') · clique para desbloquear'
+                        "
+                        [attr.aria-label]="'Desbloquear ' + a.nome + ' — ' + b.motivo"
+                        (click)="$event.stopPropagation(); desbloquear(b)"
+                      >
+                        <mat-icon>lock</mat-icon>
+                        @if (geo.w >= 60) {
+                          <span>{{ b.motivo }}</span>
+                        }
+                      </button>
+                    }
+                  }
+                  @for (d of dias(); track d.getTime()) {
+                    <button
+                      type="button"
+                      class="tape-cel"
+                      [class.hj]="isoLocal(d) === hojeIso"
+                      [class.fds]="d.getDay() === 0 || d.getDay() === 6"
+                      [title]="'Nova reserva — ' + a.nome + ' · ' + (d | date: 'dd/MM')"
+                      [attr.aria-label]="
+                        'Nova reserva em ' + a.nome + ' a partir de ' + (d | date: 'dd/MM/yyyy')
+                      "
+                      (click)="novaReservaEm(a, d)"
+                    ><span class="tape-preco">{{ precoDe(a, d) }}</span></button>
+                  }
+                  @for (r of barrasDe(a.id); track r.id) {
+                    @if (barGeo(r); as geo) {
+                      <button
+                        type="button"
+                        class="tape-bar"
+                        [class.st-p]="r.status === 'p'"
+                        [class.st-i]="r.status === 'i'"
+                        [class.st-f]="r.status === 'f'"
+                        [class.can]="r.status === 'c'"
+                        [class.sel]="selecionada()?.id === r.id"
+                        [class.drag]="arrastando()?.r.id === r.id"
+                        [class.conflito]="arrastando()?.r.id === r.id && arrasteInfo()?.conflito"
+                        [class.movel]="r.status === 'p'"
+                        [style.left.px]="geo.l"
+                        [style.width.px]="geo.w"
+                        [style.transform]="
+                          arrastando()?.r.id === r.id
+                            ? 'translate(' + arrastando()!.dx + 'px,' + arrastando()!.dy + 'px)'
+                            : null
+                        "
+                        [title]="
+                          r.cliente_nome +
+                          ' · ' +
+                          stRotulo(r.status) +
+                          ' (' +
+                          (parseDia(r.entradaprevista) | date: 'dd/MM') +
+                          ' → ' +
+                          (parseDia(r.saidaprevista) | date: 'dd/MM') +
+                          ')'
+                        "
+                        (mousedown)="iniciarArraste(r, $event)"
+                        (click)="cliqueReserva(r)"
+                      >
+                        @if (arrastando()?.r.id === r.id && arrasteInfo(); as p) {
+                          <span class="tape-bar-txt">
+                            @if (p.conflito && p.alvo) {
+                              ✕ {{ p.alvo.nome }} ocupada
+                            } @else {
+                              {{ p.entrada | date: 'dd/MM' }} → {{ p.saida | date: 'dd/MM' }}
+                              @if (p.alvo && p.alvo.id !== r.idacomodacao) {
+                                · {{ p.alvo.nome }}
+                              }
+                            }
+                          </span>
+                        } @else if (geo.w >= 120) {
+                          <span class="tape-bar-txt">{{ nomeCompleto(r.cliente_nome) }}</span>
+                        } @else {
+                          <span class="tape-bar-ao">{{ nomeCompleto(r.cliente_nome) }}</span>
+                        }
+                        @if (r.status === 'p' && geo.w >= 60) {
+                          <i
+                            class="bar-h bar-h-l"
+                            title="Arraste para antecipar o check-in"
+                            aria-hidden="true"
+                            (mousedown)="iniciarResize(r, $event, 'inicio')"
+                          ></i>
+                          <i
+                            class="bar-h bar-h-r"
+                            title="Arraste para estender a saída"
+                            aria-hidden="true"
+                            (mousedown)="iniciarResize(r, $event, 'fim')"
+                          ></i>
+                        }
+                      </button>
+                    }
+                  }
+                </div>
+              </div>
+            }
+          }
+        } @empty {
+          <div class="vazio">
+            <mat-icon>hotel</mat-icon>
+            <p>
+              {{ busca() ? 'Nada encontrado para a busca.' : 'Nenhuma acomodação ativa cadastrada.' }}
+            </p>
+          </div>
+        }
+      }
+
+      @if (!carregando() && acomodacoes().length > 0) {
+        <div class="tape-foot" [style.grid-template-columns]="colunasCss()">
+          <div class="tape-foot-label">Ocupação</div>
+          @for (d of dias(); track d.getTime()) {
+            <div
+              class="tape-ocup"
+              [class.alta]="ocupacaoPct(d) >= 80"
+              [class.lotado]="ocupacaoPct(d) === 100"
+              [class.hj]="isoLocal(d) === hojeIso"
+              [title]="ocupacaoPct(d) + '% ocupado em ' + (d | date: 'dd/MM')"
+            >
+              {{ ocupacaoPct(d) }}%
+            </div>
+          }
+        </div>
+      }
+
+      @if (agoraL(); as l) {
+        <div class="tape-now" [style.left.px]="l"><i></i></div>
+      }
+    </div>
   </div>
 
-  <div class="tape-legenda">
-    <span><i class="lg st-p"></i> Pendente</span>
-    <span><i class="lg st-i"></i> Hospedado</span>
-    <span><i class="lg st-f"></i> Finalizada</span>
-    <span><i class="lg st-c"></i> Cancelada</span>
-    <span><i class="lg lg-bloq"></i> Bloqueado</span>
-    <span><i class="lg lg-dot lg-ocup"></i> Ocupado</span>
-    <span><i class="lg lg-dot lg-pend"></i> Chega hoje</span>
-    <span><i class="lg lg-dot lg-livre"></i> Livre</span>
-    <span><i class="lg lg-hj"></i> Hoje</span>
-    <span><i class="lg lg-fds"></i> Fim de semana</span>
-    <span class="tape-hint"><i class="lg lg-drag"></i> Arraste para remanejar</span>
-    <span class="tape-hint"><i class="lg lg-add"></i> Clique num dia vazio para reservar</span>
-  </div>
+  <!-- Painel lateral de detalhes -->
+  @if (selecionada(); as r) {
+    <aside class="tc-drawer" role="dialog" aria-modal="false" [attr.aria-label]="'Reserva ' + r.id">
+      <div class="dr-head">
+        <div>
+          <span class="dr-status" [class]="'dr-status st-' + r.status">{{ stRotulo(r.status) }}</span>
+          <h4>{{ nomeCompleto(r.cliente_nome) }}</h4>
+          <small>Reserva #{{ r.id }}</small>
+        </div>
+        <button type="button" class="dr-x" (click)="fecharSel()" aria-label="Fechar painel">
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+      <dl class="dr-dados">
+        <div><dt>Acomodação</dt><dd>{{ r.acomodacao_nome }} · Nº {{ r.acomodacao_numero }}</dd></div>
+        <div><dt>Check-in</dt><dd>{{ parseDia(r.entradaprevista) | date: 'EEE, dd/MM/yyyy' }}</dd></div>
+        <div><dt>Check-out</dt><dd>{{ parseDia(r.saidaprevista) | date: 'EEE, dd/MM/yyyy' }}</dd></div>
+        <div><dt>Noites</dt><dd>{{ noites(r) }}</dd></div>
+        <div><dt>Hóspedes</dt><dd>{{ r.quantidade_hospedes }}</dd></div>
+        <div><dt>Diária</dt><dd>{{ fmtValor(r.valordiaria) }}</dd></div>
+        <div><dt>Total estadia</dt><dd>{{ fmtValor(r.valor_estadia) }}</dd></div>
+        <div>
+          <dt>Pré-check-in</dt>
+          <dd>
+            @if (r.fnrh_preenchida_em) {
+              <span class="dr-ok"><mat-icon>check_circle</mat-icon> Ficha enviada</span>
+            } @else {
+              <span class="dr-pend">Pendente</span>
+            }
+          </dd>
+        </div>
+      </dl>
+      <div class="dr-acoes">
+        <button type="button" class="dr-btn dr-btn-pri" (click)="abrirReserva(r)">
+          <mat-icon>open_in_new</mat-icon> Abrir reserva
+        </button>
+        @if (podeCheckin(r)) {
+          <button
+            type="button"
+            class="dr-btn"
+            [disabled]="checkinEmAndamento()"
+            (click)="checkinRapido(r)"
+          >
+            <mat-icon>login</mat-icon> {{ checkinEmAndamento() ? 'Registrando…' : 'Fazer check-in' }}
+          </button>
+        }
+      </div>
+    </aside>
+  }
+</div>
+
+<div class="tape-legenda-bar">
+  <button
+    type="button"
+    class="tc-legenda-toggle"
+    [attr.aria-expanded]="legendaAberta()"
+    (click)="legendaAberta.set(!legendaAberta())"
+  >
+    <mat-icon>{{ legendaAberta() ? 'expand_less' : 'expand_more' }}</mat-icon> Legenda
+  </button>
+  <span class="tape-hint"><mat-icon>drag_indicator</mat-icon> Arraste reservas pendentes para remanejar</span>
+  <span class="tape-hint"><mat-icon>add_box</mat-icon> Clique num dia vazio para reservar</span>
+  @if (legendaAberta()) {
+    <div class="tape-legenda">
+      <span><i class="lg st-p"></i> Pendente</span>
+      <span><i class="lg st-i"></i> Hospedado</span>
+      <span><i class="lg st-f"></i> Finalizada</span>
+      <span><i class="lg st-c"></i> Cancelada</span>
+      <span><i class="lg lg-bloq"></i> Bloqueado</span>
+      <span><i class="lg lg-dot lg-ocup"></i> Ocupado hoje</span>
+      <span><i class="lg lg-dot lg-pend"></i> Chega hoje</span>
+      <span><i class="lg lg-dot lg-livre"></i> Livre</span>
+      <span><i class="lg lg-hj"></i> Hoje</span>
+      <span><i class="lg lg-fds"></i> Fim de semana</span>
+    </div>
+  }
 </div>

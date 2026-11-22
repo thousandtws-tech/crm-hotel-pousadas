@@ -71,6 +71,91 @@ export abstract class TapeChartStore implements OnInit {
   protected readonly carregando = signal(true);
   protected readonly hojeIso = this.isoLocal(new Date());
 
+  // ---- busca, filtros, grupos e drawer ---------------------------------------
+
+  /** Busca livre — casa nome do hóspede, nº da reserva, nome ou nº da acomodação. */
+  readonly busca = signal('');
+  /** Status de reserva visíveis nas barras (todos ligados por padrão). */
+  readonly filtroStatus = signal<Set<StatusReserva>>(new Set(['p', 'i', 'f', 'c']));
+  /** Grupos de acomodação recolhidos (por nome do tipo). */
+  readonly gruposFechados = signal<Set<string>>(new Set());
+  /** Reserva selecionada no painel lateral — clique abre, não navega. */
+  readonly selecionada = signal<ReservaResumo | null>(null);
+  readonly legendaAberta = signal(false);
+  readonly checkinEmAndamento = signal(false);
+
+  /** Tipo/categoria por acomodação — vem do mapa da recepção quando presente. */
+  private readonly tipoPorAcom = computed(() => {
+    const m = new Map<number, string>();
+    for (const q of this.mapa()) if (q.tipo) m.set(q.id, q.tipo);
+    return m;
+  });
+
+  /** Reserva visível na grade respeitando o filtro de status. */
+  private passaFiltro(e: ReservaResumo): boolean {
+    return this.filtroStatus().has(e.status);
+  }
+
+  /** Linhas da grade: grupos de acomodações recolhíveis + filtro de busca. */
+  protected readonly grupos = computed(() => {
+    const termo = this.busca().trim().toLowerCase();
+    const porTipo = new Map<string, Acomodacao[]>();
+    for (const a of this.acomodacoes()) {
+      const t = this.tipoPorAcom().get(a.id) ?? 'Acomodações';
+      const l = porTipo.get(t) ?? [];
+      l.push(a);
+      porTipo.set(t, l);
+    }
+    const fechados = this.gruposFechados();
+    return [...porTipo.entries()]
+      .map(([tipo, itens]) => ({
+        tipo,
+        fechado: fechados.has(tipo),
+        itens: termo
+          ? itens.filter(
+              (a) =>
+                a.nome.toLowerCase().includes(termo) ||
+                String(a.numero).includes(termo) ||
+                this.eventosDe(a.id).some(
+                  (e) =>
+                    e.cliente_nome.toLowerCase().includes(termo) ||
+                    String(e.id) === termo,
+                ),
+            )
+          : itens,
+      }))
+      .filter((g) => g.itens.length > 0);
+  });
+
+  /** Indicadores do dia corrente — dados reais da grade já carregada. */
+  protected readonly kpis = computed(() => {
+    const hoje = this.hojeIso;
+    let chegadas = 0;
+    let saidas = 0;
+    let ocupadas = 0;
+    for (const e of this.eventos()) {
+      if (e.status === 'c' || e.status === 'f') continue;
+      if (e.entradaprevista === hoje && e.status === 'p') chegadas++;
+      if (e.saidaprevista === hoje && e.status === 'i') saidas++;
+      if (e.entradaprevista <= hoje && hoje < e.saidaprevista) ocupadas++;
+    }
+    const bloqueadasHoje = new Set(
+      this.bloqueios()
+        .filter((b) => b.inicio <= hoje && hoje < b.fim)
+        .map((b) => b.idacomodacao),
+    );
+    const total = this.acomodacoes().length;
+    const ocupReal = Math.max(ocupadas, bloqueadasHoje.size);
+    return {
+      ocupadas: ocupReal,
+      livres: Math.max(0, total - ocupReal),
+      chegadas,
+      saidas,
+      bloqueios: this.bloqueios().filter((b) => b.fim > hoje).length,
+      ocupPct: total > 0 ? Math.round((ocupReal / total) * 100) : 0,
+    };
+  });
+
   private readonly STATUS: Record<StatusReserva, { rotulo: string }> = {
     p: { rotulo: 'Pendente' },
     i: { rotulo: 'Hospedado' },
@@ -379,7 +464,127 @@ export abstract class TapeChartStore implements OnInit {
 
   cliqueReserva(r: ReservaResumo): void {
     if (this.suprimirClique) return;
+    this.selecionada.set(r);
+  }
+
+  fecharSel(): void {
+    this.selecionada.set(null);
+  }
+
+  abrirReserva(r: ReservaResumo): void {
     void this.router.navigate(['/reservas', r.id]);
+  }
+
+  /** Check-in rápido direto do painel — mesma ação da tela de reservas. */
+  checkinRapido(r: ReservaResumo): void {
+    if (this.checkinEmAndamento()) return;
+    this.checkinEmAndamento.set(true);
+    this.reservasApi.checkin(r.id).subscribe({
+      next: () => {
+        this.checkinEmAndamento.set(false);
+        this.notify.ok(`Check-in de ${r.cliente_nome} registrado.`);
+        this.selecionada.set(null);
+        this.carregarEventos();
+      },
+      error: (e) => {
+        this.checkinEmAndamento.set(false);
+        this.notify.erro(e);
+      },
+    });
+  }
+
+  toggleFiltro(s: StatusReserva): void {
+    this.filtroStatus.update((f) => {
+      const n = new Set(f);
+      if (n.has(s)) n.delete(s);
+      else n.add(s);
+      return n;
+    });
+  }
+
+  toggleGrupo(tipo: string): void {
+    this.gruposFechados.update((g) => {
+      const n = new Set(g);
+      if (n.has(tipo)) n.delete(tipo);
+      else n.add(tipo);
+      return n;
+    });
+  }
+
+  /** Salta a janela para a data escolhida no seletor. */
+  irPara(iso: string): void {
+    if (!iso) return;
+    this.janelaInicio.set(this.parseDia(iso));
+    this.carregarEventos();
+  }
+
+  inicioIso(): string {
+    return this.isoLocal(this.dias()[0]);
+  }
+
+  /** Barras visíveis de uma acomodação — respeita o filtro de status. */
+  barrasDe(idacomodacao: number): ReservaResumo[] {
+    return this.eventosDe(idacomodacao).filter((e) => this.passaFiltro(e));
+  }
+
+  /** Noites da estadia (checkout não conta como noite ocupada). */
+  noites(r: ReservaResumo): number {
+    return Math.round(
+      (this.parseDia(r.saidaprevista).getTime() - this.parseDia(r.entradaprevista).getTime()) /
+        DIA_MS,
+    );
+  }
+
+  fmtValor(v: string | null): string {
+    if (!v) return '—';
+    return Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  }
+
+  /** Check-in liberado quando a entrada já chegou e a saída ainda não passou. */
+  podeCheckin(r: ReservaResumo): boolean {
+    return r.status === 'p' && r.entradaprevista <= this.hojeIso && this.hojeIso < r.saidaprevista;
+  }
+
+  // ---- redimensionar estadia (handles nas pontas da barra) -------------------
+
+  /** Arraste da ponta esquerda ajusta o check-in; da direita, o check-out. */
+  iniciarResize(r: ReservaResumo, ev: MouseEvent, borda: 'inicio' | 'fim'): void {
+    if (r.status !== 'p' || ev.button !== 0) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const x0 = ev.clientX;
+    const soltar = (e: MouseEvent) => {
+      window.removeEventListener('mouseup', soltar);
+      const d = Math.round((e.clientX - x0) / COL_W);
+      this.suprimirClique = true;
+      setTimeout(() => (this.suprimirClique = false), 0);
+      if (d === 0) return;
+      const entrada = this.addDias(this.parseDia(r.entradaprevista), borda === 'inicio' ? d : 0);
+      const saida = this.addDias(this.parseDia(r.saidaprevista), borda === 'fim' ? d : 0);
+      if (saida <= entrada || saida.getTime() - entrada.getTime() > 30 * DIA_MS) {
+        this.notify.aviso('A estadia precisa ter entre 1 e 30 noites.');
+        return;
+      }
+      const entIso = this.isoLocal(entrada);
+      const saiIso = this.isoLocal(saida);
+      if (this.conflita(r.idacomodacao, entIso, saiIso, r.id)) {
+        this.notify.aviso('O novo período conflita com outra reserva ou bloqueio.');
+        return;
+      }
+      this.reservasApi
+        .remanejar(r.id, { idacomodacao: r.idacomodacao, entradaprevista: entIso, saidaprevista: saiIso })
+        .subscribe({
+          next: () => {
+            this.notify.ok(`Estadia de ${r.cliente_nome} ajustada (${entIso} → ${saiIso}).`);
+            this.carregarEventos();
+          },
+          error: (err) => {
+            this.notify.erro(err);
+            this.carregarEventos();
+          },
+        });
+    };
+    window.addEventListener('mouseup', soltar);
   }
 
   novaReservaEm(a: Acomodacao, d: Date): void {

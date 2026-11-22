@@ -8,7 +8,7 @@ import { TapeChartStore } from './tape-chart.store';
   selector: 'app-tape-chart',
   imports: [DatePipe, MatIconModule],
   templateUrl: './tape-chart.component.html',
-  styleUrl: './tape-chart.component.css',
+  styleUrls: ['./tape-chart.component.css', './tape-chart.extra.css'],
 })
 export class TapeChartComponent extends TapeChartStore {
   override readonly novaReserva = output<{
