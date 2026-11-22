@@ -112,9 +112,13 @@
   margin-left: auto;
   flex-wrap: wrap;
 }
+/* Chips de filtro — neutros; a cor do status vive só no dot (padrão PMS). */
 .tc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   height: 24px;
-  padding: 0 10px;
+  padding: 0 11px;
   border-radius: 999px;
   border: 1px solid #d5e0e6;
   background: #fff;
@@ -125,11 +129,24 @@
   cursor: pointer;
   transition: background-color 0.12s, color 0.12s, border-color 0.12s;
 }
-.tc-chip:hover { border-color: #1a6f8a; }
-.tc-chip-p.on { background: #fdf3e1; border-color: #eed9ac; color: #8a5f1d; }
-.tc-chip-i.on { background: #e4f3ea; border-color: #b8e0cb; color: #1c7a3f; }
-.tc-chip-f.on { background: #eef2f5; border-color: #d5dde3; color: #54646f; }
-.tc-chip-c.on { background: #fbe7e5; border-color: #efc4c0; color: #b3261e; }
+.tc-chip::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: transparent;
+  border: 1.5px solid #b9c6cd;
+}
+.tc-chip:hover { border-color: #9db6c2; color: #5d6d7e; }
+.tc-chip.on {
+  background: #f2f6f8;
+  border-color: #b9c8d0;
+  color: #054054;
+}
+.tc-chip-p.on::before { background: #e0a62e; border-color: #e0a62e; }
+.tc-chip-i.on::before { background: #2e8f6a; border-color: #2e8f6a; }
+.tc-chip-f.on::before { background: #8a9aa5; border-color: #8a9aa5; }
+.tc-chip-c.on::before { background: #b3261e; border-color: #b3261e; }
 
 /* ---- layout com drawer ------------------------------------------------------- */
 .tape-wrap.com-drawer {
