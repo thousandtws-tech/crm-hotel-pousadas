@@ -127,7 +127,7 @@
       [attr.aria-label]="store.editando() ? 'Editar contrato' : 'Novo contrato'"
     >
       <h2>{{ store.editando() ? 'Editar contrato' : 'Novo contrato' }}</h2>
-      <form [formGroup]="store.form" (ngSubmit)="salvar()">
+      <form [formGroup]="store.form" (ngSubmit)="store.salvar()">
         <label class="dl">
           <span>Empresa *</span>
           <input
