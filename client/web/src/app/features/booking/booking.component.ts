@@ -13,7 +13,6 @@ import { MotionService } from '../../core/services/motion.service';
 import { SearchBarComponent } from '../../shared/components/search/search-bar.component';
 import { CardSlideshowComponent } from '../../shared/components/card-slideshow/card-slideshow.component';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
-import { MatDialog } from '@angular/material/dialog';
 import { QuartoSheetComponent, QuartoSheetData } from './quarto-sheet.component';
 import { SearchStateService } from '../../core/services/search-state.service';
 
@@ -514,9 +513,8 @@ export class BookingComponent implements OnInit {
   public readonly guests = signal<number>(this.bookingService.filter().guests);
   public readonly selectedSuiteSlug = signal<string>('quarto-duplo-standard');
 
-  // ---- detalhe do quarto (bottom sheet no mobile / dialog no desktop) ----
+  // ---- detalhe do quarto (MatBottomSheet em todas as telas) ----
   private readonly sheet = inject(MatBottomSheet);
-  private readonly dialog = inject(MatDialog);
 
   public readonly codigoCorporativo = signal<string>('');
   public readonly descontoCorporativo = signal<number | null>(null);
@@ -735,9 +733,9 @@ export class BookingComponent implements OnInit {
     return this.dispPrecos()[acc.slug] ?? null;
   }
 
-  /** Abre o detalhe do quarto — clique no card.
-   *  Mobile: MatBottomSheet (arrasta pra baixo pra fechar).
-   *  Desktop: MatDialog centralizado com focus-trap. */
+  /** Abre o detalhe do quarto no MatBottomSheet — clique no card.
+   *  Mobile: largura total, arrasta pra baixo pra fechar.
+   *  Desktop: mesma sheet, largura limitada e centralizada (CSS qt-sheet-pane). */
   public abrirQuarto(acc: Accommodation): void {
     const data: QuartoSheetData = {
       acc,
@@ -745,38 +743,20 @@ export class BookingComponent implements OnInit {
       disponivel: this.accDisponivel(acc),
       selecionado: this.selectedSuiteSlug() === acc.slug,
     };
-    const aplicar = (r: string | undefined): void => {
-      if (r === 'escolher') {
-        this.selectedSuiteSlug.set(acc.slug);
-        this.avancar();
-      }
-    };
-    if (window.innerWidth < 768) {
-      this.sheet
-        .open(QuartoSheetComponent, {
-          data,
-          panelClass: 'qt-sheet-pane',
-          disableClose: false,
-          ariaLabel: `Fotos e detalhes de ${acc.name}`,
-        })
-        .afterDismissed()
-        .subscribe(aplicar);
-    } else {
-      this.dialog
-        .open(QuartoSheetComponent, {
-          data,
-          panelClass: 'qt-dialog-pane',
-          width: '880px',
-          maxWidth: '94vw',
-          maxHeight: '88vh',
-          autoFocus: 'first-tabbable',
-          restoreFocus: true,
-          disableClose: false,
-          ariaLabel: `Fotos e detalhes de ${acc.name}`,
-        })
-        .afterClosed()
-        .subscribe(aplicar);
-    }
+    this.sheet
+      .open(QuartoSheetComponent, {
+        data,
+        panelClass: 'qt-sheet-pane',
+        disableClose: false,
+        ariaLabel: `Fotos e detalhes de ${acc.name}`,
+      })
+      .afterDismissed()
+      .subscribe((r) => {
+        if (r === 'escolher') {
+          this.selectedSuiteSlug.set(acc.slug);
+          this.avancar();
+        }
+      });
   }
 
   public brl(centavos: number): string {
