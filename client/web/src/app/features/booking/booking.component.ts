@@ -68,29 +68,56 @@ interface CategoriaAcomodacao {
                 (etapa() === 2 ? 'lg:col-span-12' : 'lg:col-span-8 lg:col-start-3')"
             >
 
-              <!-- Stepper -->
-              <ol class="flex items-center" aria-label="Etapas da reserva">
-                @for (s of etapas; track s.n; let last = $last) {
-                  <li class="flex items-center gap-1.5 shrink-0">
-                    <span
-                      [class]="'w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold transition-colors ' +
-                        (etapa() > s.n ? 'bg-[#8A5A1E] text-white' : etapa() === s.n ? 'bg-[#054054] text-white' : 'bg-[#EEF3F5] text-[#536B73]')"
-                    >
-                      @if (etapa() > s.n) {
-                        <app-icon name="check" [size]="13"></app-icon>
-                      } @else {
-                        {{ s.n }}
-                      }
-                    </span>
-                    <span [class]="'text-[11px] sm:text-xs font-semibold ' + (etapa() === s.n ? 'text-[#054054]' : 'text-[#536B73]')">
-                      {{ s.rotulo }}
-                    </span>
-                  </li>
-                  @if (!last) {
-                    <span class="flex-1 h-px bg-[#DCE6EA] mx-2 sm:mx-3 min-w-3" aria-hidden="true"></span>
+              <!-- Stepper estilo pílula Airbnb — centralizado, clicável e com resumo vivo -->
+              <nav class="flex justify-center" aria-label="Etapas da reserva">
+                <ol class="w-full max-w-3xl bg-white border border-[#DCE6EA] rounded-full shadow-sm p-1.5 grid grid-cols-3 items-stretch">
+                  @for (s of etapas; track s.n) {
+                    <li class="flex">
+                      <button
+                        type="button"
+                        (click)="irParaEtapa(s.n)"
+                        [disabled]="s.n > 1 && !datesValid()"
+                        [attr.aria-current]="etapa() === s.n ? 'step' : null"
+                        [class]="'w-full rounded-full px-3 sm:px-5 py-2 sm:py-2.5 flex items-center gap-2.5 text-left transition-all ' +
+                          (etapa() === s.n
+                            ? 'bg-[#054054] text-white shadow-sm cursor-pointer'
+                            : s.n > 1 && !datesValid()
+                              ? 'text-[#536B73]/50 cursor-not-allowed'
+                              : 'text-[#054054] hover:bg-[#F5F8F9] cursor-pointer')"
+                      >
+                        <span
+                          [class]="'w-7 h-7 rounded-full shrink-0 inline-flex items-center justify-center text-xs font-semibold leading-none transition-colors ' +
+                            (etapa() === s.n
+                              ? 'bg-white text-[#054054]'
+                              : etapa() > s.n
+                                ? 'bg-[#8A5A1E] text-white'
+                                : 'bg-[#EEF3F5] text-[#536B73]')"
+                        >
+                          @if (etapa() > s.n) {
+                            <app-icon name="check" [size]="13"></app-icon>
+                          } @else {
+                            {{ s.n }}
+                          }
+                        </span>
+                        <span class="min-w-0 flex-1">
+                          <span
+                            [class]="'block text-[11px] sm:text-xs font-semibold leading-tight truncate ' +
+                              (etapa() === s.n ? 'text-white' : 'text-[#054054]')"
+                          >
+                            {{ s.rotulo }}
+                          </span>
+                          <span
+                            [class]="'hidden sm:block text-[11px] leading-tight truncate mt-0.5 ' +
+                              (etapa() === s.n ? 'text-white/80' : 'text-[#536B73]')"
+                          >
+                            {{ resumoEtapa(s.n) }}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
                   }
-                }
-              </ol>
+                </ol>
+              </nav>
 
               @if (etapa() === 1) {
               <!-- Step 1: Dates & Guests -->
@@ -562,7 +589,7 @@ export class BookingComponent implements OnInit {
 
   /** Wizard — período → categoria → dados; o resumo fica sempre à direita. */
   public readonly etapa = signal<1 | 2 | 3>(1);
-  public readonly etapas = [
+  public readonly etapas: { n: 1 | 2 | 3; rotulo: string }[] = [
     { n: 1, rotulo: 'Período' },
     { n: 2, rotulo: 'Acomodação' },
     { n: 3, rotulo: 'Seus dados' },
@@ -765,6 +792,28 @@ export class BookingComponent implements OnInit {
   /** Taxa early/late — vem em R$ da API (não em centavos). */
   public fmtTaxa(reais: number): string {
     return reais.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  }
+
+  /** Navegação direta na pílula do topo (estilo Airbnb) — clicar em Período
+   *  ou Acomodação leva direto para editar a etapa sem precisar de Voltar. */
+  public irParaEtapa(destino: 1 | 2 | 3): void {
+    if (destino > 1 && !this.datesValid()) return;
+    if (this.etapa() === destino) return;
+    this.etapa.set(destino);
+    this.rolarAoFluxo();
+  }
+
+  /** Subtítulo vivo de cada etapa na pílula do topo. */
+  public resumoEtapa(n: 1 | 2 | 3): string {
+    if (n === 1) {
+      if (!this.datesValid()) return 'Escolha as datas';
+      const g = this.guests();
+      return `${this.formatDateBr(this.checkIn()).slice(0, 5)} → ${this.formatDateBr(this.checkOut()).slice(0, 5)} · ${g} ${g === 1 ? 'hóspede' : 'hóspedes'}`;
+    }
+    if (n === 2) {
+      return this.selectedAccommodation()?.name ?? 'Escolha o quarto';
+    }
+    return this.guestName().trim() || 'Confirmar reserva';
   }
 
   /** Avança no wizard — o passo 1 exige datas válidas (botão já vem
