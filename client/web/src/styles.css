@@ -681,6 +681,10 @@ footer a.bg-\[\#DDA554\] {
   box-shadow: 0 -14px 44px rgba(5, 40, 54, 0.35);
   overflow-y: auto;
   overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.qt-sheet-pane app-quarto-sheet {
+  display: block;
 }
 @media (min-width: 768px) {
   .qt-sheet-pane {
@@ -698,5 +702,12 @@ footer a.bg-\[\#DDA554\] {
 .qt-dialog-pane .mdc-dialog__surface {
   border-radius: 20px;
   box-shadow: 0 24px 64px rgba(5, 40, 54, 0.35);
+  overflow: hidden;
+}
+.qt-dialog-pane app-quarto-sheet {
+  display: block;
+  max-height: inherit;
+  overflow-y: auto;
   overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }

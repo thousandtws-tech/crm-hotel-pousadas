@@ -756,6 +756,7 @@ export class BookingComponent implements OnInit {
         .open(QuartoSheetComponent, {
           data,
           panelClass: 'qt-sheet-pane',
+          disableClose: false,
           ariaLabel: `Fotos e detalhes de ${acc.name}`,
         })
         .afterDismissed()
@@ -770,6 +771,7 @@ export class BookingComponent implements OnInit {
           maxHeight: '88vh',
           autoFocus: 'first-tabbable',
           restoreFocus: true,
+          disableClose: false,
           ariaLabel: `Fotos e detalhes de ${acc.name}`,
         })
         .afterClosed()
