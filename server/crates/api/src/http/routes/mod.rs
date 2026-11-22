@@ -9,6 +9,7 @@ pub mod distribuicao;
 pub mod estoque;
 pub mod fiscal;
 pub mod google;
+pub mod ia;
 pub mod impressoras;
 pub mod integracoes;
 pub mod notificacoes;

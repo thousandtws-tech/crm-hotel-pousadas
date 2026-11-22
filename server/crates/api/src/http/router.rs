@@ -441,6 +441,20 @@ pub fn build(state: AppState) -> Router {
             "/integracoes/resend/{ambiente}/teste-msg",
             post(routes::integracoes::resend_teste),
         )
+        // ---- AI Integration Hub — registry, geração, consumo, chat ----
+        .route("/ia/modelos", get(routes::ia::listar_modelos))
+        .route(
+            "/ia/modelos/{provedor}/sincronizar",
+            post(routes::ia::sincronizar_modelos),
+        )
+        .route("/ia/modelos/{id}/custo", patch(routes::ia::definir_custo))
+        .route("/ia/gerar", post(routes::ia::gerar))
+        .route("/ia/uso/resumo", get(routes::ia::resumo_uso))
+        .route(
+            "/ia/conversas",
+            get(routes::ia::minhas_conversas).post(routes::ia::nova_conversa),
+        )
+        .route("/ia/conversas/{id}/mensagens", get(routes::ia::mensagens))
         // ---- Google Hub — catálogo + OAuth (admin; callback é público) ---
         .route(
             "/integracoes/google/conectores",

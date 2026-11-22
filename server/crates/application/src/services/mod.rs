@@ -29,6 +29,7 @@ pub mod frigobar;
 pub mod funcionarios;
 pub mod google;
 pub mod governanca;
+pub mod ia;
 pub mod impressoras;
 pub mod infobip;
 pub mod integracoes;
@@ -76,6 +77,7 @@ pub use financeiro::FinanceiroService;
 pub use frigobar::FrigobarService;
 pub use funcionarios::FuncionarioService;
 pub use governanca::GovernancaService;
+pub use ia::IaService;
 pub use impressoras::ImpressoraService;
 pub use infobip::InfobipService;
 pub use integracoes::IntegracoesService;
@@ -119,6 +121,8 @@ pub struct Services {
     /// `None` sem `INTEGRACOES_MASTER_KEY` — rotas respondem 503
     /// explícito (nunca cofre improvisado).
     pub integracoes: Option<Arc<IntegracoesService>>,
+    /// AI Integration Hub — `None` sem o cofre; rotas `/ia/*` → 503.
+    pub ia: Option<Arc<IaService>>,
     /// Google Hub — adapters People/Drive/Sheets/Calendar/Docs sobre o
     /// Identity Core (`google_token_acesso` do IntegracoesService).
     pub google: Option<Arc<crate::services::google::GoogleService>>,

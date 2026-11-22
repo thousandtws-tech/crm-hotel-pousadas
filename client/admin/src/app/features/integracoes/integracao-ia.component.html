@@ -1,0 +1,235 @@
+<div class="pag">
+  <a class="volta" routerLink="/integracoes"> <mat-icon>arrow_back</mat-icon> Integrações </a>
+
+  @if (carregando()) {
+    <div class="inner-card" aria-hidden="true">
+      <span class="skel sk-t"></span>
+      <span class="skel sk-p"></span>
+      <span class="skel sk-m"></span>
+    </div>
+  } @else if (falhou() || !i()) {
+    <div class="inner-card vazio-card">
+      <mat-icon>cloud_off</mat-icon>
+      <p>Não foi possível carregar esta integração.</p>
+      <button type="button" class="btn-sec" (click)="carregar()">Tentar novamente</button>
+    </div>
+  } @else {
+    @if (i(); as int) {
+      <div class="cab">
+        <div>
+          <p class="eyebrow">Configurações · Integrações · Inteligência Artificial</p>
+          <h2 class="titulo">
+            {{ rotuloProvedor(int.provedor) }}
+            <span class="env">Produção</span>
+          </h2>
+          <p class="sub">
+            AI Integration Hub — API key cifrada no cofre, Model Registry observado na conta e
+            telemetria de consumo por geração.
+          </p>
+        </div>
+        <div class="cab-pills">
+          <span [class]="'pill ' + estadoDe(int.estado).pill">
+            {{ estadoDe(int.estado).rotulo }}
+          </span>
+        </div>
+      </div>
+
+      @if (conflito()) {
+        <div class="aviso" role="alert">
+          <mat-icon>warning</mat-icon>
+          <span>
+            Outro administrador alterou esta integração. Recarregue antes de salvar.
+          </span>
+          <button type="button" class="mini-btn" (click)="carregar()">Recarregar</button>
+        </div>
+      }
+
+      <!-- ================= Credenciais ================= -->
+      <div class="inner-card">
+        <h3 class="card-h">Credenciais e configuração</h3>
+        <p class="card-sub">
+          API key da conta do provedor — cifrada no cofre, nunca exibida. Campo em branco mantém o
+          valor atual; “Limpar” remove ao salvar.
+        </p>
+
+        <label class="dl">
+          <span class="dl-rotulo">Nome da conexão</span>
+          <input
+            class="input-inn"
+            [formControl]="fNomeConta"
+            placeholder="Ex.: OpenAI da pousada"
+          />
+        </label>
+
+        @for (c of campos(); track c.nome) {
+          <div class="dl">
+            <span class="dl-rotulo">
+              {{ c.rotulo }}{{ c.obrigatorio ? ' *' : '' }}
+              @if (configurado(c)) {
+                <span class="conf">•••••• configurado</span>
+              }
+            </span>
+            <span class="segredo-linha">
+              <input
+                class="input-inn"
+                [type]="c.segredo ? 'password' : 'text'"
+                [formControl]="controle(c.nome)"
+                [placeholder]="
+                  limpar()[c.nome]
+                    ? 'Será removido ao salvar'
+                    : configurado(c)
+                      ? 'Deixe em branco para manter'
+                      : (c.placeholder ?? '')
+                "
+                [disabled]="!!limpar()[c.nome]"
+                [attr.autocomplete]="c.segredo ? 'new-password' : null"
+                [attr.aria-label]="c.rotulo"
+              />
+              @if (configurado(c)) {
+                <button
+                  type="button"
+                  class="mini-btn"
+                  [class.perigo]="limpar()[c.nome]"
+                  [attr.aria-label]="
+                    (limpar()[c.nome] ? 'Desfazer remoção de ' : 'Remover ') + c.rotulo
+                  "
+                  (click)="alternarLimpar(c.nome)"
+                >
+                  {{ limpar()[c.nome] ? 'Desfazer' : 'Limpar' }}
+                </button>
+              }
+            </span>
+            @if (c.dica) {
+              <span class="mini">{{ c.dica }}</span>
+            }
+          </div>
+        }
+
+        <div class="dl">
+          <span class="dl-rotulo">Modelo padrão</span>
+          <input
+            class="input-inn"
+            [formControl]="fModeloPadrao"
+            placeholder="Ex.: gpt-4o-mini · claude-sonnet-4-5 · grok-4-fast"
+          />
+          <span class="mini">
+            Usado nas gerações que não pedem um modelo — sincronize o registry para escolher com base
+            nos modelos reais da conta.
+          </span>
+        </div>
+
+        <div class="dl">
+          <span class="dl-rotulo">Base URL (opcional)</span>
+          <input
+            class="input-inn"
+            [formControl]="fBaseUrl"
+            placeholder="Vazio = endpoint oficial do provedor"
+          />
+          <span class="mini">Override corporativo/proxy — sem segredos na URL.</span>
+        </div>
+
+        <div class="acoes">
+          <button type="button" class="btn-pri" [disabled]="salvando()" (click)="salvar()">
+            {{ salvando() ? 'Salvando…' : 'Salvar configuração' }}
+          </button>
+          <button type="button" class="btn-sec" [disabled]="testando()" (click)="testar()">
+            {{ testando() ? 'Testando…' : 'Testar conexão' }}
+          </button>
+          @if (int.estado !== 'nao_configurada') {
+            <button
+              type="button"
+              class="btn-sec"
+              [class.perigo]="int.habilitado"
+              [disabled]="alternando()"
+              (click)="alternarHabilitado(int)"
+            >
+              {{ int.habilitado ? 'Desabilitar' : 'Habilitar' }}
+            </button>
+          }
+        </div>
+
+        @if (teste(); as t) {
+          <div class="teste" [class.ok]="t.verificacao_status === 'ok'" role="status">
+            <mat-icon>{{ t.verificacao_status === 'ok' ? 'check_circle' : 'error' }}</mat-icon>
+            <div>
+              <strong>{{ t.mensagem }}</strong>
+              @if (t.nome_conta) {
+                <p class="mini">{{ t.nome_conta }}</p>
+              }
+            </div>
+          </div>
+        }
+        @if (int.verificacao_erro && int.verificacao_status === 'falha') {
+          <p class="erro-txt" role="alert">Último erro: {{ int.verificacao_erro }}</p>
+        }
+      </div>
+
+      <!-- ================= Model Registry ================= -->
+      <div class="inner-card">
+        <div class="card-hdr">
+          <div>
+            <h3 class="card-h">Model Registry</h3>
+            <p class="card-sub">
+              Modelos observados na conta — sincronize após salvar a API key. Custos editáveis
+              alimentam a estimativa por geração.
+            </p>
+          </div>
+          <button type="button" class="btn-sec" [disabled]="sincronizando()" (click)="sincronizar()">
+            <mat-icon>sync</mat-icon>
+            {{ sincronizando() ? 'Sincronizando…' : 'Sincronizar modelos' }}
+          </button>
+        </div>
+
+        @if (modelos().length === 0 && !carregandoModelos()) {
+          <p class="vazio">
+            Nenhum modelo registrado — salve a API key e use “Sincronizar modelos”.
+          </p>
+        } @else {
+          <app-data-grid
+            [colunas]="colsModelos"
+            [dados]="modelos()"
+            [carregando]="carregandoModelos()"
+          />
+        }
+      </div>
+
+      <!-- ================= Consumo (30 dias) ================= -->
+      <div class="inner-card">
+        <h3 class="card-h">Consumo — últimos 30 dias</h3>
+        <p class="card-sub">
+          Telemetria gravada a cada geração — tokens, latência e custo estimado pelo registry.
+        </p>
+
+        @if (consumo(); as u) {
+          <div class="metricas">
+            <div class="metrica">
+              <span class="m-rotulo">Gerações</span>
+              <strong>{{ u.geracoes }}</strong>
+              <span class="mini">{{ u.sucesso }} ok · {{ u.falhas }} falhas</span>
+            </div>
+            <div class="metrica">
+              <span class="m-rotulo">Tokens entrada</span>
+              <strong>{{ u.prompt_tokens | number }}</strong>
+            </div>
+            <div class="metrica">
+              <span class="m-rotulo">Tokens saída</span>
+              <strong>{{ u.completion_tokens | number }}</strong>
+            </div>
+            <div class="metrica">
+              <span class="m-rotulo">Latência média</span>
+              <strong>{{ u.latencia_media_ms ? (u.latencia_media_ms | number) + ' ms' : '—' }}</strong>
+            </div>
+            <div class="metrica">
+              <span class="m-rotulo">Custo estimado</span>
+              <strong>
+                {{ u.custo_estimado_usd ? '$ ' + (+u.custo_estimado_usd).toFixed(4) : '—' }}
+              </strong>
+            </div>
+          </div>
+        } @else {
+          <p class="vazio">Nenhuma geração registrada neste provedor na janela.</p>
+        }
+      </div>
+    }
+  }
+</div>

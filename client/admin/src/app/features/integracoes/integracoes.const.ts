@@ -22,6 +22,9 @@ export const ORDEM_PROVEDOR: ProvedorIntegracao[] = [
   'channex',
   'serpro',
   'google',
+  'openai',
+  'anthropic',
+  'xai',
 ];
 export const ORDEM_AMBIENTE: AmbienteIntegracao[] = ['producao', 'teste'];
 
@@ -37,6 +40,9 @@ export const ROTULO_PROVEDOR: Record<ProvedorIntegracao, string> = {
   channex: 'Channex',
   serpro: 'SERPRO · FNRH',
   google: 'Google · Hub',
+  openai: 'OpenAI',
+  anthropic: 'Anthropic Claude',
+  xai: 'xAI Grok',
 };
 
 export const ROTULO_AMBIENTE: Record<AmbienteIntegracao, string> = {
@@ -53,6 +59,7 @@ export const ORDEM_CATEGORIA: CategoriaIntegracao[] = [
   'distribuicao',
   'governo',
   'google',
+  'ia',
 ];
 
 export const ROTULO_CATEGORIA: Record<CategoriaIntegracao, string> = {
@@ -63,6 +70,7 @@ export const ROTULO_CATEGORIA: Record<CategoriaIntegracao, string> = {
   distribuicao: 'Distribuição',
   governo: 'Governo',
   google: 'Google',
+  ia: 'Inteligência Artificial',
 };
 
 /** Categoria estática por provedor — igual à regra do backend. */
@@ -78,6 +86,9 @@ export const CATEGORIA_PROVEDOR: Record<ProvedorIntegracao, CategoriaIntegracao>
   channex: 'distribuicao',
   serpro: 'governo',
   google: 'google',
+  openai: 'ia',
+  anthropic: 'ia',
+  xai: 'ia',
 };
 
 /** estado → rótulo + variante de pill (semântica, sem cor arbitrária). */
@@ -345,6 +356,38 @@ export const CAMPOS_POR_PROVEDOR: Record<ProvedorIntegracao, CampoCredencial[]> 
       obrigatorio: true,
       placeholder: '000.000.000-00',
       dica: 'CPF do responsável pela FNRH cadastrado no Cadastur',
+    },
+  ],
+  // AI Hub: uma API key por provedor. `modelo_padrao` e `base_url` são
+  // config não-secreta — gravados junto no PUT pela página dedicada.
+  openai: [
+    {
+      nome: 'api_key',
+      rotulo: 'API key',
+      segredo: true,
+      obrigatorio: true,
+      dica: 'Chave da conta — platform.openai.com → API keys',
+      placeholder: 'sk-…',
+    },
+  ],
+  anthropic: [
+    {
+      nome: 'api_key',
+      rotulo: 'API key',
+      segredo: true,
+      obrigatorio: true,
+      dica: 'Chave da conta — console.anthropic.com → API keys',
+      placeholder: 'sk-ant-…',
+    },
+  ],
+  xai: [
+    {
+      nome: 'api_key',
+      rotulo: 'API key',
+      segredo: true,
+      obrigatorio: true,
+      dica: 'Chave da conta — console.x.ai → API keys',
+      placeholder: 'xai-…',
     },
   ],
 };

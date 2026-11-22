@@ -243,4 +243,33 @@ export class IntegracoesApi extends ApiHttp {
   distRegistrarWebhook(ambiente: M.AmbienteIntegracao) {
     return this.post<{ webhook_url: string }>(`/distribuicao/${ambiente}/webhook`, {});
   }
+
+  // ------------------------------------------------------------------
+  // AI Integration Hub — Model Registry, telemetria e geração (admin).
+  // ------------------------------------------------------------------
+
+  /** GET /ia/modelos — registry persistido, opcional por provedor. */
+  iaModelos(provedor?: 'openai' | 'anthropic' | 'xai') {
+    return this.get<M.IaModelo[]>('/ia/modelos', provedor ? { provedor } : {});
+  }
+
+  /** POST /ia/modelos/{provedor}/sincronizar — GET /models real → registry. */
+  iaSincronizar(provedor: 'openai' | 'anthropic' | 'xai') {
+    return this.post<M.IaSincronizacao>(`/ia/modelos/${provedor}/sincronizar`, {});
+  }
+
+  /** PATCH /ia/modelos/{id}/custo — preço/1M tokens editado pelo admin. */
+  iaCusto(id: number, input: M.IaCustoInput) {
+    return this.patch<{ ok: boolean }>(`/ia/modelos/${id}/custo`, input);
+  }
+
+  /** POST /ia/gerar — geração universal com telemetria no backend. */
+  iaGerar(input: M.IaGerarInput) {
+    return this.post<M.IaGeracao>('/ia/gerar', input);
+  }
+
+  /** GET /ia/uso/resumo — consumo agregado por provedor na janela. */
+  iaResumo(dias = 30) {
+    return this.get<M.IaUsoResumo[]>('/ia/uso/resumo', { dias });
+  }
 }

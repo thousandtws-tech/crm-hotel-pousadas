@@ -33,6 +33,7 @@ fn stack(pool: &PgPool) -> (IntegracoesService, Arc<PgGatewayResolver>) {
             None,
             None,
             None,
+            None,
             pagamentos,
             false,
         ),
@@ -54,8 +55,9 @@ async fn catalogo_sem_config_mostra_nao_configurada(pool: PgPool) {
 
     let cat = svc.catalogo(&c.ator).await.unwrap();
     // Pagamentos/Spedy/Didit/Channex/Serpro ×2 ambientes (14) +
-    // Z-API, Infobip e Resend só produção (3).
-    assert_eq!(cat.len(), 18);
+    // Z-API, Infobip e Resend só produção (3) + Google (1) +
+    // OpenAI/Anthropic/xAI só produção (3).
+    assert_eq!(cat.len(), 21);
     assert!(cat.iter().all(|i| matches!(
         i.estado,
         EstadoEfetivo::NaoConfigurada | EstadoEfetivo::GerenciadoPeloAmbiente

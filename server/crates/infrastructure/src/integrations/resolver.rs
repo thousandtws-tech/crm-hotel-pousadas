@@ -22,7 +22,10 @@ fn campo_chave(provedor: ProvedorIntegracao) -> &'static str {
         | ProvedorIntegracao::Channex
         | ProvedorIntegracao::Resend
         | ProvedorIntegracao::Infobip
-        | ProvedorIntegracao::Google => "api_key",
+        | ProvedorIntegracao::Google
+        | ProvedorIntegracao::Openai
+        | ProvedorIntegracao::Anthropic
+        | ProvedorIntegracao::Xai => "api_key",
         ProvedorIntegracao::Serpro => "senha",
     }
 }
@@ -77,6 +80,9 @@ impl PgGatewayResolver {
                 | ProvedorIntegracao::Channex
                 | ProvedorIntegracao::Serpro
                 | ProvedorIntegracao::Resend
+                | ProvedorIntegracao::Openai
+                | ProvedorIntegracao::Anthropic
+                | ProvedorIntegracao::Xai
         ) {
             return Err(DomainError::regra(
                 "provedor sem gateway de pagamento — use o resolver da categoria",
@@ -122,7 +128,10 @@ impl PgGatewayResolver {
             | ProvedorIntegracao::Infobip
             | ProvedorIntegracao::Serpro
             | ProvedorIntegracao::Resend
-            | ProvedorIntegracao::Google => unreachable!(),
+            | ProvedorIntegracao::Google
+            | ProvedorIntegracao::Openai
+            | ProvedorIntegracao::Anthropic
+            | ProvedorIntegracao::Xai => unreachable!(),
         };
         Ok(gw)
     }

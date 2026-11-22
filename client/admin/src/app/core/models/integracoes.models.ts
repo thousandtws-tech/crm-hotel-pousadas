@@ -15,7 +15,10 @@ export type ProvedorIntegracao =
   | 'infobip'
   | 'serpro'
   | 'resend'
-  | 'google';
+  | 'google'
+  | 'openai'
+  | 'anthropic'
+  | 'xai';
 
 /** @deprecated Alias legado — prefira `ProvedorIntegracao`. */
 export type ProvedorPagamento = ProvedorIntegracao;
@@ -30,7 +33,8 @@ export type CategoriaIntegracao =
   | 'seguranca'
   | 'distribuicao'
   | 'governo'
-  | 'google';
+  | 'google'
+  | 'ia';
 
 export type EstadoIntegracao =
   'ativa' | 'pendente' | 'falha' | 'desativada' | 'gerenciado_pelo_ambiente' | 'nao_configurada';
@@ -469,4 +473,70 @@ export interface GoogleHubView {
 export interface GoogleOauthIniciarInput {
   conectores: string[];
   retorno: string;
+}
+
+// ---------------------------------------------------------------------------
+// AI Integration Hub — OpenAI / Anthropic / xAI (categoria 'ia',
+// ambiente 'producao'). `config`: `modelo_padrao`, `base_url` (override
+// corporativo). Segredo: `api_key` — sempre write-only no cofre.
+// ---------------------------------------------------------------------------
+
+/** Linha do Model Registry — populada por POST /ia/modelos/:p/sincronizar. */
+export interface IaModelo {
+  id: number;
+  provedor: string;
+  modelo: string;
+  nome: string | null;
+  capabilities: Record<string, unknown>;
+  status: 'disponivel' | 'deprecado' | 'indisponivel';
+  custo_entrada_usd_1m: string | null;
+  custo_saida_usd_1m: string | null;
+  primeiro_visto_em: string;
+  ultimo_visto_em: string;
+}
+
+/** POST /ia/modelos/{provedor}/sincronizar — GET /models real no provedor. */
+export interface IaSincronizacao {
+  sincronizados: number;
+  capabilities: Record<string, unknown>;
+}
+
+/** PATCH /ia/modelos/{id}/custo — preço/1M tokens editado pelo admin. */
+export interface IaCustoInput {
+  custo_entrada_usd_1m: string | null;
+  custo_saida_usd_1m: string | null;
+}
+
+/** POST /ia/gerar — geração universal, com telemetria gravada no backend. */
+export interface IaGerarInput {
+  provedor: 'openai' | 'anthropic' | 'xai';
+  modelo?: string;
+  instrucoes?: string;
+  mensagens: { papel: string; conteudo: string }[];
+  max_tokens?: number;
+  temperatura?: number;
+  idconversa?: number;
+}
+
+export interface IaGeracao {
+  provedor: string;
+  modelo: string;
+  texto: string;
+  id_provedor: string | null;
+  prompt_tokens: number;
+  completion_tokens: number;
+  latencia_ms: number;
+  finish_reason: string | null;
+}
+
+/** GET /ia/uso/resumo — agregado por provedor na janela (painel de consumo). */
+export interface IaUsoResumo {
+  provedor: string;
+  geracoes: number;
+  sucesso: number;
+  falhas: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  custo_estimado_usd: string | null;
+  latencia_media_ms: number | null;
 }

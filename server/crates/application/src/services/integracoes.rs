@@ -47,6 +47,11 @@ fn campos_permitidos(provedor: ProvedorIntegracao) -> &'static [&'static str] {
         // FNRH (Basic Auth) e o CPF do responsável no Cadastur, que vai
         // no header `cpf_solicitante` — CPF é PII, fica no cofre.
         ProvedorIntegracao::Serpro => &["usuario", "senha", "cpf_solicitante"],
+        // AI Hub: uma API key por provedor — sk-... (OpenAI),
+        // sk-ant-... (Anthropic) ou xai-... (xAI). Sempre no cofre.
+        ProvedorIntegracao::Openai | ProvedorIntegracao::Anthropic | ProvedorIntegracao::Xai => {
+            &["api_key"]
+        }
     }
 }
 
@@ -137,6 +142,11 @@ fn config_permitida(provedor: ProvedorIntegracao) -> &'static [&'static str] {
             "oauth_conectores",
             "token_expira_em",
         ],
+        // AI Hub: modelo preferido e override de endpoint (proxy
+        // corporativo). Credencial nunca em config.
+        ProvedorIntegracao::Openai | ProvedorIntegracao::Anthropic | ProvedorIntegracao::Xai => {
+            &["modelo_padrao", "base_url"]
+        }
         _ => &[],
     }
 }
@@ -177,6 +187,9 @@ fn escopo_padrao(provedor: ProvedorIntegracao) -> &'static str {
         ProvedorIntegracao::Serpro => "fnrh",
         ProvedorIntegracao::Resend => "email",
         ProvedorIntegracao::Google => "google",
+        ProvedorIntegracao::Openai | ProvedorIntegracao::Anthropic | ProvedorIntegracao::Xai => {
+            "ia"
+        }
         _ => ESCOPO_PAGAMENTOS_SITE,
     }
 }
@@ -244,6 +257,18 @@ fn capabilities_padrao(provedor: ProvedorIntegracao) -> serde_json::Value {
             "conectores": 16,
             "grupos": ["marketing", "maps", "produtividade"],
         }),
+        ProvedorIntegracao::Openai => serde_json::json!({
+            "api": "Responses", "geracao": true, "modelos_endpoint": true,
+            "registry": true, "telemetria": true,
+        }),
+        ProvedorIntegracao::Anthropic => serde_json::json!({
+            "api": "Messages", "geracao": true, "modelos_endpoint": true,
+            "registry": true, "telemetria": true,
+        }),
+        ProvedorIntegracao::Xai => serde_json::json!({
+            "api": "Chat Completions (OpenAI-compatible)", "geracao": true,
+            "modelos_endpoint": true, "registry": true, "telemetria": true,
+        }),
     }
 }
 
@@ -264,6 +289,8 @@ pub struct IntegracoesService {
     fnrh: Option<Arc<dyn clarituz_domain::ports::FnrhResolver>>,
     /// Google Identity Core — OAuth/token/revogação (infra implementa).
     google: Option<Arc<dyn GoogleAuth>>,
+    /// AI Integration Hub — resolve adapters OpenAI/Anthropic/xAI do cofre.
+    ia: Option<Arc<dyn clarituz_domain::ports::IaGateway>>,
     pagamentos: Arc<dyn clarituz_domain::ports::PagamentoRepository>,
     stripe_env_ativo: bool,
 }
@@ -288,6 +315,7 @@ impl IntegracoesService {
         distribuicao: Option<Arc<crate::services::channex::ChannexService>>,
         fnrh: Option<Arc<dyn clarituz_domain::ports::FnrhResolver>>,
         google: Option<Arc<dyn GoogleAuth>>,
+        ia: Option<Arc<dyn clarituz_domain::ports::IaGateway>>,
         pagamentos: Arc<dyn clarituz_domain::ports::PagamentoRepository>,
         stripe_env_ativo: bool,
     ) -> Self {
@@ -302,6 +330,7 @@ impl IntegracoesService {
             distribuicao,
             fnrh,
             google,
+            ia,
             pagamentos,
             stripe_env_ativo,
         }
@@ -323,6 +352,9 @@ impl IntegracoesService {
             ProvedorIntegracao::Serpro,
             ProvedorIntegracao::Resend,
             ProvedorIntegracao::Google,
+            ProvedorIntegracao::Openai,
+            ProvedorIntegracao::Anthropic,
+            ProvedorIntegracao::Xai,
         ] {
             let padrao = self.repo.padrao(escopo_padrao(provedor)).await?;
             for ambiente in provedor.ambientes() {
@@ -952,6 +984,55 @@ impl IntegracoesService {
                 mensagem: match status {
                     StatusVerificacao::Ok => {
                         "Conexão verificada — conta Resend autenticada.".into()
+                    }
+                    _ => erro
+                        .clone()
+                        .unwrap_or_else(|| "Falha na verificação.".into()),
+                },
+            });
+        }
+
+        // AI Hub (OpenAI/Anthropic/xAI): teste = GET /models real —
+        // leitura autenticada sem custo por token e já alimenta o
+        // Model Registry quando a chamada passa.
+        if matches!(
+            provedor,
+            ProvedorIntegracao::Openai | ProvedorIntegracao::Anthropic | ProvedorIntegracao::Xai
+        ) {
+            let resultado = match self.ia.as_ref() {
+                Some(gw) => match gw.testar(provedor).await {
+                    Ok(Some(rotulo)) => (StatusVerificacao::Ok, None, Some(rotulo)),
+                    Ok(None) => (
+                        StatusVerificacao::Falha,
+                        Some("Sem credenciais configuradas para teste.".into()),
+                        None,
+                    ),
+                    Err(e) => (StatusVerificacao::Falha, Some(e.to_string()), None),
+                },
+                None => (
+                    StatusVerificacao::Falha,
+                    Some("Gateway de IA indisponível.".into()),
+                    None,
+                ),
+            };
+            let (status, erro, conta) = resultado;
+            let caps = capabilities_padrao(provedor);
+            self.repo
+                .registrar_verificacao(
+                    i.id,
+                    i.versao,
+                    status,
+                    erro.as_deref(),
+                    conta.as_deref(),
+                    &caps,
+                )
+                .await?;
+            return Ok(TesteConexaoOutput {
+                verificacao_status: status.as_str().into(),
+                nome_conta: conta,
+                mensagem: match status {
+                    StatusVerificacao::Ok => {
+                        "Conexão verificada — modelos listados no registry.".into()
                     }
                     _ => erro
                         .clone()

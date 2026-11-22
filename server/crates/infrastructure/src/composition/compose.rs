@@ -277,6 +277,15 @@ pub fn build_services(settings: &Settings, pool: &PgPool, eventos: &EventBus) ->
             factory,
         ))
     });
+    // AI Integration Hub — gateway que resolve adapters OpenAI/
+    // Anthropic/xAI a partir das credenciais seladas no cofre.
+    let ia_gw: Option<Arc<dyn clarituz_domain::ports::IaGateway>> = vault.as_ref().map(|v| {
+        Arc::new(crate::integrations::ia::PgIaGateway::new(
+            integracoes_repo.clone() as Arc<dyn clarituz_domain::ports::IntegracaoRepository>,
+            v.clone(),
+        )) as Arc<dyn clarituz_domain::ports::IaGateway>
+    });
+
     let integracoes_svc = vault.map(|v| {
         Arc::new(IntegracoesService::new(
             integracoes_repo.clone() as Arc<dyn clarituz_domain::ports::IntegracaoRepository>,
@@ -293,8 +302,23 @@ pub fn build_services(settings: &Settings, pool: &PgPool, eventos: &EventBus) ->
                 Arc::new(crate::integrations::google::GoogleAuthClient::new())
                     as Arc<dyn clarituz_domain::ports::GoogleAuth>,
             ),
+            ia_gw.clone(),
             pag_online_repo as Arc<dyn clarituz_domain::ports::PagamentoRepository>,
             settings.stripe_secret_key.is_some(),
+        ))
+    });
+
+    // Serviço do hub — Model Registry + telemetria + conversas, sobre o
+    // mesmo gateway de credenciais das integrações.
+    let ia_svc = ia_gw.clone().map(|gw| {
+        Arc::new(clarituz_application::services::IaService::new(
+            gw,
+            Arc::new(PgIaModelo::new(pool.clone()))
+                as Arc<dyn clarituz_domain::ports::IaModeloRepository>,
+            Arc::new(PgIaUso::new(pool.clone()))
+                as Arc<dyn clarituz_domain::ports::IaUsoRepository>,
+            Arc::new(PgIaConversa::new(pool.clone()))
+                as Arc<dyn clarituz_domain::ports::IaConversaRepository>,
         ))
     });
     // Google Hub — adapters sobre o Identity Core (token auto-renovado).
@@ -409,6 +433,7 @@ pub fn build_services(settings: &Settings, pool: &PgPool, eventos: &EventBus) ->
         reserva_busca: Arc::new(BuscaReservaService::new(reserva_repo.clone(), cms_repo)),
         pagamentos_online: pagamentos_online_svc,
         integracoes: integracoes_svc,
+        ia: ia_svc,
         google: google_svc,
         estoque: Arc::new(
             EstoqueService::new(Arc::new(PgEstoqueRepository::new(pool.clone())))

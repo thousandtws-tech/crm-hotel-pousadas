@@ -42,6 +42,9 @@ const DESCRITOR_PROVEDOR: Record<M.ProvedorIntegracao, string> = {
   resend: 'E-mail transacional',
   serpro: 'FNRH — registro de hóspedes',
   google: 'Marketing, Maps e Produtividade',
+  openai: 'GPT · Responses API',
+  anthropic: 'Claude · Messages API',
+  xai: 'Grok · Chat API',
 };
 
 /**

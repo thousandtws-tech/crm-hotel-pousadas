@@ -23,6 +23,7 @@ pub mod estacionamento;
 pub mod estoque;
 pub mod frigobar;
 pub mod funcionarios;
+pub mod ia;
 pub mod impressoras;
 pub mod integracoes;
 pub mod operacao;

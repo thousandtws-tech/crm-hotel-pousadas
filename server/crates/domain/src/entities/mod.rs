@@ -18,6 +18,7 @@ pub mod fiscal;
 pub mod frigobar;
 pub mod funcionario;
 pub mod google;
+pub mod ia;
 pub mod impressora;
 pub mod integracao;
 pub mod notificacao;
@@ -58,6 +59,7 @@ pub use financeiro::{
 pub use fiscal::{integration_id, FiscalDocumento, FiscalEvento, StatusFiscal};
 pub use frigobar::{Frigobar, ItemFrigobar};
 pub use funcionario::{Cargo, Funcionario, LogAcesso, SessaoRefresh};
+pub use ia::*;
 pub use impressora::{ImpressaoJob, Impressora, ImpressoraDescoberta};
 pub use integracao::{
     AmbienteIntegracao, Integracao, ProvedorIntegracao, StatusIntegracao, StatusVerificacao,

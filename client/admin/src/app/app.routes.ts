@@ -327,6 +327,37 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'integracoes/ia/:provedor',
+        loadComponent: () =>
+          import('./features/integracoes/integracao-ia.component').then(
+            (m) => m.IntegracaoIaComponent,
+          ),
+      },
+      {
+        path: 'integracoes/openai/:ambiente',
+        data: { provedor: 'openai' },
+        loadComponent: () =>
+          import('./features/integracoes/integracao-ia.component').then(
+            (m) => m.IntegracaoIaComponent,
+          ),
+      },
+      {
+        path: 'integracoes/anthropic/:ambiente',
+        data: { provedor: 'anthropic' },
+        loadComponent: () =>
+          import('./features/integracoes/integracao-ia.component').then(
+            (m) => m.IntegracaoIaComponent,
+          ),
+      },
+      {
+        path: 'integracoes/xai/:ambiente',
+        data: { provedor: 'xai' },
+        loadComponent: () =>
+          import('./features/integracoes/integracao-ia.component').then(
+            (m) => m.IntegracaoIaComponent,
+          ),
+      },
+      {
         path: 'integracoes/:provedor/:ambiente',
         data: { preload: true },
         canActivate: [adminGuard],

@@ -16,6 +16,9 @@ pub enum ProvedorIntegracao {
     Serpro,
     Resend,
     Google,
+    Openai,
+    Anthropic,
+    Xai,
 }
 
 impl ProvedorIntegracao {
@@ -32,6 +35,9 @@ impl ProvedorIntegracao {
             Self::Serpro => "serpro",
             Self::Resend => "resend",
             Self::Google => "google",
+            Self::Openai => "openai",
+            Self::Anthropic => "anthropic",
+            Self::Xai => "xai",
         }
     }
 
@@ -48,6 +54,9 @@ impl ProvedorIntegracao {
             "serpro" => Some(Self::Serpro),
             "resend" => Some(Self::Resend),
             "google" => Some(Self::Google),
+            "openai" => Some(Self::Openai),
+            "anthropic" => Some(Self::Anthropic),
+            "xai" => Some(Self::Xai),
             _ => None,
         }
     }
@@ -60,15 +69,20 @@ impl ProvedorIntegracao {
             Self::Channex => "distribuicao",
             Self::Serpro => "governo",
             Self::Google => "google",
+            Self::Openai | Self::Anthropic | Self::Xai => "ia",
             _ => "pagamento",
         }
     }
 
     pub fn ambientes(&self) -> &'static [AmbienteIntegracao] {
         match self {
-            Self::Zapi | Self::Infobip | Self::Resend | Self::Google => {
-                &[AmbienteIntegracao::Producao]
-            }
+            Self::Zapi
+            | Self::Infobip
+            | Self::Resend
+            | Self::Google
+            | Self::Openai
+            | Self::Anthropic
+            | Self::Xai => &[AmbienteIntegracao::Producao],
             _ => &[AmbienteIntegracao::Teste, AmbienteIntegracao::Producao],
         }
     }
