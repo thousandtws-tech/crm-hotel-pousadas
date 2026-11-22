@@ -91,7 +91,6 @@ const NAV: NavItem[] = [
     admin: true,
     filhos: [
       { rota: '/financeiro', rotulo: 'Visão Geral', icone: 'dashboard' },
-      { rota: '/financeiro/pagamentos-online', rotulo: 'Pagamentos Online', icone: 'credit_card' },
       { rota: '/financeiro/contas', rotulo: 'Contas', icone: 'account_balance' },
       { rota: '/financeiro/fluxo-caixa', rotulo: 'Fluxo de Caixa', icone: 'swap_vert' },
       { rota: '/financeiro/dre', rotulo: 'DRE', icone: 'assessment' },

@@ -8,6 +8,7 @@ import { MatPaginatorModule } from '@angular/material/paginator';
 import { TapeChartComponent } from '../../shared/components/tape-chart/tape-chart.component';
 import { NovaReservaDialogComponent } from '@shared/components/nova-reserva-dialog/nova-reserva-dialog.component';
 import { DataGridComponent } from '@shared/data-grid/data-grid.component';
+import { FinPagamentosOnlineComponent } from './pagamentos-online.component';
 import { RecepcaoStore } from './recepcao.store';
 
 @Component({
@@ -21,6 +22,7 @@ import { RecepcaoStore } from './recepcao.store';
     TapeChartComponent,
     NovaReservaDialogComponent,
     DataGridComponent,
+    FinPagamentosOnlineComponent,
   ],
   templateUrl: './recepcao.component.html',
   styleUrls: ['./recepcao.component.css', './recepcao.extra.css'],

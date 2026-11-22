@@ -196,14 +196,6 @@ export const routes: Routes = [
           import('./features/financeiro/financeiro.component').then((m) => m.FinanceiroComponent),
       },
       {
-        path: 'financeiro/pagamentos-online',
-        data: { preload: true },
-        loadComponent: () =>
-          import('./features/financeiro/pagamentos-online.component').then(
-            (m) => m.FinPagamentosOnlineComponent,
-          ),
-      },
-      {
         path: 'financeiro/contas',
         data: { preload: true },
         loadComponent: () =>
