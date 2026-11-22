@@ -11,8 +11,8 @@ pub enum PrioridadeManut {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
-#[sqlx(type_name = "status_manut", rename_all = "lowercase")]
-#[serde(rename_all = "lowercase")]
+#[sqlx(type_name = "status_manut", rename_all = "snake_case")]
+#[serde(rename_all = "snake_case")]
 pub enum StatusManut {
     Aberta,
     EmExecucao,
@@ -22,8 +22,8 @@ pub enum StatusManut {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
-#[sqlx(type_name = "tipo_tarefa_gov", rename_all = "lowercase")]
-#[serde(rename_all = "lowercase")]
+#[sqlx(type_name = "tipo_tarefa_gov", rename_all = "snake_case")]
+#[serde(rename_all = "snake_case")]
 pub enum TipoTarefaGov {
     Checkout,
     Stayover,
@@ -33,8 +33,8 @@ pub enum TipoTarefaGov {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
-#[sqlx(type_name = "status_tarefa_gov", rename_all = "lowercase")]
-#[serde(rename_all = "lowercase")]
+#[sqlx(type_name = "status_tarefa_gov", rename_all = "snake_case")]
+#[serde(rename_all = "snake_case")]
 pub enum StatusTarefaGov {
     Pendente,
     EmAndamento,
@@ -43,8 +43,8 @@ pub enum StatusTarefaGov {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
-#[sqlx(type_name = "status_lote_lav", rename_all = "lowercase")]
-#[serde(rename_all = "lowercase")]
+#[sqlx(type_name = "status_lote_lav", rename_all = "snake_case")]
+#[serde(rename_all = "snake_case")]
 pub enum StatusLoteLav {
     Enviado,
     DevolvidoParcial,
@@ -68,8 +68,8 @@ pub enum RegimeEscala {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
-#[sqlx(type_name = "origem_turno", rename_all = "lowercase")]
-#[serde(rename_all = "lowercase")]
+#[sqlx(type_name = "origem_turno", rename_all = "snake_case")]
+#[serde(rename_all = "snake_case")]
 pub enum OrigemTurno {
     Jornada,
     Manual,
