@@ -1,123 +1,145 @@
-// Lógica e estado de auditoria — separada da camada de UI (auditoria.component.ts).
-// O componente herda os membros; templates e comportamento não mudam.
-import { inject, signal, OnInit, effect, Directive } from '@angular/core';
+// Auditoria — NgRx SignalStore (padrão do projeto).
+// O componente provê e injeta `AuditoriaStore`; bindings usam `store.<membro>`.
+import { computed, effect, inject, signal } from '@angular/core';
 import { FormBuilder } from '@angular/forms';
 import { PageEvent } from '@angular/material/paginator';
+import {
+  patchState,
+  signalStore,
+  withComputed,
+  withHooks,
+  withMethods,
+  withProps,
+  withState,
+} from '@ngrx/signals';
 import { RelatoriosApi } from '@core/api/relatorios.api';
 import { RegistroLog } from '@core/models/relatorios.models';
 import { NotifyService } from '@core/services/notify.service';
 import { RealtimeService } from '@core/services/realtime.service';
 import { TourService } from '@core/services/tour.service';
 
-@Directive()
-export abstract class AuditoriaStore implements OnInit {
-  private readonly rt = inject(RealtimeService);
-  private readonly relatoriosApi = inject(RelatoriosApi);
-  private readonly notify = inject(NotifyService);
-  private readonly tour = inject(TourService);
-  private readonly fb = inject(FormBuilder);
-
-  protected readonly items = signal<RegistroLog[]>([]);
-  protected readonly total = signal(0);
-  protected readonly pagina = signal(1);
-  protected readonly carregando = signal(true);
-  protected readonly aberto = signal<number | null>(null);
-  protected readonly skel = [0, 1, 2, 3, 4, 5];
-
-  protected readonly fTabela = this.fb.control<string | null>(null);
-  protected readonly fAcao = this.fb.control<string | null>(null);
-  protected readonly fDesde = this.fb.control<string | null>(null);
-  protected readonly fAte = this.fb.control<string | null>(null);
-
-  constructor() {
-    let ultimo = -1;
-    effect(() => {
-      const v = this.rt.mudanca('log');
-      if (ultimo < 0) {
-        ultimo = v;
-        return;
-      }
-      if (v !== ultimo) {
-        ultimo = v;
-        this.carregar();
-      }
-    });
-  }
-
-  ngOnInit(): void {
-    this.carregar();
-  }
-
-  alternar(id: number): void {
-    this.aberto.update((a) => (a === id ? null : id));
-  }
-
-  carregar(): void {
-    this.carregando.set(true);
-    this.relatoriosApi
-      .logs({
-        tabela: this.fTabela.value || null,
-        acao: this.fAcao.value || null,
-        desde: this.fDesde.value,
-        ate: this.fAte.value,
-        page: this.pagina(),
-        porPagina: 50,
-      })
-      .subscribe({
-        next: (p) => {
-          this.items.set(p.items);
-          this.total.set(p.total);
-          this.carregando.set(false);
-        },
-        error: (e) => {
-          this.carregando.set(false);
-          this.notify.erro(e);
-        },
-      });
-  }
-
-  recarregar(): void {
-    this.pagina.set(1);
-    this.carregar();
-  }
-
-  mudouPagina(e: PageEvent): void {
-    this.pagina.set(e.pageIndex + 1);
-    this.carregar();
-  }
-
-  iniciarTour(): void {
-    this.tour.iniciar([
-      {
-        popover: {
-          title: 'Auditoria',
-          description:
-            'Toda ação relevante do sistema fica registrada aqui — ' +
-            '<b>quem fez, quando e o que mudou</b>. Essencial para segurança ' +
-            'e para responder "quem mexeu nisso?".',
-        },
-      },
-      {
-        element: '#tour-filtros',
-        popover: {
-          title: 'Filtros de rastreio',
-          description:
-            'Filtre por <b>tabela</b>, ação ou usuário para achar um evento ' +
-            'específico — por exemplo, quem cancelou uma reserva ou baixou ' +
-            'um lançamento.',
-          side: 'bottom',
-        },
-      },
-      {
-        element: '#tour-lista',
-        popover: {
-          title: 'Linha do tempo',
-          description:
-            'Cada linha mostra o registro com o antes/depois da alteração. ' +
-            'A lista chega em tempo real conforme a equipe usa o sistema.',
-          side: 'top',
-        },
-      },
-    ]);
-  }
+interface AuditoriaState {
+  items: RegistroLog[];
+  total: number;
+  pagina: number;
+  carregando: boolean;
+  aberto: number | null;
 }
+
+export const AuditoriaStore = signalStore(
+  withState<AuditoriaState>({
+    items: [],
+    total: 0,
+    pagina: 1,
+    carregando: true,
+    aberto: null,
+  }),
+
+  withProps(() => {
+    const fb = inject(FormBuilder);
+    return {
+      skel: [0, 1, 2, 3, 4, 5],
+      fTabela: fb.control<string | null>(null),
+      fAcao: fb.control<string | null>(null),
+      fDesde: fb.control<string | null>(null),
+      fAte: fb.control<string | null>(null),
+    };
+  }),
+
+  withMethods(
+    (
+      store,
+      api = inject(RelatoriosApi),
+      notify = inject(NotifyService),
+      tour = inject(TourService),
+    ) => ({
+      alternar(id: number): void {
+        patchState(store, { aberto: store.aberto() === id ? null : id });
+      },
+
+      carregar(): void {
+        patchState(store, { carregando: true });
+        api
+          .logs({
+            tabela: store.fTabela.value || null,
+            acao: store.fAcao.value || null,
+            desde: store.fDesde.value,
+            ate: store.fAte.value,
+            page: store.pagina(),
+            porPagina: 50,
+          })
+          .subscribe({
+            next: (p) =>
+              patchState(store, { items: p.items, total: p.total, carregando: false }),
+            error: (e) => {
+              patchState(store, { carregando: false });
+              notify.erro(e);
+            },
+          });
+      },
+
+      recarregar(): void {
+        patchState(store, { pagina: 1 });
+        this.carregar();
+      },
+
+      mudouPagina(e: PageEvent): void {
+        patchState(store, { pagina: e.pageIndex + 1 });
+        this.carregar();
+      },
+
+      iniciarTour(): void {
+        tour.iniciar([
+          {
+            popover: {
+              title: 'Auditoria',
+              description:
+                'Toda ação relevante do sistema fica registrada aqui — ' +
+                '<b>quem fez, quando e o que mudou</b>. Essencial para segurança ' +
+                'e para responder "quem mexeu nisso?".',
+            },
+          },
+          {
+            element: '#tour-filtros',
+            popover: {
+              title: 'Filtros de rastreio',
+              description:
+                'Filtre por <b>tabela</b>, ação ou usuário para achar um evento ' +
+                'específico — por exemplo, quem cancelou uma reserva ou baixou ' +
+                'um lançamento.',
+              side: 'bottom',
+            },
+          },
+          {
+            element: '#tour-lista',
+            popover: {
+              title: 'Linha do tempo',
+              description:
+                'Cada linha mostra o registro com o antes/depois da alteração. ' +
+                'A lista chega em tempo real conforme a equipe usa o sistema.',
+              side: 'top',
+            },
+          },
+        ]);
+      },
+    }),
+  ),
+
+  withHooks({
+    onInit(store, rt = inject(RealtimeService)): void {
+      let ultimo = -1;
+      effect(() => {
+        const v = rt.mudanca('log');
+        if (ultimo < 0) {
+          ultimo = v;
+          return;
+        }
+        if (v !== ultimo) {
+          ultimo = v;
+          store.carregar();
+        }
+      });
+      store.carregar();
+    },
+  }),
+);
