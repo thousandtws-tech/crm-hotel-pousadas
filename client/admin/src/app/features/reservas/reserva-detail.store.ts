@@ -15,7 +15,9 @@ import { STATUS_RESERVA } from '@core/models/reservas.models';
 import { num } from '@core/utils/num.utils';
 import {
   linkPagamento,
+  linkVoucher,
   msgLinkPagamento,
+  msgVoucher,
   whatsappUrl,
 } from '@core/utils/link-pagamento.utils';
 import { TIPOS_DOCUMENTO, TipoDocumento } from '@core/models/clientes.models';
@@ -370,6 +372,40 @@ export abstract class ReservaDetailStore implements OnInit {
     const wa = whatsappUrl(
       res.cliente_telefone,
       msgLinkPagamento({
+        hospede: res.cliente_nome,
+        acomodacao: `${res.acomodacao_nome} Nº${res.acomodacao_numero}`,
+        entrada: res.entradaprevista,
+        saida: res.saidaprevista,
+        url,
+      }),
+    );
+    window.open(wa, '_blank', 'noopener');
+  }
+
+  /** Link público do voucher — documento da reserva para o hóspede. */
+  protected readonly linkVoucher = computed(() => {
+    const res = this.r();
+    return res?.token_publico ? linkVoucher(res.token_publico) : '';
+  });
+
+  async copiarLinkVoucher(): Promise<void> {
+    const url = this.linkVoucher();
+    if (!url) return;
+    try {
+      await navigator.clipboard.writeText(url);
+      this.notify.ok('Link do voucher copiado.');
+    } catch {
+      this.notify.aviso('Não foi possível copiar — selecione e copie manualmente.');
+    }
+  }
+
+  whatsappVoucher(): void {
+    const res = this.r();
+    const url = this.linkVoucher();
+    if (!res || !url) return;
+    const wa = whatsappUrl(
+      res.cliente_telefone,
+      msgVoucher({
         hospede: res.cliente_nome,
         acomodacao: `${res.acomodacao_nome} Nº${res.acomodacao_numero}`,
         entrada: res.entradaprevista,

@@ -1,0 +1,258 @@
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { CurrencyPipe, DatePipe } from '@angular/common';
+import { Meta } from '@angular/platform-browser';
+import { GuestService, VoucherInfo } from '../../core/services/guest.service';
+import { SeoService } from '../../core/services/seo.service';
+
+type Estado = 'carregando' | 'ok' | 'erro';
+
+/** Voucher público da reserva — documento para o hóspede (link da recepção).
+ *  Acesso por token opaco; imprime limpo via `print:hidden` nos controles. */
+@Component({
+  selector: 'app-voucher',
+  imports: [RouterLink, DatePipe, CurrencyPipe],
+  template: `
+    <div class="min-h-screen bg-[#eef3f5] py-8 print:bg-white print:py-0">
+      <main class="mx-auto max-w-2xl px-4">
+        @switch (estado()) {
+          @case ('carregando') {
+            <p class="py-24 text-center text-gray-600" role="status">Carregando voucher…</p>
+          }
+          @case ('erro') {
+            <div class="rounded-2xl border border-red-200 bg-white p-10 text-center shadow-sm">
+              <h1 class="text-xl font-semibold text-red-800">Voucher não encontrado</h1>
+              <p class="mt-2 text-sm text-red-700">
+                Este link é inválido ou expirou. Fale com a recepção da pousada.
+              </p>
+              <a routerLink="/"
+                 class="mt-6 inline-block rounded-lg bg-[#032B38] px-6 py-2.5 text-sm font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#032B38] focus-visible:ring-offset-2">
+                Voltar ao site
+              </a>
+            </div>
+          }
+          @default {
+            @if (v(); as v) {
+              <article class="overflow-hidden rounded-2xl bg-white shadow-lg print:rounded-none print:shadow-none">
+
+                <!-- cabeçalho do documento -->
+                <header class="bg-[#032B38] px-6 py-7 text-white">
+                  <div class="flex items-start justify-between gap-4">
+                    <div>
+                      <p class="text-xs font-medium uppercase tracking-widest text-[#8FBECB]">Voucher de reserva</p>
+                      <h1 class="mt-1 text-2xl font-semibold">{{ v.estabelecimento.nome ?? 'Pousada Espírito do Mar' }}</h1>
+                      @if (v.estabelecimento.cnpj) {
+                        <p class="mt-0.5 text-xs text-white/70">CNPJ {{ v.estabelecimento.cnpj }}</p>
+                      }
+                    </div>
+                    <div class="text-right">
+                      <p class="text-xs text-[#8FBECB]">Reserva</p>
+                      <p class="text-xl font-semibold">#{{ v.reserva.id }}</p>
+                      <p class="mt-0.5 text-xs text-white/70">{{ v.hospede.nome }}</p>
+                    </div>
+                  </div>
+                </header>
+
+                @if (v.reserva.status === 'Cancelada') {
+                  <p class="bg-red-50 px-6 py-2.5 text-center text-sm font-semibold text-red-700" role="alert">
+                    Esta reserva foi cancelada — voucher apenas para referência.
+                  </p>
+                }
+
+                <!-- dados da reserva -->
+                <section class="border-b border-gray-100 px-6 py-5" aria-labelledby="v-reserva">
+                  <h2 id="v-reserva" class="mb-3 text-xs font-semibold uppercase tracking-widest text-[#032B38]/60">
+                    Dados da reserva
+                  </h2>
+                  <dl class="grid grid-cols-2 gap-x-6 gap-y-2.5 text-sm sm:grid-cols-3">
+                    <div><dt class="text-gray-500">Check-in</dt><dd class="font-medium text-gray-900">{{ v.reserva.entrada | date: 'dd/MM/yyyy' }}</dd></div>
+                    <div><dt class="text-gray-500">Check-out</dt><dd class="font-medium text-gray-900">{{ v.reserva.saida | date: 'dd/MM/yyyy' }}</dd></div>
+                    <div><dt class="text-gray-500">Noites</dt><dd class="font-medium text-gray-900">{{ v.reserva.noites }}</dd></div>
+                    <div><dt class="text-gray-500">Hóspedes</dt><dd class="font-medium text-gray-900">{{ v.reserva.hospedes }}</dd></div>
+                    <div><dt class="text-gray-500">Canal</dt><dd class="font-medium text-gray-900">{{ v.reserva.canal }}</dd></div>
+                    <div><dt class="text-gray-500">Reservada em</dt><dd class="font-medium text-gray-900">{{ v.reserva.criado_em | date: 'dd/MM/yyyy HH:mm' }}</dd></div>
+                    <div><dt class="text-gray-500">Pagamento</dt><dd class="font-medium text-gray-900">{{ v.reserva.metodo_pagamento ?? 'A combinar' }}</dd></div>
+                    <div><dt class="text-gray-500">Situação</dt><dd class="font-medium text-gray-900">{{ v.reserva.status_pagamento }}</dd></div>
+                    <div><dt class="text-gray-500">Status</dt><dd class="font-medium text-gray-900">{{ v.reserva.status }}</dd></div>
+                  </dl>
+                  @if (v.reserva.observacoes) {
+                    <p class="mt-3 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600">
+                      <span class="font-semibold">Observações:</span> {{ v.reserva.observacoes }}
+                    </p>
+                  }
+                </section>
+
+                <!-- hóspede -->
+                <section class="border-b border-gray-100 px-6 py-5" aria-labelledby="v-hospede">
+                  <h2 id="v-hospede" class="mb-3 text-xs font-semibold uppercase tracking-widest text-[#032B38]/60">
+                    Hóspede responsável
+                  </h2>
+                  <dl class="grid grid-cols-2 gap-x-6 gap-y-2.5 text-sm sm:grid-cols-3">
+                    <div class="col-span-2 sm:col-span-1"><dt class="text-gray-500">Nome</dt><dd class="font-medium text-gray-900">{{ v.hospede.nome }}</dd></div>
+                    @if (v.hospede.documento) {
+                      <div><dt class="text-gray-500">Documento</dt><dd class="font-medium text-gray-900">{{ v.hospede.documento }}</dd></div>
+                    }
+                    @if (v.hospede.nascimento) {
+                      <div><dt class="text-gray-500">Nascimento</dt><dd class="font-medium text-gray-900">{{ v.hospede.nascimento | date: 'dd/MM/yyyy' }}</dd></div>
+                    }
+                    @if (v.hospede.telefone) {
+                      <div><dt class="text-gray-500">Telefone</dt><dd class="font-medium text-gray-900">{{ v.hospede.telefone }}</dd></div>
+                    }
+                    @if (v.hospede.email) {
+                      <div class="col-span-2"><dt class="text-gray-500">E-mail</dt><dd class="font-medium text-gray-900">{{ v.hospede.email }}</dd></div>
+                    }
+                  </dl>
+                  @if (v.hospede.acompanhantes) {
+                    <p class="mt-3 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600">
+                      <span class="font-semibold">Acompanhantes:</span> {{ v.hospede.acompanhantes }}
+                    </p>
+                  }
+                </section>
+
+                <!-- acomodação + valores -->
+                <section class="border-b border-gray-100 px-6 py-5" aria-labelledby="v-acom">
+                  <h2 id="v-acom" class="mb-3 text-xs font-semibold uppercase tracking-widest text-[#032B38]/60">
+                    Acomodação
+                  </h2>
+                  <div class="mb-4 flex items-center justify-between">
+                    <div>
+                      <p class="font-medium text-gray-900">
+                        {{ v.acomodacao.nome }}
+                        @if (v.acomodacao.quarto) { <span class="text-gray-500">— quarto {{ v.acomodacao.quarto }}</span> }
+                      </p>
+                      <p class="text-xs text-gray-500">
+                        {{ v.valores.noites }} noite{{ v.valores.noites > 1 ? 's' : '' }}
+                        @if (v.acomodacao.capacidade) { · até {{ v.acomodacao.capacidade }} hóspedes }
+                        @if (v.acomodacao.early_checkin) { · early check-in }
+                        @if (v.acomodacao.late_checkout) { · late check-out }
+                      </p>
+                    </div>
+                  </div>
+                  <dl class="space-y-1.5 text-sm">
+                    <div class="flex justify-between">
+                      <dt class="text-gray-600">{{ v.valores.noites }} × diária média {{ v.valores.diaria_media | currency: 'BRL' }}</dt>
+                      <dd class="font-medium text-gray-900">{{ v.valores.base | currency: 'BRL' }}</dd>
+                    </div>
+                    @if (v.valores.taxas_horario > 0) {
+                      <div class="flex justify-between">
+                        <dt class="text-gray-600">Taxas de horário (early/late)</dt>
+                        <dd class="font-medium text-gray-900">{{ v.valores.taxas_horario | currency: 'BRL' }}</dd>
+                      </div>
+                    }
+                    @if (v.valores.extras > 0) {
+                      <div class="flex justify-between">
+                        <dt class="text-gray-600">Consumo e extras</dt>
+                        <dd class="font-medium text-gray-900">{{ v.valores.extras | currency: 'BRL' }}</dd>
+                      </div>
+                    }
+                    @if (v.valores.desconto > 0) {
+                      <div class="flex justify-between">
+                        <dt class="text-gray-600">Desconto</dt>
+                        <dd class="font-medium text-green-700">− {{ v.valores.desconto | currency: 'BRL' }}</dd>
+                      </div>
+                    }
+                    <div class="flex justify-between border-t border-gray-200 pt-2">
+                      <dt class="font-semibold text-gray-900">Total da reserva</dt>
+                      <dd class="font-semibold text-gray-900">{{ v.valores.total_reserva | currency: 'BRL' }}</dd>
+                    </div>
+                    <div class="flex justify-between">
+                      <dt class="text-gray-600">Total pago</dt>
+                      <dd class="font-medium text-green-700">{{ v.valores.total_pago | currency: 'BRL' }}</dd>
+                    </div>
+                    <div class="flex justify-between">
+                      <dt class="text-gray-600">Saldo a pagar</dt>
+                      <dd class="font-medium {{ v.valores.saldo > 0 ? 'text-amber-700' : 'text-gray-900' }}">
+                        {{ v.valores.saldo | currency: 'BRL' }}
+                      </dd>
+                    </div>
+                  </dl>
+                </section>
+
+                <!-- condições -->
+                <section class="px-6 py-5" aria-labelledby="v-cond">
+                  <h2 id="v-cond" class="mb-3 text-xs font-semibold uppercase tracking-widest text-[#032B38]/60">
+                    Condições gerais e política
+                  </h2>
+                  <ul class="space-y-1.5 text-sm text-gray-700">
+                    @if (v.condicoes.checkin || v.condicoes.checkout) {
+                      <li>Check-in: {{ v.condicoes.checkin ?? '—' }} · Check-out: {{ v.condicoes.checkout ?? '—' }}</li>
+                    }
+                    @if (v.condicoes.cafe) {
+                      <li>Café da manhã: {{ v.condicoes.cafe }}</li>
+                    }
+                    @if (politicaTexto(); as p) {
+                      <li><span class="font-medium">Cancelamento:</span> {{ p }}</li>
+                    }
+                    @if (v.condicoes.info_servicos) {
+                      <li class="whitespace-pre-line">{{ v.condicoes.info_servicos }}</li>
+                    }
+                  </ul>
+                </section>
+
+                <!-- rodapé do documento -->
+                <footer class="border-t border-gray-200 bg-gray-50 px-6 py-5 text-center text-xs text-gray-500">
+                  @if (v.estabelecimento.endereco) {
+                    <p>{{ v.estabelecimento.endereco }}</p>
+                  }
+                  <p class="mt-1">
+                    @if (v.estabelecimento.telefone) { Tel. {{ v.estabelecimento.telefone }} }
+                    @if (v.estabelecimento.celular) { · {{ v.estabelecimento.celular }} }
+                    @if (v.estabelecimento.email) { · {{ v.estabelecimento.email }} }
+                  </p>
+                </footer>
+              </article>
+
+              <div class="mt-6 flex justify-center gap-3 print:hidden">
+                <button type="button"
+                        class="rounded-lg bg-[#032B38] px-6 py-2.5 text-sm font-medium text-white hover:bg-[#043d4f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#032B38] focus-visible:ring-offset-2"
+                        (click)="imprimir()">
+                  Imprimir voucher
+                </button>
+                <a routerLink="/"
+                   class="rounded-lg border border-[#032B38]/20 bg-white px-6 py-2.5 text-sm font-medium text-[#032B38] hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#032B38] focus-visible:ring-offset-2">
+                  Voltar ao site
+                </a>
+              </div>
+            }
+          }
+        }
+      </main>
+    </div>
+  `,
+})
+export class VoucherComponent implements OnInit {
+  private readonly route = inject(ActivatedRoute);
+  private readonly guest = inject(GuestService);
+  private readonly seo = inject(SeoService);
+  private readonly meta = inject(Meta);
+
+  protected readonly estado = signal<Estado>('carregando');
+  protected readonly v = signal<VoucherInfo | null>(null);
+
+  /** Humaniza as faixas de cancelamento: "até 15 dias: 100% · até 7: 50% · depois: 0%". */
+  protected readonly politicaTexto = computed(() => {
+    const fx = this.v()?.condicoes.politica_cancelamento?.faixas;
+    if (!fx?.length) return null;
+    const partes = fx.map((f) =>
+      f.ate_dias > 0 ? `até ${f.ate_dias} dias antes: ${f.pct}% de reembolso` : `${f.pct}% de reembolso`,
+    );
+    return partes.join(' · ');
+  });
+
+  ngOnInit(): void {
+    this.seo.updateSeo({ title: 'Voucher da reserva', description: 'Documento da sua reserva' });
+    this.meta.updateTag({ name: 'robots', content: 'noindex' });
+    const token = this.route.snapshot.paramMap.get('token') ?? '';
+    this.guest.voucher(token).subscribe({
+      next: (v) => {
+        this.v.set(v);
+        this.estado.set('ok');
+      },
+      error: () => this.estado.set('erro'),
+    });
+  }
+
+  imprimir(): void {
+    window.print();
+  }
+}

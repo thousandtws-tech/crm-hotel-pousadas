@@ -71,6 +71,68 @@ export interface CheckoutExtraOut {
   idpagamento: number;
 }
 
+/** Voucher público da reserva — documento completo do hóspede. */
+export interface VoucherInfo {
+  reserva: {
+    id: number;
+    criado_em: string;
+    entrada: string;
+    saida: string;
+    noites: number;
+    hospedes: number;
+    canal: string;
+    status: string;
+    status_pagamento: string;
+    metodo_pagamento: string | null;
+    observacoes: string | null;
+  };
+  estabelecimento: {
+    nome: string | null;
+    cnpj: string | null;
+    email: string | null;
+    telefone: string | null;
+    celular: string | null;
+    site: string | null;
+    endereco: string;
+  };
+  hospede: {
+    nome: string;
+    nascimento: string | null;
+    documento: string | null;
+    telefone: string | null;
+    email: string | null;
+    acompanhantes: string | null;
+  };
+  acomodacao: {
+    nome: string | null;
+    capacidade: number | null;
+    quarto: string | null;
+    quantidade: number;
+    early_checkin: boolean;
+    late_checkout: boolean;
+  };
+  valores: {
+    diaria_media: number;
+    noites: number;
+    base: number;
+    taxas_horario: number;
+    extras: number;
+    desconto: number;
+    estadia: number;
+    total_reserva: number;
+    total_consumo: number | null;
+    total_pago: number;
+    saldo: number;
+  };
+  condicoes: {
+    checkin: string | null;
+    checkout: string | null;
+    cafe: string | null;
+    info_servicos: string | null;
+    politica_cancelamento: { faixas?: { ate_dias: number; pct: number }[] } | null;
+  };
+}
+
 /** Endpoints públicos de hóspede — acesso por token opaco, sem login. */
 @Injectable({ providedIn: 'root' })
 export class GuestService {
@@ -91,6 +153,11 @@ export class GuestService {
     return this.http.post(`${this.base}/fnrh/${token}/documento`, arquivo, {
       headers: { 'Content-Type': arquivo.type },
     });
+  }
+
+  /** Voucher da reserva — dados completos do documento (token opaco). */
+  voucher(token: string): Observable<VoucherInfo> {
+    return this.http.get<VoucherInfo>(`${this.base}/voucher/${token}`);
   }
 
   avaliacao(token: string): Observable<AvaliacaoInfo> {

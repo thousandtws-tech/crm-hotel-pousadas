@@ -1441,6 +1441,14 @@ pub fn build(state: AppState) -> Router {
                 IpRateLimit::middleware,
             )),
         )
+        // voucher público — documento da reserva, link único por token
+        .route(
+            "/api/v1/publico/voucher/{token}",
+            get(routes::comunicacao::voucher_get).route_layer(from_fn_with_state(
+                IpRateLimit::novo(20, Duration::from_secs(60)),
+                IpRateLimit::middleware,
+            )),
+        )
         // pré-ficha FNRH pública — link único por reserva (token opaco)
         .route(
             "/api/v1/publico/fnrh/{token}",

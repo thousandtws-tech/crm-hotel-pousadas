@@ -15,6 +15,7 @@ use clarituz_domain::error::DomainError;
 use clarituz_domain::events::{Aviso, TipoAviso};
 use clarituz_domain::ports::*;
 use clarituz_domain::value_objects::telefone;
+use clarituz_shared::money;
 
 use crate::dto::RespostaAvaliacaoInput;
 use crate::error::AppResult;
@@ -1105,6 +1106,148 @@ impl ComunicacaoService {
             critica,
             promotor: !critica && input.nota_geral >= 4,
         })
+    }
+
+    // ------------------------------------------------------------------
+    // voucher público da reserva — documento do hóspede por token opaco
+    // ------------------------------------------------------------------
+
+    /// Monta o voucher completo (reserva + hóspede + acomodação + totais +
+    /// pagamento + estabelecimento + políticas). Token opaco = único acesso;
+    /// reserva cancelada aparece marcada como tal.
+    pub async fn voucher(&self, token: uuid::Uuid) -> AppResult<serde_json::Value> {
+        let d = self
+            .automacao
+            .voucher_por_token(token)
+            .await?
+            .ok_or_else(|| DomainError::nao_encontrado("voucher não encontrado"))?;
+
+        let noites = (d.saidaprevista - d.entradaprevista).num_days().max(1);
+        let diarias = rust_decimal::Decimal::from(noites);
+        // Base = diária média × noites; a estadia (consumo.valor_estadia) já
+        // embute early/late. Sem consumo ainda, total = base.
+        let base = money::round2(d.valordiaria * diarias);
+        let estadia = d.valor_estadia.map(money::round2).unwrap_or(base);
+        let taxas = money::round2((estadia - base).max(rust_decimal::Decimal::ZERO));
+        let itens = d.valor_itens.map(money::round2).unwrap_or_default();
+        let adicionais = d.valor_adicional.map(money::round2).unwrap_or_default();
+        let desconto = d.total_desconto.map(money::round2).unwrap_or_default();
+        let extras = itens + adicionais;
+        let pago = money::round2(
+            rust_decimal::Decimal::from(d.pago_centavos) / rust_decimal::Decimal::from(100),
+        );
+        let total_consumo = d.valor_final.map(money::round2);
+        let total_reserva = money::round2(estadia + extras - desconto);
+        let saldo = (total_reserva - pago).max(rust_decimal::Decimal::ZERO);
+
+        let status_pagamento = if pago <= rust_decimal::Decimal::ZERO {
+            "Pendente"
+        } else if saldo > rust_decimal::Decimal::ZERO {
+            "Pagamento parcial"
+        } else {
+            "Pago"
+        };
+        let metodo = match d.metodo_pagamento.as_deref() {
+            Some("card") => Some("Cartão de crédito".to_string()),
+            Some("pix") => Some("Pix".to_string()),
+            _ => d.forma_pagamento_nome.clone(),
+        };
+        let canal = d
+            .operadora_nome
+            .clone()
+            .unwrap_or_else(|| "Venda direta".into());
+        let status_reserva = match d.status {
+            StatusReserva::Pendente => "Reservada",
+            StatusReserva::Iniciada => "Em hospedagem",
+            StatusReserva::Cancelada => "Cancelada",
+            StatusReserva::Finalizada => "Finalizada",
+        };
+
+        // Acompanhantes/observações da pré-ficha (json livre do FNRH).
+        let fnrh = d.fnrh_hospede.unwrap_or(serde_json::Value::Null);
+        let acompanhantes = fnrh["acompanhantes"].as_str().map(|s| s.trim().to_string());
+        let observacoes = fnrh["observacoes"]
+            .as_str()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .or(d.obs.clone());
+
+        let endereco = [
+            d.end_logradouro.clone().unwrap_or_default(),
+            d.end_numero
+                .clone()
+                .map(|n| format!("{n}"))
+                .unwrap_or_default(),
+            d.end_complemento.clone().unwrap_or_default(),
+            d.end_bairro.clone().unwrap_or_default(),
+            d.end_cidade.clone().unwrap_or_default(),
+            d.end_cep.clone().unwrap_or_default(),
+        ]
+        .into_iter()
+        .filter(|s| !s.trim().is_empty())
+        .collect::<Vec<_>>()
+        .join(", ");
+
+        Ok(serde_json::json!({
+            "reserva": {
+                "id": d.idreserva,
+                "criado_em": d.criado_em,
+                "entrada": d.entradaprevista,
+                "saida": d.saidaprevista,
+                "noites": noites,
+                "hospedes": d.quantidade_hospedes,
+                "canal": canal,
+                "status": status_reserva,
+                "status_pagamento": status_pagamento,
+                "metodo_pagamento": metodo,
+                "observacoes": observacoes,
+            },
+            "estabelecimento": {
+                "nome": d.est_nome,
+                "cnpj": d.est_cnpj,
+                "email": d.est_email,
+                "telefone": d.est_telefone,
+                "celular": d.est_celular,
+                "site": d.est_site,
+                "endereco": endereco,
+            },
+            "hospede": {
+                "nome": d.cliente_nome,
+                "nascimento": d.cliente_nascimento,
+                "documento": d.cliente_cpf,
+                "telefone": d.cliente_telefone,
+                "email": d.cliente_email,
+                "acompanhantes": acompanhantes,
+            },
+            "acomodacao": {
+                "nome": d.acomodacao_nome,
+                "capacidade": d.acomodacao_capacidade,
+                "quarto": d.quarto_numero,
+                "quantidade": 1,
+                "early_checkin": d.early_checkin,
+                "late_checkout": d.late_checkout,
+            },
+            "valores": {
+                "diaria_media": base / diarias,
+                "noites": noites,
+                "base": base,
+                "taxas_horario": taxas,
+                "extras": extras,
+                "desconto": desconto,
+                "estadia": estadia,
+                "total_reserva": total_reserva,
+                "total_consumo": total_consumo,
+                "total_pago": pago,
+                "saldo": saldo,
+            },
+            "condicoes": {
+                "checkin": d.est_horario_checkin,
+                "checkout": d.est_horario_checkout,
+                "cafe": d.est_horario_cafe,
+                "info_servicos": d.est_info_servicos,
+                "politica_cancelamento": d.est_politica_cancelamento,
+            },
+        }))
     }
 
     // ------------------------------------------------------------------

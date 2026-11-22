@@ -87,6 +87,10 @@ export const routes: Routes = [
         loadComponent: () => import('./features/guest/portal.component').then((m) => m.PortalComponent)
       },
       {
+        path: 'voucher/:token',
+        loadComponent: () => import('./features/guest/voucher.component').then((m) => m.VoucherComponent)
+      },
+      {
         path: 'privacidade',
         loadComponent: () => import('./features/privacy/privacy.component').then((m) => m.PrivacyComponent)
       },

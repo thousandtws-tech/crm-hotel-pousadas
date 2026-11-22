@@ -958,6 +958,54 @@ impl AutomacaoRepository for PgAutomacaoRepository {
         .map_err(map_db_err)
     }
 
+    async fn voucher_por_token(
+        &self,
+        token: uuid::Uuid,
+    ) -> Result<Option<VoucherDados>, DomainError> {
+        sqlx::query_as::<_, VoucherDados>(
+            "SELECT r.id AS idreserva, r.status, r.criado_em,
+                    r.entradaprevista, r.saidaprevista, r.quantidade_hospedes, r.obs,
+                    r.valordiaria, r.early_checkin, r.late_checkout, r.fnrh_hospede,
+                    c.nome AS cliente_nome, c.email AS cliente_email, c.telefone AS cliente_telefone,
+                    c.cpf AS cliente_cpf, c.data_nascimento AS cliente_nascimento,
+                    a.nome AS acomodacao_nome, a.capacidade AS acomodacao_capacidade,
+                    q.numero AS quarto_numero,
+                    o.nome AS operadora_nome,
+                    co.valor_estadia, co.valor_itens, co.valor_adicional,
+                    co.total_desconto, co.valor_final,
+                    coalesce((SELECT sum(p.valor_centavos) FROM pagamento p
+                              WHERE p.idreserva = r.id AND p.status = 'pago'), 0)::bigint AS pago_centavos,
+                    (SELECT p.metodo FROM pagamento p
+                     WHERE p.idreserva = r.id AND p.metodo IS NOT NULL
+                     ORDER BY p.paid_em DESC NULLS LAST, p.id DESC LIMIT 1) AS metodo_pagamento,
+                    fp.nome AS forma_pagamento_nome,
+                    e.razao_social AS est_nome, e.cnpj AS est_cnpj, e.email AS est_email,
+                    e.telefone AS est_telefone, e.celular AS est_celular, e.site AS est_site,
+                    e.horario_checkin AS est_horario_checkin,
+                    e.horario_checkout AS est_horario_checkout,
+                    e.horario_cafe AS est_horario_cafe,
+                    e.info_servicos AS est_info_servicos,
+                    e.politica_cancelamento AS est_politica_cancelamento,
+                    en.logradouro AS end_logradouro, en.numero AS end_numero,
+                    en.complemento AS end_complemento, en.bairro AS end_bairro,
+                    en.cidade AS end_cidade, en.cep AS end_cep
+             FROM reserva r
+             JOIN cliente c ON c.id = r.idcliente
+             LEFT JOIN acomodacao a ON a.id = r.idacomodacao
+             LEFT JOIN quarto q ON q.id = r.idquarto
+             LEFT JOIN operadora o ON o.id = r.idoperadora
+             LEFT JOIN consumo co ON co.idreserva = r.id
+             LEFT JOIN forma_pagamento fp ON fp.id = co.idforma_pagamento
+             CROSS JOIN estabelecimento e
+             LEFT JOIN endereco_estabelecimento en ON en.idestabelecimento = e.id
+             WHERE r.token_publico = $1",
+        )
+        .bind(token)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(map_db_err)
+    }
+
     async fn gravar_documento_pre_ficha(
         &self,
         idreserva: i64,

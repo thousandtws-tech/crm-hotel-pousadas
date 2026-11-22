@@ -367,6 +367,13 @@ pub trait AutomacaoRepository: Send + Sync {
         &self,
         token: uuid::Uuid,
     ) -> Result<Option<ReservaAuto>, DomainError>;
+    /// Snapshot completo para o voucher público — reserva + hóspede titular +
+    /// acomodação + totais/pagamento + estabelecimento/endereço. Acesso
+    /// exclusivamente por `token_publico` (opaco), nunca por id.
+    async fn voucher_por_token(
+        &self,
+        token: uuid::Uuid,
+    ) -> Result<Option<VoucherDados>, DomainError>;
     async fn reserva_por_telefone(&self, finais: &str) -> Result<Option<ReservaAuto>, DomainError>;
     async fn gravar_pre_ficha(
         &self,
@@ -436,6 +443,69 @@ pub struct ReservaPosReserva {
     pub pendente_centavos: i64,
     pub token_publico: Option<uuid::Uuid>,
     pub expira_em: Option<DateTime<Utc>>,
+}
+
+/// Linha plana do voucher público da reserva — tudo o que o documento exibe,
+/// em uma query só (single-row, single-tenant).
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct VoucherDados {
+    pub idreserva: i64,
+    pub status: crate::enums::StatusReserva,
+    pub criado_em: DateTime<Utc>,
+    pub entradaprevista: chrono::NaiveDate,
+    pub saidaprevista: chrono::NaiveDate,
+    pub quantidade_hospedes: i32,
+    pub obs: Option<String>,
+    pub valordiaria: rust_decimal::Decimal,
+    pub early_checkin: bool,
+    pub late_checkout: bool,
+    pub fnrh_hospede: Option<serde_json::Value>,
+    // hóspede titular
+    pub cliente_nome: String,
+    pub cliente_email: Option<String>,
+    pub cliente_telefone: Option<String>,
+    pub cliente_cpf: Option<String>,
+    pub cliente_nascimento: Option<chrono::NaiveDate>,
+    // acomodação / quarto / canal
+    pub acomodacao_nome: Option<String>,
+    pub acomodacao_capacidade: Option<i32>,
+    pub quarto_numero: Option<String>,
+    pub operadora_nome: Option<String>,
+    // consumo (totais da estadia — Some quando a reserva já abriu conta)
+    #[sqlx(default)]
+    pub valor_estadia: Option<rust_decimal::Decimal>,
+    #[sqlx(default)]
+    pub valor_itens: Option<rust_decimal::Decimal>,
+    #[sqlx(default)]
+    pub valor_adicional: Option<rust_decimal::Decimal>,
+    #[sqlx(default)]
+    pub total_desconto: Option<rust_decimal::Decimal>,
+    #[sqlx(default)]
+    pub valor_final: Option<rust_decimal::Decimal>,
+    // pagamento agregado (somente status 'pago')
+    #[sqlx(default)]
+    pub pago_centavos: i64,
+    pub metodo_pagamento: Option<String>,
+    pub forma_pagamento_nome: Option<String>,
+    // estabelecimento (singleton)
+    pub est_nome: Option<String>,
+    pub est_cnpj: Option<String>,
+    pub est_email: Option<String>,
+    pub est_telefone: Option<String>,
+    pub est_celular: Option<String>,
+    pub est_site: Option<String>,
+    pub est_horario_checkin: Option<String>,
+    pub est_horario_checkout: Option<String>,
+    pub est_horario_cafe: Option<String>,
+    pub est_info_servicos: Option<String>,
+    pub est_politica_cancelamento: Option<serde_json::Value>,
+    // endereço do estabelecimento
+    pub end_logradouro: Option<String>,
+    pub end_numero: Option<String>,
+    pub end_complemento: Option<String>,
+    pub end_bairro: Option<String>,
+    pub end_cidade: Option<String>,
+    pub end_cep: Option<String>,
 }
 
 #[derive(Debug, Clone, sqlx::FromRow, serde::Serialize)]

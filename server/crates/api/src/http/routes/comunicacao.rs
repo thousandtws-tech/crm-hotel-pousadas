@@ -17,6 +17,15 @@ use crate::http::state::AppState;
 use clarituz_application::actor::Ator;
 use clarituz_application::actor::RequestCtx;
 
+/// Voucher público da reserva — documento completo para o hóspede
+/// (link enviado pela recepção/WhatsApp). Escopo = token opaco.
+pub async fn voucher_get(
+    State(st): State<AppState>,
+    Path(token): Path<uuid::Uuid>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    Ok(Json(st.services.comunicacao.voucher(token).await?))
+}
+
 pub async fn pre_ficha_get(
     State(st): State<AppState>,
     Path(token): Path<uuid::Uuid>,

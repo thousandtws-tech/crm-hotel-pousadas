@@ -208,6 +208,52 @@
       </div>
     }
 
+    <!-- ===== Voucher — documento da reserva para o hóspede ===== -->
+    @if (linkVoucher()) {
+      <div class="inner-card">
+        <div class="inner-card-header spread">
+          <h4>Voucher da reserva</h4>
+          <div class="fnrh-acoes">
+            <button
+              class="btn-ghost"
+              type="button"
+              title="Abre o WhatsApp do hóspede com o voucher pronto"
+              (click)="whatsappVoucher()"
+            >
+              <mat-icon>chat</mat-icon> Enviar por WhatsApp
+            </button>
+            <button
+              class="btn-ghost"
+              type="button"
+              title="Copia o link público do voucher"
+              (click)="copiarLinkVoucher()"
+            >
+              <mat-icon>content_copy</mat-icon> Copiar link
+            </button>
+          </div>
+        </div>
+        <div class="preck">
+          <span class="preck-st">
+            <mat-icon>confirmation_number</mat-icon>
+            Documento com todos os dados da estadia — reserva, hóspedes,
+            acomodação, valores e políticas. O hóspede abre, confere e pode imprimir.
+          </span>
+        </div>
+        <div class="inner-card-body">
+          <div class="ig">
+            <span class="ig-icon"><mat-icon>confirmation_number</mat-icon></span>
+            <input
+              class="ig-input"
+              readonly
+              [value]="linkVoucher()"
+              aria-label="Link público do voucher"
+              (click)="$any($event.target).select()"
+            />
+          </div>
+        </div>
+      </div>
+    }
+
     <!-- ===== Registro de hóspedes (acompanhantes + FNRH) ===== -->
     <div class="inner-card" id="tour-hospedes">
       <div class="inner-card-header spread">
