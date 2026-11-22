@@ -20,6 +20,7 @@ import {
 } from '@core/models/pdv.models';
 import { ReservaResumo } from '@core/models/reservas.models';
 import { NotifyService } from '@core/services/notify.service';
+import { RealtimeService } from '@core/services/realtime.service';
 import type { Signal } from '@angular/core';
 
 const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -40,6 +41,7 @@ export abstract class PdvStore implements OnInit {
   private readonly comunicacaoApi = inject(ComunicacaoApi);
   private readonly pdvApi = inject(PdvApi);
   private readonly notify = inject(NotifyService);
+  private readonly rt = inject(RealtimeService);
 
   readonly num = num;
   readonly fmt = fmt;
@@ -200,6 +202,28 @@ export abstract class PdvStore implements OnInit {
     effect(() => {
       if (this.fechando() || this.cancelando()) {
         this.modalVoltar()?.nativeElement.focus();
+      }
+    });
+    // deltas das triggers PDV → recarrega a aba ativa (mesas/comandas/comissões)
+    let ultimo = -1;
+    effect(() => {
+      const v = this.rt.mudanca(
+        'pdv_mesa',
+        'pdv_comanda',
+        'pdv_comanda_item',
+        'pdv_garcom',
+        'pdv_comissao',
+      );
+      if (ultimo < 0) {
+        ultimo = v;
+        return;
+      }
+      if (v !== ultimo) {
+        ultimo = v;
+        const a = this.aba();
+        if (a === 'mesas') this.carregarMesas();
+        else if (a === 'garcons') this.carregarComissoes();
+        else this.carregarComandas();
       }
     });
   }
