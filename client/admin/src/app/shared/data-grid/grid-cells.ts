@@ -119,7 +119,7 @@ export interface StatusCellParams<T> {
   `,
   styles: `
     :host { display:flex; align-items:center; height:100%; }
-    .dg-st { padding:.18rem .6rem; border-radius:999px; font-size:.75rem; font-weight:600;
+    .dg-st { padding:.18rem .55rem; border-radius:4px; font-size:.75rem; font-weight:600;
       white-space:nowrap; }
     .dg-st.ok { background:#e4f6e8; color:#146c2e; }
     .dg-st.aviso { background:#fdf3d7; color:#8a6200; }
