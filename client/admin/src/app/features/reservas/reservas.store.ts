@@ -68,7 +68,8 @@ export abstract class ReservasStore implements OnInit {
       {
         icone: 'visibility',
         titulo: 'Abrir reserva',
-        onClick: (x: ReservaResumo) => void this.router.navigate(['/reservas', x.id]),
+        // Painel embutido na própria lista — operação não perde o contexto.
+        onClick: (x: ReservaResumo) => this.resAberta.set(x.id),
       },
       ...(this.auth.isAdmin() && (r.status === 'p' || r.status === 'c')
         ? [
@@ -84,6 +85,15 @@ export abstract class ReservasStore implements OnInit {
   });
   protected readonly skelMapa = Array.from({ length: 12 }, (_, i) => i);
   protected readonly buscaFoco = signal(false);
+
+  /** Reserva aberta no painel lateral (detalhe embutido). */
+  protected readonly resAberta = signal<number | null>(null);
+
+  /** Fecha o painel e sincroniza a lista com o que mudou no detalhe. */
+  fecharDetalhe(): void {
+    this.resAberta.set(null);
+    this.recarregar();
+  }
 
   protected readonly fBusca = new FormControl('', { nonNullable: true });
   protected readonly fStatus = signal<StatusReserva | ''>('');

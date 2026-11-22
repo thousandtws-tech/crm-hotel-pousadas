@@ -1,6 +1,6 @@
 // Lógica e estado de reserva-detail — separada da camada de UI (reserva-detail.component.ts).
 // O componente herda os membros; templates e comportamento não mudam.
-import { inject, signal, computed, OnInit, effect, Directive } from '@angular/core';
+import { inject, signal, computed, input, output, OnInit, effect, Directive } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, Validators } from '@angular/forms';
 import { EstabelecimentoApi } from '@core/api/estabelecimento.api';
@@ -112,6 +112,18 @@ export abstract class ReservaDetailStore implements OnInit {
   private readonly route = inject(ActivatedRoute);
   protected readonly auth = inject(AuthStore);
   private readonly fb = inject(FormBuilder);
+
+  /** Id injetado quando embutido em painel (ex.: lista de reservas) —
+   *  quando presente anula o parâmetro `id` da rota. */
+  readonly idres = input<number | null>(null);
+  /** Painel embutido — o botão voltar fecha o painel em vez de navegar. */
+  readonly emPainel = input(false);
+  /** Fechamento do painel — o host decide o que fazer (desmontar/recarregar). */
+  readonly fechou = output<void>();
+  /** Embutido por input (lista) ou por rota-filha com `data.emPainel` (recepção). */
+  protected readonly emPainelEfetivo = computed(
+    () => this.emPainel() || !!this.route.snapshot.data['emPainel'],
+  );
 
   protected readonly id = signal(0);
   protected readonly r = signal<ReservaDetalhe | null>(null);
@@ -233,19 +245,38 @@ export abstract class ReservaDetailStore implements OnInit {
   }
 
   ngOnInit(): void {
-    this.route.paramMap
-      .pipe(switchMap((p) => this.reservasApi.buscarReserva(Number(p.get('id')))))
-      .subscribe({
-        next: (r) => {
-          this.id.set(r.id);
-          this.r.set(r);
-          this.carregarExtras(r);
-        },
-        error: (e) => {
-          this.carregando.set(false);
-          this.notify.erro(e);
-        },
-      });
+    const embutido = this.idres();
+    const fonte =
+      embutido != null
+        ? this.reservasApi.buscarReserva(embutido)
+        : this.route.paramMap.pipe(
+            switchMap((p) => this.reservasApi.buscarReserva(Number(p.get('id')))),
+          );
+    fonte.subscribe({
+      next: (r) => {
+        this.id.set(r.id);
+        this.r.set(r);
+        this.carregarExtras(r);
+      },
+      error: (e) => {
+        this.carregando.set(false);
+        this.notify.erro(e);
+      },
+    });
+  }
+
+  /** Volta: embutido por input emite `fechou`; embutido por rota-filha sobe um
+   *  nível (fecha o painel na recepção); na página retorna à lista. */
+  voltar(): void {
+    if (this.idres() != null) {
+      this.fechou.emit();
+      return;
+    }
+    if (this.emPainelEfetivo()) {
+      void this.router.navigate(['../'], { relativeTo: this.route });
+      return;
+    }
+    void this.router.navigate(['/reservas']);
   }
 
   private carregarExtras(res: ReservaDetalhe): void {

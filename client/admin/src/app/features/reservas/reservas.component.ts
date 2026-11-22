@@ -13,6 +13,7 @@ import { provideNativeDateAdapter } from '@angular/material/core';
 import { num } from '@core/utils/num.utils';
 import { NovaReservaDialogComponent } from '@shared/components/nova-reserva-dialog/nova-reserva-dialog.component';
 import { TapeChartComponent } from '../../shared/components/tape-chart/tape-chart.component';
+import { ReservaDetailComponent } from './reserva-detail.component';
 import { ReservasStore } from './reservas.store';
 
 @Component({
@@ -30,6 +31,7 @@ import { ReservasStore } from './reservas.store';
     NovaReservaDialogComponent,
     TapeChartComponent,
     DataGridComponent,
+    ReservaDetailComponent,
   ],
   templateUrl: './reservas.component.html',
   styleUrls: ['./reservas.component.css', './reservas.extra.css'],

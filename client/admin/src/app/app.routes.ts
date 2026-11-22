@@ -37,6 +37,17 @@ export const routes: Routes = [
         data: { preload: true },
         loadComponent: () =>
           import('./features/recepcao/recepcao.component').then((m) => m.RecepcaoComponent),
+        children: [
+          {
+            // Detalhe embutido na recepção — a operação não sai do front desk.
+            path: 'reserva/:id',
+            data: { emPainel: true },
+            loadComponent: () =>
+              import('./features/reservas/reserva-detail.component').then(
+                (m) => m.ReservaDetailComponent,
+              ),
+          },
+        ],
       },
       {
         path: 'reservas',

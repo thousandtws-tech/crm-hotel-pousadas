@@ -477,3 +477,17 @@
     (criada)="reservaCriada()"
   />
 }
+
+<!-- ===== Detalhe da reserva embutido — painel lateral sem sair da lista ===== -->
+@if (resAberta(); as idr) {
+  <div class="rd-ovl on" (click)="fecharDetalhe()"></div>
+  <aside
+    class="rd-drawer on"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Detalhe da reserva"
+    (keydown.escape)="fecharDetalhe()"
+  >
+    <app-reserva-detail [idres]="idr" [emPainel]="true" (fechou)="fecharDetalhe()" />
+  </aside>
+}

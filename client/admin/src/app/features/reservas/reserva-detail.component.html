@@ -1,6 +1,8 @@
 <div class="page">
   <div class="rd-topbar">
-    <a class="btn-dark-blue" routerLink="/reservas"> <mat-icon>arrow_back</mat-icon> Reservas </a>
+    <button class="btn-dark-blue" type="button" (click)="voltar()">
+      <mat-icon>arrow_back</mat-icon> {{ emPainelEfetivo() ? 'Fechar' : 'Reservas' }}
+    </button>
     <button
       class="btn-ghost"
       type="button"

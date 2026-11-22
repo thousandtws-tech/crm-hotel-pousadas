@@ -1118,3 +1118,43 @@ body {
 /* AG Grid — classe de linha aplicável via rowClassRules (ex.: urgência). */
 .ag-row.dg-critica { background: #fdf0ef; }
 .ag-row.dg-critica:hover { background: #fbe4e2; }
+
+/* ============ Drawer — detalhe da reserva embutido (recepção/lista) ============ */
+.rd-ovl {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 30, 38, 0.45);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.18s ease, visibility 0.18s ease;
+  z-index: 70;
+}
+.rd-ovl.on {
+  opacity: 1;
+  visibility: visible;
+}
+.rd-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  height: 100dvh;
+  width: min(960px, 100vw);
+  background: #f4f7f9;
+  box-shadow: -18px 0 46px rgba(5, 40, 54, 0.28);
+  transform: translateX(102%);
+  visibility: hidden;
+  transition: transform 0.22s ease, visibility 0.22s ease;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  z-index: 71;
+}
+.rd-drawer.on {
+  transform: translateX(0);
+  visibility: visible;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rd-ovl,
+  .rd-drawer {
+    transition: none;
+  }
+}

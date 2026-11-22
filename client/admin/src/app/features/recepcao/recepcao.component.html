@@ -192,7 +192,13 @@
           }
         } @else {
           @for (r of saidas(); track r.id) {
-            <a class="row link" [routerLink]="['/reservas', r.id]">
+            <a
+              class="row link"
+              role="link"
+              tabindex="0"
+              (click)="abrirReserva(r.id)"
+              (keydown.enter)="abrirReserva(r.id)"
+            >
               <span class="av">{{ iniciais(r.cliente_nome) }}</span>
               <span class="row-txt">
                 <strong>{{ r.cliente_nome }}</strong>
@@ -224,7 +230,13 @@
           }
         } @else {
           @for (r of naCasa(); track r.id) {
-            <a class="row link" [routerLink]="['/reservas', r.id]">
+            <a
+              class="row link"
+              role="link"
+              tabindex="0"
+              (click)="abrirReserva(r.id)"
+              (keydown.enter)="abrirReserva(r.id)"
+            >
               <span class="av">{{ iniciais(r.cliente_nome) }}</span>
               <span class="row-txt">
                 <strong>{{ r.cliente_nome }}</strong>
@@ -657,3 +669,16 @@
     </div>
   </div>
 }
+
+<!-- ===== Detalhe da reserva embutido — rota-filha abre aqui, sem sair da recepção ===== -->
+<div class="rd-ovl" [class.on]="resPainelAberto()" (click)="fecharReserva()"></div>
+<aside
+  class="rd-drawer"
+  [class.on]="resPainelAberto()"
+  role="dialog"
+  [attr.aria-modal]="resPainelAberto() || null"
+  aria-label="Detalhe da reserva"
+  (keydown.escape)="fecharReserva()"
+>
+  <router-outlet (activate)="resPainelAberto.set(true)" (deactivate)="aoSairDetalhe()" />
+</aside>

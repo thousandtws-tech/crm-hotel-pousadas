@@ -3,7 +3,7 @@
 import { OnInit, computed, effect, inject, signal, Directive, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { PageEvent } from '@angular/material/paginator';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 import { AcomodacoesApi } from '@core/api/acomodacoes.api';
@@ -38,6 +38,7 @@ export abstract class RecepcaoStore implements OnInit {
   private readonly notify = inject(NotifyService);
   private readonly tour = inject(TourService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly confirm = inject(ConfirmService);
   protected readonly auth = inject(AuthStore);
   protected readonly rt = inject(RealtimeService);
@@ -57,6 +58,28 @@ export abstract class RecepcaoStore implements OnInit {
 
   protected readonly aguardando = signal<number | null>(null);
   protected readonly carregando = signal(true);
+
+  // ---- detalhe da reserva embutido (rota-filha recepcao/reserva/:id) ----
+  /** Painel lateral aberto — o router-outlet do drawer liga/desliga este flag. */
+  protected readonly resPainelAberto = signal(false);
+
+  /** Abre o detalhe embutido (rota-filha) — usado por grid, saídas e na casa. */
+  abrirReserva(id: number): void {
+    void this.router.navigate(['reserva', id], { relativeTo: this.route });
+  }
+
+  /** Fecha o painel voltando para a rota-mãe (/recepcao). */
+  fecharReserva(): void {
+    void this.router.navigate(['/recepcao']);
+  }
+
+  /** O detalhe saiu do outlet — ao fechar, sincroniza quadro e lista. */
+  aoSairDetalhe(): void {
+    if (!this.resPainelAberto()) return;
+    this.resPainelAberto.set(false);
+    this.carregar();
+    this.carregarLista();
+  }
   protected readonly skel = [1, 2, 3];
 
 
@@ -84,7 +107,8 @@ export abstract class RecepcaoStore implements OnInit {
       {
         icone: 'visibility',
         titulo: 'Abrir reserva',
-        onClick: (x: ReservaResumo) => void this.router.navigate(['/reservas', x.id]),
+        // Rota-filha embutida — o detalhe abre em painel sem sair da recepção.
+        onClick: (x: ReservaResumo) => this.abrirReserva(x.id),
       },
       ...(this.auth.isAdmin() && (r.status === 'p' || r.status === 'c')
         ? [
