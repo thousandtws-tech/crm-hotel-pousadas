@@ -403,10 +403,32 @@
   text-align: center;
 }
 .vazio mat-icon {
-  font-size: 2rem;
-  width: 34px;
-  height: 34px;
-  color: #c3d2d9;
+  font-size: 1.5rem;
+  width: 56px;
+  height: 56px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #eef4f7;
+  color: #6e8f9c;
+  animation: vazio-respiro 3.2s ease-in-out infinite;
+}
+@keyframes vazio-respiro {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(26, 111, 138, 0.14);
+  }
+  50% {
+    transform: scale(1.05);
+    box-shadow: 0 0 0 9px rgba(26, 111, 138, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vazio mat-icon {
+    animation: none;
+  }
 }
 
 /* ---------- legenda ---------- */
