@@ -189,11 +189,9 @@ export const ReservaDetailStore = signalStore(
   ],
     };
   }),
-  withComputed((store) => ({
+  withComputed(
+    (store, auth = inject(AuthStore), router = inject(Router), rt = inject(RealtimeService)) => ({
     colegasVendo: computed(() => {
-      const auth = inject(AuthStore);
-      const router = inject(Router);
-      const rt = inject(RealtimeService);
     const meu = String(auth.user()?.id ?? '');
     const rota = router.url.split('?')[0];
     return rt

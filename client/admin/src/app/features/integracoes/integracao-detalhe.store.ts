@@ -259,8 +259,10 @@ export const IntegracaoDetalheStore = signalStore(
         fb = inject(FormBuilder)) {
       
       effect(() => {
-            const provedor = store.refs()!.provedor();
-            const ambiente = store.refs()!.ambiente();
+            const r = store.refs();
+            if (!r) return;
+            const provedor = r.provedor();
+            const ambiente = r.ambiente();
             if (!PROVEDORES.includes(provedor) || !AMBIENTES.includes(ambiente)) {
               patchState(store, { carregando: false });
               patchState(store, { falhou: true });

@@ -349,12 +349,7 @@ export const IntegracaoChannexStore = signalStore(
         if (!r) return;
         r.ambiente();
         store.carregar();
-      });
-      
-      effect(() => {
-            store.refs()!.ambiente();
-            store.carregar();
-          });    },
+      });    },
   }),
 );
 export type IntegracaoChannexStore = InstanceType<typeof IntegracaoChannexStore>;

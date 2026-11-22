@@ -168,9 +168,8 @@ export const ShellStore = signalStore(
       rt.presentes().map((p) => p.nome).join(', '),
     ),
   })),
-  withComputed((store) => ({
+  withComputed((store, auth = inject(AuthStore)) => ({
     usuario: computed(() => {
-      const auth = inject(AuthStore);
     const u = auth.user();
     const partes = (u?.nome ?? '').trim().split(/\s+/).filter(Boolean);
     const iniciais = (

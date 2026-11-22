@@ -806,7 +806,6 @@ export const PdvStore = signalStore(
               return;
             }
             if (v !== ultimo) {
-      const pdvApi = inject(PdvApi);
               ultimo = v;
               const a = store.aba();
               if (a === 'mesas') store.carregarMesas();

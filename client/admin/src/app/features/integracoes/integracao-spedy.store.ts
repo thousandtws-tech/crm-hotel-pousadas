@@ -397,14 +397,9 @@ export const IntegracaoSpedyStore = signalStore(
         const r = store.refs();
         if (!r) return;
         r.ambiente();
+        for (const c of store.campos) store.controle(c.nome);
         store.carregar();
-      });
-      
-      effect(() => {
-            store.refs()!.ambiente();
-            for (const c of store.campos) store.controle(c.nome);
-            store.carregar();
-          });    },
+      });    },
   }),
 );
 export type IntegracaoSpedyStore = InstanceType<typeof IntegracaoSpedyStore>;

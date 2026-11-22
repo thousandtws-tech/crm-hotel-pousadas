@@ -167,10 +167,8 @@ export const RecepcaoStore = signalStore(
     return '';
   }),
   })),
-  withComputed((store) => ({
+  withComputed((store, auth = inject(AuthStore), rt = inject(RealtimeService)) => ({
     colegasRecepcao: computed(() => {
-      const auth = inject(AuthStore);
-      const rt = inject(RealtimeService);
     const meu = String(auth.user()?.id ?? '');
     return rt
       .presentes()

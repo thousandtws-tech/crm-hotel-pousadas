@@ -402,7 +402,9 @@ export const IntegracaoZapiStore = signalStore(
       store.colsEventos = colunasEventos((t: string) => store.rotuloEvento(t));
       effect(() => {
             // Z-API só existe em produção — qualquer outro ambiente é rota inválida.
-            if (store.refs()!.ambiente() !== 'producao') {
+            const r = store.refs();
+            if (!r) return;
+            if (r.ambiente() !== 'producao') {
               patchState(store, { carregando: false });
               patchState(store, { falhou: true });
               return;
