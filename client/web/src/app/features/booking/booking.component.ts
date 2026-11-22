@@ -128,40 +128,18 @@ interface CategoriaAcomodacao {
               <!-- Step 2: Choose Accommodation -->
               <div class="bg-white p-5 sm:p-7 border border-[#DCE6EA] shadow-sm">
                 <span class="type-eyebrow text-[#8A5A1E] block mb-2">02 · Categoria</span>
-                <div class="flex items-start justify-between gap-3 mb-4 sm:mb-5">
-                  <div>
-                    <h2 class="font-serif text-2xl text-[#054054] mb-1">Escolha a acomodação</h2>
-                    <p class="type-caption text-[#536B73]">Navegue pelos quartos — os livres nas suas datas mostram o total da estadia.</p>
-                  </div>
-                  <div class="flex gap-2 shrink-0 pt-1">
-                    <button
-                      type="button"
-                      class="w-9 h-9 rounded-full border border-[#DCE6EA] bg-white text-[#054054] flex items-center justify-center hover:border-[#054054] transition-colors cursor-pointer"
-                      aria-label="Quartos anteriores"
-                      (click)="rolarQuartos(-1)"
-                    >
-                      <app-icon name="chevron-left" [size]="18"></app-icon>
-                    </button>
-                    <button
-                      type="button"
-                      class="w-9 h-9 rounded-full border border-[#DCE6EA] bg-white text-[#054054] flex items-center justify-center hover:border-[#054054] transition-colors cursor-pointer"
-                      aria-label="Próximos quartos"
-                      (click)="rolarQuartos(1)"
-                    >
-                      <app-icon name="chevron-right" [size]="18"></app-icon>
-                    </button>
-                  </div>
+                <div class="mb-4 sm:mb-5">
+                  <h2 class="font-serif text-2xl text-[#054054] mb-1">Escolha a acomodação</h2>
+                  <p class="type-caption text-[#536B73]">Navegue pelos quartos — os livres nas suas datas mostram o total da estadia.</p>
                 </div>
 
                 @if (accommodationService.loading()) {
-                  <div class="space-y-3" aria-busy="true" aria-label="Carregando acomodações">
-                    @for (ph of [1, 2, 3]; track ph) {
-                      <div class="p-4 border border-[#DCE6EA] flex items-center gap-4">
-                        <div class="w-16 h-16 bg-[#EEF3F5] animate-pulse rounded"></div>
-                        <div class="flex-1 space-y-2">
-                          <div class="h-4 w-1/3 bg-[#EEF3F5] animate-pulse rounded"></div>
-                          <div class="h-3 w-1/2 bg-[#EEF3F5] animate-pulse rounded"></div>
-                        </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-x-5 gap-y-7" aria-busy="true" aria-label="Carregando acomodações">
+                    @for (ph of [1, 2, 3, 4]; track ph) {
+                      <div>
+                        <div class="aspect-[20/19] bg-[#EEF3F5] animate-pulse rounded-xl"></div>
+                        <div class="mt-2.5 h-4 w-2/3 bg-[#EEF3F5] animate-pulse rounded"></div>
+                        <div class="mt-1.5 h-3 w-1/2 bg-[#EEF3F5] animate-pulse rounded"></div>
                       </div>
                     }
                   </div>
@@ -171,9 +149,9 @@ interface CategoriaAcomodacao {
                   </p>
                 }
 
+                <!-- Galeria estilo Airbnb — grade de quartos, fotos atravessam no hover -->
                 <div
-                  id="trilhaQuartos"
-                  class="flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-1 -mx-1 px-1"
+                  class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-x-5 gap-y-7"
                   role="radiogroup"
                   aria-label="Quartos disponíveis"
                 >
@@ -184,48 +162,40 @@ interface CategoriaAcomodacao {
                       [attr.aria-checked]="selectedSuiteSlug() === acc.slug"
                       [disabled]="!accDisponivel(acc)"
                       (click)="selectedSuiteSlug.set(acc.slug)"
-                      [class]="'qt-card shrink-0 snap-start w-[46%] relative text-left border rounded-xl overflow-hidden transition-all duration-200 flex flex-col group ' +
-                        (!accDisponivel(acc)
-                          ? 'border-[#DCE6EA] opacity-60 cursor-not-allowed bg-white'
-                          : selectedSuiteSlug() === acc.slug
-                            ? 'border-[#054054] ring-2 ring-[#054054]/60 bg-[#EEF3F5] cursor-pointer'
-                            : 'border-[#DCE6EA] hover:border-[#054054]/50 bg-white cursor-pointer')"
+                      [class]="'qt-card group relative flex flex-col text-left transition-all duration-200 ' +
+                        (!accDisponivel(acc) ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer')"
                     >
-                      <span class="relative block">
+                      <span
+                        [class]="'relative block w-full aspect-[20/19] rounded-xl overflow-hidden ' +
+                          (selectedSuiteSlug() === acc.slug
+                            ? 'ring-2 ring-[#054054] ring-offset-2'
+                            : 'group-hover:shadow-lg')"
+                      >
                         <app-card-slideshow
                           [images]="acc.images"
                           [alt]="acc.name + ' (imagem ilustrativa)'"
-                          class="block w-full aspect-[4/3]"
+                          class="block w-full h-full"
                         />
                         @if (!accDisponivel(acc)) {
-                          <span class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-[#032B38]/90 text-white text-[10px] font-semibold tracking-wide uppercase">Esgotado</span>
+                          <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-[#032B38]/90 text-white text-[10px] font-semibold tracking-wide uppercase">Esgotado</span>
+                        } @else if (selectedSuiteSlug() === acc.slug) {
+                          <span class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full bg-[#054054] text-white text-[10px] font-semibold flex items-center gap-1">
+                            <app-icon name="check" [size]="11"></app-icon> Selecionado
+                          </span>
+                        } @else {
+                          <span class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full bg-white/95 text-[#054054] text-[10px] font-semibold opacity-0 group-hover:opacity-100 transition-opacity">Escolher</span>
                         }
                       </span>
-                      <span class="p-3 flex flex-col gap-0.5 flex-1">
-                        <span class="font-serif text-sm sm:text-base text-[#054054] font-medium leading-snug">{{ acc.name }}</span>
+                      <span class="pt-2.5 flex flex-col gap-0.5">
+                        <span class="font-serif text-base text-[#054054] font-medium leading-snug truncate">{{ acc.name }}</span>
                         <span class="type-caption text-[#536B73] truncate">{{ acc.view }} · Até {{ acc.guests }}</span>
-                        <span class="font-serif text-sm text-[#054054] mt-1">
+                        <span class="mt-1 text-sm">
                           @if (accTotal(acc); as total) {
-                            {{ brl(total) }}
-                            <span class="type-caption text-[#536B73] font-sans block">total da estadia</span>
+                            <strong class="text-[#054054] font-semibold">{{ brl(total) }}</strong>
+                            <span class="type-caption text-[#536B73]"> total da estadia</span>
                           } @else {
-                            {{ acc.priceLabel }}
-                            <span class="type-caption text-[#536B73] font-sans block">a partir de</span>
-                          }
-                        </span>
-                        <span class="mt-auto pt-2">
-                          @if (selectedSuiteSlug() === acc.slug) {
-                            <span class="w-full inline-flex items-center justify-center gap-1.5 px-2 py-2 rounded-full bg-[#054054] text-white text-xs font-semibold">
-                              <app-icon name="check" [size]="13"></app-icon> Selecionado
-                            </span>
-                          } @else if (accDisponivel(acc)) {
-                            <span class="w-full inline-flex items-center justify-center px-2 py-2 rounded-full border border-[#8A5A1E] text-[#8A5A1E] text-xs font-semibold group-hover:bg-[#054054] group-hover:border-[#054054] group-hover:text-white transition-colors">
-                              Escolher
-                            </span>
-                          } @else {
-                            <span class="w-full inline-flex items-center justify-center px-2 py-2 rounded-full bg-[#EEF3F5] text-[#536B73] text-xs font-medium">
-                              Outras datas
-                            </span>
+                            <strong class="text-[#054054] font-semibold">{{ acc.priceLabel }}</strong>
+                            <span class="type-caption text-[#536B73]"> a partir de</span>
                           }
                         </span>
                       </span>
@@ -743,15 +713,6 @@ export class BookingComponent implements OnInit {
   /** Total exato da estadia da unidade (centavos) quando consultado. */
   public accTotal(acc: Accommodation): number | null {
     return this.dispPrecos()[acc.slug] ?? null;
-  }
-
-  /** Carrossel de quartos — rola um card por clique na seta. */
-  public rolarQuartos(dir: 1 | -1): void {
-    const track: HTMLElement | null = this.el.nativeElement.querySelector('#trilhaQuartos');
-    if (!track) return;
-    const card = track.querySelector('.qt-card');
-    const passo = card ? (card as HTMLElement).clientWidth + 12 : track.clientWidth / 2;
-    track.scrollBy({ left: passo * dir, behavior: 'smooth' });
   }
 
   public brl(centavos: number): string {
