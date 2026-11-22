@@ -48,89 +48,24 @@
     }
     <div class="bloco">
       <h3>Avaliações recebidas</h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Reserva</th>
-            <th>Canal</th>
-            <th>Nota</th>
-            <th>NPS</th>
-            <th>Comentário</th>
-            <th>Status</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (av of avaliacoes(); track av.id) {
-            <tr [class.critica]="(av.nota_geral ?? 5) <= 2">
-              <td>#{{ av.idreserva }}</td>
-              <td>{{ av.plataforma }}</td>
-              <td>{{ av.nota_geral ?? '—' }}/5</td>
-              <td>{{ av.nps ?? '—' }}</td>
-              <td class="coment">
-                {{ av.comentario ?? '—' }}
-                @if (av.resposta) {
-                  <small class="resp">↳ {{ av.resposta }}</small>
-                }
-              </td>
-              <td>
-                <span class="st" [class]="stClass(av.status)">{{ av.status }}</span>
-              </td>
-              <td>
-                @if (av.status === 'respondida' && !av.resposta) {
-                  <button class="btn-mini" (click)="responder(av)">Responder</button>
-                }
-              </td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="7" class="vazio">
-                Nenhuma avaliação ainda — elas são enviadas 3 dias após o check-out.
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
+      <app-data-grid
+        [dados]="avaliacoes()"
+        [colunas]="colAvaliacoes"
+        vazioIcone="star_border"
+        vazioTexto="Nenhuma avaliação ainda — elas são enviadas 3 dias após o check-out."
+      />
     </div>
   }
 
   @if (aba() === 'fila') {
     <div class="bloco">
       <h3>Fila de envio <button class="btn-mini" (click)="carregar()">Atualizar</button></h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Canal</th>
-            <th>Destino</th>
-            <th>Template</th>
-            <th>Reserva</th>
-            <th>Tentativas</th>
-            <th>Status</th>
-            <th>Último erro</th>
-            <th>Enviado</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (f of fila(); track f.id) {
-            <tr>
-              <td>{{ f.canal }}</td>
-              <td class="coment">{{ f.destino }}</td>
-              <td>{{ f.template }}</td>
-              <td>{{ f.idreserva ? '#' + f.idreserva : '—' }}</td>
-              <td>{{ f.tentativas }}</td>
-              <td>
-                <span class="st" [class]="stFila(f.status)">{{ f.status }}</span>
-              </td>
-              <td class="coment">{{ f.ultimo_erro ?? '' }}</td>
-              <td>{{ f.enviado_em ? (f.enviado_em | date: 'dd/MM HH:mm') : '—' }}</td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="8" class="vazio">Fila vazia.</td>
-            </tr>
-          }
-        </tbody>
-      </table>
+      <app-data-grid
+        [dados]="fila()"
+        [colunas]="colFila"
+        vazioIcone="outbox"
+        vazioTexto="Fila vazia."
+      />
     </div>
   }
 
@@ -179,53 +114,12 @@
         Solicitações do titular (LGPD art. 18) — responder em até 15 dias
         <button class="btn-mini" (click)="carregarLgpd()">Atualizar</button>
       </h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Protocolo</th>
-            <th>Tipo</th>
-            <th>Cliente</th>
-            <th>Reserva</th>
-            <th>Detalhe</th>
-            <th>Canal</th>
-            <th>Aberta em</th>
-            <th>Status</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (s of lgpd(); track s.id) {
-            <tr>
-              <td>#{{ s.id }}</td>
-              <td>{{ tipoLgpd(s.tipo) }}</td>
-              <td>{{ s.idcliente ? '#' + s.idcliente : '—' }}</td>
-              <td>{{ s.idreserva ? '#' + s.idreserva : '—' }}</td>
-              <td class="coment">
-                {{ s.detalhe ?? '—' }}
-                @if (s.resposta) {
-                  <small class="resp">↳ {{ s.resposta }}</small>
-                }
-              </td>
-              <td>{{ s.canal }}</td>
-              <td>{{ s.criado_em | date: 'dd/MM/yy HH:mm' }}</td>
-              <td>
-                <span class="st" [class]="stLgpd(s.status)">{{ s.status }}</span>
-              </td>
-              <td>
-                @if (s.status === 'aberta') {
-                  <button class="btn-mini" (click)="responderLgpd(s)">Responder</button>
-                }
-              </td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="9" class="vazio">
-                Nenhuma solicitação — o hóspede abre pelo portal da reserva.
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
+      <app-data-grid
+        [dados]="lgpd()"
+        [colunas]="colLgpd"
+        vazioIcone="privacy_tip"
+        vazioTexto="Nenhuma solicitação — o hóspede abre pelo portal da reserva."
+      />
     </div>
   }
 
@@ -298,58 +192,12 @@
         </select>
         <button class="btn-mini" (click)="carregarAtend()">Atualizar</button>
       </h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Protocolo</th>
-            <th>Setor</th>
-            <th>Prioridade</th>
-            <th>Origem</th>
-            <th>Reserva</th>
-            <th>Assunto</th>
-            <th>Aberto em</th>
-            <th>SLA aceite</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (a of atends(); track a.id) {
-            <tr [class.linha-urgente]="a.prioridade === 'urgente'">
-              <td>
-                <b>{{ a.protocolo }}</b>
-              </td>
-              <td>{{ a.setor }}</td>
-              <td>
-                <span
-                  class="st"
-                  [class]="a.prioridade === 'urgente' ? 'st st-escalado' : 'st st-resolvido'"
-                  >{{ a.prioridade }}</span
-                >
-              </td>
-              <td>{{ a.origem }}</td>
-              <td>{{ a.idreserva ? '#' + a.idreserva : '—' }}</td>
-              <td class="coment">{{ a.ultima_msg ?? a.assunto }}</td>
-              <td>{{ a.criado_em | date: 'dd/MM/yy HH:mm' }}</td>
-              <td>{{ a.prazo_aceite | date: 'HH:mm' }}</td>
-              <td>
-                @if (a.status === 'aberto' || a.status === 'escalado') {
-                  <button class="btn-mini" (click)="aceitarAtend(a)">Assumir</button>
-                }
-                @if (a.status !== 'resolvido') {
-                  <button class="btn-mini" (click)="resolverAtend(a)">Resolver</button>
-                }
-                <button class="btn-mini" (click)="abrirAtend(a)">Detalhe</button>
-              </td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="9" class="vazio">
-                Fila vazia — escaladas da Maria e urgências caem aqui.
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
+      <app-data-grid
+        [dados]="atends()"
+        [colunas]="colAtend"
+        vazioIcone="support_agent"
+        vazioTexto="Fila vazia — escaladas da Maria e urgências caem aqui."
+      />
     </div>
   }
 
@@ -384,54 +232,12 @@
         </select>
         <button class="btn-mini" (click)="carregarTransmissoes()">Atualizar</button>
       </h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Ficha</th>
-            <th>Reserva</th>
-            <th>Hóspede</th>
-            <th>Acomodação</th>
-            <th>Status</th>
-            <th>Protocolo SERPRO</th>
-            <th>Tent.</th>
-            <th>Criada</th>
-            <th>Transmitida</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (t of transmissoes(); track t.id) {
-            <tr>
-              <td><b>#{{ t.idfnrh }}</b></td>
-              <td>#{{ t.idreserva }}</td>
-              <td>{{ t.hospede }}</td>
-              <td>{{ t.acomodacao ?? '—' }}</td>
-              <td>
-                <span [class]="txSt(t.status)">{{ t.status }}</span>
-                @if (t.erro) {
-                  <div class="tx-erro" [title]="t.erro">{{ t.erro }}</div>
-                }
-              </td>
-              <td>{{ t.protocolo ?? '—' }}</td>
-              <td>{{ t.tentativas }}</td>
-              <td>{{ t.criado_em | date: 'dd/MM/yy HH:mm' }}</td>
-              <td>{{ t.transmitida_em ? (t.transmitida_em | date: 'dd/MM/yy HH:mm') : '—' }}</td>
-              <td>
-                @if (t.status !== 'transmitida') {
-                  <button class="btn-mini" (click)="reenviarTx(t)">Reenviar</button>
-                }
-              </td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="10" class="vazio">
-                Nenhuma transmissão — as fichas emitidas aparecem aqui com o status
-                de cada envio ao SERPRO.
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
+      <app-data-grid
+        [dados]="transmissoes()"
+        [colunas]="colFnrh"
+        vazioIcone="send"
+        vazioTexto="Nenhuma transmissão — as fichas emitidas aparecem aqui com o status de cada envio ao SERPRO."
+      />
     </div>
   }
 
@@ -443,45 +249,12 @@
           <button class="btn-mini" (click)="novaResposta()">+ Nova resposta</button>
         }
       </h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Atalho</th>
-            <th>Título</th>
-            <th>Texto</th>
-            <th>Ordem</th>
-            <th>Status</th>
-            @if (gerencial()) {
-              <th></th>
-            }
-          </tr>
-        </thead>
-        <tbody>
-          @for (r of respostas(); track r.id) {
-            <tr [class.inativa]="!r.ativo">
-              <td><code class="at">/{{ r.atalho }}</code></td>
-              <td>{{ r.titulo }}</td>
-              <td class="coment">{{ r.texto }}</td>
-              <td>{{ r.ordem }}</td>
-              <td>
-                <span class="st" [class]="r.ativo ? 'st st-resolvido' : 'st'">{{
-                  r.ativo ? 'ativa' : 'inativa'
-                }}</span>
-              </td>
-              @if (gerencial()) {
-                <td>
-                  <button class="btn-mini" (click)="editarResposta(r)">Editar</button>
-                  <button class="btn-mini" (click)="removerResposta(r)">Excluir</button>
-                </td>
-              }
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="6" class="vazio">Nenhuma resposta cadastrada.</td>
-            </tr>
-          }
-        </tbody>
-      </table>
+      <app-data-grid
+        [dados]="respostas()"
+        [colunas]="colRespostas"
+        vazioIcone="quickreply"
+        vazioTexto="Nenhuma resposta cadastrada."
+      />
     </div>
   }
 

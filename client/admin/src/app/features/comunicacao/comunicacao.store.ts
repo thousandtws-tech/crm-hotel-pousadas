@@ -21,6 +21,14 @@ import {
   RespostaRapida,
 } from '@core/models/comunicacao.models';
 import { FnrhTransmissao } from '@core/models/reservas.models';
+import type { ColDef } from 'ag-grid-community';
+import {
+  AcaoDef,
+  AcoesCell,
+  fmtDataHoraGrid,
+  StatusChipCell,
+  TextoSubCell,
+} from '@shared/data-grid/grid-cells';
 
 type Aba = 'avaliacoes' | 'fila' | 'matriz' | 'lgpd' | 'atend' | 'respostas' | 'fnrh';
 const CANAIS: CanalEnvio[] = ['inbox', 'push', 'email', 'whatsapp'];
@@ -97,6 +105,349 @@ export abstract class ComunicacaoStore implements OnInit {
   protected readonly eventos = computed(() =>
     [...new Set(this.matriz().map((r) => r.evento))].sort(),
   );
+
+  // -- AG Grid -----------------------------------------------------------------
+  private static readonly TOM_FILA: Record<string, 'ok' | 'aviso' | 'erro' | 'neutro'> = {
+    enviado: 'ok',
+    pendente: 'aviso',
+    enviando: 'aviso',
+    falhou: 'erro',
+  };
+
+  protected readonly colAvaliacoes: ColDef<Avaliacao>[] = [
+    { headerName: 'Reserva', field: 'idreserva', width: 105, valueFormatter: (p) => `#${p.value}` },
+    { headerName: 'Canal', field: 'plataforma', width: 110 },
+    {
+      headerName: 'Nota',
+      field: 'nota_geral',
+      width: 85,
+      type: 'numericColumn',
+      valueFormatter: (p) => (p.value === null ? '—' : `${p.value}/5`),
+    },
+    {
+      headerName: 'NPS',
+      field: 'nps',
+      width: 80,
+      type: 'numericColumn',
+      valueFormatter: (p) => p.value ?? '—',
+    },
+    {
+      headerName: 'Comentário',
+      field: 'comentario',
+      flex: 2,
+      minWidth: 220,
+      cellRenderer: TextoSubCell,
+      cellRendererParams: {
+        titulo: (a: Avaliacao) => a.comentario ?? '—',
+        sub: (a: Avaliacao) => (a.resposta ? `↳ ${a.resposta}` : ''),
+      },
+    },
+    {
+      headerName: 'Status',
+      field: 'status',
+      width: 115,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (a: Avaliacao) => a.status,
+        tom: (a: Avaliacao) => (a.status === 'respondida' ? 'ok' : 'aviso'),
+      },
+    },
+    {
+      headerName: '',
+      width: 110,
+      sortable: false,
+      filter: false,
+      resizable: false,
+      cellRenderer: AcoesCell,
+      cellRendererParams: {
+        acoes: (a: Avaliacao): AcaoDef<Avaliacao>[] =>
+          a.status === 'respondida' && !a.resposta
+            ? [{ icone: 'reply', titulo: 'Responder', onClick: (x) => this.responder(x) }]
+            : [],
+      },
+    },
+  ];
+
+  protected readonly colFila: ColDef<ItemFila>[] = [
+    { headerName: 'Canal', field: 'canal', width: 105 },
+    { headerName: 'Destino', field: 'destino', flex: 1.2, minWidth: 150 },
+    { headerName: 'Template', field: 'template', flex: 1, minWidth: 130 },
+    {
+      headerName: 'Reserva',
+      field: 'idreserva',
+      width: 105,
+      valueFormatter: (p) => (p.value ? `#${p.value}` : '—'),
+    },
+    { headerName: 'Tent.', field: 'tentativas', width: 80, type: 'numericColumn' },
+    {
+      headerName: 'Status',
+      field: 'status',
+      width: 115,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (f: ItemFila) => f.status,
+        tom: (f: ItemFila) => ComunicacaoStore.TOM_FILA[f.status] ?? 'neutro',
+      },
+    },
+    {
+      headerName: 'Último erro',
+      field: 'ultimo_erro',
+      flex: 1.4,
+      minWidth: 140,
+      valueFormatter: (p) => p.value ?? '',
+    },
+    {
+      headerName: 'Enviado',
+      field: 'enviado_em',
+      width: 120,
+      valueFormatter: (p) => fmtDataHoraGrid(p.value),
+    },
+  ];
+
+  protected readonly colLgpd: ColDef<LgpdSolicitacao>[] = [
+    { headerName: 'Protocolo', field: 'id', width: 100, valueFormatter: (p) => `#${p.value}` },
+    {
+      headerName: 'Tipo',
+      field: 'tipo',
+      width: 165,
+      valueFormatter: (p) => this.tipoLgpd(p.value),
+    },
+    {
+      headerName: 'Cliente',
+      field: 'idcliente',
+      width: 95,
+      valueFormatter: (p) => (p.value ? `#${p.value}` : '—'),
+    },
+    {
+      headerName: 'Reserva',
+      field: 'idreserva',
+      width: 95,
+      valueFormatter: (p) => (p.value ? `#${p.value}` : '—'),
+    },
+    {
+      headerName: 'Detalhe',
+      field: 'detalhe',
+      flex: 2,
+      minWidth: 200,
+      cellRenderer: TextoSubCell,
+      cellRendererParams: {
+        titulo: (s: LgpdSolicitacao) => s.detalhe ?? '—',
+        sub: (s: LgpdSolicitacao) => (s.resposta ? `↳ ${s.resposta}` : ''),
+      },
+    },
+    { headerName: 'Canal', field: 'canal', width: 105 },
+    {
+      headerName: 'Aberta em',
+      field: 'criado_em',
+      width: 135,
+      valueFormatter: (p) => fmtDataHoraGrid(p.value, true),
+    },
+    {
+      headerName: 'Status',
+      field: 'status',
+      width: 115,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (s: LgpdSolicitacao) => s.status,
+        tom: (s: LgpdSolicitacao) => (s.status === 'aberta' ? 'aviso' : 'ok'),
+      },
+    },
+    {
+      headerName: '',
+      width: 110,
+      sortable: false,
+      filter: false,
+      resizable: false,
+      cellRenderer: AcoesCell,
+      cellRendererParams: {
+        acoes: (s: LgpdSolicitacao): AcaoDef<LgpdSolicitacao>[] =>
+          s.status === 'aberta'
+            ? [{ icone: 'reply', titulo: 'Responder', onClick: (x) => this.responderLgpd(x) }]
+            : [],
+      },
+    },
+  ];
+
+  protected readonly colAtend: ColDef<Atendimento>[] = [
+    {
+      headerName: 'Protocolo',
+      field: 'protocolo',
+      width: 130,
+      cellStyle: { fontWeight: '700' },
+    },
+    { headerName: 'Setor', field: 'setor', width: 115 },
+    {
+      headerName: 'Prioridade',
+      field: 'prioridade',
+      width: 110,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (a: Atendimento) => a.prioridade,
+        tom: (a: Atendimento) => (a.prioridade === 'urgente' ? 'erro' : 'ok'),
+      },
+    },
+    { headerName: 'Origem', field: 'origem', width: 105 },
+    {
+      headerName: 'Reserva',
+      field: 'idreserva',
+      width: 95,
+      valueFormatter: (p) => (p.value ? `#${p.value}` : '—'),
+    },
+    {
+      headerName: 'Assunto',
+      flex: 2,
+      minWidth: 180,
+      valueGetter: (p) => p.data?.ultima_msg ?? p.data?.assunto,
+    },
+    {
+      headerName: 'Aberto em',
+      field: 'criado_em',
+      width: 135,
+      valueFormatter: (p) => fmtDataHoraGrid(p.value, true),
+    },
+    {
+      headerName: 'SLA aceite',
+      field: 'prazo_aceite',
+      width: 105,
+      valueFormatter: (p) =>
+        p.value
+          ? new Date(p.value).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+          : '—',
+    },
+    {
+      headerName: '',
+      width: 200,
+      sortable: false,
+      filter: false,
+      resizable: false,
+      cellRenderer: AcoesCell,
+      cellRendererParams: {
+        acoes: (a: Atendimento): AcaoDef<Atendimento>[] => [
+          ...(a.status === 'aberto' || a.status === 'escalado'
+            ? [
+                {
+                  icone: 'person_raised_hand',
+                  titulo: 'Assumir',
+                  classe: 'ok',
+                  onClick: (x: Atendimento) => this.aceitarAtend(x),
+                },
+              ]
+            : []),
+          ...(a.status !== 'resolvido'
+            ? [{ icone: 'check', titulo: 'Resolver', onClick: (x: Atendimento) => this.resolverAtend(x) }]
+            : []),
+          { icone: 'visibility', titulo: 'Detalhe', onClick: (x) => this.abrirAtend(x) },
+        ],
+      },
+    },
+  ];
+
+  protected readonly colFnrh: ColDef<FnrhTransmissao>[] = [
+    {
+      headerName: 'Ficha',
+      field: 'idfnrh',
+      width: 100,
+      cellStyle: { fontWeight: '700' },
+      valueFormatter: (p) => `#${p.value}`,
+    },
+    { headerName: 'Reserva', field: 'idreserva', width: 100, valueFormatter: (p) => `#${p.value}` },
+    { headerName: 'Hóspede', field: 'hospede', flex: 1.4, minWidth: 150 },
+    {
+      headerName: 'Acomodação',
+      field: 'acomodacao',
+      flex: 1,
+      minWidth: 120,
+      valueFormatter: (p) => p.value ?? '—',
+    },
+    {
+      headerName: 'Status',
+      field: 'status',
+      width: 130,
+      cellRenderer: TextoSubCell,
+      cellRendererParams: {
+        titulo: (t: FnrhTransmissao) => t.status,
+        sub: (t: FnrhTransmissao) => t.erro ?? '',
+      },
+    },
+    {
+      headerName: 'Protocolo SERPRO',
+      field: 'protocolo',
+      width: 150,
+      valueFormatter: (p) => p.value ?? '—',
+    },
+    { headerName: 'Tent.', field: 'tentativas', width: 75, type: 'numericColumn' },
+    {
+      headerName: 'Criada',
+      field: 'criado_em',
+      width: 135,
+      valueFormatter: (p) => fmtDataHoraGrid(p.value, true),
+    },
+    {
+      headerName: 'Transmitida',
+      field: 'transmitida_em',
+      width: 135,
+      valueFormatter: (p) => fmtDataHoraGrid(p.value, true),
+    },
+    {
+      headerName: '',
+      width: 105,
+      sortable: false,
+      filter: false,
+      resizable: false,
+      cellRenderer: AcoesCell,
+      cellRendererParams: {
+        acoes: (t: FnrhTransmissao): AcaoDef<FnrhTransmissao>[] =>
+          t.status !== 'transmitida'
+            ? [{ icone: 'send', titulo: 'Reenviar', onClick: (x) => this.reenviarTx(x) }]
+            : [],
+      },
+    },
+  ];
+
+  protected readonly colRespostas: ColDef<RespostaRapida>[] = [
+    {
+      headerName: 'Atalho',
+      field: 'atalho',
+      width: 110,
+      valueFormatter: (p) => `/${p.value}`,
+      cellStyle: { fontFamily: 'monospace', fontWeight: '700' },
+    },
+    { headerName: 'Título', field: 'titulo', flex: 1, minWidth: 140 },
+    { headerName: 'Texto', field: 'texto', flex: 2, minWidth: 200 },
+    { headerName: 'Ordem', field: 'ordem', width: 85, type: 'numericColumn' },
+    {
+      headerName: 'Status',
+      field: 'ativo',
+      width: 105,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (r: RespostaRapida) => (r.ativo ? 'ativa' : 'inativa'),
+        tom: (r: RespostaRapida) => (r.ativo ? 'ok' : 'neutro'),
+      },
+    },
+    {
+      headerName: '',
+      width: 120,
+      sortable: false,
+      filter: false,
+      resizable: false,
+      cellRenderer: AcoesCell,
+      cellRendererParams: {
+        acoes: (): AcaoDef<RespostaRapida>[] =>
+          this.gerencial()
+            ? [
+                { icone: 'edit', titulo: 'Editar', onClick: (x) => this.editarResposta(x) },
+                {
+                  icone: 'delete',
+                  titulo: 'Excluir',
+                  classe: 'perigo',
+                  onClick: (x) => void this.removerResposta(x),
+                },
+              ]
+            : [],
+      },
+    },
+  ];
 
   constructor() {
     // realtime — painel consolidado + catálogos refletem outras sessões sem F5
