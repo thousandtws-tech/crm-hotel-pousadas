@@ -154,6 +154,17 @@ export abstract class ShellStore implements OnInit, OnDestroy {
   });
 
   protected readonly menuUser = signal(false);
+  protected readonly onlineVisiveis = computed(() => this.rt.presentes().slice(0, 4));
+  protected readonly onlineNomes = computed(() =>
+    this.rt.presentes().map((p) => p.nome).join(', '),
+  );
+  protected iniciais(nome: string): string {
+    const partes = nome.trim().split(/\s+/).filter(Boolean);
+    const i = (
+      (partes[0]?.[0] ?? '') + (partes.length > 1 ? partes[partes.length - 1][0] : '')
+    ).toUpperCase();
+    return i || '?';
+  }
   protected readonly usuario = computed(() => {
     const u = this.auth.user();
     const partes = (u?.nome ?? '').trim().split(/\s+/).filter(Boolean);

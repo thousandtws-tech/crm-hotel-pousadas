@@ -40,6 +40,9 @@ export class RealtimeService {
   /** true enquanto o socket está aberto — indicador "ao vivo" no shell. */
   readonly online = signal(false);
 
+  /** Equipe conectada agora (canal `presenca`) — chips no shell. */
+  readonly presentes = signal<{ id: string; nome: string }[]>([]);
+
   /** Último aviso recebido — o sino (`NotificacoesService`) assina via effect(). */
   readonly ultimoAviso = signal<Aviso | null>(null);
   readonly avisoSeq = signal(0);
@@ -51,6 +54,7 @@ export class RealtimeService {
   private socket: Socket | null = null;
   private canalDeltas: Channel | null = null;
   private canalAvisos: Channel | null = null;
+  private canalPresenca: Channel | null = null;
   private rodando = false;
   /** AudioContext reutilizado — criar um por aviso vazava contextos. */
   private audioCtx: AudioContext | null = null;
@@ -88,8 +92,11 @@ export class RealtimeService {
     this.pendentes.clear();
     this.canalDeltas?.leave();
     this.canalAvisos?.leave();
+    this.canalPresenca?.leave();
     this.canalDeltas = null;
     this.canalAvisos = null;
+    this.canalPresenca = null;
+    this.presentes.set([]);
     this.socket?.disconnect();
     this.socket = null;
     this.online.set(false);
@@ -100,7 +107,7 @@ export class RealtimeService {
   private async conectar(): Promise<void> {
     // phoenix é carregado sob demanda — fora do bundle inicial; a primeira
     // conexão (pós-login) baixa o chunk e as seguintes reutilizam o cache.
-    const { Socket } = await import('phoenix');
+    const { Socket, Presence } = await import('phoenix');
     if (!this.rodando) return;
     const socket = new Socket(environment.realtimeUrl, {
       // função → reavaliada a cada (re)conexão; pega o token renovado
@@ -124,6 +131,22 @@ export class RealtimeService {
     this.canalAvisos.on('aviso', (a) => this.onAviso(a as Aviso));
     this.canalAvisos.join().receive('error', () => void this.tentarRefreshEReconectar());
 
+    // Lane presença — quem está online (inclusive eu; o shell esconde o próprio).
+    this.canalPresenca = socket.channel('presenca');
+    const presenca = new Presence(this.canalPresenca);
+    presenca.onSync(() => {
+      const lista = (
+        presenca.list((id, m) => {
+          const metas = (m as { metas?: { nome?: string }[] })['metas'];
+          return { id: String(id), nome: metas?.[0]?.nome ?? 'Equipe' };
+        }) as { id: string; nome: string }[]
+      ).filter((p) => p.nome);
+      this.presentes.set(lista);
+    });
+    this.canalPresenca
+      .join()
+      .receive('error', () => void this.tentarRefreshEReconectar());
+
     socket.connect();
   }
 
@@ -139,6 +162,7 @@ export class RealtimeService {
     // os channels rejoinam sozinhos — o rejoin usa o socket vivo
     this.canalDeltas?.rejoin();
     this.canalAvisos?.rejoin();
+    this.canalPresenca?.rejoin();
   }
 
   private onAviso(a: Aviso): void {

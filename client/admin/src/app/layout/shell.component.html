@@ -18,6 +18,22 @@
   </div>
 
   <div class="header-right">
+    @if (rt.presentes().length) {
+      <div
+        class="equipe-online"
+        role="status"
+        [attr.aria-label]="rt.presentes().length + ' pessoa(s) online na equipe'"
+        [title]="onlineNomes()"
+      >
+        <span class="eq-dot" aria-hidden="true"></span>
+        <span class="eq-avatares">
+          @for (p of onlineVisiveis(); track p.id) {
+            <span class="eq-av">{{ iniciais(p.nome) }}</span>
+          }
+        </span>
+        <span class="eq-count">{{ rt.presentes().length }}</span>
+      </div>
+    }
     <span class="hoje"> <mat-icon>event</mat-icon> {{ hoje }} </span>
 
     <!-- ===== sino de notificações ===== -->

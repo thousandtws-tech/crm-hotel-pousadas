@@ -1,9 +1,10 @@
 // Lógica e estado de pagamentos-online — separada da camada de UI (pagamentos-online.component.ts).
 // O componente herda os membros; templates e comportamento não mudam.
-import { OnInit, inject, signal, Directive } from '@angular/core';
+import { OnInit, inject, signal, Directive, effect } from '@angular/core';
 import { PagamentosApi } from '@core/api/pagamentos.api';
 import { AuthStore } from '@core/services/auth.store';
 import { NotifyService } from '@core/services/notify.service';
+import { RealtimeService } from '@core/services/realtime.service';
 import {
   PagOnlineResumo,
   ReceitaAcomodacao,
@@ -17,6 +18,7 @@ import {
 export abstract class FinPagamentosOnlineStore implements OnInit {
   private readonly pagamentosApi = inject(PagamentosApi);
   private readonly notify = inject(NotifyService);
+  private readonly rt = inject(RealtimeService);
   readonly auth = inject(AuthStore);
 
   protected readonly resumo = signal<ResumoFinanceiroOnline | null>(null);
@@ -32,6 +34,23 @@ export abstract class FinPagamentosOnlineStore implements OnInit {
   protected de = '';
   protected ate = '';
   protected status = '';
+
+  constructor() {
+    // delta de `pagamento` (webhook, sync, conciliação, reembolso) →
+    // a lista se atualiza sem refresh manual.
+    let ultimo = -1;
+    effect(() => {
+      const v = this.rt.mudanca('pagamento');
+      if (ultimo < 0) {
+        ultimo = v;
+        return;
+      }
+      if (v !== ultimo) {
+        ultimo = v;
+        this.carregar();
+      }
+    });
+  }
 
   ngOnInit(): void {
     const hoje = new Date();
