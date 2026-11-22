@@ -58,7 +58,7 @@ interface MidiaQuarto {
           }
           <button
             type="button"
-            class="absolute top-3 left-3 w-9 h-9 rounded-full bg-white/95 text-[#054054] flex items-center justify-center shadow hover:bg-white cursor-pointer z-10"
+            class="absolute top-3 left-3 w-9 h-9 p-0 leading-none rounded-full bg-white/95 text-[#054054] inline-flex items-center justify-center shadow hover:bg-white cursor-pointer z-10"
             aria-label="Fechar detalhes do quarto"
             (click)="fechar()"
           >
@@ -67,7 +67,7 @@ interface MidiaQuarto {
           @if (midias().length > 1) {
             <button
               type="button"
-              class="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/95 text-[#054054] flex items-center justify-center shadow hover:bg-white cursor-pointer z-10"
+              class="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 p-0 leading-none rounded-full bg-white/95 text-[#054054] inline-flex items-center justify-center shadow hover:bg-white cursor-pointer z-10"
               aria-label="Mídia anterior"
               (click)="nav(-1)"
             >
@@ -75,7 +75,7 @@ interface MidiaQuarto {
             </button>
             <button
               type="button"
-              class="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/95 text-[#054054] flex items-center justify-center shadow hover:bg-white cursor-pointer z-10"
+              class="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 p-0 leading-none rounded-full bg-white/95 text-[#054054] inline-flex items-center justify-center shadow hover:bg-white cursor-pointer z-10"
               aria-label="Próxima mídia"
               (click)="nav(1)"
             >

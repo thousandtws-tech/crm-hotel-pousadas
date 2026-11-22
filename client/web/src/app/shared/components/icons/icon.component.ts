@@ -2,6 +2,9 @@ import { Component, input } from '@angular/core';
 
 @Component({
   selector: 'app-icon',
+  host: {
+    class: 'inline-flex items-center justify-center leading-none shrink-0',
+  },
   template: `
     @switch (name()) {
       @case ('menu') {
