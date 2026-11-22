@@ -9,6 +9,13 @@ import { num } from '@core/utils/num.utils';
 import { Acomodacao } from '@core/models/catalogo.models';
 import { CategoriaEstoque, ItemEstoque } from '@core/models/estoque.models';
 import { Frigobar, ItemFrigobarView } from '@core/models/frigobares.models';
+import type { ColDef } from 'ag-grid-community';
+import {
+  AcaoDef,
+  AcoesCell,
+  StatusChipCell,
+  TextoSubCell,
+} from '@shared/data-grid/grid-cells';
 import { ConfirmService } from '@core/services/confirm.service';
 import { NotifyService } from '@core/services/notify.service';
 import { RealtimeService } from '@core/services/realtime.service';
@@ -96,6 +103,68 @@ export abstract class FrigobaresStore implements OnInit {
   protected readonly ativos = computed(() => this.frigobares().filter((f) => f.ativo).length);
 
   /** Filtro instantâneo: modelo, patrimônio ou acomodação (nome/número). */
+  // -- AG Grid -----------------------------------------------------------------
+  protected readonly colunas: ColDef<Frigobar>[] = [
+    {
+      headerName: 'Frigobar',
+      field: 'modelo',
+      flex: 1.4,
+      minWidth: 180,
+      cellRenderer: TextoSubCell,
+      cellRendererParams: {
+        titulo: (f: Frigobar) => f.modelo || `Frigobar #${f.id}`,
+        sub: (f: Frigobar) => (f.patrimonio ? `Patrimônio ${f.patrimonio} · ` : '') + `#${f.id}`,
+      },
+    },
+    {
+      headerName: 'Acomodação',
+      flex: 1.2,
+      minWidth: 160,
+      cellRenderer: TextoSubCell,
+      cellRendererParams: {
+        titulo: (f: Frigobar) => this.nomeAcomodacao(f.idacomodacao),
+        sub: (f: Frigobar) => `Nº ${this.numAcomodacao(f.idacomodacao)}`,
+      },
+    },
+    {
+      headerName: 'Status',
+      field: 'ativo',
+      width: 110,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (f: Frigobar) => (f.ativo ? 'Ativo' : 'Inativo'),
+        tom: (f: Frigobar) => (f.ativo ? 'ok' : 'neutro'),
+        onClick: (f: Frigobar) => {
+          if (this.auth.isAdmin()) this.statusFrigobar(f, !f.ativo);
+        },
+      },
+    },
+    {
+      headerName: 'Ações',
+      width: 135,
+      sortable: false,
+      filter: false,
+      resizable: false,
+      cellRenderer: AcoesCell,
+      cellRendererParams: {
+        acoes: (f: Frigobar): AcaoDef<Frigobar>[] => [
+          { icone: 'edit', titulo: 'Editar frigobar', onClick: (x) => this.abrirForm(x) },
+          { icone: 'visibility', titulo: 'Ver itens e repor', onClick: (x) => this.ver(x) },
+          ...(this.auth.isAdmin()
+            ? [
+                {
+                  icone: 'delete',
+                  titulo: 'Excluir frigobar',
+                  classe: 'perigo',
+                  onClick: (x: Frigobar) => this.excluirFrigobar(x),
+                },
+              ]
+            : []),
+        ],
+      },
+    },
+  ];
+
   protected readonly filtrados = computed(() => {
     const q = this.termo();
     return this.frigobares().filter((f) => {

@@ -1,6 +1,6 @@
 // UI de recepcao — template, estilos e bindings. A lógica vive em recepcao.store.ts.
 import { Component } from '@angular/core';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -14,7 +14,6 @@ import { RecepcaoStore } from './recepcao.store';
   selector: 'app-recepcao',
   imports: [
     DatePipe,
-    DecimalPipe,
     RouterLink,
     ReactiveFormsModule,
     MatIconModule,

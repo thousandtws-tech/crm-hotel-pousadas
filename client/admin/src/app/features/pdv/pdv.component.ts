@@ -5,11 +5,12 @@ import { ReactiveFormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { num } from '@core/utils/num.utils';
 import { PdvStore } from './pdv.store';
+import { DataGridComponent } from '@shared/data-grid/data-grid.component';
 
 @Component({
   selector: 'app-pdv',
   host: { '(document:keydown.escape)': 'fecharModais()' },
-  imports: [DatePipe, ReactiveFormsModule, MatIconModule],
+  imports: [DatePipe, ReactiveFormsModule, MatIconModule, DataGridComponent],
   templateUrl: './pdv.component.html',
   styleUrls: ['./pdv.component.css', './pdv.extra.css'],
 })

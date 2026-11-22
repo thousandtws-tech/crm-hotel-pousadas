@@ -87,38 +87,12 @@
         Regimes cadastrados
         <button class="btn-mini" (click)="modalJornada.set(true)">Nova jornada</button>
       </h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Funcionário</th>
-            <th>Regime</th>
-            <th>Entrada</th>
-            <th>Saída</th>
-            <th>Almoço</th>
-            <th>Âncora</th>
-            <th>Ativo</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (j of jornadas(); track j.id) {
-            <tr>
-              <td>{{ nomeFunc(j.idfuncionario) }}</td>
-              <td>
-                <strong>{{ j.regime }}</strong>
-              </td>
-              <td>{{ j.entrada.slice(0, 5) }}</td>
-              <td>{{ j.saida.slice(0, 5) }}</td>
-              <td>{{ j.almoco_min }}min</td>
-              <td>{{ j.ancora | date: 'dd/MM/yyyy' }}</td>
-              <td>{{ j.ativo ? 'Sim' : 'Não' }}</td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="7" class="vazio">Nenhuma jornada — cadastre para gerar turnos.</td>
-            </tr>
-          }
-        </tbody>
-      </table>
+      <app-data-grid
+        [dados]="jornadas()"
+        [colunas]="colunasJornadas"
+        vazioIcone="schedule"
+        vazioTexto="Nenhuma jornada — cadastre para gerar turnos."
+      />
       <p class="vazio">Salvar uma jornada gera automaticamente os turnos dos próximos 30 dias.</p>
     </div>
   }
@@ -126,40 +100,13 @@
   @if (aba() === 'clt') {
     <div class="bloco">
       <h3>Violações encontradas (próximos 14 dias)</h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Funcionário</th>
-            <th>Regra</th>
-            <th>Data</th>
-            <th>Detalhe</th>
-            <th>Severidade</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (v of violacoes(); track v.idfuncionario + v.data + v.regra) {
-            <tr [class.critica]="v.severidade === 'alta'">
-              <td>{{ v.funcionario_nome }}</td>
-              <td>{{ regraRotulo[v.regra] ?? v.regra }}</td>
-              <td>{{ v.data | date: 'dd/MM' }}</td>
-              <td>{{ v.detalhe }}</td>
-              <td>
-                <span class="sev sev-{{ v.severidade }}">{{ v.severidade }}</span>
-              </td>
-              <td>
-                @if (v.correcao) {
-                  <button class="btn-mini" (click)="corrigir(v)">Corrigir em 1 clique</button>
-                }
-              </td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="6" class="vazio">Nenhuma violação — escalas em conformidade.</td>
-            </tr>
-          }
-        </tbody>
-      </table>
+      <app-data-grid
+        [dados]="violacoes()"
+        [colunas]="colunasViolacoes"
+        [chave]="chaveViolacao"
+        vazioIcone="verified"
+        vazioTexto="Nenhuma violação — escalas em conformidade."
+      />
     </div>
   }
 

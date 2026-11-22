@@ -11,6 +11,14 @@ import { NotifyService } from '@core/services/notify.service';
 import { RealtimeService } from '@core/services/realtime.service';
 import { AuthStore } from '@core/services/auth.store';
 import { TourService } from '@core/services/tour.service';
+import type { ColDef } from 'ag-grid-community';
+import {
+  AcaoDef,
+  AcoesCell,
+  SelectCell,
+  StatusChipCell,
+  TextoSubCell,
+} from '@shared/data-grid/grid-cells';
 
 @Directive()
 export abstract class EstacionamentoStore implements OnInit {
@@ -41,6 +49,76 @@ export abstract class EstacionamentoStore implements OnInit {
 
   protected readonly vagas = signal<VagaEstacionamento[]>([]);
   protected readonly acomodacoes = signal<Acomodacao[]>([]);
+
+  // -- AG Grid -----------------------------------------------------------------
+  protected readonly colunas: ColDef<VagaEstacionamento>[] = [
+    {
+      headerName: 'Vaga',
+      field: 'numero',
+      flex: 1.1,
+      minWidth: 140,
+      cellRenderer: TextoSubCell,
+      cellRendererParams: {
+        titulo: (v: VagaEstacionamento) => `Vaga ${v.numero}`,
+        sub: (v: VagaEstacionamento) => `#${v.id}`,
+      },
+    },
+    {
+      headerName: 'Acomodação vinculada',
+      field: 'idacomodacao',
+      flex: 1.4,
+      minWidth: 210,
+      sortable: false,
+      cellRenderer: SelectCell,
+      cellRendererParams: {
+        rotulo: 'Acomodação vinculada',
+        opcoes: () => [
+          { valor: '', rotulo: 'Livre' },
+          ...this.acomodacoes().map((a) => ({
+            valor: String(a.id),
+            rotulo: `${a.nome} (${a.numero})`,
+          })),
+        ],
+        valor: (v: VagaEstacionamento) =>
+          v.idacomodacao === null ? '' : String(v.idacomodacao),
+        onChange: (v: VagaEstacionamento, x: string) =>
+          this.vincular(v, x === '' ? null : Number(x)),
+      },
+    },
+    {
+      headerName: 'Status',
+      field: 'ativo',
+      width: 110,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (v: VagaEstacionamento) => (v.ativo ? 'Ativo' : 'Inativo'),
+        tom: (v: VagaEstacionamento) => (v.ativo ? 'ok' : 'neutro'),
+        onClick: (v: VagaEstacionamento) => this.status(v, !v.ativo),
+      },
+    },
+    ...(this.auth.isAdmin()
+      ? [
+          {
+            headerName: 'Ações',
+            width: 90,
+            sortable: false,
+            filter: false,
+            resizable: false,
+            cellRenderer: AcoesCell,
+            cellRendererParams: {
+              acoes: (): AcaoDef<VagaEstacionamento>[] => [
+                {
+                  icone: 'delete',
+                  titulo: 'Excluir vaga',
+                  classe: 'perigo',
+                  onClick: (v: VagaEstacionamento) => this.remover(v),
+                },
+              ],
+            },
+          } satisfies ColDef<VagaEstacionamento>,
+        ]
+      : []),
+  ];
   protected readonly carregando = signal(true);
   protected readonly busca = new FormControl('', { nonNullable: true });
   /** Termo da busca já normalizado — alimenta o filtro instantâneo. */

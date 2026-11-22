@@ -724,43 +724,13 @@
       }
 
       <div class="tab-wrap">
-        <table class="tab">
-          <thead>
-            <tr>
-              <th>Nº</th>
-              <th>Comanda</th>
-              <th>Garçom</th>
-              <th>Abertura</th>
-              <th class="r">Itens</th>
-              <th class="r">Total</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (c of comandas(); track c.id) {
-              <tr class="linha-comanda" (click)="abrirDetalhe(c.id)">
-                <td>{{ c.id }}</td>
-                <td>
-                  {{ rotulo(c) }}
-                  @if (c.cliente_nome) {
-                    <small class="cat"> · {{ c.cliente_nome }}</small>
-                  }
-                </td>
-                <td>{{ c.garcom_nome ?? '—' }}</td>
-                <td>{{ c.aberto_em | date: 'dd/MM HH:mm' }}</td>
-                <td class="r">{{ c.itens_pendentes }}</td>
-                <td class="r">{{ fmt(c.status === 'fechada' ? c.total : c.total_itens) }}</td>
-                <td>
-                  <span class="chip" [class]="'chip-' + c.status">{{ c.status }}</span>
-                </td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="7" class="vazio">Nenhuma comanda encontrada.</td>
-              </tr>
-            }
-          </tbody>
-        </table>
+        <app-data-grid
+          [dados]="comandas()"
+          [colunas]="colunasComandas"
+          vazioIcone="assignment"
+          vazioTexto="Nenhuma comanda encontrada."
+          (clicou)="abrirDetalhe($event.data!.id)"
+        />
       </div>
       @if (comandasTotal() > POR_PAGINA) {
         <footer class="pag">
@@ -818,48 +788,12 @@
         </button>
       </form>
       <div class="tab-wrap">
-        <table class="tab">
-          <thead>
-            <tr>
-              <th>Garçom</th>
-              <th class="r">Comissão</th>
-              <th>Status</th>
-              <th class="r">Ação</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (g of garcons(); track g.id) {
-              <tr [class.linha-cancelada]="!g.ativo">
-                <td>{{ g.funcionario_nome }}</td>
-                <td class="r">{{ g.percentual }}%</td>
-                <td>
-                  <span class="chip" [class]="g.ativo ? 'chip-entregue' : 'chip-cancelado'">
-                    {{ g.ativo ? 'ativo' : 'inativo' }}
-                  </span>
-                </td>
-                <td class="r">
-                  <button
-                    type="button"
-                    class="btn-mini"
-                    [class.ok]="!g.ativo"
-                    [class.dan]="g.ativo"
-                    (click)="toggleGarcom(g)"
-                    [attr.aria-label]="
-                      (g.ativo ? 'Desativar' : 'Reativar') + ' ' + g.funcionario_nome
-                    "
-                    [title]="g.ativo ? 'Desativar garçom' : 'Reativar garçom'"
-                  >
-                    <mat-icon>power_settings_new</mat-icon>
-                  </button>
-                </td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="4" class="vazio">Cadastre o primeiro garçom acima.</td>
-              </tr>
-            }
-          </tbody>
-        </table>
+        <app-data-grid
+          [dados]="garcons()"
+          [colunas]="colunasGarcons"
+          vazioIcone="group"
+          vazioTexto="Cadastre o primeiro garçom acima."
+        />
       </div>
     </section>
 
@@ -881,54 +815,12 @@
       </div>
 
       <div class="tab-wrap">
-        <table class="tab">
-          <thead>
-            <tr>
-              <th>Garçom</th>
-              <th>Comanda</th>
-              <th class="r">%</th>
-              <th class="r">Base</th>
-              <th class="r">Valor</th>
-              <th>Status</th>
-              <th class="r">Ação</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (c of comissoes(); track c.id) {
-              <tr>
-                <td>{{ c.garcom_nome }}</td>
-                <td>{{ c.comanda_descricao }}</td>
-                <td class="r">{{ c.percentual }}%</td>
-                <td class="r">{{ fmt(c.base) }}</td>
-                <td class="r">{{ fmt(c.valor) }}</td>
-                <td>
-                  <span
-                    class="chip"
-                    [class]="'chip-' + (c.status === 'paga' ? 'entregue' : 'pendente')"
-                    >{{ c.status }}</span
-                  >
-                </td>
-                <td class="r">
-                  @if (c.status === 'pendente') {
-                    <button
-                      type="button"
-                      class="btn-mini ok"
-                      (click)="iniciarPagamento(c.id)"
-                      aria-label="Pagar comissão"
-                      title="Pagar comissão"
-                    >
-                      <mat-icon>payments</mat-icon>
-                    </button>
-                  }
-                </td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="7" class="vazio">Sem comissões no período.</td>
-              </tr>
-            }
-          </tbody>
-        </table>
+        <app-data-grid
+          [dados]="comissoes()"
+          [colunas]="colunasComissoes"
+          vazioIcone="payments"
+          vazioTexto="Sem comissões no período."
+        />
       </div>
       @if (comissoesTotal() > POR_PAGINA) {
         <footer class="pag">

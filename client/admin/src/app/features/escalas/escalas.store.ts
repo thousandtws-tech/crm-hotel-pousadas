@@ -9,6 +9,13 @@ import {
   FuncionarioJornada,
   RegimeEscala,
 } from '@core/models/operacao.models';
+import type { ColDef } from 'ag-grid-community';
+import {
+  AcaoDef,
+  AcoesCell,
+  fmtDataGrid,
+  StatusChipCell,
+} from '@shared/data-grid/grid-cells';
 
 type Aba = 'grade' | 'jornadas' | 'clt';
 
@@ -31,6 +38,104 @@ export abstract class EscalasStore implements OnInit {
   protected readonly turnos = signal<EscalaTurno[]>([]);
   protected readonly jornadas = signal<FuncionarioJornada[]>([]);
   protected readonly violacoes = signal<CltViolacao[]>([]);
+
+  // -- AG Grid -----------------------------------------------------------------
+  protected readonly colunasJornadas: ColDef<FuncionarioJornada>[] = [
+    {
+      headerName: 'Funcionário',
+      flex: 1.4,
+      minWidth: 160,
+      valueGetter: (p) => this.nomeFunc(p.data?.idfuncionario ?? 0),
+    },
+    { headerName: 'Regime', field: 'regime', width: 110 },
+    {
+      headerName: 'Entrada',
+      field: 'entrada',
+      width: 100,
+      valueFormatter: (p) => (p.data?.entrada ?? '').slice(0, 5),
+    },
+    {
+      headerName: 'Saída',
+      field: 'saida',
+      width: 100,
+      valueFormatter: (p) => (p.data?.saida ?? '').slice(0, 5),
+    },
+    {
+      headerName: 'Almoço',
+      field: 'almoco_min',
+      width: 100,
+      type: 'rightAligned',
+      valueFormatter: (p) => `${p.data?.almoco_min ?? 0}min`,
+    },
+    {
+      headerName: 'Âncora',
+      field: 'ancora',
+      width: 120,
+      valueFormatter: (p) => fmtDataGrid(p.data?.ancora),
+    },
+    {
+      headerName: 'Ativo',
+      field: 'ativo',
+      width: 90,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (j: FuncionarioJornada) => (j.ativo ? 'Sim' : 'Não'),
+        tom: (j: FuncionarioJornada) => (j.ativo ? 'ok' : 'neutro'),
+      },
+    },
+  ];
+
+  protected readonly chaveViolacao = (v: CltViolacao) =>
+    `${v.idfuncionario}-${v.data}-${v.regra}`;
+
+  protected readonly colunasViolacoes: ColDef<CltViolacao>[] = [
+    { headerName: 'Funcionário', field: 'funcionario_nome', flex: 1.3, minWidth: 150 },
+    {
+      headerName: 'Regra',
+      field: 'regra',
+      flex: 1,
+      minWidth: 130,
+      valueFormatter: (p) => REGRA_ROTULO[p.data?.regra ?? ''] ?? p.data?.regra ?? '',
+    },
+    {
+      headerName: 'Data',
+      field: 'data',
+      width: 105,
+      valueFormatter: (p) => fmtDataGrid(p.data?.data),
+    },
+    { headerName: 'Detalhe', field: 'detalhe', flex: 1.5, minWidth: 180 },
+    {
+      headerName: 'Severidade',
+      field: 'severidade',
+      width: 115,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (v: CltViolacao) => v.severidade,
+        tom: (v: CltViolacao) => (v.severidade === 'alta' ? 'erro' : 'aviso'),
+      },
+    },
+    {
+      headerName: '',
+      width: 100,
+      sortable: false,
+      filter: false,
+      resizable: false,
+      cellRenderer: AcoesCell,
+      cellRendererParams: {
+        acoes: (v: CltViolacao): AcaoDef<CltViolacao>[] =>
+          v.correcao
+            ? [
+                {
+                  icone: 'build',
+                  titulo: 'Corrigir em 1 clique',
+                  classe: 'ok',
+                  onClick: (x) => this.corrigir(x),
+                },
+              ]
+            : [],
+      },
+    },
+  ];
   protected readonly funcionarios = signal<{ id: number; nome: string }[]>([]);
   protected readonly modalJornada = signal(false);
   protected readonly alterados = signal<Set<number>>(new Set());

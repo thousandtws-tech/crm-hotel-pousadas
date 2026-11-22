@@ -22,6 +22,14 @@ import { ReservaResumo } from '@core/models/reservas.models';
 import { NotifyService } from '@core/services/notify.service';
 import { RealtimeService } from '@core/services/realtime.service';
 import type { Signal } from '@angular/core';
+import type { ColDef } from 'ag-grid-community';
+import {
+  AcaoDef,
+  AcoesCell,
+  fmtDataHoraGrid,
+  StatusChipCell,
+  TextoSubCell,
+} from '@shared/data-grid/grid-cells';
 
 const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const fmt = (v: string | number | null | undefined) => BRL.format(num(v));
@@ -94,6 +102,133 @@ export abstract class PdvStore implements OnInit {
   readonly contas = signal<ContaFinanceira[]>([]);
   readonly formas = signal<FormaPagamento[]>([]);
   readonly comissoes = signal<ComissaoView[]>([]);
+
+  // -- AG Grid -----------------------------------------------------------------
+  readonly colunasComandas: ColDef<ComandaView>[] = [
+    { headerName: 'Nº', field: 'id', width: 80, type: 'rightAligned' },
+    {
+      headerName: 'Comanda',
+      flex: 1.5,
+      minWidth: 170,
+      cellRenderer: TextoSubCell,
+      cellRendererParams: {
+        titulo: (c: ComandaView) => rotuloComanda(c),
+        sub: (c: ComandaView) => c.cliente_nome ?? '',
+      },
+    },
+    {
+      headerName: 'Garçom',
+      field: 'garcom_nome',
+      flex: 1,
+      minWidth: 130,
+      valueFormatter: (p) => p.data?.garcom_nome ?? '—',
+    },
+    {
+      headerName: 'Abertura',
+      field: 'aberto_em',
+      width: 150,
+      valueFormatter: (p) => fmtDataHoraGrid(p.data?.aberto_em),
+    },
+    { headerName: 'Itens', field: 'itens_pendentes', width: 90, type: 'rightAligned' },
+    {
+      headerName: 'Total',
+      field: 'total',
+      width: 120,
+      type: 'rightAligned',
+      valueFormatter: (p) =>
+        p.data ? fmt(p.data.status === 'fechada' ? p.data.total : p.data.total_itens) : '',
+    },
+    {
+      headerName: 'Status',
+      field: 'status',
+      width: 115,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (c: ComandaView) => c.status,
+        tom: (c: ComandaView) =>
+          c.status === 'fechada' ? 'ok' : c.status === 'cancelada' ? 'neutro' : 'info',
+      },
+    },
+  ];
+
+  readonly colunasGarcons: ColDef<GarcomView>[] = [
+    { headerName: 'Garçom', field: 'funcionario_nome', flex: 1.6, minWidth: 170 },
+    {
+      headerName: 'Comissão',
+      field: 'percentual',
+      width: 110,
+      type: 'rightAligned',
+      valueFormatter: (p) => `${p.data?.percentual ?? 0}%`,
+    },
+    {
+      headerName: 'Status',
+      field: 'ativo',
+      width: 105,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (g: GarcomView) => (g.ativo ? 'Ativo' : 'Inativo'),
+        tom: (g: GarcomView) => (g.ativo ? 'ok' : 'neutro'),
+        onClick: (g: GarcomView) => this.toggleGarcom(g),
+      },
+    },
+  ];
+
+  readonly colunasComissoes: ColDef<ComissaoView>[] = [
+    { headerName: 'Garçom', field: 'garcom_nome', flex: 1.3, minWidth: 150 },
+    { headerName: 'Comanda', field: 'comanda_descricao', flex: 1.4, minWidth: 170 },
+    {
+      headerName: '%',
+      field: 'percentual',
+      width: 80,
+      type: 'rightAligned',
+      valueFormatter: (p) => `${p.data?.percentual ?? 0}%`,
+    },
+    {
+      headerName: 'Base',
+      field: 'base',
+      width: 110,
+      type: 'rightAligned',
+      valueFormatter: (p) => fmt(p.data?.base),
+    },
+    {
+      headerName: 'Valor',
+      field: 'valor',
+      width: 110,
+      type: 'rightAligned',
+      valueFormatter: (p) => fmt(p.data?.valor),
+    },
+    {
+      headerName: 'Status',
+      field: 'status',
+      width: 105,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (c: ComissaoView) => c.status,
+        tom: (c: ComissaoView) => (c.status === 'paga' ? 'ok' : 'aviso'),
+      },
+    },
+    {
+      headerName: 'Ação',
+      width: 90,
+      sortable: false,
+      filter: false,
+      resizable: false,
+      cellRenderer: AcoesCell,
+      cellRendererParams: {
+        acoes: (c: ComissaoView): AcaoDef<ComissaoView>[] =>
+          c.status === 'pendente'
+            ? [
+                {
+                  icone: 'payments',
+                  titulo: 'Pagar comissão',
+                  classe: 'ok',
+                  onClick: (x) => this.iniciarPagamento(x.id),
+                },
+              ]
+            : [],
+      },
+    },
+  ];
   readonly resumoComissoes = signal<ComissaoResumo[]>([]);
 
   readonly POR_PAGINA = 15;

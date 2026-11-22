@@ -95,122 +95,13 @@
     </div>
 
     <div id="tour-tabela" class="fr-tabela-wrap">
-      <table class="fr-tabela">
-        <thead>
-          <tr>
-            <th>Frigobar</th>
-            <th>Acomodação</th>
-            <th class="tc">Status</th>
-            <th class="tc">Ações</th>
-          </tr>
-        </thead>
-        <tbody>
-          @if (carregando()) {
-            @for (s of skel; track s) {
-              <tr class="skel-row">
-                <td>
-                  <span class="skel skel-ic"></span>
-                  <span class="skel skel-nome"></span>
-                </td>
-                <td><span class="skel skel-txt"></span></td>
-                <td class="tc"><span class="skel skel-chip"></span></td>
-                <td class="tc"><span class="skel skel-acoes"></span></td>
-              </tr>
-            }
-          } @else {
-            @for (f of filtrados(); track f.id) {
-              <tr class="fr-row">
-                <td>
-                  <div class="fr-cell">
-                    <span class="fr-ic"><mat-icon>kitchen</mat-icon></span>
-                    <span class="fr-cell-txt">
-                      <strong>{{ f.modelo || 'Frigobar #' + f.id }}</strong>
-                      <small>
-                        @if (f.patrimonio) {
-                          Patrimônio {{ f.patrimonio }} ·
-                        }
-                        #{{ f.id }}
-                      </small>
-                    </span>
-                  </div>
-                </td>
-                <td>
-                  <span class="fr-acom">
-                    {{ nomeAcomodacao(f.idacomodacao) }}
-                    <small>Nº {{ numAcomodacao(f.idacomodacao) }}</small>
-                  </span>
-                </td>
-                <td class="tc">
-                  @if (auth.isAdmin()) {
-                    <button
-                      type="button"
-                      class="st-chip"
-                      [class.off]="!f.ativo"
-                      [title]="f.ativo ? 'Clique para desativar' : 'Clique para ativar'"
-                      (click)="statusFrigobar(f, !f.ativo)"
-                    >
-                      {{ f.ativo ? 'Ativo' : 'Inativo' }}
-                    </button>
-                  } @else {
-                    <span class="st-chip" [class.off]="!f.ativo">{{
-                      f.ativo ? 'Ativo' : 'Inativo'
-                    }}</span>
-                  }
-                </td>
-                <td class="tc fr-acoes">
-                  <button
-                    type="button"
-                    class="acao-btn"
-                    title="Editar"
-                    aria-label="Editar frigobar"
-                    (click)="abrirForm(f)"
-                  >
-                    <mat-icon>edit</mat-icon>
-                  </button>
-                  <button
-                    type="button"
-                    class="acao-btn fr-ver"
-                    title="Ver itens e repor"
-                    aria-label="Ver itens do frigobar"
-                    (click)="ver(f)"
-                  >
-                    <mat-icon>visibility</mat-icon>
-                  </button>
-                  @if (auth.isAdmin()) {
-                    <button
-                      type="button"
-                      class="acao-btn perigo"
-                      title="Excluir"
-                      aria-label="Excluir frigobar"
-                      (click)="excluirFrigobar(f)"
-                    >
-                      <mat-icon>delete</mat-icon>
-                    </button>
-                  }
-                </td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="4" class="fr-vazio">
-                  <mat-icon>kitchen</mat-icon>
-                  <p>
-                    {{
-                      termo() || apenasAtivos()
-                        ? 'Nenhum frigobar encontrado para esses filtros.'
-                        : 'Nenhum frigobar cadastrado ainda.'
-                    }}
-                  </p>
-                  @if (!termo() && !apenasAtivos()) {
-                    <button class="btn-dark-blue" type="button" (click)="abrirForm()">
-                      <mat-icon>add_box</mat-icon> Cadastrar o primeiro frigobar
-                    </button>
-                  }
-                </td>
-              </tr>
-            }
-          }
-        </tbody>
-      </table>
+      <app-data-grid
+        [dados]="filtrados()"
+        [colunas]="colunas"
+        [carregando]="carregando()"
+        vazioIcone="kitchen"
+        vazioTexto="Nenhum frigobar cadastrado."
+      />
     </div>
   </div>
 </div>

@@ -59,63 +59,12 @@
       </div>
     } @else {
       <div class="inner-card">
-        <table class="tab">
-          <thead>
-            <tr>
-              <th>Empresa</th>
-              <th>Código</th>
-              <th>Desconto</th>
-              <th>Vigência</th>
-              <th>Contato</th>
-              <th>Status</th>
-              <th class="ac">Ações</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (c of contratos(); track c.id) {
-              <tr [class.inativa]="!c.ativo">
-                <td>
-                  <strong>{{ c.empresa }}</strong>
-                  @if (c.notas) {
-                    <span class="mini notas">{{ c.notas }}</span>
-                  }
-                </td>
-                <td>
-                  <span class="codigo">{{ c.codigo }}</span>
-                </td>
-                <td>{{ c.desconto_pct }}%</td>
-                <td>
-                  <span class="mini">{{ dataBr(c.vigente_de) }} → {{ dataBr(c.vigente_ate) }}</span>
-                  @if (expirado(c)) {
-                    <span class="pill pill-off">expirado</span>
-                  }
-                </td>
-                <td>
-                  <span class="mini">{{ c.contato ?? '—' }} · {{ c.email ?? '—' }}</span>
-                </td>
-                <td>
-                  <span class="pill" [class.pill-off]="!c.ativo">
-                    {{ c.ativo ? 'Ativo' : 'Inativo' }}
-                  </span>
-                </td>
-                <td class="ac">
-                  <button type="button" class="mini-btn" (click)="abrirForm(c)" title="Editar">
-                    <mat-icon>edit</mat-icon>
-                  </button>
-                  <button
-                    type="button"
-                    class="mini-btn"
-                    [class.perigo]="c.ativo"
-                    (click)="alternar(c)"
-                    [title]="c.ativo ? 'Desativar' : 'Reativar'"
-                  >
-                    <mat-icon>{{ c.ativo ? 'block' : 'check_circle' }}</mat-icon>
-                  </button>
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
+        <app-data-grid
+          [dados]="contratos()"
+          [colunas]="colunas"
+          vazioIcone="handshake"
+          vazioTexto="Nenhum contrato corporativo cadastrado."
+        />
       </div>
     }
 

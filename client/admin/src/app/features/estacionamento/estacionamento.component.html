@@ -117,113 +117,13 @@
     </div>
 
     <div id="tour-tabela" class="est-tabela-wrap">
-      <table class="est-tabela">
-        <thead>
-          <tr>
-            <th class="est-th-vaga">Vaga</th>
-            <th>Acomodação vinculada</th>
-            <th class="tc">Status</th>
-            @if (auth.isAdmin()) {
-              <th class="tc">Ações</th>
-            }
-          </tr>
-        </thead>
-        <tbody>
-          @if (carregando()) {
-            @for (s of skel; track s) {
-              <tr class="skel-row">
-                <td>
-                  <span class="skel skel-icone"></span>
-                  <span class="skel skel-nome"></span>
-                </td>
-                <td><span class="skel skel-sel"></span></td>
-                <td class="tc"><span class="skel skel-chip"></span></td>
-                @if (auth.isAdmin()) {
-                  <td class="tc"><span class="skel skel-acoes"></span></td>
-                }
-              </tr>
-            }
-          } @else {
-            @for (v of vagasFiltradas(); track v.id) {
-              <tr class="est-row">
-                <td>
-                  <div class="est-cell">
-                    <span class="est-vaga-icone"><mat-icon>local_parking</mat-icon></span>
-                    <span class="est-cell-txt">
-                      <strong>Vaga {{ v.numero }}</strong>
-                      <small>#{{ v.id }}</small>
-                    </span>
-                  </div>
-                </td>
-                <td>
-                  <div class="est-vinc">
-                    <span
-                      class="est-dot"
-                      [class.on]="v.idacomodacao"
-                      [title]="v.idacomodacao ? 'Vinculada' : 'Livre'"
-                    ></span>
-                    <mat-select
-                      class="mat-sel est-sel"
-                      [class.vago]="!v.idacomodacao"
-                      [value]="v.idacomodacao"
-                      (selectionChange)="vincular(v, $event.value)"
-                      aria-label="Acomodação vinculada"
-                      placeholder="Livre"
-                    >
-                      <mat-option [value]="null">Livre</mat-option>
-                      @for (a of acomodacoes(); track a.id) {
-                        <mat-option [value]="a.id">{{ a.nome }} ({{ a.numero }})</mat-option>
-                      }
-                    </mat-select>
-                  </div>
-                </td>
-                <td class="tc">
-                  <button
-                    type="button"
-                    class="st-chip"
-                    [class.off]="!v.ativo"
-                    [title]="v.ativo ? 'Clique para desativar' : 'Clique para ativar'"
-                    (click)="status(v, !v.ativo)"
-                  >
-                    {{ v.ativo ? 'Ativo' : 'Inativo' }}
-                  </button>
-                </td>
-                @if (auth.isAdmin()) {
-                  <td class="tc">
-                    <button
-                      type="button"
-                      class="acao-btn perigo"
-                      title="Excluir vaga"
-                      aria-label="Excluir vaga"
-                      (click)="remover(v)"
-                    >
-                      <mat-icon>delete</mat-icon>
-                    </button>
-                  </td>
-                }
-              </tr>
-            } @empty {
-              <tr>
-                <td [attr.colspan]="auth.isAdmin() ? 4 : 3" class="est-vazio">
-                  <mat-icon>local_parking</mat-icon>
-                  <p>
-                    {{
-                      termo() || apenasAtivas()
-                        ? 'Nenhuma vaga encontrada para esses filtros.'
-                        : 'Nenhuma vaga cadastrada ainda.'
-                    }}
-                  </p>
-                  @if (!termo() && !apenasAtivas()) {
-                    <p class="est-vazio-dica">
-                      Use o campo <b>Nova vaga</b> acima para cadastrar a primeira.
-                    </p>
-                  }
-                </td>
-              </tr>
-            }
-          }
-        </tbody>
-      </table>
+      <app-data-grid
+        [dados]="vagasFiltradas()"
+        [colunas]="colunas"
+        [carregando]="carregando()"
+        vazioIcone="local_parking"
+        vazioTexto="Nenhuma vaga cadastrada."
+      />
     </div>
   </div>
 </div>

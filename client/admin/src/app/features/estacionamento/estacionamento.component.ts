@@ -2,12 +2,13 @@
 import { Component } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
+import { DataGridComponent } from '@shared/data-grid/data-grid.component';
 import { MatSelectModule } from '@angular/material/select';
 import { EstacionamentoStore } from './estacionamento.store';
 
 @Component({
   selector: 'app-estacionamento',
-  imports: [ReactiveFormsModule, MatIconModule, MatSelectModule],
+  imports: [ReactiveFormsModule, MatIconModule, MatSelectModule, DataGridComponent],
   templateUrl: './estacionamento.component.html',
   styleUrl: './estacionamento.component.css',
 })
