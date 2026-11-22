@@ -99,10 +99,10 @@ interface CategoriaAcomodacao {
                 <app-search-bar [compacto]="true" (buscar)="aplicarBusca()" />
 
                 <div class="mt-4 pt-4 border-t border-[#DCE6EA] text-xs text-[#536B73] flex items-center justify-between">
-                  <span>Duração:</span>
+                  <span>Por diária:</span>
                   <span class="font-medium text-[#054054]">
-                    @if (datesValid()) {
-                      {{ calculatedNights() }} {{ calculatedNights() === 1 ? 'diária' : 'diárias' }}
+                    @if (diariaMin(); as d) {
+                      a partir de {{ brl(d) }}
                     } @else {
                       —
                     }
@@ -658,6 +658,15 @@ export class BookingComponent implements OnInit {
     const start = new Date(`${this.checkIn()}T00:00:00`).getTime();
     const end = new Date(`${this.checkOut()}T00:00:00`).getTime();
     return Math.ceil((end - start) / (1000 * 60 * 60 * 24));
+  });
+
+  /** Menor diária livre nas datas (centavos/noite) — "a partir de" do passo 1. */
+  public readonly diariaMin = computed(() => {
+    const n = this.calculatedNights();
+    if (n <= 0) return null;
+    const totais = Object.values(this.dispPrecos());
+    if (!totais.length) return null;
+    return Math.round(Math.min(...totais) / n);
   });
 
   public readonly selectedAccommodation = computed<Accommodation | undefined>(() => {
