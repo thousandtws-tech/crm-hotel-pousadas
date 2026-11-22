@@ -1,5 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { Accommodation } from '../../core/models/accommodation.model';
 import { IconComponent } from '../../shared/components/icons/icon.component';
 
@@ -11,16 +12,25 @@ export interface QuartoSheetData {
   selecionado: boolean;
 }
 
-/** Detalhe do quarto dentro de um MatBottomSheet — padrão Airbnb:
- *  arrasta pra baixo pra fechar, galeria com setas/miniaturas, CTA no rodapé. */
+type QuartoResult = 'escolher';
+
+/** Detalhe do quarto — renderizado como MatBottomSheet no mobile
+ *  (arrasta pra baixo pra fechar) ou MatDialog centralizado no desktop.
+ *  Galeria com setas/miniaturas, CTA fixo no rodapé. */
 @Component({
   selector: 'app-quarto-sheet',
   imports: [IconComponent],
+  host: {
+    '(keydown.arrowleft)': 'nav(-1)',
+    '(keydown.arrowright)': 'nav(1)',
+  },
   template: `
-    <!-- alça de arraste (affordance do swipe-to-close) -->
-    <div class="flex justify-center pt-2 pb-1" aria-hidden="true">
-      <span class="w-9 h-1 rounded-full bg-[#DCE6EA]"></span>
-    </div>
+    <!-- alça de arraste (affordance do swipe-to-close — só no bottom sheet) -->
+    @if (ehSheet) {
+      <div class="flex justify-center pt-2 pb-1" aria-hidden="true">
+        <span class="w-9 h-1 rounded-full bg-[#DCE6EA]"></span>
+      </div>
+    }
 
     <!-- galeria -->
     <div class="relative bg-[#032B38] aspect-[16/10] shrink-0 mx-3 rounded-xl overflow-hidden">
@@ -35,7 +45,7 @@ export interface QuartoSheetData {
         type="button"
         class="absolute top-3 left-3 w-9 h-9 rounded-full bg-white/95 text-[#054054] flex items-center justify-center shadow hover:bg-white cursor-pointer"
         aria-label="Fechar detalhes do quarto"
-        (click)="ref.dismiss()"
+        (click)="fechar()"
       >
         <app-icon name="x" [size]="16"></app-icon>
       </button>
@@ -98,7 +108,7 @@ export interface QuartoSheetData {
         <p class="type-body text-sm text-[#054054]/85 leading-relaxed mb-6">{{ d.acc.description }}</p>
       }
 
-      @if (d.acc.amenities?.length) {
+      @if (d.acc.amenities.length) {
         <h4 class="font-serif text-base text-[#054054] mb-3">Comodidades</h4>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-y-2 gap-x-6 mb-4">
           @for (am of d.acc.amenities; track am.id) {
@@ -126,7 +136,7 @@ export interface QuartoSheetData {
         <button
           type="button"
           class="btn-primary px-6 py-2.5 text-sm cursor-pointer"
-          (click)="ref.dismiss('escolher')"
+          (click)="escolher()"
         >
           {{ d.selecionado ? 'Continuar' : 'Escolher e continuar' }}
         </button>
@@ -139,9 +149,30 @@ export interface QuartoSheetData {
   `,
 })
 export class QuartoSheetComponent {
-  protected readonly ref = inject(MatBottomSheetRef<QuartoSheetComponent, 'escolher'>);
-  protected readonly d = inject<QuartoSheetData>(MAT_BOTTOM_SHEET_DATA);
+  private readonly bottomRef = inject<MatBottomSheetRef<QuartoSheetComponent, QuartoResult>>(
+    MatBottomSheetRef,
+    { optional: true },
+  );
+  private readonly dialogRef = inject<MatDialogRef<QuartoSheetComponent, QuartoResult>>(
+    MatDialogRef,
+    { optional: true },
+  );
+  protected readonly d =
+    inject<QuartoSheetData>(MAT_BOTTOM_SHEET_DATA, { optional: true }) ??
+    inject<QuartoSheetData>(MAT_DIALOG_DATA);
+  /** true quando aberto como bottom sheet (mobile) — mostra a alça de arraste. */
+  protected readonly ehSheet = this.bottomRef !== null;
   protected readonly fotoIdx = signal(0);
+
+  protected fechar(): void {
+    if (this.bottomRef) this.bottomRef.dismiss();
+    else this.dialogRef?.close();
+  }
+
+  protected escolher(): void {
+    if (this.bottomRef) this.bottomRef.dismiss('escolher');
+    else this.dialogRef?.close('escolher');
+  }
 
   protected nav(dir: 1 | -1): void {
     const n = this.d.acc.images.length;

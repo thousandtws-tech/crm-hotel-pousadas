@@ -692,3 +692,11 @@ footer a.bg-\[\#DDA554\] {
     max-height: 88dvh;
   }
 }
+
+/* ============ Dialog do quarto (desktop) — MatDialog centralizado ============ */
+.qt-dialog-pane .mat-mdc-dialog-surface,
+.qt-dialog-pane .mdc-dialog__surface {
+  border-radius: 20px;
+  box-shadow: 0 24px 64px rgba(5, 40, 54, 0.35);
+  overscroll-behavior: contain;
+}
