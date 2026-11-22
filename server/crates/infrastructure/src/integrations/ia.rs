@@ -547,6 +547,46 @@ impl PgIaGateway {
         }
         Ok(abertos)
     }
+
+    /// Resolve o adapter com ou sem o gate de `habilitado` — `false`
+    /// serve para setup admin (testar/sincronizar antes de habilitar).
+    async fn adapter_resolvido(
+        &self,
+        provedor: ProvedorIntegracao,
+        exigir_habilitada: bool,
+    ) -> Result<Option<Arc<dyn IaProvedor>>, DomainError> {
+        let Some(c) = self.credenciais(provedor, exigir_habilitada).await? else {
+            // Fallback de ambiente — mesma convenção dos emissores legados.
+            return Ok(self.legados.get(&provedor).map(|key| {
+                adapter_da(
+                    &CredenciaisIa {
+                        idintegracao: 0,
+                        api_key: key.clone(),
+                        modelo_padrao: None,
+                        base_url: None,
+                    },
+                    provedor,
+                )
+            }));
+        };
+        let integ = self.repo.buscar_por_id(c.idintegracao).await?;
+        if let Some(i) = &integ {
+            let cache = self.cache.read().await;
+            if let Some((id, v, ad)) = cache.get(&provedor) {
+                if *id == i.id && *v == i.versao {
+                    return Ok(Some(ad.clone()));
+                }
+            }
+        }
+        let ad = adapter_da(&c, provedor);
+        if let Some(i) = integ {
+            self.cache
+                .write()
+                .await
+                .insert(provedor, (i.id, i.versao, ad.clone()));
+        }
+        Ok(Some(ad))
+    }
 }
 
 #[async_trait]
@@ -584,42 +624,13 @@ impl IaGateway for PgIaGateway {
     async fn provedor(
         &self,
         provedor: ProvedorIntegracao,
+        exigir_habilitada: bool,
     ) -> Result<Option<Arc<dyn IaProvedor>>, DomainError> {
-        let Some(c) = self.credenciais(provedor, true).await? else {
-            // Fallback de ambiente — mesma convenção dos emissores legados.
-            return Ok(self.legados.get(&provedor).map(|key| {
-                adapter_da(
-                    &CredenciaisIa {
-                        idintegracao: 0,
-                        api_key: key.clone(),
-                        modelo_padrao: None,
-                        base_url: None,
-                    },
-                    provedor,
-                )
-            }));
-        };
-        let integ = self.repo.buscar_por_id(c.idintegracao).await?;
-        if let Some(i) = &integ {
-            let cache = self.cache.read().await;
-            if let Some((id, v, ad)) = cache.get(&provedor) {
-                if *id == i.id && *v == i.versao {
-                    return Ok(Some(ad.clone()));
-                }
-            }
-        }
-        let ad = adapter_da(&c, provedor);
-        if let Some(i) = integ {
-            self.cache
-                .write()
-                .await
-                .insert(provedor, (i.id, i.versao, ad.clone()));
-        }
-        Ok(Some(ad))
+        self.adapter_resolvido(provedor, exigir_habilitada).await
     }
 
     async fn testar(&self, provedor: ProvedorIntegracao) -> Result<Option<String>, DomainError> {
-        let Some(ad) = self.provedor(provedor).await? else {
+        let Some(ad) = self.adapter_resolvido(provedor, false).await? else {
             return Ok(None);
         };
         let modelos = ad.listar_modelos().await?;

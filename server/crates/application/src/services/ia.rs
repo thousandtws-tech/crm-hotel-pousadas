@@ -61,7 +61,7 @@ impl IaService {
         let provedor = Self::provedor_ia(provedor.as_str())?;
         let adapter = self
             .gateway
-            .provedor(provedor)
+            .provedor(provedor, false)
             .await?
             .ok_or_else(|| DomainError::regra("Credenciais do provedor não configuradas."))?;
         let lista = adapter.listar_modelos().await?;
@@ -108,7 +108,7 @@ impl IaService {
         let provedor = Self::provedor_ia(&input.provedor)?;
         let adapter = self
             .gateway
-            .provedor(provedor)
+            .provedor(provedor, true)
             .await?
             .ok_or_else(|| DomainError::regra("Provedor de IA não configurado/habilitado."))?;
 

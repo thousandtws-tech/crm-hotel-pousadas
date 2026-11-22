@@ -45,9 +45,12 @@ pub trait IaGateway: Send + Sync {
 
     /// Adapter pronto para o provedor — `None` sem credencial. Cacheado
     /// por (integração, versão) como os outros emissores.
+    /// `exigir_habilitada=false` resolve para setup admin (testar/
+    /// sincronizar) antes de habilitar; `true` é o gate de runtime (gerar).
     async fn provedor(
         &self,
         provedor: ProvedorIntegracao,
+        exigir_habilitada: bool,
     ) -> Result<Option<Arc<dyn IaProvedor>>, DomainError>;
 
     /// Teste de conexão por leitura — devolve um resumo amigável
