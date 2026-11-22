@@ -206,10 +206,10 @@ interface CategoriaAcomodacao {
                     </button>
                   }
                 </div>
-                <div class="mt-5 pt-4 border-t border-[#DCE6EA] flex justify-end gap-3">
+                <div class="sticky bottom-0 z-10 -mx-5 sm:-mx-7 -mb-5 sm:-mb-7 px-5 sm:px-7 py-4 mt-5 border-t border-[#DCE6EA] bg-white flex justify-end gap-3">
                   <button
                     type="button"
-                    class="px-5 py-2.5 text-sm font-semibold text-[#536B73] border border-[#DCE6EA] hover:border-[#054054]/50 hover:text-[#054054] transition-colors cursor-pointer"
+                    class="px-5 py-2.5 text-sm font-semibold text-[#536B73] border border-[#DCE6EA] hover:border-[#054054]/50 hover:text-[#054054] transition-colors cursor-pointer bg-white"
                     (click)="voltar()"
                   >
                     Voltar
