@@ -1,13 +1,24 @@
 // Grid de dados padrão — wrapper sobre AG Grid Community (free).
 // Sort, filtro por coluna, resize/reorder e paginação já vêm prontos.
 // Uso: <app-data-grid [dados]="items()" [colunas]="colunas" [carregando]="carregando()" />
-import { Component, computed, input, output } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+} from '@angular/core';
 import { AgGridAngular } from 'ag-grid-angular';
 import { MatIconModule } from '@angular/material/icon';
 import {
   AllCommunityModule,
   ColDef,
   GetRowIdParams,
+  GridApi,
+  GridReadyEvent,
   INoRowsOverlayParams,
   ModuleRegistry,
   RowClickedEvent,
@@ -79,6 +90,8 @@ export class GridVazioOverlay {
       [rowHeight]="44"
       [headerHeight]="42"
       (rowClicked)="clicou.emit($event)"
+      (gridReady)="gridPronto($event)"
+      (firstDataRendered)="ajustar()"
     />
   `,
   styles: `
@@ -127,4 +140,31 @@ export class DataGridComponent<T = unknown> {
       ? String(f(p.data as T))
       : String((p.data as Record<string, unknown>)[this.campoId()]);
   };
+
+  // ---- ajuste automático de largura -----------------------------------------
+
+  private api: GridApi<T> | null = null;
+  private readonly el = inject(ElementRef);
+
+  constructor() {
+    // Container mudou de tamanho (sidebar, responsivo, janela)? Reajusta.
+    const ro = new ResizeObserver(() => this.ajustar());
+    ro.observe(this.el.nativeElement as HTMLElement);
+    inject(DestroyRef).onDestroy(() => ro.disconnect());
+    // Dados trocados inteiramente (outra aba/filtro)? Reajusta após o render.
+    effect(() => {
+      this.dados();
+      queueMicrotask(() => this.ajustar());
+    });
+  }
+
+  protected gridPronto(e: GridReadyEvent<T>): void {
+    this.api = e.api;
+    this.ajustar();
+  }
+
+  /** Distribui as colunas para preencher a largura do grid. */
+  protected ajustar(): void {
+    this.api?.sizeColumnsToFit({ defaultMinWidth: 80 });
+  }
 }
