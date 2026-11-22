@@ -153,7 +153,7 @@ impl IaUsoRepository for PgIaUso {
                     SUM(custo_estimado_usd) AS custo_estimado_usd,
                     AVG(latencia_ms)::BIGINT AS latencia_media_ms
                FROM ai_uso
-              WHERE criado_em >= now() - make_interval(days => $1)
+              WHERE criado_em >= now() - make_interval(days => $1::int)
               GROUP BY provedor ORDER BY provedor",
         )
         .bind(dias.max(1))
