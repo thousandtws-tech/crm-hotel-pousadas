@@ -99,10 +99,35 @@ export abstract class ComunicacaoStore implements OnInit {
   );
 
   constructor() {
-    // realtime — catálogo editado por outra sessão reflete sem F5
+    // realtime — painel consolidado + catálogos refletem outras sessões sem F5
+    let ultimo = -1;
     effect(() => {
-      this.rt.delta('comunicacao_resposta_rapida');
+      const v = this.rt.mudanca(
+        'avaliacao',
+        'fila_envio',
+        'notificacao_matriz',
+        'lgpd_solicitacao',
+        'atendimento',
+        'atendimento_nota',
+        'fnrh_transmissao',
+        'comunicacao_resposta_rapida',
+      );
+      if (ultimo < 0) {
+        ultimo = v;
+        return;
+      }
+      if (v === ultimo) return;
+      ultimo = v;
+      this.carregar();
       this.carregarRespostas();
+      if (this.aba() === 'fnrh') this.carregarTransmissoes();
+      const sel = this.atendSel();
+      if (sel) {
+        this.comunicacaoApi.atendNotas(sel.id).subscribe({
+          next: (n) => this.notas.set(n),
+          error: () => undefined,
+        });
+      }
     });
     // painel FNRH carrega sob demanda na primeira abertura da aba
     effect(() => {
