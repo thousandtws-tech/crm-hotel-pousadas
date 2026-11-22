@@ -35,6 +35,9 @@ fn campos_permitidos(provedor: ProvedorIntegracao) -> &'static [&'static str] {
         // vindo do provedor — capturado ao registrar o webhook ou
         // colado do dashboard.
         ProvedorIntegracao::Resend => &["api_key", "webhook_secret"],
+        // Google: `client_secret` do OAuth Client e `refresh_token`
+        // capturado no callback — access tokens são derivados sob demanda.
+        ProvedorIntegracao::Google => &["client_secret", "refresh_token"],
         // SERPRO/FNRH: usuário + senha das "Chaves de API" do portal
         // FNRH (Basic Auth) e o CPF do responsável no Cadastur, que vai
         // no header `cpf_solicitante` — CPF é PII, fica no cofre.
@@ -115,6 +118,16 @@ fn config_permitida(provedor: ProvedorIntegracao) -> &'static [&'static str] {
             "dominios_verificados",
             "destinatarios_teste",
         ],
+        // Google: identidade OAuth + metadados da conexão e os scopes
+        // já concedidos — tokens nunca em config.
+        ProvedorIntegracao::Google => &[
+            "client_id",
+            "conta_email",
+            "conta_nome",
+            "scopes_concedidos",
+            "conectado_em",
+            "oauth_state",
+        ],
         _ => &[],
     }
 }
@@ -154,6 +167,7 @@ fn escopo_padrao(provedor: ProvedorIntegracao) -> &'static str {
         ProvedorIntegracao::Channex => "distribuicao",
         ProvedorIntegracao::Serpro => "fnrh",
         ProvedorIntegracao::Resend => "email",
+        ProvedorIntegracao::Google => "google",
         _ => ESCOPO_PAGAMENTOS_SITE,
     }
 }
@@ -214,6 +228,12 @@ fn capabilities_padrao(provedor: ProvedorIntegracao) -> serde_json::Value {
             "estados": ["aceito", "enviado", "entregue", "atrasado",
                         "rejeitado", "reclamado", "falhou"],
             "supressao": true,
+        }),
+        ProvedorIntegracao::Google => serde_json::json!({
+            "oauth": true, "consentimento_incremental": true,
+            "multi_conta": false, "revogacao": true,
+            "conectores": 16,
+            "grupos": ["marketing", "maps", "produtividade"],
         }),
     }
 }
@@ -289,6 +309,7 @@ impl IntegracoesService {
             ProvedorIntegracao::Infobip,
             ProvedorIntegracao::Serpro,
             ProvedorIntegracao::Resend,
+            ProvedorIntegracao::Google,
         ] {
             let padrao = self.repo.padrao(escopo_padrao(provedor)).await?;
             for ambiente in provedor.ambientes() {

@@ -41,6 +41,7 @@ const DESCRITOR_PROVEDOR: Record<M.ProvedorIntegracao, string> = {
   infobip: 'SMS transacional',
   resend: 'E-mail transacional',
   serpro: 'FNRH — registro de hóspedes',
+  google: 'Marketing, Maps e Produtividade',
 };
 
 /**

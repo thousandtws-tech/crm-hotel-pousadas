@@ -17,6 +17,7 @@ pub mod financeiro;
 pub mod fiscal;
 pub mod frigobar;
 pub mod funcionario;
+pub mod google;
 pub mod impressora;
 pub mod integracao;
 pub mod notificacao;

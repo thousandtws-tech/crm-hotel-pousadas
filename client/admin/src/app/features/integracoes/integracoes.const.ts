@@ -21,6 +21,7 @@ export const ORDEM_PROVEDOR: ProvedorIntegracao[] = [
   'didit',
   'channex',
   'serpro',
+  'google',
 ];
 export const ORDEM_AMBIENTE: AmbienteIntegracao[] = ['producao', 'teste'];
 
@@ -35,6 +36,7 @@ export const ROTULO_PROVEDOR: Record<ProvedorIntegracao, string> = {
   didit: 'Didit',
   channex: 'Channex',
   serpro: 'SERPRO · FNRH',
+  google: 'Google · Hub',
 };
 
 export const ROTULO_AMBIENTE: Record<AmbienteIntegracao, string> = {
@@ -50,6 +52,7 @@ export const ORDEM_CATEGORIA: CategoriaIntegracao[] = [
   'seguranca',
   'distribuicao',
   'governo',
+  'google',
 ];
 
 export const ROTULO_CATEGORIA: Record<CategoriaIntegracao, string> = {
@@ -59,6 +62,7 @@ export const ROTULO_CATEGORIA: Record<CategoriaIntegracao, string> = {
   seguranca: 'Segurança',
   distribuicao: 'Distribuição',
   governo: 'Governo',
+  google: 'Google',
 };
 
 /** Categoria estática por provedor — igual à regra do backend. */
@@ -73,6 +77,7 @@ export const CATEGORIA_PROVEDOR: Record<ProvedorIntegracao, CategoriaIntegracao>
   didit: 'seguranca',
   channex: 'distribuicao',
   serpro: 'governo',
+  google: 'google',
 };
 
 /** estado → rótulo + variante de pill (semântica, sem cor arbitrária). */
@@ -244,6 +249,33 @@ export const CAMPOS_POR_PROVEDOR: Record<ProvedorIntegracao, CampoCredencial[]> 
       segredo: true,
       dica: 'Preenchido automaticamente por "Configurar webhook" — valida a assinatura svix',
       placeholder: 'whsec_…',
+    },
+  ],
+  // Google: credenciais do OAuth Client (console.cloud.google.com →
+  // Credentials). `refresh_token` é capturado pelo callback OAuth — nunca
+  // digitado à mão.
+  google: [
+    {
+      nome: 'client_id',
+      rotulo: 'OAuth Client ID',
+      segredo: false,
+      obrigatorio: true,
+      dica: 'Google Cloud → Credentials → OAuth 2.0 Client ID (Web application)',
+      placeholder: 'xxxxx.apps.googleusercontent.com',
+    },
+    {
+      nome: 'client_secret',
+      rotulo: 'OAuth Client Secret',
+      segredo: true,
+      obrigatorio: true,
+      dica: 'Mesmo OAuth Client — vai para o cofre cifrado, nunca exposto',
+      placeholder: 'GOCSPX-…',
+    },
+    {
+      nome: 'refresh_token',
+      rotulo: 'Refresh token',
+      segredo: true,
+      dica: 'Preenchido automaticamente pelo botão "Conectar" (fluxo OAuth)',
     },
   ],
   // Spedy: a X-Api-Key é por empresa — gerada no painel Spedy da conta.

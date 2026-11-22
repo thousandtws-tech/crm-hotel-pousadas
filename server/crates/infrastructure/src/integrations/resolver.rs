@@ -21,7 +21,8 @@ fn campo_chave(provedor: ProvedorIntegracao) -> &'static str {
         | ProvedorIntegracao::Didit
         | ProvedorIntegracao::Channex
         | ProvedorIntegracao::Resend
-        | ProvedorIntegracao::Infobip => "api_key",
+        | ProvedorIntegracao::Infobip
+        | ProvedorIntegracao::Google => "api_key",
         ProvedorIntegracao::Serpro => "senha",
     }
 }
@@ -120,7 +121,8 @@ impl PgGatewayResolver {
             | ProvedorIntegracao::Channex
             | ProvedorIntegracao::Infobip
             | ProvedorIntegracao::Serpro
-            | ProvedorIntegracao::Resend => unreachable!(),
+            | ProvedorIntegracao::Resend
+            | ProvedorIntegracao::Google => unreachable!(),
         };
         Ok(gw)
     }

@@ -15,6 +15,7 @@ pub enum ProvedorIntegracao {
     Infobip,
     Serpro,
     Resend,
+    Google,
 }
 
 impl ProvedorIntegracao {
@@ -30,6 +31,7 @@ impl ProvedorIntegracao {
             Self::Infobip => "infobip",
             Self::Serpro => "serpro",
             Self::Resend => "resend",
+            Self::Google => "google",
         }
     }
 
@@ -45,6 +47,7 @@ impl ProvedorIntegracao {
             "infobip" => Some(Self::Infobip),
             "serpro" => Some(Self::Serpro),
             "resend" => Some(Self::Resend),
+            "google" => Some(Self::Google),
             _ => None,
         }
     }
@@ -56,13 +59,16 @@ impl ProvedorIntegracao {
             Self::Didit => "seguranca",
             Self::Channex => "distribuicao",
             Self::Serpro => "governo",
+            Self::Google => "google",
             _ => "pagamento",
         }
     }
 
     pub fn ambientes(&self) -> &'static [AmbienteIntegracao] {
         match self {
-            Self::Zapi | Self::Infobip | Self::Resend => &[AmbienteIntegracao::Producao],
+            Self::Zapi | Self::Infobip | Self::Resend | Self::Google => {
+                &[AmbienteIntegracao::Producao]
+            }
             _ => &[AmbienteIntegracao::Teste, AmbienteIntegracao::Producao],
         }
     }

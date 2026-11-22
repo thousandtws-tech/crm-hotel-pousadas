@@ -14,7 +14,8 @@ export type ProvedorIntegracao =
   | 'channex'
   | 'infobip'
   | 'serpro'
-  | 'resend';
+  | 'resend'
+  | 'google';
 
 /** @deprecated Alias legado — prefira `ProvedorIntegracao`. */
 export type ProvedorPagamento = ProvedorIntegracao;
@@ -28,7 +29,8 @@ export type CategoriaIntegracao =
   | 'fiscal'
   | 'seguranca'
   | 'distribuicao'
-  | 'governo';
+  | 'governo'
+  | 'google';
 
 export type EstadoIntegracao =
   'ativa' | 'pendente' | 'falha' | 'desativada' | 'gerenciado_pelo_ambiente' | 'nao_configurada';
