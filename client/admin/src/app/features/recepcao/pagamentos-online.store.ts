@@ -99,7 +99,7 @@ export abstract class FinPagamentosOnlineStore implements OnInit {
       },
     },
     {
-      headerName: '',
+      headerName: 'Ações',
       width: 120,
       sortable: false,
       filter: false,

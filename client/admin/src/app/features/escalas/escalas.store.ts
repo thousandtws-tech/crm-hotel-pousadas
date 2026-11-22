@@ -117,7 +117,7 @@ export abstract class EscalasStore implements OnInit {
       },
     },
     {
-      headerName: '',
+      headerName: 'Ações',
       width: 100,
       sortable: false,
       filter: false,

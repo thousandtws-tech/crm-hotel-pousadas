@@ -95,7 +95,7 @@ export abstract class GovernancaStore implements OnInit {
       },
     },
     {
-      headerName: '',
+      headerName: 'Ações',
       width: 110,
       sortable: false,
       filter: false,

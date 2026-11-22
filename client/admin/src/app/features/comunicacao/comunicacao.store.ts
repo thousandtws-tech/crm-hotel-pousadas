@@ -155,7 +155,7 @@ export abstract class ComunicacaoStore implements OnInit {
       },
     },
     {
-      headerName: '',
+      headerName: 'Ações',
       width: 110,
       sortable: false,
       filter: false,
@@ -255,7 +255,7 @@ export abstract class ComunicacaoStore implements OnInit {
       },
     },
     {
-      headerName: '',
+      headerName: 'Ações',
       width: 110,
       sortable: false,
       filter: false,
@@ -317,7 +317,7 @@ export abstract class ComunicacaoStore implements OnInit {
           : '—',
     },
     {
-      headerName: '',
+      headerName: 'Ações',
       width: 200,
       sortable: false,
       filter: false,
@@ -391,7 +391,7 @@ export abstract class ComunicacaoStore implements OnInit {
       valueFormatter: (p) => fmtDataHoraGrid(p.value, true),
     },
     {
-      headerName: '',
+      headerName: 'Ações',
       width: 105,
       sortable: false,
       filter: false,
@@ -428,7 +428,7 @@ export abstract class ComunicacaoStore implements OnInit {
       },
     },
     {
-      headerName: '',
+      headerName: 'Ações',
       width: 120,
       sortable: false,
       filter: false,
