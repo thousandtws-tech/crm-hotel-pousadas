@@ -3,8 +3,10 @@ import { Component } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ReactiveFormsModule } from '@angular/forms';
+import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatPaginatorModule } from '@angular/material/paginator';
+import { MatSelectModule } from '@angular/material/select';
 import { TapeChartComponent } from '../../shared/components/tape-chart/tape-chart.component';
 import { NovaReservaDialogComponent } from '@shared/components/nova-reserva-dialog/nova-reserva-dialog.component';
 import { DataGridComponent } from '@shared/data-grid/data-grid.component';
@@ -17,8 +19,10 @@ import { RecepcaoStore } from './recepcao.store';
     DatePipe,
     RouterLink,
     ReactiveFormsModule,
+    MatFormFieldModule,
     MatIconModule,
     MatPaginatorModule,
+    MatSelectModule,
     TapeChartComponent,
     NovaReservaDialogComponent,
     DataGridComponent,

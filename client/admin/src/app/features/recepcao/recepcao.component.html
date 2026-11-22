@@ -611,19 +611,17 @@
         dados e paga com cartão ou Pix. Se quiser, sugira um quarto.
       </p>
 
-      <label
-        >Quarto <small class="lnk-opc">(opcional — padrão: hóspede escolhe)</small>
-        <select
-          [value]="lkIdacom()"
-          (change)="lkIdacom.set(+$any($event.target).value)"
-          aria-label="Quarto do link de reserva"
-        >
-          <option [value]="0">O hóspede escolhe no site</option>
+      <span class="lnk-lab"
+        >Quarto <small class="lnk-opc">(opcional — padrão: hóspede escolhe)</small></span
+      >
+      <mat-form-field subscriptSizing="dynamic" class="campo-mat lnk-quarto">
+        <mat-select [(value)]="lkIdacom" aria-label="Quarto do link de reserva">
+          <mat-option [value]="0">O hóspede escolhe no site</mat-option>
           @for (a of cmsQuartos(); track a.id) {
-            <option [value]="a.id">{{ a.nome }} — Nº {{ a.numero }}</option>
+            <mat-option [value]="a.id">{{ a.nome }} — Nº {{ a.numero }}</mat-option>
           }
-        </select>
-      </label>
+        </mat-select>
+      </mat-form-field>
 
       @if (linkResUrl(); as url) {
         <input
