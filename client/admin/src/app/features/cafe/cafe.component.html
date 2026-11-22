@@ -8,23 +8,23 @@
     <div class="dia-box" id="tour-dia">
       <span class="lbl">Data do café</span>
       <div class="dia-nav" role="group" aria-label="Navegar dia">
-        <button type="button" class="nav-dia" (click)="mudarDia(-1)" aria-label="Dia anterior">
+        <button type="button" class="nav-dia" (click)="store.mudarDia(-1)" aria-label="Dia anterior">
           <mat-icon>chevron_left</mat-icon>
         </button>
         <div class="dia-input">
-          <app-date [value]="dia()" (alterar)="definirDia($event)" rotulo="Data do quadro" />
+          <app-date [value]="store.dia()" (alterar)="store.definirDia($event)" rotulo="Data do quadro" />
         </div>
-        <button type="button" class="nav-dia" (click)="mudarDia(1)" aria-label="Próximo dia">
+        <button type="button" class="nav-dia" (click)="store.mudarDia(1)" aria-label="Próximo dia">
           <mat-icon>chevron_right</mat-icon>
         </button>
       </div>
-      @if (!ehHoje()) {
-        <button type="button" class="hoje" (click)="hoje()">Voltar para hoje</button>
+      @if (!store.ehHoje()) {
+        <button type="button" class="hoje" (click)="store.hoje()">Voltar para hoje</button>
       }
       <button
         type="button"
         class="btn-ghost"
-        (click)="iniciarTour()"
+        (click)="store.iniciarTour()"
         title="Ver tutorial da tela"
         aria-label="Ver tutorial da tela"
       >
@@ -38,8 +38,8 @@
       <div>
         <span class="stat-l">Reservas na casa</span>
         <p>
-          <strong>{{ quadro().length }}</strong>
-          <small>{{ quadro().length === 1 ? 'reserva' : 'reservas' }}</small>
+          <strong>{{ store.quadro().length }}</strong>
+          <small>{{ store.quadro().length === 1 ? 'reserva' : 'reservas' }}</small>
         </p>
       </div>
       <span class="stat-ico"><mat-icon>king_bed</mat-icon></span>
@@ -48,8 +48,8 @@
       <div>
         <span class="stat-l">Reservas presentes</span>
         <p>
-          <strong>{{ presentes() }}</strong>
-          <small>{{ presentes() === 1 ? 'reserva' : 'reservas' }}</small>
+          <strong>{{ store.presentes() }}</strong>
+          <small>{{ store.presentes() === 1 ? 'reserva' : 'reservas' }}</small>
         </p>
       </div>
       <span class="stat-ico"><mat-icon>check_circle</mat-icon></span>
@@ -58,8 +58,8 @@
       <div>
         <span class="stat-l">Pessoas servidas</span>
         <p>
-          <strong>{{ pessoasServidas() }}</strong>
-          <small>{{ pessoasServidas() === 1 ? 'pessoa' : 'pessoas' }}</small>
+          <strong>{{ store.pessoasServidas() }}</strong>
+          <small>{{ store.pessoasServidas() === 1 ? 'pessoa' : 'pessoas' }}</small>
         </p>
       </div>
       <span class="stat-ico"><mat-icon>groups</mat-icon></span>
@@ -69,8 +69,8 @@
   <div class="sec-head">
     <h3>Presença no café</h3>
     <span
-      >{{ aguardando() }}
-      {{ aguardando() === 1 ? 'reserva aguardando' : 'reservas aguardando' }}</span
+      >{{ store.aguardando() }}
+      {{ store.aguardando() === 1 ? 'reserva aguardando' : 'reservas aguardando' }}</span
     >
   </div>
 
@@ -81,30 +81,30 @@
         <input
           class="inp"
           placeholder="Quarto ou nome do hóspede"
-          [value]="busca()"
-          (input)="busca.set($any($event.target).value)"
+          [value]="store.busca()"
+          (input)="store.definirBusca($any($event.target).value)"
           aria-label="Buscar por quarto ou hóspede"
         />
       </div>
       <div class="seg" role="group" aria-label="Filtrar presença">
-        @for (f of filtros; track f.v) {
+        @for (f of store.filtros; track f.v) {
           <button
             type="button"
             class="seg-btn"
-            [class.ativo]="filtro() === f.v"
-            (click)="filtro.set(f.v)"
+            [class.ativo]="store.filtro() === f.v"
+            (click)="store.definirFiltro(f.v)"
           >
-            {{ f.rotulo }} <b>{{ contagemFiltro(f.v) }}</b>
+            {{ f.rotulo }} <b>{{ store.contagemFiltro(f.v) }}</b>
           </button>
         }
       </div>
     </header>
 
-    @if (carregando()) {
+    @if (store.carregando()) {
       <div class="q-vazio"><mat-icon>hourglass_top</mat-icon>Carregando…</div>
-    } @else if (quadro().length === 0) {
+    } @else if (store.quadro().length === 0) {
       <div class="q-vazio">
-        <mat-icon>king_bed</mat-icon> Nenhuma reserva em estadia em {{ diaFormatado() }}.
+        <mat-icon>king_bed</mat-icon> Nenhuma reserva em estadia em {{ store.diaFormatado() }}.
       </div>
     } @else {
       <div class="q-tab" role="table" aria-label="Presença por reserva">
@@ -114,7 +114,7 @@
           <span role="columnheader">Presença</span>
           <span role="columnheader">Ação</span>
         </div>
-        @for (r of quadroFiltrado(); track r.idreserva) {
+        @for (r of store.quadroFiltrado(); track r.idreserva) {
           <div class="q-tr" role="row">
             <div class="q-hospede">
               <span class="q-tile">
@@ -137,7 +137,7 @@
               @if (r.presenca_id !== null) {
                 <span class="pill ok">
                   {{ r.presenca_quantidade }}/{{ r.quantidade_hospedes }} ·
-                  {{ hora(r.presenca_em!) }}
+                  {{ store.hora(r.presenca_em!) }}
                 </span>
               } @else {
                 <span class="pill aguarda">Aguardando</span>
@@ -145,24 +145,24 @@
             </div>
             <div class="q-acao">
               @if (r.presenca_id === null) {
-                @if (escolhendo() === r.idreserva) {
+                @if (store.escolhendo() === r.idreserva) {
                   <div class="stepper" role="group" aria-label="Quantas pessoas">
                     <div class="stepper-linha">
                       <button
                         type="button"
                         class="passo"
-                        (click)="passo(-1, r)"
-                        [disabled]="qtd() <= 1"
+                        (click)="store.passo(-1, r)"
+                        [disabled]="store.qtd() <= 1"
                         aria-label="Menos uma pessoa"
                       >
                         <mat-icon>remove</mat-icon>
                       </button>
-                      <span class="qtd" aria-live="polite">{{ qtd() }}</span>
+                      <span class="qtd" aria-live="polite">{{ store.qtd() }}</span>
                       <button
                         type="button"
                         class="passo"
-                        (click)="passo(1, r)"
-                        [disabled]="qtd() >= r.quantidade_hospedes"
+                        (click)="store.passo(1, r)"
+                        [disabled]="store.qtd() >= r.quantidade_hospedes"
                         aria-label="Mais uma pessoa"
                       >
                         <mat-icon>add</mat-icon>
@@ -172,15 +172,15 @@
                       <button
                         type="button"
                         class="confirmar"
-                        [disabled]="ocupando()"
-                        (click)="confirmar(r)"
+                        [disabled]="store.ocupando()"
+                        (click)="store.confirmar(r)"
                       >
                         <mat-icon>check</mat-icon>Confirmar
                       </button>
                       <button
                         type="button"
                         class="fechar"
-                        (click)="escolhendo.set(0)"
+                        (click)="store.fecharEscolha()"
                         aria-label="Cancelar"
                       >
                         <mat-icon>close</mat-icon>
@@ -188,7 +188,7 @@
                     </div>
                   </div>
                 } @else {
-                  <button type="button" class="btn-marcar" (click)="abrir(r)">
+                  <button type="button" class="btn-marcar" (click)="store.abrir(r)">
                     Marcar presença
                   </button>
                   <small class="q-nota"
@@ -204,8 +204,8 @@
                   <button
                     type="button"
                     class="btn-undo"
-                    [disabled]="ocupando()"
-                    (click)="desmarcar(r)"
+                    [disabled]="store.ocupando()"
+                    (click)="store.desmarcar(r)"
                     aria-label="Desmarcar presença"
                   >
                     <mat-icon>undo</mat-icon>Desfazer
@@ -220,8 +220,8 @@
       </div>
       <footer class="q-foot">
         <span
-          >Exibindo {{ quadroFiltrado().length }} de {{ quadro().length }}
-          {{ quadro().length === 1 ? 'reserva' : 'reservas' }}</span
+          >Exibindo {{ store.quadroFiltrado().length }} de {{ store.quadro().length }}
+          {{ store.quadro().length === 1 ? 'reserva' : 'reservas' }}</span
         >
         <span class="q-nota-i"
           ><mat-icon>info</mat-icon> Reservas e pessoas são contabilizadas separadamente.</span
