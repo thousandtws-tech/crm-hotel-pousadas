@@ -114,7 +114,22 @@ export abstract class DashboardStore implements OnInit {
   constructor() {
     let ultimo = -1;
     effect(() => {
-      const v = this.rt.mudanca('reserva', 'consumo', 'item_consumido', 'conta', 'pagamento');
+      const v = this.rt.mudanca(
+        'reserva',
+        'consumo',
+        'item_consumido',
+        'adicional_consumo',
+        'pagamento',
+        'acomodacao',
+        'bloqueio',
+        'governanca_tarefa',
+        'manutencao_ordem',
+        'caixa_turno',
+        'caixa_movimento',
+        'lancamento',
+        'baixa_lancamento',
+        'avaliacao',
+      );
       if (ultimo < 0) {
         ultimo = v;
         return;
