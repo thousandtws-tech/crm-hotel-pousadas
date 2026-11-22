@@ -10,7 +10,7 @@
       <button
         class="btn-ghost"
         type="button"
-        (click)="iniciarTour()"
+        (click)="store.iniciarTour()"
         title="Ver tutorial da tela"
         aria-label="Ver tutorial da tela"
       >
@@ -19,32 +19,32 @@
     </div>
     <div class="fin-periodo" id="tour-periodo">
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="fin-range">
-        <mat-date-range-input [rangePicker]="picker" [formGroup]="range">
+        <mat-date-range-input [rangePicker]="picker" [formGroup]="store.range">
           <input matStartDate formControlName="inicio" aria-label="Data inicial" />
           <input matEndDate formControlName="fim" aria-label="Data final" />
         </mat-date-range-input>
         <mat-datepicker-toggle matIconSuffix [for]="picker" />
-        <mat-date-range-picker #picker (closed)="aplicarRange()" />
+        <mat-date-range-picker #picker (closed)="store.aplicarRange()" />
       </mat-form-field>
     </div>
   </div>
 
-  @if (dre(); as d) {
-    <div class="kpi" [class.neg]="num(d.resultado_liquido) < 0">
+  @if (store.dre(); as d) {
+    <div class="kpi" [class.neg]="store.num(d.resultado_liquido) < 0">
       <div class="kpi-item">
-        <span class="kpi-num">{{ fmt(d.resultado_liquido) }}</span>
+        <span class="kpi-num">{{ store.fmt(d.resultado_liquido) }}</span>
         <span class="kpi-lbl"><mat-icon>emoji_events</mat-icon> Resultado líquido</span>
       </div>
       <div class="kpi-item">
-        <span class="kpi-num">{{ margem() }}%</span>
+        <span class="kpi-num">{{ store.margem() }}%</span>
         <span class="kpi-lbl"><mat-icon>percent</mat-icon> Margem líquida</span>
       </div>
       <div class="kpi-item">
-        <span class="kpi-num">{{ fmt(d.ibs) }}</span>
+        <span class="kpi-num">{{ store.fmt(d.ibs) }}</span>
         <span class="kpi-lbl"><mat-icon>account_balance</mat-icon> IBS provisionado</span>
       </div>
       <div class="kpi-item">
-        <span class="kpi-num">{{ fmt(d.cbs) }}</span>
+        <span class="kpi-num">{{ store.fmt(d.cbs) }}</span>
         <span class="kpi-lbl"><mat-icon>account_balance</mat-icon> CBS provisionado</span>
       </div>
     </div>
@@ -56,14 +56,14 @@
       </header>
       <table class="tab dre">
         <tbody>
-          @for (l of estrutura(); track l.rotulo) {
+          @for (l of store.estrutura(); track l.rotulo) {
             <tr [class]="'l-' + l.estilo">
               <td>{{ l.rotulo }}</td>
               <td class="tr" [class.neg]="l.valor < 0">
                 @if (l.sinal === -1) {
-                  (−{{ fmt(-l.valor) }})
+                  (−{{ store.fmt(-l.valor) }})
                 } @else {
-                  {{ fmt(l.valor) }}
+                  {{ store.fmt(l.valor) }}
                 }
               </td>
             </tr>
@@ -96,9 +96,9 @@
                   {{ l.rotulo }}
                 </td>
                 <td>
-                  <span class="chip">{{ ROTULO[l.grupo] }}</span>
+                  <span class="chip">{{ store.ROTULO[l.grupo] }}</span>
                 </td>
-                <td class="tr fw" [class.neg]="num(l.valor) < 0">{{ fmt(l.valor) }}</td>
+                <td class="tr fw" [class.neg]="store.num(l.valor) < 0">{{ store.fmt(l.valor) }}</td>
               </tr>
             } @empty {
               <tr>

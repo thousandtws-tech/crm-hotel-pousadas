@@ -1,26 +1,26 @@
 <div class="inner-card">
   <div class="inner-card-header spread">
     <h4>Notas fiscais (NFS-e)</h4>
-    @if (podeEmitir()) {
-      <button type="button" class="btn-dark-blue" (click)="preparar()" [disabled]="preparando()">
+    @if (store.podeEmitir()) {
+      <button type="button" class="btn-dark-blue" (click)="store.preparar()" [disabled]="store.preparando()">
         <mat-icon>receipt_long</mat-icon>
-        {{ preparando() ? 'Preparando…' : 'Emitir NFS-e' }}
+        {{ store.preparando() ? 'Preparando…' : 'Emitir NFS-e' }}
       </button>
     }
   </div>
   <div class="inner-card-body">
-    @if (carregando()) {
+    @if (store.carregando()) {
       <p class="vazio">Carregando…</p>
-    } @else if (docs().length === 0 && !previa()) {
+    } @else if (store.docs().length === 0 && !store.previa()) {
       <p class="vazio">
         Nenhuma nota fiscal para esta reserva.
-        @if (!integracaoOk()) {
+        @if (!store.integracaoOk()) {
           Configure a integração Spedy em Configurações → Integrações.
         }
       </p>
     }
 
-    @if (previa(); as p) {
+    @if (store.previa(); as p) {
       <div class="previa">
         <div class="previa-h">
           <mat-icon>rate_review</mat-icon>
@@ -29,8 +29,8 @@
         <div class="previa-grid">
           <div>
             <span class="mini">Tomador</span>
-            <strong>{{ tomadorNome(p) }}</strong>
-            <span class="mini">{{ tomadorDoc(p) }}</span>
+            <strong>{{ store.tomadorNome(p) }}</strong>
+            <span class="mini">{{ store.tomadorDoc(p) }}</span>
           </div>
           <div>
             <span class="mini">Valor total</span>
@@ -56,18 +56,18 @@
           <button
             type="button"
             class="btn-green"
-            (click)="confirmar()"
-            [disabled]="confirmando() || p.pendencias.length > 0"
+            (click)="store.confirmar()"
+            [disabled]="store.confirmando() || p.pendencias.length > 0"
             [title]="p.pendencias.length > 0 ? 'Resolva as pendências antes de transmitir' : ''"
           >
-            {{ confirmando() ? 'Enfileirando…' : 'Confirmar e transmitir' }}
+            {{ store.confirmando() ? 'Enfileirando…' : 'Confirmar e transmitir' }}
           </button>
-          <button type="button" class="btn-gray" (click)="descartar()">Descartar rascunho</button>
+          <button type="button" class="btn-gray" (click)="store.descartar()">Descartar rascunho</button>
         </div>
       </div>
     }
 
-    @if (docs().length) {
+    @if (store.docs().length) {
       <table class="plain bordered sm">
         <thead>
           <tr>
@@ -80,12 +80,12 @@
           </tr>
         </thead>
         <tbody>
-          @for (d of docs(); track d.id) {
+          @for (d of store.docs(); track d.id) {
             <tr>
               <td>{{ d.id }}</td>
               <td>
-                <span [class]="'my-badge ' + pillStatus(d.status)">
-                  {{ rotuloStatus(d.status) }}
+                <span [class]="'my-badge ' + store.pillStatus(d.status)">
+                  {{ store.rotuloStatus(d.status) }}
                 </span>
                 @if (d.ultimo_erro) {
                   <span class="mini erro doc-erro" [title]="d.ultimo_erro">
@@ -103,7 +103,7 @@
                 @if (d.status === 'autorizada') {
                   <a
                     class="mini-btn"
-                    [href]="arquivoUrl(d.id, 'pdf')"
+                    [href]="store.arquivoUrl(d.id, 'pdf')"
                     target="_blank"
                     rel="noopener"
                     title="Baixar PDF"
@@ -111,7 +111,7 @@
                   >
                   <a
                     class="mini-btn"
-                    [href]="arquivoUrl(d.id, 'xml')"
+                    [href]="store.arquivoUrl(d.id, 'xml')"
                     target="_blank"
                     rel="noopener"
                     title="Baixar XML"
@@ -120,8 +120,8 @@
                   <button
                     type="button"
                     class="mini-btn perigo"
-                    (click)="cancelar(d)"
-                    [disabled]="ocupado()"
+                    (click)="store.cancelar(d)"
+                    [disabled]="store.ocupado()"
                     title="Solicitar cancelamento"
                   >
                     <mat-icon>cancel</mat-icon>
@@ -131,8 +131,8 @@
                   <button
                     type="button"
                     class="mini-btn"
-                    (click)="reprocessar(d)"
-                    [disabled]="ocupado()"
+                    (click)="store.reprocessar(d)"
+                    [disabled]="store.ocupado()"
                     title="Retransmitir após correção"
                   >
                     <mat-icon>refresh</mat-icon>
@@ -142,8 +142,8 @@
                   <button
                     type="button"
                     class="mini-btn"
-                    (click)="sincronizar(d)"
-                    [disabled]="ocupado()"
+                    (click)="store.sincronizar(d)"
+                    [disabled]="store.ocupado()"
                     title="Consultar status na Spedy"
                   >
                     <mat-icon>sync</mat-icon>
