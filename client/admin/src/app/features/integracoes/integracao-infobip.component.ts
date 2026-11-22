@@ -3,12 +3,13 @@ import { DatePipe } from '@angular/common';
 import { Component } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
+import { DataGridComponent } from '@shared/data-grid/data-grid.component';
 import { RouterLink } from '@angular/router';
 import { IntegracaoInfobipStore } from './integracao-infobip.store';
 
 @Component({
   selector: 'app-integracao-infobip',
-  imports: [ReactiveFormsModule, RouterLink, MatIconModule, DatePipe],
+  imports: [ReactiveFormsModule, RouterLink, MatIconModule, DatePipe, DataGridComponent],
   templateUrl: './integracao-infobip.component.html',
   styleUrl: './integracao-infobip.component.css',
 })

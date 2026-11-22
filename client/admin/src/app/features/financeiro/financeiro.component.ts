@@ -1,6 +1,5 @@
 // UI de financeiro — template, estilos e bindings. A lógica vive em financeiro.store.ts.
 import { Component } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -19,7 +18,6 @@ import { DataGridComponent } from '@shared/data-grid/data-grid.component';
   selector: 'app-financeiro',
   providers: [provideNativeDateAdapter()],
   imports: [
-    RouterLink,
     DatePipe,
     ReactiveFormsModule,
     MatIconModule,

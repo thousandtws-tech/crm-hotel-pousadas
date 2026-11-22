@@ -18,6 +18,14 @@ import { NotifyService } from '@core/services/notify.service';
 import { ConfirmService } from '@core/services/confirm.service';
 import { RealtimeService } from '@core/services/realtime.service';
 import { TourService } from '@core/services/tour.service';
+import type { ColDef } from 'ag-grid-community';
+import {
+  AcaoDef,
+  AcoesCell,
+  fmtDataHoraGrid,
+  StatusChipCell,
+  TextoSubCell,
+} from '@shared/data-grid/grid-cells';
 
 // -- página ---------------------------------------------------------------------------
 
@@ -82,6 +90,92 @@ export abstract class EstoqueStore implements OnInit {
   protected readonly skel = [1, 2, 3, 4, 5];
   protected readonly UNIDADES = ['un', 'kg', 'g', 'L', 'ml', 'cx', 'pct', 'lata', 'fardo'];
   protected readonly num = num;
+
+  // -- AG Grid -----------------------------------------------------------------
+  protected readonly colunasItens: ColDef<ItemEstoque>[] = [
+    { headerName: 'Item', field: 'nome', flex: 1.8, minWidth: 180 },
+    {
+      headerName: 'Categoria',
+      flex: 1,
+      minWidth: 130,
+      valueGetter: (p) => this.categoriaNome(p.data?.idcategoria ?? null),
+    },
+    {
+      headerName: 'Quantidade',
+      field: 'quantidade',
+      width: 130,
+      type: 'rightAligned',
+      cellRenderer: TextoSubCell,
+      cellRendererParams: {
+        titulo: (i: ItemEstoque) => `${i.quantidade} ${i.unidade}`,
+        sub: (i: ItemEstoque) => (i.quantidade === 0 ? 'sem estoque' : ''),
+      },
+    },
+    {
+      headerName: 'Preço unitário',
+      field: 'valor_unitario',
+      width: 140,
+      type: 'rightAligned',
+      valueFormatter: (p) =>
+        p.data?.valor_unitario != null
+          ? `R$ ${num(p.data.valor_unitario).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`
+          : '—',
+    },
+    {
+      headerName: 'Status',
+      field: 'ativo',
+      width: 110,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (i: ItemEstoque) => (i.ativo ? 'Ativo' : 'Inativo'),
+        tom: (i: ItemEstoque) => (i.ativo ? 'ok' : 'neutro'),
+        onClick: (i: ItemEstoque) => this.statusItem(i, !i.ativo),
+      },
+    },
+    {
+      headerName: 'Ações',
+      width: 130,
+      sortable: false,
+      filter: false,
+      resizable: false,
+      cellRenderer: AcoesCell,
+      cellRendererParams: {
+        acoes: (): AcaoDef<ItemEstoque>[] => [
+          { icone: 'sell', titulo: 'Imprimir etiqueta', onClick: (i) => this.imprimirEtiqueta(i) },
+          { icone: 'edit', titulo: 'Editar', onClick: (i) => this.abrirItem(i) },
+          {
+            icone: 'delete',
+            titulo: 'Excluir',
+            classe: 'perigo',
+            onClick: (i) => this.excluirItem(i),
+          },
+        ],
+      },
+    },
+  ];
+
+  protected readonly colunasMov: ColDef<MovimentoView>[] = [
+    {
+      headerName: 'Quando',
+      field: 'criado_em',
+      width: 140,
+      valueFormatter: (p) => fmtDataHoraGrid(p.data?.criado_em),
+    },
+    { headerName: 'Item', field: 'item_nome', flex: 1.6, minWidth: 170 },
+    {
+      headerName: 'Tipo',
+      field: 'tipo',
+      width: 105,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (m: MovimentoView) => (m.tipo === 'entrada' ? 'Entrada' : 'Saída'),
+        tom: (m: MovimentoView) => (m.tipo === 'entrada' ? 'ok' : 'neutro'),
+      },
+    },
+    { headerName: 'Qtd', field: 'quantidade', width: 90, type: 'rightAligned' },
+    { headerName: 'Funcionário', field: 'funcionario', flex: 1, minWidth: 140 },
+    { headerName: 'Motivo', field: 'motivo', flex: 1.4, minWidth: 150 },
+  ];
 
   /** Itens ativos sem saldo — selo dourado de alerta no cabeçalho. */
   protected readonly semEstoque = computed(

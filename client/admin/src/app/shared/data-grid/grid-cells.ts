@@ -352,6 +352,101 @@ export class ScoreCell<T = unknown> implements ICellRendererAngularComp {
   }
 }
 
+export interface DotTextoParams<T> {
+  cor: (d: T) => string | null | undefined;
+  titulo: (d: T) => string;
+  sub?: (d: T) => string;
+}
+
+/** Bolinha colorida (legenda da acomodação/quarto) + título e subtítulo. */
+@Component({
+  template: `
+    <span class="dg-dot" [style.background]="cor"></span>
+    <span class="dg-dt">
+      <strong>{{ titulo }}</strong>
+      @if (sub) {
+        <small>{{ sub }}</small>
+      }
+    </span>
+  `,
+  styles: `
+    :host { display:flex; align-items:center; gap:.55rem; height:100%; min-width:0; }
+    .dg-dot { width:12px; height:12px; border-radius:50%; flex-shrink:0; }
+    .dg-dt { display:flex; flex-direction:column; min-width:0; line-height:1.2; }
+    .dg-dt strong { font-size:.85rem; color:#1c313a; white-space:nowrap;
+      overflow:hidden; text-overflow:ellipsis; }
+    .dg-dt small { font-size:.72rem; color:#78909c; }
+  `,
+})
+export class DotTextoCell<T = unknown> implements ICellRendererAngularComp {
+  protected cor = '#8fa3ab';
+  protected titulo = '';
+  protected sub = '';
+
+  agInit(params: ICellRendererParams<T> & DotTextoParams<T>): void {
+    const d = params.data as T;
+    this.cor = params.cor(d) ?? '#8fa3ab';
+    this.titulo = params.titulo(d);
+    this.sub = params.sub?.(d) ?? '';
+  }
+  refresh(): boolean {
+    return false;
+  }
+}
+
+export interface SelectCellParams<T> {
+  opcoes: { valor: string; rotulo: string }[];
+  valor: (d: T) => string;
+  onChange: (d: T, v: string) => void;
+  rotulo?: string;
+}
+
+/** `<select>` inline na linha — status editável direto na grade. */
+@Component({
+  imports: [],
+  template: `
+    <select
+      class="dg-sel"
+      [attr.aria-label]="rotulo"
+      [value]="valor"
+      (change)="trocou($event)"
+      (click)="$event.stopPropagation()"
+    >
+      @for (o of opcoes; track o.valor) {
+        <option [value]="o.valor" [selected]="o.valor === valor">{{ o.rotulo }}</option>
+      }
+    </select>
+  `,
+  styles: `
+    :host { display:flex; align-items:center; height:100%; }
+    .dg-sel { font:inherit; font-size:.8rem; padding:.3rem .45rem; border:1px solid #d7dde0;
+      border-radius:8px; background:#fff; color:#1c313a; cursor:pointer; }
+    .dg-sel:hover { border-color:#9db1ba; }
+    .dg-sel:focus-visible { outline:2px solid #054054; outline-offset:1px; }
+  `,
+})
+export class SelectCell<T = unknown> implements ICellRendererAngularComp {
+  protected opcoes: { valor: string; rotulo: string }[] = [];
+  protected valor = '';
+  protected rotulo = 'Status';
+  private mudar: ((d: T, v: string) => void) | null = null;
+  private dado!: T;
+
+  agInit(params: ICellRendererParams<T> & SelectCellParams<T>): void {
+    this.dado = params.data as T;
+    this.opcoes = params.opcoes;
+    this.valor = params.valor(this.dado);
+    this.mudar = params.onChange;
+    this.rotulo = params.rotulo ?? 'Status';
+  }
+  refresh(): boolean {
+    return false;
+  }
+  protected trocou(e: Event): void {
+    this.mudar?.(this.dado, (e.target as HTMLSelectElement).value);
+  }
+}
+
 export interface TagOuTextoParams<T> {
   /** Se true, mostra tag com ícone (ex.: "Via site"); senão texto mono. */
   tag: (d: T) => boolean;

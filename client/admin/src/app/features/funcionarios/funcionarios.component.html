@@ -116,138 +116,17 @@
     </div>
 
     <div class="fn-tabela-wrap">
-      <table class="fn-tabela">
-        <thead>
-          <tr>
-            <th>Funcionário</th>
-            <th>CPF</th>
-            <th class="tc">Função</th>
-            <th class="tc">Status</th>
-            <th class="tc">Identidade</th>
-            <th class="tc">Ações</th>
-          </tr>
-        </thead>
-        <tbody>
-          @if (carregando()) {
-            @for (s of skel; track s) {
-              <tr class="skel-row">
-                <td>
-                  <span class="skel-cell"
-                    ><span class="skel sk-av"></span><span class="skel sk-txt-l"></span
-                  ></span>
-                </td>
-                <td><span class="skel sk-txt"></span></td>
-                <td><span class="skel sk-chip"></span></td>
-                <td><span class="skel sk-chip"></span></td>
-                <td><span class="skel sk-chip"></span></td>
-                <td><span class="skel sk-acoes"></span></td>
-              </tr>
-            }
-          } @else {
-            @for (f of paginados(); track f.id) {
-              <tr>
-                <td>
-                  <div class="fn-cell">
-                    <span class="fn-avatar" [class.eu]="f.id === auth.user()?.id">{{
-                      iniciais(f.nome)
-                    }}</span>
-                    <div class="fn-cell-txt">
-                      <strong>
-                        {{ f.nome }}
-                        @if (f.id === auth.user()?.id) {
-                          <span class="fn-voce">você</span>
-                        }
-                      </strong>
-                      <small><mat-icon>alternate_email</mat-icon>{{ f.login }}</small>
-                    </div>
-                  </div>
-                </td>
-                <td class="td-cpf">{{ f.cpf || '—' }}</td>
-                <td class="tc">
-                  <span class="fn-nivel n{{ f.nivel }}" [title]="nivelNome(f.nivel)">
-                    <mat-icon>{{ nivelIcone(f.nivel) }}</mat-icon>
-                    {{ cargoNome(f) }}
-                  </span>
-                </td>
-                <td class="tc">
-                  <button
-                    type="button"
-                    class="st-chip"
-                    [class.off]="!f.ativo"
-                    [disabled]="f.id === auth.user()?.id"
-                    [title]="
-                      f.id === auth.user()?.id
-                        ? 'Você não pode desativar a si mesmo'
-                        : f.ativo
-                          ? 'Clique para desativar'
-                          : 'Clique para ativar'
-                    "
-                    (click)="status(f, !f.ativo)"
-                  >
-                    {{ f.ativo ? 'Ativo' : 'Inativo' }}
-                  </button>
-                </td>
-                <td class="tc">
-                  <span
-                    class="v-pill"
-                    [class]="verificacaoDe(f.id).cls"
-                    [title]="verificacaoDe(f.id).titulo"
-                  >
-                    <mat-icon class="v-pill-ic">{{ verificacaoDe(f.id).icone }}</mat-icon>
-                    {{ verificacaoDe(f.id).rotulo }}
-                  </span>
-                  <button
-                    type="button"
-                    class="acao-btn v-link"
-                    [disabled]="gerandoLink() === f.id"
-                    [title]="'Gerar link de verificação Didit para ' + f.nome"
-                    [attr.aria-label]="'Gerar link de verificação para ' + f.nome"
-                    (click)="verificar(f)"
-                  >
-                    <mat-icon>{{ gerandoLink() === f.id ? 'hourglass_top' : 'link' }}</mat-icon>
-                  </button>
-                </td>
-                <td class="tc">
-                  <div class="fn-acoes-linha">
-                    <button
-                      type="button"
-                      class="acao-btn"
-                      title="Editar"
-                      aria-label="Editar funcionário"
-                      (click)="abrirEdicao(f)"
-                    >
-                      <mat-icon>edit</mat-icon>
-                    </button>
-                    <button
-                      type="button"
-                      class="acao-btn perigo"
-                      [disabled]="f.id === auth.user()?.id"
-                      (click)="excluir(f)"
-                      aria-label="Excluir funcionário"
-                      [title]="
-                        f.id === auth.user()?.id ? 'Você não pode excluir a si mesmo' : 'Excluir'
-                      "
-                    >
-                      <mat-icon>delete</mat-icon>
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="6" class="fn-vazio">
-                  <mat-icon>badge</mat-icon>
-                  {{
-                    termo()
-                      ? 'Nenhum funcionário encontrado para a busca.'
-                      : 'Nenhum funcionário cadastrado — clique em Novo funcionário.'
-                  }}
-                </td>
-              </tr>
-            }
-          }
-        </tbody>
-      </table>
+      <app-data-grid
+        [dados]="paginados()"
+        [colunas]="colunas"
+        [carregando]="carregando()"
+        vazioIcone="badge"
+        [vazioTexto]="
+          termo()
+            ? 'Nenhum funcionário encontrado para a busca.'
+            : 'Nenhum funcionário cadastrado — clique em Novo funcionário.'
+        "
+      />
     </div>
     <mat-paginator
       [length]="filtrados().length"

@@ -18,6 +18,14 @@ import { NotifyService } from '@core/services/notify.service';
 import { RealtimeService } from '@core/services/realtime.service';
 import { AuthStore } from '@core/services/auth.store';
 import { TourService } from '@core/services/tour.service';
+import type { ColDef } from 'ag-grid-community';
+import {
+  AcaoDef,
+  AcoesCell,
+  AvatarNomeCell,
+  StatusChipCell,
+  TextoSubCell,
+} from '@shared/data-grid/grid-cells';
 
 // Gestão da equipe: contas de acesso ao sistema (Recepção / Gerente / Administrador).
 @Directive()
@@ -96,6 +104,89 @@ export abstract class FuncionariosStore implements OnInit {
   });
 
   protected readonly pageSize = signal(10);
+  // -- AG Grid -----------------------------------------------------------------
+  protected readonly colunas: ColDef<Funcionario>[] = [
+    {
+      headerName: 'Funcionário',
+      field: 'nome',
+      flex: 1.7,
+      minWidth: 200,
+      cellRenderer: AvatarNomeCell,
+      cellRendererParams: {
+        iniciais: (f: Funcionario) => this.iniciais(f.nome),
+        titulo: (f: Funcionario) =>
+          f.id === this.auth.user()?.id ? `${f.nome} (você)` : f.nome,
+        subtitulo: (f: Funcionario) => `@${f.login}`,
+      },
+    },
+    {
+      headerName: 'CPF',
+      field: 'cpf',
+      width: 150,
+      valueFormatter: (p) => p.data?.cpf ?? '—',
+    },
+    {
+      headerName: 'Função',
+      flex: 1,
+      minWidth: 140,
+      cellRenderer: TextoSubCell,
+      cellRendererParams: {
+        titulo: (f: Funcionario) => this.cargoNome(f),
+        sub: (f: Funcionario) => this.nivelNome(f.nivel),
+      },
+    },
+    {
+      headerName: 'Status',
+      field: 'ativo',
+      width: 115,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (f: Funcionario) => (f.ativo ? 'Ativo' : 'Inativo'),
+        tom: (f: Funcionario) => (f.ativo ? 'ok' : 'neutro'),
+        onClick: (f: Funcionario) => {
+          if (f.id !== this.auth.user()?.id) this.status(f, !f.ativo);
+        },
+      },
+    },
+    {
+      headerName: 'Identidade',
+      width: 200,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (f: Funcionario) => this.verificacaoDe(f.id).rotulo,
+        tom: () => 'info',
+      },
+    },
+    {
+      headerName: 'Ações',
+      width: 150,
+      sortable: false,
+      filter: false,
+      resizable: false,
+      cellRenderer: AcoesCell,
+      cellRendererParams: {
+        acoes: (f: Funcionario): AcaoDef<Funcionario>[] => [
+          {
+            icone: this.gerandoLink() === f.id ? 'hourglass_top' : 'link',
+            titulo: `Gerar link de verificação Didit para ${f.nome}`,
+            onClick: (x) => this.verificar(x),
+          },
+          { icone: 'edit', titulo: 'Editar funcionário', onClick: (x) => this.abrirEdicao(x) },
+          ...(f.id === this.auth.user()?.id
+            ? []
+            : [
+                {
+                  icone: 'delete',
+                  titulo: 'Excluir funcionário',
+                  classe: 'perigo',
+                  onClick: (x: Funcionario) => void this.excluir(x),
+                },
+              ]),
+        ],
+      },
+    },
+  ];
+
   protected readonly paginados = computed(() => {
     const ini = this.pagina() * this.pageSize();
     return this.filtrados().slice(ini, ini + this.pageSize());

@@ -9,6 +9,7 @@ import { MatSelectModule } from '@angular/material/select';
 import * as M from '@core/models';
 import { Cargo } from '@core/models/funcionarios.models';
 import { DateInputComponent } from '@shared/components/date-input/date-input.component';
+import { DataGridComponent } from '@shared/data-grid/data-grid.component';
 import { FuncionariosStore } from './funcionarios.store';
 
 @Component({
@@ -22,6 +23,7 @@ import { FuncionariosStore } from './funcionarios.store';
     MatSelectModule,
     ReactiveFormsModule,
     DateInputComponent,
+    DataGridComponent,
   ],
   templateUrl: './funcionarios.component.html',
   styleUrl: './funcionarios.component.css',

@@ -6,6 +6,7 @@ import { FormBuilder, FormControl } from '@angular/forms';
 import { IntegracoesApi } from '@core/api/integracoes.api';
 import { NotifyService } from '@core/services/notify.service';
 import * as M from '@core/models';
+import { colunasEventos } from './colunas-eventos';
 import { CAMPOS_POR_PROVEDOR, ROTULO_EVENTO, CampoCredencial, estadoDe } from './integracoes.const';
 
 /** Toggle da matriz pós-reserva — mesmo template do backend. */
@@ -30,6 +31,7 @@ export abstract class IntegracaoInfobipStore implements OnInit {
   readonly ambiente = input<M.AmbienteIntegracao>('producao');
   protected readonly i = signal<M.IntegracaoView | null>(null);
   protected readonly eventos = signal<M.EventoIntegracaoView[]>([]);
+  protected readonly colsEventos = colunasEventos((t: string) => t);
   protected readonly carregando = signal(true);
   protected readonly falhou = signal(false);
   protected readonly carregandoEventos = signal(false);

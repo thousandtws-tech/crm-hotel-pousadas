@@ -465,88 +465,12 @@
       </div>
     }
     <div class="est-tabela-wrap">
-      <table class="est-tabela">
-        <thead>
-          <tr>
-            <th>Impressora</th>
-            <th>Setor</th>
-            <th>Endereço</th>
-            <th class="tc">Padrão</th>
-            <th class="tc">Status</th>
-            <th class="tc">Ações</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (p of impressoras(); track p.id) {
-            <tr>
-              <td class="td-nome"><mat-icon>print</mat-icon> {{ p.nome }}</td>
-              <td>
-                <span class="est-chip-setor">{{ p.setor }}</span>
-              </td>
-              <td class="td-ip">{{ p.ip }}:{{ p.porta }}</td>
-              <td class="tc">
-                @if (p.etiqueta) {
-                  <span class="est-chip-padrao" title="Recebe as etiquetas ao cadastrar produtos">
-                    <mat-icon>sell</mat-icon> etiquetas
-                  </span>
-                }
-                @if (p.padrao) {
-                  <span class="est-chip-padrao" title="Recebe os comprovantes de check-out">
-                    <mat-icon>star</mat-icon> Comprovantes
-                  </span>
-                }
-              </td>
-              <td class="tc">
-                <button
-                  class="st-chip clickable"
-                  [class.off]="!p.ativa"
-                  type="button"
-                  title="Clique para alternar"
-                  (click)="statusImpressora(p)"
-                >
-                  {{ p.ativa ? 'Ativa' : 'Inativa' }}
-                </button>
-              </td>
-              <td class="tc">
-                <div class="est-acoes-linha">
-                  <button
-                    class="acao-btn"
-                    type="button"
-                    title="Imprimir página de teste"
-                    (click)="testar(p)"
-                  >
-                    <mat-icon>print</mat-icon>
-                  </button>
-                  <button
-                    class="acao-btn"
-                    type="button"
-                    title="Editar"
-                    (click)="abrirImpressora(p)"
-                  >
-                    <mat-icon>edit</mat-icon>
-                  </button>
-                  <button
-                    class="acao-btn perigo"
-                    type="button"
-                    title="Excluir"
-                    (click)="removerImpressora(p)"
-                  >
-                    <mat-icon>delete</mat-icon>
-                  </button>
-                </div>
-              </td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="6" class="est-vazio">
-                <mat-icon>print_disabled</mat-icon>
-                Nenhuma impressora cadastrada — adicione a primeira para imprimir comprovantes e
-                pedidos.
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
+      <app-data-grid
+        [dados]="impressoras()"
+        [colunas]="colunasImpressoras"
+        vazioIcone="print_disabled"
+        vazioTexto="Nenhuma impressora cadastrada — adicione a primeira para imprimir comprovantes e pedidos."
+      />
     </div>
   </div>
 </div>

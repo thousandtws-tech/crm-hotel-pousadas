@@ -29,52 +29,15 @@
       }
     </div>
     <div class="bloco">
-      <table>
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>Local</th>
-            <th>Título</th>
-            <th>Prioridade</th>
-            <th>Custo</th>
-            <th>Responsável</th>
-            <th>Aberta</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (o of ordens(); track o.id) {
-            <tr [class.critica]="o.prioridade === 'urgente' && o.status !== 'concluida'">
-              <td>{{ o.id }}</td>
-              <td>{{ o.idquarto ? 'Quarto ' + o.idquarto : o.local }}</td>
-              <td>{{ o.titulo }}</td>
-              <td>
-                <span class="prio prio-{{ o.prioridade }}">{{ o.prioridade }}</span>
-              </td>
-              <td>{{ brl(o.custo_centavos) }}</td>
-              <td>{{ o.responsavel ?? '—' }}</td>
-              <td>{{ o.aberta_em | date: 'dd/MM' }}</td>
-              <td>
-                <select
-                  [ngModel]="o.status"
-                  (ngModelChange)="mudarStatus(o, $event)"
-                  aria-label="Status"
-                >
-                  @for (s of statusLista; track s) {
-                    <option [ngValue]="s">{{ s.replace('_', ' ') }}</option>
-                  }
-                </select>
-              </td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="8" class="vazio">
-                Nenhuma ordem {{ filtroStatus() ? 'com status ' + filtroStatus() : '' }}.
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
+      <app-data-grid
+        [dados]="ordens()"
+        [colunas]="colunasOrdens"
+        [linhaRegras]="linhaCritica"
+        vazioIcone="build"
+        [vazioTexto]="
+          'Nenhuma ordem' + (filtroStatus() ? ' com status ' + filtroStatus() : '') + '.'
+        "
+      />
     </div>
   }
 
@@ -90,34 +53,12 @@
           }}{{ v.data | date: 'dd/MM/yyyy' }}
         </p>
       }
-      <table>
-        <thead>
-          <tr>
-            <th>Data</th>
-            <th>Conformes</th>
-            <th>Responsável técnico</th>
-            <th>CREA/ART</th>
-            <th>Próxima</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (r of pmoc(); track r.id) {
-            <tr>
-              <td>{{ r.referente_a | date: 'dd/MM/yyyy' }}</td>
-              <td>{{ r.conformes }}/10</td>
-              <td>{{ r.responsavel_nome }}</td>
-              <td>{{ r.responsavel_crea }} · {{ r.responsavel_art }}</td>
-              <td>{{ r.proxima_data | date: 'dd/MM/yyyy' }}</td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="5" class="vazio">
-                Nenhuma inspeção registrada — a lei exige periodicidade.
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
+      <app-data-grid
+        [dados]="pmoc()"
+        [colunas]="colunasPmoc"
+        vazioIcone="fact_check"
+        vazioTexto="Nenhuma inspeção registrada — a lei exige periodicidade."
+      />
     </div>
   }
 

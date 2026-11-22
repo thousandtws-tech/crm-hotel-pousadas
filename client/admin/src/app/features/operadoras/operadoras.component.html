@@ -57,74 +57,12 @@
       </div>
     } @else {
       <div class="inner-card">
-        <table class="tab">
-          <thead>
-            <tr>
-              <th>Operadora</th>
-              <th>Comissão</th>
-              <th>Contato</th>
-              <th>Status</th>
-              <th class="ac">Ações</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (o of operadoras(); track o.id) {
-              <tr [class.inativa]="!o.ativa">
-                <td>
-                  <strong>{{ o.nome }}</strong>
-                  @if (o.cnpj) {
-                    <span class="mini">{{ o.cnpj }}<br /></span>
-                  }
-                  @if (o.notas) {
-                    <span class="mini notas">{{ o.notas }}</span>
-                  }
-                </td>
-                <td>{{ o.comissao_pct }}% net</td>
-                <td>
-                  @if (o.contato) {
-                    <span class="mini">{{ o.contato }}<br /></span>
-                  }
-                  <span class="mini">{{ o.email ?? '—' }} · {{ o.telefone ?? '—' }}</span>
-                </td>
-                <td>
-                  <span class="pill" [class.pill-off]="!o.ativa">
-                    {{ o.ativa ? 'Ativa' : 'Inativa' }}
-                  </span>
-                </td>
-                <td class="ac">
-                  <button
-                    type="button"
-                    class="mini-btn"
-                    (click)="verToken(o)"
-                    title="Ver token da extranet"
-                  >
-                    <mat-icon>key</mat-icon> Token
-                  </button>
-                  <button
-                    type="button"
-                    class="mini-btn"
-                    (click)="abrirFaturamento(o)"
-                    title="Faturamento segregado"
-                  >
-                    <mat-icon>receipt_long</mat-icon> Faturamento
-                  </button>
-                  <button type="button" class="mini-btn" (click)="abrirForm(o)" title="Editar">
-                    <mat-icon>edit</mat-icon>
-                  </button>
-                  <button
-                    type="button"
-                    class="mini-btn"
-                    [class.perigo]="o.ativa"
-                    (click)="alternar(o)"
-                    [title]="o.ativa ? 'Desativar' : 'Reativar'"
-                  >
-                    <mat-icon>{{ o.ativa ? 'block' : 'check_circle' }}</mat-icon>
-                  </button>
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
+        <app-data-grid
+            [dados]="operadoras()"
+            [colunas]="colunas"
+            vazioIcone="handshake"
+            vazioTexto="Nenhuma operadora cadastrada."
+          />
       </div>
     }
 

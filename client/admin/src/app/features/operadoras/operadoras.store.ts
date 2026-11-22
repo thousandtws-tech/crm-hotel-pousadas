@@ -6,6 +6,13 @@ import { OperadorasApi } from '@core/api/operadoras.api';
 import { GeoApi } from '@core/api/geo.api';
 import { NotifyService } from '@core/services/notify.service';
 import * as M from '@core/models';
+import type { ColDef } from 'ag-grid-community';
+import {
+  AcaoDef,
+  AcoesCell,
+  StatusChipCell,
+  TextoSubCell,
+} from '@shared/data-grid/grid-cells';
 
 /**
  * Operadoras & consolidadoras B2B — cadastro com % de comissão (tarifa
@@ -20,6 +27,73 @@ export abstract class OperadorasStore implements OnInit {
   private readonly fb = inject(FormBuilder);
 
   protected readonly operadoras = signal<M.Operadora[]>([]);
+
+  // -- AG Grid -----------------------------------------------------------------
+  protected readonly colunas: ColDef<M.Operadora>[] = [
+    {
+      headerName: 'Operadora',
+      field: 'nome',
+      flex: 1.6,
+      minWidth: 190,
+      cellRenderer: TextoSubCell,
+      cellRendererParams: {
+        titulo: (o: M.Operadora) => o.nome,
+        sub: (o: M.Operadora) => [o.cnpj, o.notas].filter(Boolean).join(' · '),
+      },
+    },
+    {
+      headerName: 'Comissão',
+      field: 'comissao_pct',
+      width: 120,
+      type: 'rightAligned',
+      valueFormatter: (p) => `${p.data?.comissao_pct ?? '—'}% net`,
+    },
+    {
+      headerName: 'Contato',
+      flex: 1.4,
+      minWidth: 180,
+      cellRenderer: TextoSubCell,
+      cellRendererParams: {
+        titulo: (o: M.Operadora) => o.contato ?? '',
+        sub: (o: M.Operadora) => `${o.email ?? '—'} · ${o.telefone ?? '—'}`,
+      },
+    },
+    {
+      headerName: 'Status',
+      field: 'ativa',
+      width: 105,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (o: M.Operadora) => (o.ativa ? 'Ativa' : 'Inativa'),
+        tom: (o: M.Operadora) => (o.ativa ? 'ok' : 'neutro'),
+      },
+    },
+    {
+      headerName: 'Ações',
+      width: 170,
+      sortable: false,
+      filter: false,
+      resizable: false,
+      cellRenderer: AcoesCell,
+      cellRendererParams: {
+        acoes: (o: M.Operadora): AcaoDef<M.Operadora>[] => [
+          { icone: 'key', titulo: 'Ver token da extranet', onClick: (x) => this.verToken(x) },
+          {
+            icone: 'receipt_long',
+            titulo: 'Faturamento segregado',
+            onClick: (x) => this.abrirFaturamento(x),
+          },
+          { icone: 'edit', titulo: 'Editar', onClick: (x) => this.abrirForm(x) },
+          {
+            icone: o.ativa ? 'block' : 'check_circle',
+            titulo: o.ativa ? 'Desativar' : 'Reativar',
+            classe: o.ativa ? 'perigo' : 'ok',
+            onClick: (x) => this.alternar(x),
+          },
+        ],
+      },
+    },
+  ];
   protected readonly carregando = signal(true);
   protected readonly salvando = signal(false);
   protected readonly modalForm = signal(false);

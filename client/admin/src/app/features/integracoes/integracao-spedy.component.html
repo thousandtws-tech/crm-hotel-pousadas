@@ -404,33 +404,13 @@
             aqui.
           </p>
         } @else {
-          <table class="tab">
-            <thead>
-              <tr>
-                <th>Evento</th>
-                <th>Status</th>
-                <th>Recebido em</th>
-                <th>Último erro</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (e of eventos(); track e.event_id) {
-                <tr>
-                  <td>
-                    <strong class="ev-tipo">{{ e.event_type }}</strong>
-                    <span class="mini ev-id">{{ e.event_id }}</span>
-                  </td>
-                  <td>
-                    <span [class]="'pill ' + pillEvento(e.status)">
-                      {{ rotuloEvento(e.status) }}
-                    </span>
-                  </td>
-                  <td class="ev-data">{{ e.recebido_em | date: 'dd/MM/yyyy HH:mm' }}</td>
-                  <td class="ev-erro">{{ e.ultimo_erro ?? '—' }}</td>
-                </tr>
-              }
-            </tbody>
-          </table>
+          <app-data-grid
+            [dados]="eventos()"
+            [colunas]="colsEventos"
+            campoId="event_id"
+            vazioIcone="webhook"
+            vazioTexto="Nenhum evento recebido ainda."
+          />
         }
       </div>
     }

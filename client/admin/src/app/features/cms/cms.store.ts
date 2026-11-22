@@ -14,6 +14,13 @@ import { RealtimeService } from '@core/services/realtime.service';
 import { TourService } from '@core/services/tour.service';
 import * as M from '@core/models';
 import type { Signal } from '@angular/core';
+import type { ColDef } from 'ag-grid-community';
+import {
+  AcaoDef,
+  AcoesCell,
+  AvatarNomeCell,
+  StatusChipCell,
+} from '@shared/data-grid/grid-cells';
 
 interface ComodidadeForm {
   name: string;
@@ -74,6 +81,97 @@ export abstract class CmsStore implements OnInit {
   protected readonly editando = signal<M.AcomodacaoCmsView | null>(null);
   protected readonly editandoMidias = signal<M.Midia[]>([]);
   protected readonly thumbs = signal<Record<number, string>>({});
+
+  // -- AG Grid -----------------------------------------------------------------
+  protected readonly colunas: ColDef<M.AcomodacaoCmsView>[] = [
+    {
+      headerName: 'Acomodação',
+      field: 'nome',
+      flex: 1.9,
+      minWidth: 220,
+      cellRenderer: AvatarNomeCell,
+      cellRendererParams: {
+        foto: (a: M.AcomodacaoCmsView) => this.thumbs()[a.id],
+        iniciais: () => '',
+        titulo: (a: M.AcomodacaoCmsView) =>
+          a.cms?.destaque ? `${a.nome} ★` : a.nome,
+        subtitulo: (a: M.AcomodacaoCmsView) =>
+          `Nº ${a.numero} · ${a.capacidade} hóspede${a.capacidade === 1 ? '' : 's'}` +
+          (a.cms?.slug ? ` · /${a.cms.slug}` : ''),
+      },
+    },
+    {
+      headerName: 'Diária base',
+      field: 'valor',
+      width: 130,
+      type: 'rightAligned',
+      valueFormatter: (p) =>
+        p.data && Number(p.data.valor) > 0
+          ? `R$ ${num(p.data.valor).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`
+          : 'Sob consulta',
+    },
+    {
+      headerName: 'Mídia',
+      width: 150,
+      sortable: false,
+      valueGetter: (p) => {
+        const a = p.data;
+        if (!a) return '';
+        const f = this.contar(a, 'foto');
+        const v = this.contar(a, 'video');
+        return `${f} foto${f === 1 ? '' : 's'} · ${v} vídeo${v === 1 ? '' : 's'}`;
+      },
+    },
+    {
+      headerName: 'Sistema',
+      field: 'ativo',
+      width: 115,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (a: M.AcomodacaoCmsView) => (a.ativo ? 'Ativo' : 'Inativo'),
+        tom: (a: M.AcomodacaoCmsView) => (a.ativo ? 'ok' : 'neutro'),
+        onClick: (a: M.AcomodacaoCmsView) => this.toggleAtivo(a),
+      },
+    },
+    {
+      headerName: 'Publicação',
+      width: 135,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (a: M.AcomodacaoCmsView) =>
+          !a.cms ? 'Sem conteúdo' : a.cms.status === 'publicado' && a.ativo ? 'No ar' : 'Rascunho',
+        tom: (a: M.AcomodacaoCmsView) =>
+          !a.cms ? 'neutro' : a.cms.status === 'publicado' && a.ativo ? 'ok' : 'aviso',
+        onClick: (a: M.AcomodacaoCmsView) => {
+          if (!a.cms) return;
+          this.togglePublicacao(a, !(a.cms.status === 'publicado' && a.ativo));
+        },
+      },
+    },
+    {
+      headerName: 'Ações',
+      width: 110,
+      sortable: false,
+      filter: false,
+      resizable: false,
+      cellRenderer: AcoesCell,
+      cellRendererParams: {
+        acoes: (a: M.AcomodacaoCmsView): AcaoDef<M.AcomodacaoCmsView>[] => [
+          { icone: 'edit', titulo: 'Abrir editor do quarto', onClick: (x) => this.abrirEditor(x) },
+          ...(this.auth.isAdmin()
+            ? [
+                {
+                  icone: 'delete_outline',
+                  titulo: `Excluir quarto ${a.nome}`,
+                  classe: 'perigo',
+                  onClick: (x: M.AcomodacaoCmsView) => this.excluirQuarto(x),
+                },
+              ]
+            : []),
+        ],
+      },
+    },
+  ];
   protected readonly midiaBlobs = signal<Record<number, string>>({});
   protected readonly enviando = signal(false);
   protected readonly salvando = signal(false);

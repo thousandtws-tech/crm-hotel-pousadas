@@ -74,6 +74,7 @@ export class GridVazioOverlay {
       [noRowsOverlayComponent]="vazioComp"
       [noRowsOverlayComponentParams]="vazioParams()"
       [getRowId]="rowId"
+      [rowClassRules]="linhaRegras()"
       [suppressCellFocus]="true"
       [rowHeight]="44"
       [headerHeight]="42"
@@ -99,6 +100,10 @@ export class DataGridComponent<T = unknown> {
   readonly chave = input<((d: T) => string | number) | null>(null);
   readonly vazioIcone = input('inbox');
   readonly vazioTexto = input('Nenhum registro.');
+  /** Regras de classe por linha (AG Grid rowClassRules) — ex.: destaque de urgência. */
+  readonly linhaRegras = input<Record<string, (p: { data?: T }) => boolean> | undefined>(
+    undefined,
+  );
   readonly clicou = output<RowClickedEvent<T>>();
 
   protected readonly tema = TEMA;

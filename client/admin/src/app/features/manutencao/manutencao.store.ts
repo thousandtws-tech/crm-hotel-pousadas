@@ -9,6 +9,13 @@ import {
   PrioridadeManut,
   StatusManut,
 } from '@core/models/operacao.models';
+import type { ColDef } from 'ag-grid-community';
+import {
+  fmtDataGrid,
+  SelectCell,
+  StatusChipCell,
+  TextoSubCell,
+} from '@shared/data-grid/grid-cells';
 
 type Aba = 'ordens' | 'pmoc';
 
@@ -37,6 +44,93 @@ export abstract class ManutencaoStore implements OnInit {
   protected checkPmoc: boolean[] = Array(10).fill(true);
   protected readonly prioridades = PRIORIDADES;
   protected readonly statusLista = STATUS;
+
+  // -- AG Grid -----------------------------------------------------------------
+  protected readonly linhaCritica: Record<string, (p: { data?: ManutOrdem }) => boolean> = {
+    'dg-critica': (p) => p.data?.prioridade === 'urgente' && p.data?.status !== 'concluida',
+  };
+
+  protected readonly colunasOrdens: ColDef<ManutOrdem>[] = [
+    { headerName: '#', field: 'id', width: 70, type: 'rightAligned' },
+    {
+      headerName: 'Local',
+      flex: 0.9,
+      minWidth: 110,
+      valueGetter: (p) => (p.data?.idquarto ? `Quarto ${p.data.idquarto}` : p.data?.local),
+    },
+    { headerName: 'Título', field: 'titulo', flex: 1.6, minWidth: 170 },
+    {
+      headerName: 'Prioridade',
+      field: 'prioridade',
+      width: 115,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (o: ManutOrdem) => o.prioridade,
+        tom: (o: ManutOrdem) =>
+          o.prioridade === 'urgente'
+            ? 'erro'
+            : o.prioridade === 'alta'
+              ? 'aviso'
+              : 'neutro',
+      },
+    },
+    {
+      headerName: 'Custo',
+      field: 'custo_centavos',
+      width: 110,
+      type: 'rightAligned',
+      valueFormatter: (p) => this.brl(p.data?.custo_centavos ?? 0),
+    },
+    { headerName: 'Responsável', field: 'responsavel', flex: 0.9, minWidth: 110 },
+    {
+      headerName: 'Aberta',
+      field: 'aberta_em',
+      width: 105,
+      valueFormatter: (p) => fmtDataGrid(String(p.data?.aberta_em ?? '').slice(0, 10)),
+    },
+    {
+      headerName: 'Status',
+      field: 'status',
+      width: 170,
+      sortable: false,
+      cellRenderer: SelectCell,
+      cellRendererParams: {
+        rotulo: 'Status da ordem',
+        opcoes: STATUS.map((s) => ({ valor: s, rotulo: s.replace('_', ' ') })),
+        valor: (o: ManutOrdem) => o.status,
+        onChange: (o: ManutOrdem, v: string) => this.mudarStatus(o, v as StatusManut),
+      },
+    },
+  ];
+
+  protected readonly colunasPmoc: ColDef<PmocRegistro>[] = [
+    {
+      headerName: 'Data',
+      field: 'referente_a',
+      width: 115,
+      valueFormatter: (p) => fmtDataGrid(p.data?.referente_a),
+    },
+    {
+      headerName: 'Conformes',
+      field: 'conformes',
+      width: 110,
+      type: 'rightAligned',
+      valueFormatter: (p) => `${p.data?.conformes ?? 0}/10`,
+    },
+    { headerName: 'Responsável técnico', field: 'responsavel_nome', flex: 1.2, minWidth: 160 },
+    {
+      headerName: 'CREA/ART',
+      flex: 1.1,
+      minWidth: 150,
+      valueGetter: (p) => `${p.data?.responsavel_crea ?? '—'} · ${p.data?.responsavel_art ?? '—'}`,
+    },
+    {
+      headerName: 'Próxima',
+      field: 'proxima_data',
+      width: 115,
+      valueFormatter: (p) => fmtDataGrid(p.data?.proxima_data),
+    },
+  ];
   protected readonly statusFiltros = [
     { v: '', r: 'Todas' },
     { v: 'aberta', r: 'Abertas' },

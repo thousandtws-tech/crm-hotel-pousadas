@@ -18,6 +18,16 @@ import { NotifyService } from '@core/services/notify.service';
 import { RealtimeService } from '@core/services/realtime.service';
 import { AuthStore } from '@core/services/auth.store';
 import { TourService } from '@core/services/tour.service';
+import type { ColDef } from 'ag-grid-community';
+import {
+  AcaoDef,
+  AcoesCell,
+  AvatarNomeCell,
+  DotTextoCell,
+  fmtDataGrid,
+  StatusChipCell,
+  TextoSubCell,
+} from '@shared/data-grid/grid-cells';
 
 const DIA_MS = 86_400_000;
 
@@ -45,7 +55,113 @@ export abstract class ReservasStore implements OnInit {
   protected readonly carregando = signal(false);
   protected readonly aguardando = signal<number | null>(null);
   protected readonly num = num;
-  protected readonly skel = [1, 2, 3, 4, 5, 6];
+
+  // -- AG Grid -----------------------------------------------------------------
+  protected readonly colunas: ColDef<ReservaResumo>[] = [
+    {
+      headerName: 'Hóspede',
+      field: 'cliente_nome',
+      flex: 1.8,
+      minWidth: 200,
+      cellRenderer: AvatarNomeCell,
+      cellRendererParams: {
+        iniciais: (r: ReservaResumo) => this.iniciais(r.cliente_nome),
+        titulo: (r: ReservaResumo) => r.cliente_nome,
+        subtitulo: (r: ReservaResumo) =>
+          `Reserva Nº${r.id} · ${r.quantidade_hospedes} ${r.quantidade_hospedes === 1 ? 'hóspede' : 'hóspedes'}`,
+      },
+    },
+    {
+      headerName: 'Acomodação',
+      field: 'acomodacao_nome',
+      flex: 1.2,
+      minWidth: 150,
+      cellRenderer: DotTextoCell,
+      cellRendererParams: {
+        cor: (r: ReservaResumo) => r.acomodacao_cor,
+        titulo: (r: ReservaResumo) => r.acomodacao_nome,
+        sub: (r: ReservaResumo) => `Nº ${r.acomodacao_numero}`,
+      },
+    },
+    {
+      headerName: 'Período',
+      field: 'entradaprevista',
+      flex: 1.4,
+      minWidth: 170,
+      cellRenderer: TextoSubCell,
+      cellRendererParams: {
+        titulo: (r: ReservaResumo) =>
+          `${fmtDataGrid(String(r.entradaprevista).slice(0, 10)).slice(0, 5)} → ${fmtDataGrid(String(r.saidaprevista).slice(0, 10))}`,
+        sub: (r: ReservaResumo) => {
+          const n = this.noites(r);
+          const tags = this.emCurso(r) ? ' · em curso' : this.chegaHoje(r) ? ' · chega hoje' : '';
+          return `${n} ${n === 1 ? 'noite' : 'noites'}${tags}`;
+        },
+      },
+    },
+    {
+      headerName: 'Diária',
+      field: 'valordiaria',
+      width: 150,
+      cellRenderer: TextoSubCell,
+      cellRendererParams: {
+        titulo: (r: ReservaResumo) =>
+          `R$ ${num(r.valordiaria).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`,
+        sub: (r: ReservaResumo) =>
+          r.valor_estadia !== null
+            ? `total R$ ${num(r.valor_estadia).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`
+            : '',
+      },
+    },
+    {
+      headerName: 'Status',
+      field: 'status',
+      width: 130,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (r: ReservaResumo) => this.st(r.status).rotulo,
+        tom: () => 'neutro',
+        cor: (r: ReservaResumo) => ({ fundo: this.st(r.status).bg, texto: this.st(r.status).fg }),
+      },
+    },
+    {
+      headerName: 'Ações',
+      width: 140,
+      sortable: false,
+      filter: false,
+      resizable: false,
+      cellRenderer: AcoesCell,
+      cellRendererParams: {
+        acoes: (r: ReservaResumo): AcaoDef<ReservaResumo>[] => [
+          ...(this.chegaHoje(r)
+            ? [
+                {
+                  icone: 'key',
+                  titulo: 'Fazer check-in',
+                  classe: 'ok',
+                  onClick: (x: ReservaResumo) => this.checkin(x),
+                },
+              ]
+            : []),
+          {
+            icone: 'visibility',
+            titulo: 'Abrir reserva',
+            onClick: (x: ReservaResumo) => void this.router.navigate(['/reservas', x.id]),
+          },
+          ...(this.auth.isAdmin() && (r.status === 'p' || r.status === 'c')
+            ? [
+                {
+                  icone: 'delete',
+                  titulo: 'Excluir',
+                  classe: 'perigo',
+                  onClick: (x: ReservaResumo) => this.excluir(x),
+                },
+              ]
+            : []),
+        ],
+      },
+    },
+  ];
   protected readonly skelMapa = Array.from({ length: 12 }, (_, i) => i);
   protected readonly buscaFoco = signal(false);
 

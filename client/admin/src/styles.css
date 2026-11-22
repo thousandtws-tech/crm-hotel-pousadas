@@ -1085,3 +1085,7 @@ body {
 }
 .mat-calendar-body-cell-content { font-weight: 500;}
 .mat-calendar-table-header th { color: #4b95ab;font-weight: 600;}
+
+/* AG Grid — classe de linha aplicável via rowClassRules (ex.: urgência). */
+.ag-row.dg-critica { background: #fdf0ef; }
+.ag-row.dg-critica:hover { background: #fbe4e2; }

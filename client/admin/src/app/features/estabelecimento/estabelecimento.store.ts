@@ -11,6 +11,13 @@ import { NotifyService } from '@core/services/notify.service';
 import { RealtimeService } from '@core/services/realtime.service';
 import { TourService } from '@core/services/tour.service';
 import * as M from '@core/models';
+import type { ColDef } from 'ag-grid-community';
+import {
+  AcaoDef,
+  AcoesCell,
+  StatusChipCell,
+  TextoSubCell,
+} from '@shared/data-grid/grid-cells';
 
 const SETORES = ['caixa', 'cozinha', 'bar', 'balcao', 'churrasqueira', 'recepcao'];
 
@@ -42,6 +49,70 @@ export abstract class EstabelecimentoStore implements OnInit {
   protected readonly logoArquivo = signal<File | null>(null);
   protected readonly logoOk = signal(false);
   protected readonly impressoras = signal<M.Impressora[]>([]);
+
+  // -- AG Grid -----------------------------------------------------------------
+  protected readonly colunasImpressoras: ColDef<M.Impressora>[] = [
+    { headerName: 'Impressora', field: 'nome', flex: 1.4, minWidth: 180 },
+    {
+      headerName: 'Setor',
+      field: 'setor',
+      width: 140,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (p: M.Impressora) => p.setor,
+        tom: () => 'info',
+      },
+    },
+    {
+      headerName: 'Endereço',
+      width: 150,
+      valueGetter: (p) => `${p.data?.ip ?? '—'}:${p.data?.porta ?? ''}`,
+    },
+    {
+      headerName: 'Padrão',
+      width: 170,
+      sortable: false,
+      cellRenderer: TextoSubCell,
+      cellRendererParams: {
+        titulo: (p: M.Impressora) =>
+          [p.etiqueta ? 'etiquetas' : '', p.padrao ? 'comprovantes' : '']
+            .filter(Boolean)
+            .join(' · ') || '—',
+        sub: () => '',
+      },
+    },
+    {
+      headerName: 'Status',
+      field: 'ativa',
+      width: 105,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (p: M.Impressora) => (p.ativa ? 'Ativa' : 'Inativa'),
+        tom: (p: M.Impressora) => (p.ativa ? 'ok' : 'neutro'),
+        onClick: (p: M.Impressora) => this.statusImpressora(p),
+      },
+    },
+    {
+      headerName: 'Ações',
+      width: 135,
+      sortable: false,
+      filter: false,
+      resizable: false,
+      cellRenderer: AcoesCell,
+      cellRendererParams: {
+        acoes: (): AcaoDef<M.Impressora>[] => [
+          { icone: 'print', titulo: 'Imprimir página de teste', onClick: (p) => this.testar(p) },
+          { icone: 'edit', titulo: 'Editar', onClick: (p) => this.abrirImpressora(p) },
+          {
+            icone: 'delete',
+            titulo: 'Excluir',
+            classe: 'perigo',
+            onClick: (p) => void this.removerImpressora(p),
+          },
+        ],
+      },
+    },
+  ];
   protected readonly modalImp = signal(false);
   protected readonly impEditando = signal<M.Impressora | null>(null);
   protected readonly descobertas = signal<M.ImpressoraDescoberta[]>([]);

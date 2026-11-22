@@ -2,7 +2,8 @@
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ReactiveFormsModule } from '@angular/forms';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
+import { DataGridComponent } from '@shared/data-grid/data-grid.component';
 import { MatPaginatorModule } from '@angular/material/paginator';
 import { MatIconModule } from '@angular/material/icon';
 import { MatDatepickerModule } from '@angular/material/datepicker';
@@ -20,7 +21,6 @@ import { ReservasStore } from './reservas.store';
   imports: [
     RouterLink,
     DatePipe,
-    DecimalPipe,
     ReactiveFormsModule,
     MatPaginatorModule,
     MatIconModule,
@@ -29,6 +29,7 @@ import { ReservasStore } from './reservas.store';
     MatInputModule,
     NovaReservaDialogComponent,
     TapeChartComponent,
+    DataGridComponent,
   ],
   templateUrl: './reservas.component.html',
   styleUrls: ['./reservas.component.css', './reservas.extra.css'],

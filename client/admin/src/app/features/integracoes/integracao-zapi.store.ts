@@ -7,6 +7,7 @@ import { IntegracoesApi } from '@core/api/integracoes.api';
 import { ConfirmService } from '@core/services/confirm.service';
 import { NotifyService } from '@core/services/notify.service';
 import * as M from '@core/models';
+import { colunasEventos } from './colunas-eventos';
 import {
   CAMPOS_POR_PROVEDOR,
   ROTULO_EVENTO,
@@ -36,6 +37,7 @@ export abstract class IntegracaoZapiStore implements OnInit {
   readonly ambiente = input<M.AmbienteIntegracao>('producao');
   protected readonly i = signal<M.IntegracaoView | null>(null);
   protected readonly eventos = signal<M.EventoIntegracaoView[]>([]);
+  protected readonly colsEventos = colunasEventos((t: string) => this.rotuloEvento(t));
   protected readonly carregando = signal(true);
   protected readonly falhou = signal(false);
   protected readonly carregandoEventos = signal(false);
