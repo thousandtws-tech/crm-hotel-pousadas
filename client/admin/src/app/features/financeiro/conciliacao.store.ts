@@ -14,6 +14,7 @@ import {
   SugestaoConciliacao,
 } from '@core/models/financeiro.models';
 import { NotifyService } from '@core/services/notify.service';
+import { TourService } from '@core/services/tour.service';
 import type { ColDef } from 'ag-grid-community';
 import {
   AcaoDef,
@@ -49,6 +50,7 @@ export abstract class FinConciliacaoStore implements OnInit {
 
   private readonly financeiroApi = inject(FinanceiroApi);
   private readonly notify = inject(NotifyService);
+  private readonly tour = inject(TourService);
 
   readonly fmt = fmt;
   readonly num = num;
@@ -341,5 +343,38 @@ export abstract class FinConciliacaoStore implements OnInit {
       },
       error: (err) => this.notify.erro(err),
     });
+  }
+
+  iniciarTour(): void {
+    this.tour.iniciar([
+      {
+        popover: {
+          title: 'Conciliação bancária',
+          description:
+            'Casa o <b>extrato do banco</b> com as baixas do sistema — prova ' +
+            'de que cada centavo que entrou foi registrado.',
+        },
+      },
+      {
+        element: '#arq-extrato',
+        popover: {
+          title: '1. Suba o extrato',
+          description:
+            'Exporte o <b>OFX ou CSV</b> no app do banco e importe aqui — as ' +
+            'linhas caem na grade.',
+          side: 'bottom',
+        },
+      },
+      {
+        element: '#tour-auto',
+        popover: {
+          title: '2. Auto-conciliar',
+          description:
+            'Um clique casa as linhas por <b>valor e data</b> — o que sobrar ' +
+            'você resolve manualmente ou cria lançamento na hora.',
+          side: 'bottom',
+        },
+      },
+    ]);
   }
 }

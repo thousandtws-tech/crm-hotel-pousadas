@@ -5,12 +5,21 @@
       <p class="pg-sub">Limpeza, enxoval e lavanderia — D-1 automático às 22h UTC</p>
     </div>
     <div class="filtros">
+      <button
+        class="btn-ghost"
+        type="button"
+        (click)="iniciarTour()"
+        title="Ver tutorial da tela"
+        aria-label="Ver tutorial da tela"
+      >
+        <mat-icon>school</mat-icon>
+      </button>
       <input type="date" [(ngModel)]="dataQuadro" (change)="carregarQuadro()" aria-label="Data" />
-      <button class="btn-mini" (click)="gerarD1()">Gerar tarefas de amanhã</button>
+      <button class="btn-mini" id="tour-d1" (click)="gerarD1()">Gerar tarefas de amanhã</button>
     </div>
   </header>
 
-  <nav class="abas">
+  <nav class="abas" id="tour-abas">
     <button class="aba" [class.ativa]="aba() === 'quadro'" (click)="aba.set('quadro')">
       Quadro do dia
     </button>

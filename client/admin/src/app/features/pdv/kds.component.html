@@ -5,7 +5,16 @@
       <h2 class="titulo">Cozinha</h2>
       <p class="sub">Do primeiro preparo à retirada, cada pedido no seu lugar.</p>
     </div>
-    <div class="stats">
+    <div class="stats" id="tour-stats">
+      <button
+        type="button"
+        class="btn-ghost kds-tour"
+        (click)="iniciarTour()"
+        title="Ver tutorial da tela"
+        aria-label="Ver tutorial da tela"
+      >
+        <mat-icon>school</mat-icon>
+      </button>
       <div class="stat">
         <strong>{{ colunaDe('pendente').tickets.length }}</strong> <span>A fazer</span>
       </div>
@@ -102,7 +111,7 @@
       </p>
     </div>
   } @else {
-    <div class="board">
+    <div class="board" id="tour-board">
       @for (col of colunasVisiveis(); track col.status) {
         <section class="coluna" [class]="'col-' + col.status">
           <header class="col-head">

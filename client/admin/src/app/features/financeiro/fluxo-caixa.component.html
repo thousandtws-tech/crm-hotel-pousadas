@@ -1,12 +1,23 @@
 <div class="page">
-  <app-fin-nav />
+  <app-fin-nav id="tour-nav" />
 
   <div class="fin-head">
     <div>
       <h2 class="fin-titulo">Fluxo de caixa diário</h2>
       <p class="fin-sub">Realizado por dia + projeção dos vencimentos em aberto</p>
     </div>
-    <div class="fin-periodo">
+    <div class="fin-head-acoes">
+      <button
+        class="btn-ghost"
+        type="button"
+        (click)="iniciarTour()"
+        title="Ver tutorial da tela"
+        aria-label="Ver tutorial da tela"
+      >
+        <mat-icon>school</mat-icon>
+      </button>
+    </div>
+    <div class="fin-periodo" id="tour-periodo">
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="fin-range">
         <mat-date-range-input [rangePicker]="picker" [formGroup]="range">
           <input matStartDate formControlName="inicio" aria-label="Data inicial" />
@@ -59,7 +70,7 @@
     </section>
 
     <section class="card">
-      <header class="card-head"><h3>Detalhamento por dia</h3></header>
+      <header class="card-head"><h3 id="tour-detalhe">Detalhamento por dia</h3></header>
       <div class="tab-wrap">
         <app-data-grid
           [dados]="f.dias"

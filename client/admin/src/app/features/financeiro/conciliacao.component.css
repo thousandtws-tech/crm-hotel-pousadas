@@ -363,3 +363,4 @@
     background-position: -200% 0;
   }
 }
+.fin-head-acoes { display: inline-flex; align-items: center; gap: 8px; }

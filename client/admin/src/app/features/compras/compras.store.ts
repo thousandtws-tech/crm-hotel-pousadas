@@ -18,6 +18,7 @@ import { GeoApi } from '@core/api/geo.api';
 import { ConfirmService } from '../../core/services/confirm.service';
 import { NotifyService } from '../../core/services/notify.service';
 import { RealtimeService } from '../../core/services/realtime.service';
+import { TourService } from '../../core/services/tour.service';
 
 const STATUS_LABEL: Record<string, string> = {
   pendente: 'Pendente',
@@ -54,6 +55,7 @@ export abstract class ComprasStore {
   private readonly estoqueApi = inject(EstoqueApi);
   private readonly geo = inject(GeoApi);
   private readonly nt = inject(NotifyService);
+  private readonly tour = inject(TourService);
   private readonly rt = inject(RealtimeService);
   private readonly confirm = inject(ConfirmService);
 
@@ -619,5 +621,49 @@ export abstract class ComprasStore {
     } catch (e) {
       this.nt.erro(e);
     }
+  }
+
+  iniciarTour(): void {
+    this.tour.iniciar([
+      {
+        popover: {
+          title: 'Compras',
+          description:
+            'Pedidos de compra integrados ao <b>estoque</b> e ao ' +
+            '<b>financeiro</b> — o recebimento já dá entrada nos itens e ' +
+            'gera a conta a pagar.',
+        },
+      },
+      {
+        element: '#tour-kpis',
+        popover: {
+          title: 'Situação dos pedidos',
+          description:
+            'Cartões clicáveis: aguardando entrega, recebidos e atrasados — ' +
+            'clique num deles e a lista já vem filtrada.',
+          side: 'bottom',
+        },
+      },
+      {
+        element: '#tour-abas',
+        popover: {
+          title: 'Pedidos × fornecedores',
+          description:
+            'Alterne entre a lista de pedidos e o <b>cadastro de ' +
+            'fornecedores</b> (contato, prazo e condições).',
+          side: 'bottom',
+        },
+      },
+      {
+        element: '#tour-novo',
+        popover: {
+          title: 'Novo pedido',
+          description:
+            'Monte o pedido por itens do estoque. Na chegada, confira item a ' +
+            'item e o sistema faz a <b>entrada automática</b> no estoque.',
+          side: 'bottom',
+        },
+      },
+    ]);
   }
 }

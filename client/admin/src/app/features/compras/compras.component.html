@@ -10,8 +10,18 @@
     </div>
     <div class="cab-acoes">
       <button
+        class="btn-ghost"
+        type="button"
+        (click)="iniciarTour()"
+        title="Ver tutorial da tela"
+        aria-label="Ver tutorial da tela"
+      >
+        <mat-icon>school</mat-icon>
+      </button>
+      <button
         type="button"
         class="btn-out"
+        id="tour-abas"
         [class.on]="aba() === 'fornecedores'"
         (click)="alternarAba()"
       >
@@ -19,7 +29,13 @@
         {{ aba() === 'fornecedores' ? 'Ver pedidos' : 'Fornecedores' }}
         <span class="pill-cnt">{{ fornecedoresAtivos().length }}</span>
       </button>
-      <button type="button" class="btn-dark" [disabled]="abrindoNovo()" (click)="novoPedido()">
+      <button
+        type="button"
+        class="btn-dark"
+        id="tour-novo"
+        [disabled]="abrindoNovo()"
+        (click)="novoPedido()"
+      >
         <mat-icon>{{ abrindoNovo() ? 'hourglass_top' : 'add' }}</mat-icon>
         {{ abrindoNovo() ? 'Abrindo…' : 'Novo pedido' }}
       </button>
@@ -27,7 +43,7 @@
   </header>
 
   <!-- ============ KPIs Operacionais ============ -->
-  <section class="kpis" aria-label="Resumo de compras">
+  <section class="kpis" id="tour-kpis" aria-label="Resumo de compras">
     <button
       type="button"
       class="kpi-card"

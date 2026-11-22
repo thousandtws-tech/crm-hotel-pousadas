@@ -4,6 +4,7 @@ import { OnDestroy, OnInit, computed, effect, inject, signal, Directive } from '
 import { PdvApi } from '@core/api/pdv.api';
 import { RealtimeService } from '../../core/services/realtime.service';
 import { NotifyService } from '../../core/services/notify.service';
+import { TourService } from '../../core/services/tour.service';
 import { FilaItemView, PdvItemStatus } from '@core/models/pdv.models';
 
 interface Ticket {
@@ -32,6 +33,7 @@ export abstract class KdsStore implements OnInit, OnDestroy {
   protected readonly rt = inject(RealtimeService);
   private readonly pdvApi = inject(PdvApi);
   private readonly notify = inject(NotifyService);
+  private readonly tour = inject(TourService);
 
   readonly fila = signal<FilaItemView[]>([]);
   readonly carregando = signal(true);
@@ -261,5 +263,39 @@ export abstract class KdsStore implements OnInit, OnDestroy {
       osc.start(t + ini);
       osc.stop(t + ini + 0.15);
     }
+  }
+
+  iniciarTour(): void {
+    this.tour.iniciar([
+      {
+        popover: {
+          title: 'KDS — tela da cozinha',
+          description:
+            'Cada pedido lançado no salão <b>chega aqui sozinho</b>, em tempo ' +
+            'real e com som de aviso. Nada de comanda de papel.',
+        },
+      },
+      {
+        element: '#tour-stats',
+        popover: {
+          title: 'Fila em números',
+          description:
+            'A fazer, em preparo e prontos — a cozinha inteira vê a mesma ' +
+            'fila ao mesmo tempo.',
+          side: 'bottom',
+        },
+      },
+      {
+        element: '#tour-board',
+        popover: {
+          title: 'Fluxo do ticket',
+          description:
+            'Toque no ticket para avançar: <b>pendente → em preparo → ' +
+            'pronto</b>. O garçom vê no PDV quando o prato sai — e a fila ' +
+            'prioriza os mais antigos.',
+          side: 'top',
+        },
+      },
+    ]);
   }
 }

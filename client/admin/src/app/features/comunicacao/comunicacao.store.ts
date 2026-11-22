@@ -7,6 +7,7 @@ import { AuthStore } from '@core/services/auth.store';
 import { ConfirmService } from '@core/services/confirm.service';
 import { NotifyService } from '@core/services/notify.service';
 import { RealtimeService } from '@core/services/realtime.service';
+import { TourService } from '@core/services/tour.service';
 import { environment } from '../../../environments/environment';
 import {
   Atendimento,
@@ -41,6 +42,7 @@ export abstract class ComunicacaoStore implements OnInit {
   private readonly comunicacaoApi = inject(ComunicacaoApi);
   private readonly reservasApi = inject(ReservasApi);
   private readonly notify = inject(NotifyService);
+  private readonly tour = inject(TourService);
   private readonly auth = inject(AuthStore);
   private readonly confirm = inject(ConfirmService);
   private readonly rt = inject(RealtimeService);
@@ -896,5 +898,52 @@ export abstract class ComunicacaoStore implements OnInit {
     const view = new Uint8Array(buf);
     for (let i = 0; i < raw.length; i++) view[i] = raw.charCodeAt(i);
     return buf;
+  }
+
+  iniciarTour(): void {
+    this.tour.iniciar([
+      {
+        popover: {
+          title: 'Central de Comunicação',
+          description:
+            'Aqui mora a voz do hóspede: <b>avaliações</b>, <b>mensagens</b>, ' +
+            'protocolos de atendimento e a matriz de notificações automáticas.',
+        },
+      },
+      {
+        element: '#tour-push',
+        popover: {
+          title: 'Notificações no navegador',
+          description:
+            'Ative uma vez e receba <b>aviso de mensagem nova</b> mesmo com ' +
+            'a aba em segundo plano — essencial para não deixar o hóspede ' +
+            'esperando.',
+          side: 'bottom',
+        },
+      },
+      {
+        element: '#tour-abas',
+        popover: {
+          title: 'Seções',
+          description:
+            '<b>Avaliações</b> com NPS e reputação · <b>Fila</b> do que está ' +
+            'saindo · <b>Atendimentos</b> com protocolo e notas internas · ' +
+            '<b>Matriz</b> para escolher quais alertas automáticos cada papel ' +
+            'recebe · <b>LGPD</b> e <b>FNRH</b>.',
+          side: 'bottom',
+        },
+      },
+      {
+        element: '#tour-nps',
+        popover: {
+          title: 'Reputação em números',
+          description:
+            'NPS e médias por quesito (limpeza, atendimento, localização). ' +
+            'Responda avaliações direto na grade — a taxa de resposta conta ' +
+            'para a reputação.',
+          side: 'top',
+        },
+      },
+    ]);
   }
 }

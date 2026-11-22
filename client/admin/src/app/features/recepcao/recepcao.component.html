@@ -20,6 +20,15 @@
       <button
         class="btn-ghost"
         type="button"
+        (click)="iniciarTour()"
+        title="Ver tutorial da tela"
+        aria-label="Ver tutorial da tela"
+      >
+        <mat-icon>school</mat-icon>
+      </button>
+      <button
+        class="btn-ghost"
+        type="button"
         (click)="carregar()"
         [disabled]="carregando()"
         aria-label="Atualizar painel"
@@ -42,7 +51,7 @@
   </header>
 
   <!-- ============================ KPIs do turno ============================ -->
-  <div class="stats">
+  <div class="stats" id="tour-stats">
     <div class="stat">
       <div class="stat-txt">
         <span class="stat-l">Ocupação</span>
@@ -119,7 +128,7 @@
   </div>
 
   <!-- ============ turno: chegadas | saídas | na casa ============ -->
-  <div class="fd-turnos">
+  <div class="fd-turnos" id="tour-turno">
       <!-- ============ chegadas ============ -->
       <section class="fd-card">
         <header class="sec-head">
@@ -246,7 +255,7 @@
   </section>
 
   <!-- ==================== central de reservas ==================== -->
-  <section class="fd-card fd-res">
+  <section class="fd-card fd-res" id="tour-reservas">
     <header class="sec-head">
       <h3><mat-icon>event_note</mat-icon> Reservas</h3>
       <div class="res-tools">

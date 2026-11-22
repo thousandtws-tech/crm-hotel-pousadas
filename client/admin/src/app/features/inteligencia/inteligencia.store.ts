@@ -4,6 +4,7 @@ import { OnInit, effect, inject, signal, Directive } from '@angular/core';
 import { InteligenciaApi } from '@core/api/inteligencia.api';
 import { NotifyService } from '@core/services/notify.service';
 import { RealtimeService } from '@core/services/realtime.service';
+import { TourService } from '@core/services/tour.service';
 import {
   IaEscalaDia,
   IaEstoquePrev,
@@ -30,6 +31,7 @@ const CLASSE_ROTULO: Record<string, string> = {
 export abstract class InteligenciaStore implements OnInit {
   private readonly inteligenciaApi = inject(InteligenciaApi);
   private readonly notify = inject(NotifyService);
+  private readonly tour = inject(TourService);
   private readonly rt = inject(RealtimeService);
 
   readonly aba = signal<Aba>('visao');
@@ -128,5 +130,41 @@ export abstract class InteligenciaStore implements OnInit {
 
   somaReceita(r: IaResumo) {
     return r.receita_4sem.reduce((a, s) => a + Number(s.receita), 0);
+  }
+
+  iniciarTour(): void {
+    this.tour.iniciar([
+      {
+        popover: {
+          title: 'Inteligência do negócio',
+          description:
+            'Análise preditiva <b>calculada no servidor</b> — sem custo de IA. ' +
+            'Os números reagem em tempo real a reservas, consumo e operação.',
+        },
+      },
+      {
+        element: '#tour-abas',
+        popover: {
+          title: 'Quatro lentes',
+          description:
+            '<b>Visão & BI</b> — pace e receita prevista · <b>Riscos</b> — ' +
+            'no-show e problemas antes de estourarem · <b>Hóspedes</b> — VIPs, ' +
+            'churn e chances de upsell · <b>Operação</b> — escala e estoque ' +
+            'previstos.',
+          side: 'bottom',
+        },
+      },
+      {
+        element: '#tour-cards',
+        popover: {
+          title: 'Indicadores-chave',
+          description:
+            'Ocupação média, receita das próximas 4 semanas, fluxo de caixa ' +
+            'previsto e <b>pace vs. ano anterior</b> — o cartão de risco acende ' +
+            'quando há reserva com chance alta de no-show.',
+          side: 'top',
+        },
+      },
+    ]);
   }
 }

@@ -30,6 +30,7 @@ import {
 } from '@core/models/reservas.models';
 import { NotifyService } from '@core/services/notify.service';
 import { RealtimeService } from '@core/services/realtime.service';
+import { TourService } from '@core/services/tour.service';
 import { AuthStore } from '@core/services/auth.store';
 import { imprimirFnrh } from '@shared/utils/fnrh-print';
 import { switchMap } from 'rxjs';
@@ -104,6 +105,7 @@ export abstract class ReservaDetailStore implements OnInit {
   private readonly relatoriosApi = inject(RelatoriosApi);
   private readonly reservasApi = inject(ReservasApi);
   private readonly comunicacaoApi = inject(ComunicacaoApi);
+  private readonly tour = inject(TourService);
   private readonly notify = inject(NotifyService);
   private readonly route = inject(ActivatedRoute);
   protected readonly auth = inject(AuthStore);
@@ -857,5 +859,61 @@ export abstract class ReservaDetailStore implements OnInit {
 
   rotulo(s: string): string {
     return STATUS_RESERVA[s as keyof typeof STATUS_RESERVA]?.rotulo ?? s;
+  }
+
+  iniciarTour(): void {
+    this.tour.iniciar([
+      {
+        popover: {
+          title: 'Ficha da reserva',
+          description:
+            'Aqui você resolve <b>toda a vida da reserva</b> numa só tela: ' +
+            'check-in, pagamento, hóspedes, consumo e comunicação.',
+        },
+      },
+      {
+        element: '#tour-acoes',
+        popover: {
+          title: 'Ações do status',
+          description:
+            'Os botões mudam conforme a reserva anda: <b>Check-in</b> quando ' +
+            'chega, <b>Check-out</b> na saída e <b>Cancelar</b> enquanto estiver ' +
+            'ativa.',
+          side: 'bottom',
+        },
+      },
+      {
+        element: '#tour-pagamento',
+        popover: {
+          title: 'Cobrança online',
+          description:
+            'Gere o <b>link de pagamento</b> (Stripe/Pix), envie por WhatsApp ' +
+            'e acompanhe tentativas e confirmações — o status atualiza ' +
+            'sozinho pelo webhook.',
+          side: 'top',
+        },
+      },
+      {
+        element: '#tour-hospedes',
+        popover: {
+          title: 'Registro de hóspedes (FNRH)',
+          description:
+            'Envie o <b>link ou QR de pré-check-in</b> — o hóspede preenche ' +
+            'documentos e foto antes de chegar. Quando estiver tudo certo, ' +
+            '<b>emitir FNRH</b> transmite ao SERPRO.',
+          side: 'top',
+        },
+      },
+      {
+        element: '#tour-consumo',
+        popover: {
+          title: 'Conta do hóspede',
+          description:
+            'Frigobar, lavanderia e consumos lançados no quarto entram aqui — ' +
+            'e fecham a conta no check-out junto com as diárias.',
+          side: 'top',
+        },
+      },
+    ]);
   }
 }

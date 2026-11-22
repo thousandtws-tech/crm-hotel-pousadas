@@ -1,8 +1,18 @@
 <div class="pag">
   <a class="volta" routerLink="/integracoes"><mat-icon>arrow_back</mat-icon> Integrações</a>
+  <button
+    class="btn-ghost volta-tour"
+    type="button"
+    (click)="iniciarTour()"
+    title="Ver tutorial da tela"
+    aria-label="Ver tutorial da tela"
+  >
+    <mat-icon>school</mat-icon>
+  </button>
+
 
   @if (i(); as int) {
-    <div class="cab">
+    <div class="cab" id="tour-cab">
       <div>
         <p class="eyebrow">Configurações · Integrações</p>
         <h2 class="titulo">

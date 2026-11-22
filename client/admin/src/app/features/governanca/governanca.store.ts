@@ -3,6 +3,7 @@
 import { OnInit, inject, signal, Directive } from '@angular/core';
 import { OperacaoApi } from '@core/api/operacao.api';
 import { NotifyService } from '@core/services/notify.service';
+import { TourService } from '@core/services/tour.service';
 import {
   EnxovalMov,
   GovTarefa,
@@ -34,6 +35,7 @@ const TIPO_ROTULO: Record<string, string> = {
 export abstract class GovernancaStore implements OnInit {
   private readonly operacaoApi = inject(OperacaoApi);
   private readonly notify = inject(NotifyService);
+  private readonly tour = inject(TourService);
 
   protected readonly aba = signal<Aba>('quadro');
   protected readonly tarefas = signal<GovTarefa[]>([]);
@@ -274,5 +276,39 @@ export abstract class GovernancaStore implements OnInit {
 
   brl(c: number): string {
     return `R$ ${(c / 100).toFixed(2).replace('.', ',')}`;
+  }
+
+  iniciarTour(): void {
+    this.tour.iniciar([
+      {
+        popover: {
+          title: 'Governança da casa',
+          description:
+            'Limpeza dos quartos, enxoval e lavanderia — o sistema ' +
+            '<b>gera as tarefas de amanhã sozinho</b> toda noite.',
+        },
+      },
+      {
+        element: '#tour-d1',
+        popover: {
+          title: 'Geração D-1',
+          description:
+            'Se precisar antecipar, este botão cria agora as tarefas de ' +
+            'amanhã baseadas nas saídas e estadias do quadro.',
+          side: 'bottom',
+        },
+      },
+      {
+        element: '#tour-abas',
+        popover: {
+          title: 'Frentes da governança',
+          description:
+            '<b>Quadro do dia</b> — atribua tarefas às camareiras · ' +
+            '<b>Enxoval</b> — entrada/saída de rouparia · <b>Lavanderia</b> — ' +
+            'lotes, prazos e devoluções parciais.',
+          side: 'bottom',
+        },
+      },
+    ]);
   }
 }

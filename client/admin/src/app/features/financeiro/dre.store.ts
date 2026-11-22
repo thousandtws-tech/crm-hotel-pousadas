@@ -7,6 +7,7 @@ import { FinanceiroApi } from '@core/api/financeiro.api';
 import { num } from '@core/utils/num.utils';
 import { Dre, GrupoDre } from '@core/models/financeiro.models';
 import { NotifyService } from '@core/services/notify.service';
+import { TourService } from '@core/services/tour.service';
 
 const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const fmt = (v: string | number | null | undefined) => BRL.format(num(v));
@@ -53,6 +54,7 @@ export abstract class FinDreStore implements OnInit {
 
   private readonly financeiroApi = inject(FinanceiroApi);
   private readonly notify = inject(NotifyService);
+  private readonly tour = inject(TourService);
 
   readonly fmt = fmt;
   readonly num = num;
@@ -135,5 +137,40 @@ export abstract class FinDreStore implements OnInit {
       next: (d) => this.dre.set(d),
       error: (e) => this.notify.erro(e),
     });
+  }
+
+  iniciarTour(): void {
+    this.tour.iniciar([
+      {
+        popover: {
+          title: 'DRE',
+          description:
+            'O demonstrativo de resultados em <b>regime de competência</b>: ' +
+            'receitas e despesas agrupadas por natureza, não por data de ' +
+            'pagamento.',
+        },
+      },
+      {
+        element: '#tour-periodo',
+        popover: {
+          title: 'Competência',
+          description:
+            'Escolha o período contábil — o DRE mostra se a pousada deu ' +
+            '<b>lucro ou prejuízo</b>, independente de quando o dinheiro ' +
+            'movimentou.',
+          side: 'bottom',
+        },
+      },
+      {
+        element: '#tour-nav',
+        popover: {
+          title: 'DRE × Fluxo',
+          description:
+            'Compare com o <b>Fluxo de caixa</b> (regime de caixa): lucro e ' +
+            'caixa podem contar histórias diferentes do mesmo mês.',
+          side: 'bottom',
+        },
+      },
+    ]);
   }
 }

@@ -3,6 +3,7 @@
 import { OnInit, inject, signal, Directive } from '@angular/core';
 import { OperacaoApi } from '@core/api/operacao.api';
 import { NotifyService } from '@core/services/notify.service';
+import { TourService } from '@core/services/tour.service';
 import {
   ManutOrdem,
   PmocRegistro,
@@ -33,6 +34,7 @@ const STATUS: StatusManut[] = [
 export abstract class ManutencaoStore implements OnInit {
   private readonly operacaoApi = inject(OperacaoApi);
   private readonly notify = inject(NotifyService);
+  private readonly tour = inject(TourService);
 
   protected readonly aba = signal<Aba>('ordens');
   protected readonly ordens = signal<ManutOrdem[]>([]);
@@ -241,5 +243,39 @@ export abstract class ManutencaoStore implements OnInit {
 
   brl(c: number): string {
     return `R$ ${(c / 100).toFixed(2).replace('.', ',')}`;
+  }
+
+  iniciarTour(): void {
+    this.tour.iniciar([
+      {
+        popover: {
+          title: 'Manutenção',
+          description:
+            'Ordens de serviço e o <b>PMOC</b> — o plano de manutenção ' +
+            'preventiva exigido pela Lei 13.589 para ar-condicionado.',
+        },
+      },
+      {
+        element: '#tour-nova-os',
+        popover: {
+          title: 'Nova ordem de serviço',
+          description:
+            'Abra uma OS com local, prioridade e descrição — a ordem entra ' +
+            'na fila e o quarto pode ser marcado no tape chart até resolver.',
+          side: 'bottom',
+        },
+      },
+      {
+        element: '#tour-abas',
+        popover: {
+          title: 'Corretiva × preventiva',
+          description:
+            '<b>Ordens</b> — a fila de consertos com status em linha (mude ' +
+            'sem abrir modal) · <b>PMOC</b> — o cronograma preventivo com ' +
+            'datas de vencimento e responsáveis.',
+          side: 'bottom',
+        },
+      },
+    ]);
   }
 }

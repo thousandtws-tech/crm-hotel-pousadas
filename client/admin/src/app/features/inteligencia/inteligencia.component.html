@@ -4,9 +4,18 @@
       <h2 class="pg-titulo">Inteligência</h2>
       <p class="pg-sub">Análise preditiva determinística — sem custo de IA</p>
     </div>
+    <button
+      class="btn-ghost"
+      type="button"
+      (click)="iniciarTour()"
+      title="Ver tutorial da tela"
+      aria-label="Ver tutorial da tela"
+    >
+      <mat-icon>school</mat-icon>
+    </button>
   </header>
 
-  <nav class="abas">
+  <nav class="abas" id="tour-abas">
     <button class="aba" [class.ativa]="aba() === 'visao'" (click)="trocar('visao')">
       Visão & BI
     </button>
@@ -22,7 +31,7 @@
   </nav>
 
   @if (aba() === 'visao' && resumo(); as r) {
-    <div class="cards">
+    <div class="cards" id="tour-cards">
       <div class="card">
         <span class="card-label">Ocupação média 14d</span>
         <strong>{{ r.ocupacao_media_pct }}%</strong>

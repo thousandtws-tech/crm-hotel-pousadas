@@ -8,6 +8,15 @@
         padrões por escopo.
       </p>
     </div>
+    <button
+      class="btn-ghost"
+      type="button"
+      (click)="iniciarTour()"
+      title="Ver tutorial da tela"
+      aria-label="Ver tutorial da tela"
+    >
+      <mat-icon>school</mat-icon>
+    </button>
   </div>
 
   @if (carregando()) {
@@ -27,7 +36,7 @@
       <button type="button" class="btn-sec" (click)="carregar()">Tentar novamente</button>
     </div>
   } @else {
-    <div class="faixa-padrao" [class.sem]="!padraoSite()">
+    <div class="faixa-padrao" id="tour-padrao" [class.sem]="!padraoSite()">
       <mat-icon>{{ padraoSite() ? 'check_circle' : 'info' }}</mat-icon>
       <div>
         <strong>Novas cobranças do site</strong>

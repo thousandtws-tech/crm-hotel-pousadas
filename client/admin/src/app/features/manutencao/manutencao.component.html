@@ -4,10 +4,21 @@
       <h2 class="pg-titulo">Manutenção</h2>
       <p class="pg-sub">Ordens de serviço e PMOC — Lei 13.589/2018</p>
     </div>
-    <button class="btn-mini" (click)="modalOrdem.set(true)">Nova OS</button>
+    <div class="pg-head-acoes">
+      <button
+        class="btn-ghost"
+        type="button"
+        (click)="iniciarTour()"
+        title="Ver tutorial da tela"
+        aria-label="Ver tutorial da tela"
+      >
+        <mat-icon>school</mat-icon>
+      </button>
+      <button class="btn-mini" id="tour-nova-os" (click)="modalOrdem.set(true)">Nova OS</button>
+    </div>
   </header>
 
-  <nav class="abas">
+  <nav class="abas" id="tour-abas">
     <button class="aba" [class.ativa]="aba() === 'ordens'" (click)="aba.set('ordens')">
       Ordens de serviço
     </button>

@@ -8,6 +8,11 @@
   margin-bottom: 16px;
   border-bottom: 1px solid #e3eaef;
 }
+.aud-head-acoes {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
 .aud-titulo {
   margin: 0;
   font-size: 1.5rem;

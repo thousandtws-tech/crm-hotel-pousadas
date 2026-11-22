@@ -7,6 +7,7 @@ import { FinanceiroApi } from '@core/api/financeiro.api';
 import { num } from '@core/utils/num.utils';
 import { FluxoCaixa, FluxoCaixaDia } from '@core/models/financeiro.models';
 import { NotifyService } from '@core/services/notify.service';
+import { TourService } from '@core/services/tour.service';
 import type { ColDef } from 'ag-grid-community';
 import { ValorSinalCell } from '@shared/data-grid/grid-cells';
 import { EChartOption } from '@shared/components/echart/echart.component';
@@ -54,6 +55,7 @@ export abstract class FinFluxoCaixaStore implements OnInit {
 
   private readonly financeiroApi = inject(FinanceiroApi);
   private readonly notify = inject(NotifyService);
+  private readonly tour = inject(TourService);
 
   readonly fmt = fmt;
   readonly num = num;
@@ -219,5 +221,39 @@ export abstract class FinFluxoCaixaStore implements OnInit {
         },
       ],
     };
+  }
+
+  iniciarTour(): void {
+    this.tour.iniciar([
+      {
+        popover: {
+          title: 'Fluxo de caixa',
+          description:
+            'O <b>realizado</b> dia a dia somado à <b>projeção</b> dos ' +
+            'vencimentos em aberto — responde "quanto entra e sai até X?".',
+        },
+      },
+      {
+        element: '#tour-periodo',
+        popover: {
+          title: 'Período de análise',
+          description:
+            'Escolha o intervalo — o gráfico e o detalhamento recalculam ' +
+            'na hora.',
+          side: 'bottom',
+        },
+      },
+      {
+        element: '#tour-detalhe',
+        popover: {
+          title: 'Dia a dia',
+          description:
+            'Entradas, saídas e saldo acumulado por dia. Dias com saldo ' +
+            'negativo aparecem em alerta — antecipe recebíveis ou segure ' +
+            'pagamentos.',
+          side: 'top',
+        },
+      },
+    ]);
   }
 }

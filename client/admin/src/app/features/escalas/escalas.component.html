@@ -5,13 +5,22 @@
       <p class="pg-sub">Regimes 5x1, 6x1 e 12x36 — validação automática de jornada</p>
     </div>
     <div class="filtros">
+      <button
+        class="btn-ghost"
+        type="button"
+        (click)="iniciarTour()"
+        title="Ver tutorial da tela"
+        aria-label="Ver tutorial da tela"
+      >
+        <mat-icon>school</mat-icon>
+      </button>
       <input type="date" [(ngModel)]="inicio" (change)="carregar()" aria-label="Início" />
       <input type="date" [(ngModel)]="fim" (change)="carregar()" aria-label="Fim" />
-      <button class="btn-mini" (click)="validarClt()">Validar CLT</button>
+      <button class="btn-mini" id="tour-clt" (click)="validarClt()">Validar CLT</button>
     </div>
   </header>
 
-  <nav class="abas">
+  <nav class="abas" id="tour-abas">
     <button class="aba" [class.ativa]="aba() === 'grade'" (click)="aba.set('grade')">
       Grade de turnos
     </button>

@@ -4,7 +4,16 @@
       <h2 class="pg-titulo">Pagamentos Online</h2>
       <p class="pg-sub">Recebimentos do site via Stripe — cartão e Pix</p>
     </div>
-    <div class="filtros">
+    <div class="filtros" id="tour-filtros">
+      <button
+        class="btn-ghost"
+        type="button"
+        (click)="iniciarTour()"
+        title="Ver tutorial da tela"
+        aria-label="Ver tutorial da tela"
+      >
+        <mat-icon>school</mat-icon>
+      </button>
       <input type="date" [(ngModel)]="de" (change)="carregar()" aria-label="De" />
       <input type="date" [(ngModel)]="ate" (change)="carregar()" aria-label="Até" />
       <select [(ngModel)]="status" (change)="carregar()" aria-label="Status">

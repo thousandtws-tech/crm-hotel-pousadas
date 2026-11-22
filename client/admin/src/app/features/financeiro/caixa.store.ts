@@ -18,6 +18,7 @@ import {
 } from '@core/models/caixa.models';
 import { ContaFinanceira } from '@core/models/financeiro.models';
 import { NotifyService } from '@core/services/notify.service';
+import { TourService } from '@core/services/tour.service';
 import type { ColDef } from 'ag-grid-community';
 import {
   fmtDataHoraGrid,
@@ -51,6 +52,7 @@ export abstract class FinCaixaStore implements OnInit {
   private readonly financeiroApi = inject(FinanceiroApi);
   private readonly reservasApi = inject(ReservasApi);
   private readonly notify = inject(NotifyService);
+  private readonly tour = inject(TourService);
 
   readonly fmt = fmt;
   readonly num = num;
@@ -361,5 +363,40 @@ export abstract class FinCaixaStore implements OnInit {
           this.historico.update((h) => ({ items: [...h.items, ...p.items], total: p.total })),
         error: (e) => this.notify.erro(e),
       });
+  }
+
+  iniciarTour(): void {
+    this.tour.iniciar([
+      {
+        popover: {
+          title: 'Controle de Caixa',
+          description:
+            'Turnos por operador: <b>abertura</b> com fundo de troco, ' +
+            'movimentos e <b>fechamento com conferência</b> — igual à ' +
+            'tesouraria de hotel.',
+        },
+      },
+      {
+        element: '#tour-nav',
+        popover: {
+          title: 'Seções do financeiro',
+          description:
+            'O módulo inteiro fica nesta navegação: visão geral, pagamentos ' +
+            'online, contas, fluxo, DRE, conciliação, split e caixa.',
+          side: 'bottom',
+        },
+      },
+      {
+        element: '#tour-gaveta',
+        popover: {
+          title: 'Gavetas',
+          description:
+            'Cada turno amarra um operador a uma gaveta. <b>Sangria</b> retira ' +
+            'excesso de dinheiro, <b>suprimento</b> repõe troco — tudo com ' +
+            'registro para a conferência do fechamento.',
+          side: 'bottom',
+        },
+      },
+    ]);
   }
 }

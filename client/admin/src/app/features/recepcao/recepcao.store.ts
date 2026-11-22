@@ -17,6 +17,7 @@ import { Bloqueio, MapaQuarto, ReservaResumo } from '@core/models/reservas.model
 import { StatusReserva } from '@core/models/comum.models';
 import { NotifyService } from '@core/services/notify.service';
 import { RealtimeService } from '@core/services/realtime.service';
+import { TourService } from '@core/services/tour.service';
 import { ConfirmService } from '@core/services/confirm.service';
 import { AuthStore } from '@core/services/auth.store';
 import { num } from '@core/utils/num.utils';
@@ -35,6 +36,7 @@ export abstract class RecepcaoStore implements OnInit {
   private readonly cmsApi = inject(CmsApi);
   private readonly operadorasApi = inject(OperadorasApi);
   private readonly notify = inject(NotifyService);
+  private readonly tour = inject(TourService);
   private readonly router = inject(Router);
   private readonly confirm = inject(ConfirmService);
   protected readonly auth = inject(AuthStore);
@@ -685,5 +687,64 @@ export abstract class RecepcaoStore implements OnInit {
     const ini = new Date(r.entradaprevista + 'T12:00:00');
     const fim = new Date(r.saidaprevista + 'T12:00:00');
     return Math.max(1, Math.round((fim.getTime() - ini.getTime()) / DIA_MS));
+  }
+
+  iniciarTour(): void {
+    this.tour.iniciar([
+      {
+        popover: {
+          title: 'Bem-vindo à Recepção!',
+          description:
+            'O <b>Front Desk</b> concentra tudo o que acontece no turno — ' +
+            'chegadas, saídas, ocupação e o mapa de quartos em tempo real. ' +
+            'Avance com <b>Próximo</b> e feche no ✕ ou Esc.',
+        },
+      },
+      {
+        element: '#tour-stats',
+        popover: {
+          title: 'Visão do turno',
+          description:
+            'Cartões com <b>chegadas</b>, <b>saídas</b>, hóspedes na casa, ' +
+            'ocupação e receita do dia. Tudo atualiza sozinho quando outro ' +
+            'colega trabalha no sistema.',
+          side: 'bottom',
+        },
+      },
+      {
+        element: '#tour-turno',
+        popover: {
+          title: 'Fila do turno',
+          description:
+            'Três colunas: quem <b>chega hoje</b> (check-in em 1 clique), ' +
+            'quem <b>sai hoje</b> (check-out com conta) e quem já está ' +
+            '<b>hospedado</b>.',
+          side: 'top',
+        },
+      },
+      {
+        element: '#tape',
+        popover: {
+          title: 'Tape chart — o mapa do hotel',
+          description:
+            'Quartos nas linhas, dias nas colunas. <b>Arraste</b> uma reserva ' +
+            'pendente para trocar de quarto ou data — fica vermelha se houver ' +
+            'conflito. Clique num dia vazio para walk-in. Use o zoom ' +
+            '<b>7d/14d/30d</b> e veja a ocupação % no rodapé.',
+          side: 'top',
+        },
+      },
+      {
+        element: '#tour-reservas',
+        popover: {
+          title: 'Central de reservas',
+          description:
+            'A mesma grade da tela de Reservas: busque por hóspede, filtre ' +
+            'por status ou período e clique na linha para abrir a ficha ' +
+            'completa com check-in, conta e FNRH.',
+          side: 'top',
+        },
+      },
+    ]);
   }
 }

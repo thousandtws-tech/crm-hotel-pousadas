@@ -7,12 +7,14 @@ import { RelatoriosApi } from '@core/api/relatorios.api';
 import { RegistroLog } from '@core/models/relatorios.models';
 import { NotifyService } from '@core/services/notify.service';
 import { RealtimeService } from '@core/services/realtime.service';
+import { TourService } from '@core/services/tour.service';
 
 @Directive()
 export abstract class AuditoriaStore implements OnInit {
   private readonly rt = inject(RealtimeService);
   private readonly relatoriosApi = inject(RelatoriosApi);
   private readonly notify = inject(NotifyService);
+  private readonly tour = inject(TourService);
   private readonly fb = inject(FormBuilder);
 
   protected readonly items = signal<RegistroLog[]>([]);
@@ -82,5 +84,40 @@ export abstract class AuditoriaStore implements OnInit {
   mudouPagina(e: PageEvent): void {
     this.pagina.set(e.pageIndex + 1);
     this.carregar();
+  }
+
+  iniciarTour(): void {
+    this.tour.iniciar([
+      {
+        popover: {
+          title: 'Auditoria',
+          description:
+            'Toda ação relevante do sistema fica registrada aqui — ' +
+            '<b>quem fez, quando e o que mudou</b>. Essencial para segurança ' +
+            'e para responder "quem mexeu nisso?".',
+        },
+      },
+      {
+        element: '#tour-filtros',
+        popover: {
+          title: 'Filtros de rastreio',
+          description:
+            'Filtre por <b>tabela</b>, ação ou usuário para achar um evento ' +
+            'específico — por exemplo, quem cancelou uma reserva ou baixou ' +
+            'um lançamento.',
+          side: 'bottom',
+        },
+      },
+      {
+        element: '#tour-lista',
+        popover: {
+          title: 'Linha do tempo',
+          description:
+            'Cada linha mostra o registro com o antes/depois da alteração. ' +
+            'A lista chega em tempo real conforme a equipe usa o sistema.',
+          side: 'top',
+        },
+      },
+    ]);
   }
 }

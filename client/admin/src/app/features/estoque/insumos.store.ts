@@ -6,6 +6,7 @@ import { EstoqueApi } from '@core/api/estoque.api';
 import { num } from '@core/utils/num.utils';
 import { RealtimeService } from '@core/services/realtime.service';
 import { NotifyService } from '@core/services/notify.service';
+import { TourService } from '@core/services/tour.service';
 import {
   ConversaoUnidade,
   EstoqueBaixoView,
@@ -32,6 +33,7 @@ interface LinhaNfe {
 export abstract class InsumosStore implements OnInit {
   private readonly estoqueApi = inject(EstoqueApi);
   private readonly notify = inject(NotifyService);
+  private readonly tour = inject(TourService);
   protected readonly rt = inject(RealtimeService);
 
   protected readonly fmt = fmt;
@@ -265,5 +267,40 @@ export abstract class InsumosStore implements OnInit {
         this.nfeErro.set(e?.error?.erro?.mensagem || 'Falha na importação.');
       },
     });
+  }
+
+  iniciarTour(): void {
+    this.tour.iniciar([
+      {
+        popover: {
+          title: 'Insumos & Compras',
+          description:
+            'Fichas técnicas dos itens do estoque: unidades, conversões e ' +
+            'importação direta da <b>nota fiscal eletrônica</b>.',
+        },
+      },
+      {
+        element: '#tour-nfe',
+        popover: {
+          title: 'Importar NF-e',
+          description:
+            'Suba o XML da nota do fornecedor — o sistema lê os itens, ' +
+            'casa com seus insumos e propõe a <b>entrada no estoque</b> sem ' +
+            'digitação.',
+          side: 'bottom',
+        },
+      },
+      {
+        element: '#tour-grid',
+        popover: {
+          title: 'Itens e fichas',
+          description:
+            'À esquerda os insumos com estoque e mínimo; à direita as ' +
+            '<b>fichas técnicas</b> — quanto de cada insumo vai em cada ' +
+            'produto (ex.: quanto café rende um café da manhã).',
+          side: 'top',
+        },
+      },
+    ]);
   }
 }

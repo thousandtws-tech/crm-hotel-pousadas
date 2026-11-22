@@ -15,6 +15,7 @@ import {
 import type { ColDef } from 'ag-grid-community';
 import { StatusChipCell } from '@shared/data-grid/grid-cells';
 import { NotifyService } from '@core/services/notify.service';
+import { TourService } from '@core/services/tour.service';
 
 const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const fmt = (v: string | number | null | undefined) => BRL.format(num(v));
@@ -47,6 +48,7 @@ export abstract class FinSplitStore implements OnInit {
 
   private readonly financeiroApi = inject(FinanceiroApi);
   private readonly notify = inject(NotifyService);
+  private readonly tour = inject(TourService);
 
   readonly fmt = fmt;
   readonly num = num;
@@ -277,5 +279,38 @@ export abstract class FinSplitStore implements OnInit {
       },
       error: (e) => this.notify.erro(e),
     });
+  }
+
+  iniciarTour(): void {
+    this.tour.iniciar([
+      {
+        popover: {
+          title: 'Split payment — IBS/CBS',
+          description:
+            'Reforma tributária: parte do recebimento já sai <b>segregada ' +
+            'para os tributos</b> (IBS/CBS) antes de cair na conta.',
+        },
+      },
+      {
+        element: '#tour-aliquotas',
+        popover: {
+          title: 'Alíquotas vigentes',
+          description:
+            'Configure os percentuais por competência — os novos recebimentos ' +
+            'passam a segregar automaticamente pela alíquota do período.',
+          side: 'bottom',
+        },
+      },
+      {
+        element: '#tour-nav',
+        popover: {
+          title: 'Onde o split aparece',
+          description:
+            'Os valores segregados entram na <b>Visão geral</b> e no ' +
+            '<b>Fluxo de caixa</b> marcados — você vê o líquido real da casa.',
+          side: 'bottom',
+        },
+      },
+    ]);
   }
 }

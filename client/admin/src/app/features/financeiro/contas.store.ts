@@ -16,6 +16,7 @@ import {
 } from '@core/models/financeiro.models';
 import { FormaPagamento } from '@core/models/pagamentos.models';
 import { NotifyService } from '@core/services/notify.service';
+import { TourService } from '@core/services/tour.service';
 import type { ColDef } from 'ag-grid-community';
 import {
   AcaoDef,
@@ -65,6 +66,7 @@ export abstract class FinContasStore implements OnInit {
   private readonly financeiroApi = inject(FinanceiroApi);
   private readonly pagamentosApi = inject(PagamentosApi);
   private readonly notify = inject(NotifyService);
+  private readonly tour = inject(TourService);
 
   readonly STATUS = STATUS;
   readonly fmt = fmt;
@@ -454,5 +456,38 @@ export abstract class FinContasStore implements OnInit {
 
   iconeConta(tipo: string): string {
     return tipo === 'banco' ? 'account_balance' : tipo === 'caixa' ? 'point_of_sale' : 'savings';
+  }
+
+  iniciarTour(): void {
+    this.tour.iniciar([
+      {
+        popover: {
+          title: 'Contas a pagar e receber',
+          description:
+            'A tesouraria da pousada: cada título tem vencimento, baixa ' +
+            'parcial ou total e fica amarrado a uma conta financeira.',
+        },
+      },
+      {
+        element: '#tour-novo',
+        popover: {
+          title: 'Novo lançamento',
+          description:
+            'Crie títulos a pagar (fornecedor, conta de luz) ou a receber — ' +
+            'eles alimentam o <b>fluxo de caixa previsto</b> automaticamente.',
+          side: 'bottom',
+        },
+      },
+      {
+        element: '#tour-abas',
+        popover: {
+          title: 'Pagar × Receber',
+          description:
+            'Alterne as visões. Vencidos acendem em vermelho na grade — ' +
+            'registre a <b>baixa</b> quando o dinheiro sair ou entrar.',
+          side: 'bottom',
+        },
+      },
+    ]);
   }
 }

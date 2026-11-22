@@ -5,7 +5,7 @@
       <h2 class="titulo">Café da Manhã</h2>
       <p class="sub">Encontre a reserva e registre a presença no café.</p>
     </div>
-    <div class="dia-box">
+    <div class="dia-box" id="tour-dia">
       <span class="lbl">Data do café</span>
       <div class="dia-nav" role="group" aria-label="Navegar dia">
         <button type="button" class="nav-dia" (click)="mudarDia(-1)" aria-label="Dia anterior">
@@ -21,10 +21,19 @@
       @if (!ehHoje()) {
         <button type="button" class="hoje" (click)="hoje()">Voltar para hoje</button>
       }
+      <button
+        type="button"
+        class="btn-ghost"
+        (click)="iniciarTour()"
+        title="Ver tutorial da tela"
+        aria-label="Ver tutorial da tela"
+      >
+        <mat-icon>school</mat-icon>
+      </button>
     </div>
   </header>
 
-  <div class="stats">
+  <div class="stats" id="tour-stats">
     <div class="stat">
       <div>
         <span class="stat-l">Reservas na casa</span>
@@ -65,7 +74,7 @@
     >
   </div>
 
-  <section class="quadro-card">
+  <section class="quadro-card" id="tour-quadro">
     <header class="q-head">
       <div class="q-busca">
         <span class="lbl">Buscar reserva</span>

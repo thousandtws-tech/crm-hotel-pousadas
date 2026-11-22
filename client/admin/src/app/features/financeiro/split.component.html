@@ -1,5 +1,5 @@
 <div class="page">
-  <app-fin-nav />
+  <app-fin-nav id="tour-nav" />
 
   <div class="fin-head">
     <div>
@@ -8,9 +8,20 @@
         Reforma tributária: segregação automática dos tributos sobre o recebimento
       </p>
     </div>
-    <button type="button" class="btn-ghost" (click)="toggleConfig()">
-      <mat-icon>tune</mat-icon> Alíquotas
-    </button>
+    <div class="fin-head-acoes">
+      <button
+        class="btn-ghost"
+        type="button"
+        (click)="iniciarTour()"
+        title="Ver tutorial da tela"
+        aria-label="Ver tutorial da tela"
+      >
+        <mat-icon>school</mat-icon>
+      </button>
+      <button type="button" class="btn-ghost" id="tour-aliquotas" (click)="toggleConfig()">
+        <mat-icon>tune</mat-icon> Alíquotas
+      </button>
+    </div>
   </div>
 
   <!-- config vigente -->

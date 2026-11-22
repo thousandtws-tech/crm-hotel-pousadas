@@ -5,6 +5,7 @@ import { FormControl, FormBuilder } from '@angular/forms';
 import { IntegracoesApi } from '@core/api/integracoes.api';
 import { VerificacaoApi } from '@core/api/verificacao.api';
 import { NotifyService } from '@core/services/notify.service';
+import { TourService } from '@core/services/tour.service';
 import * as M from '@core/models';
 import {
   CAMPOS_POR_PROVEDOR,
@@ -18,6 +19,7 @@ export abstract class IntegracaoDiditStore {
   private readonly api = inject(IntegracoesApi);
   private readonly verificacao = inject(VerificacaoApi);
   private readonly notify = inject(NotifyService);
+  private readonly tour = inject(TourService);
   private readonly fb = inject(FormBuilder);
 
   protected readonly i = signal<M.IntegracaoView | null>(null);
@@ -187,5 +189,28 @@ export abstract class IntegracaoDiditStore {
 
   protected copiar(texto: string): void {
     navigator.clipboard.writeText(texto).then(() => this.notify.ok('URL copiada.'));
+  }
+  iniciarTour(): void {
+    this.tour.iniciar([
+      {
+        popover: {
+          title: 'Didit — verificação de identidade',
+          description:
+            'KYC dos funcionários em sessão hospedada: documento, ' +
+            '<b>biometria facial</b> e análise de IP. O resultado volta por ' +
+            'webhook.',
+        },
+      },
+      {
+        element: '#tour-cab',
+        popover: {
+          title: 'Estado da integração',
+          description:
+            'O selo mostra se o provedor está ativo neste ambiente. ' +
+            'Credenciais e URL de retorno se configuram mais abaixo.',
+          side: 'bottom',
+        },
+      },
+    ]);
   }
 }

@@ -1,12 +1,21 @@
 <div class="page">
-  <app-fin-nav />
+  <app-fin-nav id="tour-nav" />
 
   <div class="fin-head">
     <div>
       <h2 class="fin-titulo">Controle de Caixa</h2>
       <p class="fin-sub">Turnos por operador, sangrias, suprimentos e conferência</p>
     </div>
-    <label class="lbl gaveta">
+    <button
+      class="btn-ghost"
+      type="button"
+      (click)="iniciarTour()"
+      title="Ver tutorial da tela"
+      aria-label="Ver tutorial da tela"
+    >
+      <mat-icon>school</mat-icon>
+    </button>
+    <label class="lbl gaveta" id="tour-gaveta">
       Gaveta
       <select class="inp" [formControl]="selGaveta" aria-label="Gaveta (conta caixa físico)">
         @for (c of gavetas(); track c.id) {

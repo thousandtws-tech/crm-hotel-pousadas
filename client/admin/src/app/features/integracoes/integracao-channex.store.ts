@@ -4,6 +4,7 @@ import { effect, inject, input, signal, Directive } from '@angular/core';
 import { FormBuilder } from '@angular/forms';
 import { IntegracoesApi } from '@core/api/integracoes.api';
 import { NotifyService } from '@core/services/notify.service';
+import { TourService } from '@core/services/tour.service';
 import * as M from '@core/models';
 import { estadoDe, rotuloAmbiente } from './integracoes.const';
 
@@ -17,6 +18,7 @@ import { estadoDe, rotuloAmbiente } from './integracoes.const';
 export abstract class IntegracaoChannexStore {
   private readonly api = inject(IntegracoesApi);
   private readonly notify = inject(NotifyService);
+  private readonly tour = inject(TourService);
   private readonly fb = inject(FormBuilder);
 
   /** `:ambiente` da rota — via withComponentInputBinding. */
@@ -313,5 +315,27 @@ export abstract class IntegracaoChannexStore {
       .writeText(texto)
       .then(() => this.notify.ok('URL copiada.'))
       .catch(() => this.notify.erroMsg('Não foi possível copiar.'));
+  }
+  iniciarTour(): void {
+    this.tour.iniciar([
+      {
+        popover: {
+          title: 'Channex — channel manager',
+          description:
+            'Distribui inventário e tarifas para <b>Booking, Expedia e ' +
+            'demais OTAs</b>. Reservas entram por feed + webhook.',
+        },
+      },
+      {
+        element: '#tour-cab',
+        popover: {
+          title: 'Publicação',
+          description:
+            'Aqui você vê se o canal está ativo e pode <b>pausar a ' +
+            'publicação</b> sem perder o mapeamento de quartos e tarifas.',
+          side: 'bottom',
+        },
+      },
+    ]);
   }
 }

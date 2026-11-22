@@ -1,5 +1,16 @@
 <div class="page">
-  <a class="btn-dark-blue" routerLink="/reservas"> <mat-icon>arrow_back</mat-icon> Reservas </a>
+  <div class="rd-topbar">
+    <a class="btn-dark-blue" routerLink="/reservas"> <mat-icon>arrow_back</mat-icon> Reservas </a>
+    <button
+      class="btn-ghost"
+      type="button"
+      (click)="iniciarTour()"
+      title="Ver tutorial da tela"
+      aria-label="Ver tutorial da tela"
+    >
+      <mat-icon>school</mat-icon>
+    </button>
+  </div>
 
   <!-- alerta "checkin-fake" do legado -->
   @if (checkinFake()) {
@@ -48,7 +59,7 @@
               </span>
             }
           </div>
-          <div class="acoes">
+          <div class="acoes" id="tour-acoes">
             @if (res.status === 'p') {
               @if (podeCheckin(res)) {
                 <button class="btn-green" type="button" (click)="abrirModal('checkin')">
@@ -153,7 +164,7 @@
 
     <!-- ===== Link de pagamento — enviar ao hóspede ===== -->
     @if (res.status === 'p' && linkPag()) {
-      <div class="inner-card">
+      <div class="inner-card" id="tour-pagamento">
         <div class="inner-card-header spread">
           <h4>Pagamento online</h4>
           <div class="fnrh-acoes">
@@ -198,7 +209,7 @@
     }
 
     <!-- ===== Registro de hóspedes (acompanhantes + FNRH) ===== -->
-    <div class="inner-card">
+    <div class="inner-card" id="tour-hospedes">
       <div class="inner-card-header spread">
         <h4>Registro de hóspedes</h4>
         <div class="fnrh-acoes">
@@ -420,7 +431,7 @@
     @if (res.consumo; as c) {
       <div class="inner-card">
         <div class="inner-card-header spread">
-          <h4>Consumo</h4>
+          <h4 id="tour-consumo">Consumo</h4>
           <span class="total-consumo">
             Total consumido
             <b>R$ {{ num(c.valor_itens) + num(c.valor_adicional) | number: '1.2-2' }}</b>

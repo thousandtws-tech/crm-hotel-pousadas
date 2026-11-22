@@ -5,6 +5,7 @@ import { FormBuilder, Validators } from '@angular/forms';
 import { OperadorasApi } from '@core/api/operadoras.api';
 import { GeoApi } from '@core/api/geo.api';
 import { NotifyService } from '@core/services/notify.service';
+import { TourService } from '@core/services/tour.service';
 import * as M from '@core/models';
 import type { ColDef } from 'ag-grid-community';
 import {
@@ -24,6 +25,7 @@ export abstract class OperadorasStore implements OnInit {
   private readonly operadorasApi = inject(OperadorasApi);
   private readonly geo = inject(GeoApi);
   private readonly notify = inject(NotifyService);
+  private readonly tour = inject(TourService);
   private readonly fb = inject(FormBuilder);
 
   protected readonly operadoras = signal<M.Operadora[]>([]);
@@ -342,5 +344,38 @@ export abstract class OperadorasStore implements OnInit {
       .writeText(texto)
       .then(() => this.notify.ok('Token copiado.'))
       .catch(() => this.notify.erroMsg('Não foi possível copiar.'));
+  }
+
+  iniciarTour(): void {
+    this.tour.iniciar([
+      {
+        popover: {
+          title: 'Operadoras B2B',
+          description:
+            'Parceiros que vendem sua pousada: cada um tem <b>tarifa net</b>, ' +
+            'uma <b>extranet por token</b> e faturamento separado.',
+        },
+      },
+      {
+        element: '#tour-nova',
+        popover: {
+          title: 'Cadastro',
+          description:
+            'Cadastre a operadora e o sistema gera a <b>credencial de ' +
+            'extranet</b> — o token aparece uma vez; copie e envie ao parceiro.',
+          side: 'bottom',
+        },
+      },
+      {
+        element: '#tour-lista',
+        popover: {
+          title: 'Parceiros ativos',
+          description:
+            'Reservas, faturamento e status por operadora. O faturamento ' +
+            'segregado facilita o acerto no fim do mês.',
+          side: 'top',
+        },
+      },
+    ]);
   }
 }

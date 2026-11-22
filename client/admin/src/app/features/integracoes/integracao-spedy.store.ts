@@ -5,6 +5,7 @@ import { effect, inject, input, signal, Directive } from '@angular/core';
 import { FormBuilder, FormControl } from '@angular/forms';
 import { IntegracoesApi } from '@core/api/integracoes.api';
 import { NotifyService } from '@core/services/notify.service';
+import { TourService } from '@core/services/tour.service';
 import * as M from '@core/models';
 import { colunasEventos } from './colunas-eventos';
 import { CAMPOS_POR_PROVEDOR, ROTULO_EVENTO, CampoCredencial, estadoDe } from './integracoes.const';
@@ -44,6 +45,7 @@ function cfg(i: M.IntegracaoView | null): SpedyCfg {
 export abstract class IntegracaoSpedyStore {
   private readonly api = inject(IntegracoesApi);
   private readonly notify = inject(NotifyService);
+  private readonly tour = inject(TourService);
   private readonly fb = inject(FormBuilder);
 
   protected readonly i = signal<M.IntegracaoView | null>(null);
@@ -353,5 +355,27 @@ export abstract class IntegracaoSpedyStore {
 
   protected pillEvento(status: string): string {
     return ROTULO_EVENTO[status]?.pill ?? 'pill-off';
+  }
+  iniciarTour(): void {
+    this.tour.iniciar([
+      {
+        popover: {
+          title: 'Spedy — emissão fiscal',
+          description:
+            'Emissão de <b>NF-e/NFC-e</b> integrada ao checkout: configure ' +
+            'certificado, série e ambiente (homologação × produção).',
+        },
+      },
+      {
+        element: '#tour-cab',
+        popover: {
+          title: 'Estado e credenciais',
+          description:
+            'O selo indica se a emissão está operando. Webhooks e eventos ' +
+            'fiscais recentes aparecem no painel abaixo.',
+          side: 'bottom',
+        },
+      },
+    ]);
   }
 }

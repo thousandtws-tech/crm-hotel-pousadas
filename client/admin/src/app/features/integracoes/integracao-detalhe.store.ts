@@ -5,6 +5,7 @@ import { computed, effect, inject, input, signal, Directive } from '@angular/cor
 import { FormBuilder, FormControl } from '@angular/forms';
 import { IntegracoesApi } from '@core/api/integracoes.api';
 import { NotifyService } from '@core/services/notify.service';
+import { TourService } from '@core/services/tour.service';
 import * as M from '@core/models';
 import { colunasEventos } from './colunas-eventos';
 import {
@@ -28,6 +29,7 @@ const AMBIENTES: M.AmbienteIntegracao[] = ['producao', 'teste'];
 export abstract class IntegracaoDetalheStore {
   private readonly api = inject(IntegracoesApi);
   private readonly notify = inject(NotifyService);
+  private readonly tour = inject(TourService);
   private readonly fb = inject(FormBuilder);
 
   /** `:provedor` e `:ambiente` da rota — via withComponentInputBinding. */
@@ -227,5 +229,27 @@ export abstract class IntegracaoDetalheStore {
 
   protected pillEvento(status: string): string {
     return ROTULO_EVENTO[status]?.pill ?? 'pill-off';
+  }
+  iniciarTour(): void {
+    this.tour.iniciar([
+      {
+        popover: {
+          title: 'Detalhe da integração',
+          description:
+            'Configuração completa do provedor neste <b>ambiente</b>: ' +
+            'credenciais cifradas, endpoints de webhook e saúde.',
+        },
+      },
+      {
+        element: '#tour-cab',
+        popover: {
+          title: 'Estado e ações',
+          description:
+            'O selo mostra ativo/erro. Use teste de conexão antes de virar ' +
+            'a chave para <b>produção</b>.',
+          side: 'bottom',
+        },
+      },
+    ]);
   }
 }

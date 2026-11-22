@@ -3,6 +3,7 @@
 import { OnInit, inject, signal, Directive } from '@angular/core';
 import { OperacaoApi } from '@core/api/operacao.api';
 import { NotifyService } from '@core/services/notify.service';
+import { TourService } from '@core/services/tour.service';
 import {
   CltViolacao,
   EscalaTurno,
@@ -33,6 +34,7 @@ const REGRA_ROTULO: Record<string, string> = {
 export abstract class EscalasStore implements OnInit {
   private readonly operacaoApi = inject(OperacaoApi);
   private readonly notify = inject(NotifyService);
+  private readonly tour = inject(TourService);
 
   protected readonly aba = signal<Aba>('grade');
   protected readonly turnos = signal<EscalaTurno[]>([]);
@@ -268,5 +270,41 @@ export abstract class EscalasStore implements OnInit {
       },
       error: () => this.notify.erroMsg('Falha ao aplicar correção.'),
     });
+  }
+
+  iniciarTour(): void {
+    this.tour.iniciar([
+      {
+        popover: {
+          title: 'Escalas & CLT',
+          description:
+            'Jornadas 5x1, 6x1 e 12x36 com <b>validação automática</b> das ' +
+            'regras trabalhistas — o sistema aponta a violação antes de ela ' +
+            'virar passivo.',
+        },
+      },
+      {
+        element: '#tour-clt',
+        popover: {
+          title: 'Validação CLT',
+          description:
+            'Roda a checagem no período: horas extras, descanso mínimo entre ' +
+            'jornadas e folga semanal. Violações saem listadas com a ' +
+            '<b>correção sugerida em 1 clique</b>.',
+          side: 'bottom',
+        },
+      },
+      {
+        element: '#tour-abas',
+        popover: {
+          title: 'Seções',
+          description:
+            '<b>Grade de turnos</b> — monte a escala da semana · ' +
+            '<b>Jornadas</b> — horas trabalhadas por funcionário · ' +
+            '<b>Violações</b> — o que precisa de correção.',
+          side: 'bottom',
+        },
+      },
+    ]);
   }
 }

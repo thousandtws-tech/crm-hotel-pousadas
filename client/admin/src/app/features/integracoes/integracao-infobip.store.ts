@@ -5,6 +5,7 @@ import { OnInit, computed, effect, inject, input, signal, Directive } from '@ang
 import { FormBuilder, FormControl } from '@angular/forms';
 import { IntegracoesApi } from '@core/api/integracoes.api';
 import { NotifyService } from '@core/services/notify.service';
+import { TourService } from '@core/services/tour.service';
 import * as M from '@core/models';
 import { colunasEventos } from './colunas-eventos';
 import { CAMPOS_POR_PROVEDOR, ROTULO_EVENTO, CampoCredencial, estadoDe } from './integracoes.const';
@@ -26,6 +27,7 @@ export const EVENTOS_SMS = [
 export abstract class IntegracaoInfobipStore implements OnInit {
   private readonly api = inject(IntegracoesApi);
   private readonly notify = inject(NotifyService);
+  private readonly tour = inject(TourService);
   private readonly fb = inject(FormBuilder);
 
   readonly ambiente = input<M.AmbienteIntegracao>('producao');
@@ -298,5 +300,28 @@ export abstract class IntegracaoInfobipStore implements OnInit {
 
   protected pillEvento(status: string): string {
     return ROTULO_EVENTO[status]?.pill ?? 'pill-off';
+  }
+  iniciarTour(): void {
+    this.tour.iniciar([
+      {
+        popover: {
+          title: 'Infobip — omnichannel',
+          description:
+            'SMS e WhatsApp corporativo como <b>canal de reserva</b>: ' +
+            'alertas críticos chegam mesmo quando o WhatsApp principal ' +
+            'cai.',
+        },
+      },
+      {
+        element: '#tour-cab',
+        popover: {
+          title: 'Credenciais e estado',
+          description:
+            'API key e sender ficam cifrados no servidor; o selo confirma ' +
+            'se o provedor responde neste ambiente.',
+          side: 'bottom',
+        },
+      },
+    ]);
   }
 }

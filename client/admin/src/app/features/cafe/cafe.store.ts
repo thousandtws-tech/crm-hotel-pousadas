@@ -4,6 +4,7 @@ import { OnDestroy, OnInit, computed, effect, inject, signal, Directive } from '
 import { CafeApi } from '@core/api/cafe.api';
 import { RealtimeService } from '../../core/services/realtime.service';
 import { NotifyService } from '../../core/services/notify.service';
+import { TourService } from '../../core/services/tour.service';
 import { CafeQuadroItem } from '@core/models/cafe.models';
 
 type FiltroPresenca = 'todas' | 'aguardando' | 'presentes';
@@ -13,6 +14,7 @@ export abstract class CafeStore implements OnInit, OnDestroy {
   protected readonly rt = inject(RealtimeService);
   private readonly cafeApi = inject(CafeApi);
   private readonly notify = inject(NotifyService);
+  private readonly tour = inject(TourService);
 
   readonly quadro = signal<CafeQuadroItem[]>([]);
   readonly carregando = signal(true);
@@ -167,5 +169,49 @@ export abstract class CafeStore implements OnInit, OnDestroy {
   private isoHoje(): string {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  iniciarTour(): void {
+    this.tour.iniciar([
+      {
+        popover: {
+          title: 'Café da Manhã',
+          description:
+            'O quadro de presença do café — feito para o tablet do salão: ' +
+            'achar a reserva e registrar presença em segundos.',
+        },
+      },
+      {
+        element: '#tour-dia',
+        popover: {
+          title: 'Navegue pelos dias',
+          description:
+            'Veja o quadro de hoje ou volte dias anteriores para conferir ' +
+            'presenças passadas.',
+          side: 'bottom',
+        },
+      },
+      {
+        element: '#tour-stats',
+        popover: {
+          title: 'Cobertura em tempo real',
+          description:
+            'Reservas na casa, quantas já <b>passaram pelo café</b> e total de ' +
+            'pessoas servidas — atualiza sozinho quando outro tablet registra.',
+          side: 'bottom',
+        },
+      },
+      {
+        element: '#tour-quadro',
+        popover: {
+          title: 'Marcar presença',
+          description:
+            'Busque por nome ou quarto e marque a presença informando ' +
+            '<b>quantas pessoas</b> vieram — a cozinha acompanha a demanda ' +
+            'ao vivo.',
+          side: 'top',
+        },
+      },
+    ]);
   }
 }

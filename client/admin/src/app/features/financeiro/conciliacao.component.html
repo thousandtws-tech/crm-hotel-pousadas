@@ -1,10 +1,21 @@
 <div class="page">
-  <app-fin-nav />
+  <app-fin-nav id="tour-nav" />
 
   <div class="fin-head">
     <div>
       <h2 class="fin-titulo">Conciliação bancária</h2>
       <p class="fin-sub">Extrato (OFX/CSV) × baixas da tesouraria</p>
+    </div>
+    <div class="fin-head-acoes">
+      <button
+        class="btn-ghost"
+        type="button"
+        (click)="iniciarTour()"
+        title="Ver tutorial da tela"
+        aria-label="Ver tutorial da tela"
+      >
+        <mat-icon>school</mat-icon>
+      </button>
     </div>
     <div class="acoes">
       <select class="inp" [formControl]="contaCtrl" aria-label="Conta bancária">
@@ -23,7 +34,13 @@
         (change)="importar($event)"
         aria-label="Arquivo de extrato"
       />
-      <button type="button" class="btn-prim" (click)="autoConciliar()" [disabled]="rodando()">
+      <button
+        type="button"
+        class="btn-prim"
+        id="tour-auto"
+        (click)="autoConciliar()"
+        [disabled]="rodando()"
+      >
         <mat-icon>bolt</mat-icon> {{ rodando() ? 'Conciliando…' : 'Conciliar automático' }}
       </button>
     </div>

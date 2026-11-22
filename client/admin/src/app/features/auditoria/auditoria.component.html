@@ -5,11 +5,22 @@
       <h2 class="aud-titulo">Auditoria</h2>
       <p class="aud-sub">Registro das ações feitas no sistema — quem fez, quando e o que mudou</p>
     </div>
-    <span class="aud-total">{{ total() }} registro{{ total() === 1 ? '' : 's' }}</span>
+    <div class="aud-head-acoes">
+      <button
+        class="btn-ghost"
+        type="button"
+        (click)="iniciarTour()"
+        title="Ver tutorial da tela"
+        aria-label="Ver tutorial da tela"
+      >
+        <mat-icon>school</mat-icon>
+      </button>
+      <span class="aud-total">{{ total() }} registro{{ total() === 1 ? '' : 's' }}</span>
+    </div>
   </div>
 
   <div class="inner-card aud-card">
-    <div class="aud-filtros">
+    <div class="aud-filtros" id="tour-filtros">
       <label class="aud-f">
         <span>Tabela</span>
         <input

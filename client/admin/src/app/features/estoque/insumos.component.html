@@ -6,8 +6,17 @@
       <p class="sub">Fichas técnicas, conversões de unidade e importação de NF-e.</p>
     </div>
     <div class="head-actions">
+      <button
+        class="btn-ghost"
+        type="button"
+        (click)="iniciarTour()"
+        title="Ver tutorial da tela"
+        aria-label="Ver tutorial da tela"
+      >
+        <mat-icon>school</mat-icon>
+      </button>
       <a class="btn ghost" routerLink="/estoque"> <mat-icon>inventory_2</mat-icon> Estoque </a>
-      <button class="btn primary" type="button" (click)="abrirNfe()">
+      <button class="btn primary" id="tour-nfe" type="button" (click)="abrirNfe()">
         <mat-icon>upload_file</mat-icon> Importar NF-e
       </button>
     </div>
@@ -32,7 +41,7 @@
     </section>
   }
 
-  <div class="grid">
+  <div class="grid" id="tour-grid">
     <!-- coluna esquerda: itens -->
     <section class="card">
       <div class="card-head">

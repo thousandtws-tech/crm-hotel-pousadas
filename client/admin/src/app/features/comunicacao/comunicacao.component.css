@@ -11,6 +11,11 @@
   flex-wrap: wrap;
   gap: 1rem;
 }
+.pg-head-acoes {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
 .eyebrow {
   margin: 0 0 4px;
   font-size: 0.75rem;

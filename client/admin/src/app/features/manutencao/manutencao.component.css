@@ -4,6 +4,11 @@
   flex-direction: column;
   gap: 1rem;
 }
+.pg-head-acoes {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
 .pg-head {
   display: flex;
   justify-content: space-between;

@@ -5,12 +5,23 @@
       <h2 class="pg-titulo">Comunicação</h2>
       <p class="pg-sub">Avaliações, fila de envio e matriz de notificações</p>
     </div>
-    <button class="btn-mini" (click)="ativarPush()" [disabled]="pushAtivo()">
-      {{ pushAtivo() ? 'Notificações ativas' : 'Ativar notificações neste navegador' }}
-    </button>
+    <div class="pg-head-acoes">
+      <button
+        class="btn-ghost"
+        type="button"
+        (click)="iniciarTour()"
+        title="Ver tutorial da tela"
+        aria-label="Ver tutorial da tela"
+      >
+        <mat-icon>school</mat-icon>
+      </button>
+      <button id="tour-push" class="btn-mini" (click)="ativarPush()" [disabled]="pushAtivo()">
+        {{ pushAtivo() ? 'Notificações ativas' : 'Ativar notificações neste navegador' }}
+      </button>
+    </div>
   </header>
 
-  <nav class="abas" aria-label="Seções de comunicação">
+  <nav class="abas" id="tour-abas" aria-label="Seções de comunicação">
     @for (a of abas; track a.id) {
       <button class="aba" [class.ativa]="aba() === a.id" (click)="aba.set(a.id)">
         {{ a.rotulo }}
@@ -20,7 +31,7 @@
 
   @if (aba() === 'avaliacoes') {
     @if (dash(); as d) {
-      <div class="cards">
+      <div class="cards" id="tour-nps">
         <div class="card">
           <span>NPS</span><strong>{{ d.nps !== null ? d.nps.toFixed(0) : '—' }}</strong>
         </div>

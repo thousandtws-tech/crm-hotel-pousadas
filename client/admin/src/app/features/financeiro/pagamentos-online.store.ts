@@ -5,6 +5,7 @@ import { PagamentosApi } from '@core/api/pagamentos.api';
 import { AuthStore } from '@core/services/auth.store';
 import { NotifyService } from '@core/services/notify.service';
 import { RealtimeService } from '@core/services/realtime.service';
+import { TourService } from '@core/services/tour.service';
 import type { ColDef } from 'ag-grid-community';
 import {
   AcaoDef,
@@ -25,6 +26,7 @@ export abstract class FinPagamentosOnlineStore implements OnInit {
   private readonly pagamentosApi = inject(PagamentosApi);
   private readonly notify = inject(NotifyService);
   private readonly rt = inject(RealtimeService);
+  private readonly tour = inject(TourService);
   readonly auth = inject(AuthStore);
 
   protected readonly resumo = signal<ResumoFinanceiroOnline | null>(null);
@@ -288,5 +290,38 @@ export abstract class FinPagamentosOnlineStore implements OnInit {
       reembolsado: 'Reembolsado',
     };
     return mapa[s];
+  }
+
+  iniciarTour(): void {
+    this.tour.iniciar([
+      {
+        popover: {
+          title: 'Pagamentos Online',
+          description:
+            'Cada cobrança do site (<b>cartão e Pix via Stripe</b>) aparece ' +
+            'aqui com tentativas, status e conciliação — em tempo real.',
+        },
+      },
+      {
+        element: '#tour-filtros',
+        popover: {
+          title: 'Filtros',
+          description:
+            'Por período e status: pagos, pendentes, falhos e reembolsados. ' +
+            'O botão <b>Sincronizar</b> consulta as operadoras e atualiza ' +
+            'tudo em lote.',
+          side: 'bottom',
+        },
+      },
+      {
+        popover: {
+          title: 'Da cobrança à conciliação',
+          description:
+            'O webhook confirma o pagamento sozinho; o audit "pago ' +
+            'conciliado" marca quando ele bate com o extrato. Dúvidas numa ' +
+            'linha → clique e veja as tentativas.',
+        },
+      },
+    ]);
   }
 }

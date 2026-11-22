@@ -4,6 +4,7 @@ import { OnInit, computed, inject, signal, Directive } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
 import { ContratosApi } from '@core/api/contratos.api';
 import { NotifyService } from '@core/services/notify.service';
+import { TourService } from '@core/services/tour.service';
 import * as M from '@core/models';
 import type { ColDef } from 'ag-grid-community';
 import {
@@ -21,6 +22,7 @@ import {
 export abstract class ContratosStore implements OnInit {
   private readonly contratosApi = inject(ContratosApi);
   private readonly notify = inject(NotifyService);
+  private readonly tour = inject(TourService);
   private readonly fb = inject(FormBuilder);
 
   protected readonly contratos = signal<M.ContratoCorporativo[]>([]);
@@ -210,5 +212,38 @@ export abstract class ContratosStore implements OnInit {
       next: (salvo) => this.upsert(salvo),
       error: () => this.notify.erroMsg('Falha ao alterar o status.'),
     });
+  }
+
+  iniciarTour(): void {
+    this.tour.iniciar([
+      {
+        popover: {
+          title: 'Contratos corporativos',
+          description:
+            'Desconto negociado por <b>código</b> — o hóspede da empresa ' +
+            'digita no motor de reservas e a diária sai reduzida na hora.',
+        },
+      },
+      {
+        element: '#tour-kpis',
+        popover: {
+          title: 'Carteira de contratos',
+          description:
+            'Quantos códigos estão <b>ativos</b>, expirados e o desconto ' +
+            'médio praticado — saúde do canal corporativo num relance.',
+          side: 'bottom',
+        },
+      },
+      {
+        element: '#tour-novo',
+        popover: {
+          title: 'Novo contrato',
+          description:
+            'Defina empresa, código, percentual de desconto e vigência. ' +
+            'Fora da validade o código <b>para de funcionar sozinho</b>.',
+          side: 'bottom',
+        },
+      },
+    ]);
   }
 }

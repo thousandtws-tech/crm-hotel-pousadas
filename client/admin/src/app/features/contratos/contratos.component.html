@@ -7,16 +7,27 @@
         Desconto negociado por código — o hóspede digita no motor e a diária já sai reduzida.
       </p>
     </div>
-    <button type="button" class="btn-pri" (click)="abrirForm(null)">
-      <mat-icon>add</mat-icon> Novo contrato
-    </button>
+    <div class="cab-acoes">
+      <button
+        class="btn-ghost"
+        type="button"
+        (click)="iniciarTour()"
+        title="Ver tutorial da tela"
+        aria-label="Ver tutorial da tela"
+      >
+        <mat-icon>school</mat-icon>
+      </button>
+      <button type="button" class="btn-pri" id="tour-novo" (click)="abrirForm(null)">
+        <mat-icon>add</mat-icon> Novo contrato
+      </button>
+    </div>
   </div>
 
   @if (carregando()) {
     <p class="vazio">Carregando…</p>
   } @else {
     @if (contratos().length) {
-      <div class="kpis">
+      <div class="kpis" id="tour-kpis">
         <div class="kpi">
           <div class="kpi-top">
             <span class="kpi-lbl">Cadastrados</span>

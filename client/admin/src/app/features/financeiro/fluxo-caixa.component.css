@@ -162,3 +162,4 @@
 .chart-ph {
   min-height: 230px;
 }
+.fin-head-acoes { display: inline-flex; align-items: center; gap: 8px; }

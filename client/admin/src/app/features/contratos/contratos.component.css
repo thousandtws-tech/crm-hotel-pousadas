@@ -339,3 +339,4 @@
     grid-template-columns: 1fr;
   }
 }
+.cab-acoes { display: inline-flex; align-items: center; gap: 8px; }

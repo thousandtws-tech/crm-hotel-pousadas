@@ -3,6 +3,7 @@
 import { OnInit, computed, inject, signal, Directive } from '@angular/core';
 import { IntegracoesApi } from '@core/api/integracoes.api';
 import { NotifyService } from '@core/services/notify.service';
+import { TourService } from '@core/services/tour.service';
 import * as M from '@core/models';
 import {
   CAMPOS_POR_PROVEDOR,
@@ -52,6 +53,7 @@ const DESCRITOR_PROVEDOR: Record<M.ProvedorIntegracao, string> = {
 export abstract class IntegracoesStore implements OnInit {
   private readonly api = inject(IntegracoesApi);
   private readonly notify = inject(NotifyService);
+  private readonly tour = inject(TourService);
 
   protected readonly integracoes = signal<M.IntegracaoView[]>([]);
   protected readonly carregando = signal(true);
@@ -175,5 +177,39 @@ export abstract class IntegracoesStore implements OnInit {
       month: '2-digit',
       year: 'numeric',
     });
+  }
+
+  iniciarTour(): void {
+    this.tour.iniciar([
+      {
+        popover: {
+          title: 'Integrações',
+          description:
+            'Tudo que fala com o mundo exterior: <b>pagamentos do site</b>, ' +
+            'WhatsApp, e-mail, channel manager e verificação de identidade. ' +
+            'Credenciais ficam cifradas no servidor.',
+        },
+      },
+      {
+        element: '#tour-padrao',
+        popover: {
+          title: 'Provedor padrão do site',
+          description:
+            'Esta faixa mostra quem recebe as <b>novas cobranças do motor de ' +
+            'reservas</b>. Sem padrão ativo, o site não cobra — configure ' +
+            'antes de abrir vendas.',
+          side: 'bottom',
+        },
+      },
+      {
+        popover: {
+          title: 'Um card por provedor',
+          description:
+            'Cada card mostra estado, webhooks recebidos e o botão de ' +
+            'configuração do ambiente (<b>teste</b> e <b>produção</b> são ' +
+            'escopos separados).',
+        },
+      },
+    ]);
   }
 }

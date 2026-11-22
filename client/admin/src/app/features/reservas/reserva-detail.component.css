@@ -3,6 +3,11 @@
   place-items: center;
   padding: 64px;
 }
+.rd-topbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .inner-card {
   margin-top: 1rem;
   /* pula layout/paint de seções fora da viewport — detalhe é página longa */

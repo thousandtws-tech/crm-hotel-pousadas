@@ -1,14 +1,25 @@
 <div class="page">
-  <app-fin-nav />
+  <app-fin-nav id="tour-nav" />
 
   <div class="fin-head">
     <div>
       <h2 class="fin-titulo">Contas a pagar e receber</h2>
       <p class="fin-sub">Títulos, baixas e contas financeiras</p>
     </div>
-    <button type="button" class="btn-prim" (click)="toggleForm()">
-      <mat-icon>add</mat-icon> Novo lançamento
-    </button>
+    <div class="fin-head-acoes">
+      <button
+        class="btn-ghost"
+        type="button"
+        (click)="iniciarTour()"
+        title="Ver tutorial da tela"
+        aria-label="Ver tutorial da tela"
+      >
+        <mat-icon>school</mat-icon>
+      </button>
+      <button type="button" class="btn-prim" id="tour-novo" (click)="toggleForm()">
+        <mat-icon>add</mat-icon> Novo lançamento
+      </button>
+    </div>
   </div>
 
   <!-- contas financeiras -->
@@ -180,7 +191,7 @@
   }
 
   <!-- filtros -->
-  <div class="fin-abas" role="group" aria-label="Tipo">
+  <div class="fin-abas" id="tour-abas" role="group" aria-label="Tipo">
     <button
       type="button"
       class="aba rec"

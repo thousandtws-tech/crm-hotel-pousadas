@@ -6,6 +6,7 @@ import { FormBuilder, FormControl } from '@angular/forms';
 import { IntegracoesApi } from '@core/api/integracoes.api';
 import { ConfirmService } from '@core/services/confirm.service';
 import { NotifyService } from '@core/services/notify.service';
+import { TourService } from '@core/services/tour.service';
 import * as M from '@core/models';
 import { colunasEventos } from './colunas-eventos';
 import {
@@ -30,6 +31,7 @@ import {
 export abstract class IntegracaoZapiStore implements OnInit {
   private readonly api = inject(IntegracoesApi);
   private readonly notify = inject(NotifyService);
+  private readonly tour = inject(TourService);
   private readonly confirm = inject(ConfirmService);
   private readonly fb = inject(FormBuilder);
 
@@ -377,5 +379,27 @@ export abstract class IntegracaoZapiStore implements OnInit {
       return body?.erro?.mensagem ?? `Falha na requisição (HTTP ${e.status}).`;
     }
     return 'Erro inesperado. Tente novamente.';
+  }
+  iniciarTour(): void {
+    this.tour.iniciar([
+      {
+        popover: {
+          title: 'Z-API — WhatsApp',
+          description:
+            'O canal oficial de mensagens com o hóspede: confirmações, ' +
+            'pré-check-in e avisos saem por aqui.',
+        },
+      },
+      {
+        element: '#tour-cab',
+        popover: {
+          title: 'Instância e estado',
+          description:
+            'O selo mostra se a instância está conectada. QR code, webhooks ' +
+            'e log de envios ficam nas seções abaixo.',
+          side: 'bottom',
+        },
+      },
+    ]);
   }
 }

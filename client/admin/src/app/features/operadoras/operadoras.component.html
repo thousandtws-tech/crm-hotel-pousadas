@@ -5,9 +5,20 @@
       <h2 class="titulo">Operadoras</h2>
       <p class="sub">Parceiros B2B — tarifa net, extranet por token e faturamento segregado.</p>
     </div>
-    <button type="button" class="btn-pri" (click)="abrirForm(null)">
-      <mat-icon>add</mat-icon> Nova operadora
-    </button>
+    <div class="cab-acoes">
+      <button
+        class="btn-ghost"
+        type="button"
+        (click)="iniciarTour()"
+        title="Ver tutorial da tela"
+        aria-label="Ver tutorial da tela"
+      >
+        <mat-icon>school</mat-icon>
+      </button>
+      <button type="button" class="btn-pri" id="tour-nova" (click)="abrirForm(null)">
+        <mat-icon>add</mat-icon> Nova operadora
+      </button>
+    </div>
   </div>
 
   @if (carregando()) {
@@ -56,7 +67,7 @@
         <p>Nenhuma operadora cadastrada. Cadastre a primeira para liberar a extranet.</p>
       </div>
     } @else {
-      <div class="inner-card">
+      <div class="inner-card" id="tour-lista">
         <app-data-grid
             [dados]="operadoras()"
             [colunas]="colunas"
