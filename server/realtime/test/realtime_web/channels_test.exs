@@ -86,6 +86,16 @@ defmodule RealtimeWeb.ChannelsTest do
     assert_push "presence_diff", _diff
   end
 
+  test "join em ext:maria:<conversa> aceita id seguro e rejeita inválido" do
+    {:ok, socket} = connect_socket(3)
+    assert {:ok, _reply, _socket} = subscribe_and_join(socket, "ext:maria:conv_42")
+
+    {:ok, socket2} = connect_socket(3)
+
+    assert {:error, %{reason: "conversa inválida"}} =
+             subscribe_and_join(socket2, "ext:maria:conv;drop")
+  end
+
   test "presenca ignora eventos desconhecidos" do
     {:ok, socket} = connect_socket(3)
     {:ok, _reply, socket} = subscribe_and_join(socket, "presenca")

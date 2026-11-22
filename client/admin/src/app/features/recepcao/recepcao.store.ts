@@ -122,6 +122,37 @@ export abstract class RecepcaoStore implements OnInit {
   );
   protected readonly emAtencao = computed(() => this.limpezaPend() + this.manutAberta());
 
+  /** Contexto publicado na presença: modal de nova reserva/bloqueio + quarto.
+   *  Colegas veem "Fulano criando reserva no Quarto 05" antes de operar o mesmo quarto. */
+  protected readonly contextoTela = computed(() => {
+    const b = this.bloqueioAlvo();
+    if (b) return `bloqueio/${b.id}`;
+    if (this.modalNova()) {
+      const seed = this.seedNova();
+      return seed?.idacomodacao ? `nova/${seed.idacomodacao}` : 'nova';
+    }
+    return '';
+  });
+
+  /** Colegas com a recepção aberta — presença contextual (exclui o próprio). */
+  protected readonly colegasRecepcao = computed(() => {
+    const meu = String(this.auth.user()?.id ?? '');
+    return this.rt
+      .presentes()
+      .filter((p) => p.id !== meu && (p.tela ?? '').startsWith('/recepcao'))
+      .map((p) => {
+        const partes = (p.tela ?? '').split('/');
+        const acao = partes[2];
+        const quarto = this.mapa().find((q) => q.id === Number(partes[3] ?? 0))?.nome;
+        let rotulo = 'na recepção';
+        if (acao === 'nova')
+          rotulo = quarto ? `criando reserva no ${quarto}` : 'criando uma reserva';
+        else if (acao === 'bloqueio')
+          rotulo = quarto ? `bloqueando o ${quarto}` : 'bloqueando um quarto';
+        return { nome: p.nome, rotulo };
+      });
+  });
+
   constructor() {
     let ultimo = -1;
     effect(() => {
@@ -134,6 +165,17 @@ export abstract class RecepcaoStore implements OnInit {
         ultimo = v;
         this.carregar();
         this.carregarLista();
+      }
+    });
+    // Presença contextual — publica modal aberto + quarto; a rota volta a
+    // ser só "/recepcao" quando tudo fecha (o push de navegação cobre saídas).
+    let ctxAnterior: string | null = null;
+    effect(() => {
+      const ctx = this.contextoTela();
+      const tela = ctx ? `/recepcao/${ctx}` : '/recepcao';
+      if (tela !== ctxAnterior) {
+        ctxAnterior = tela;
+        this.rt.tela(tela);
       }
     });
     this.fBusca.valueChanges

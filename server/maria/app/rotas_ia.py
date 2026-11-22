@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from .config import get_settings
 from .infra.auth import AuthError, validar_token
+from .infra.realtime import publicar
 
 router = APIRouter(prefix="/ia", tags=["ia"])
 
@@ -142,6 +143,10 @@ async def concierge(
         f"HISTÓRICO:\n{historico or '(primeira mensagem)'}\n\n"
         f"MENSAGEM DO HÓSPEDE:\n{body.mensagem}"
     )
+    # Status ao vivo no inbox da recepção (topic ext:maria:<conversa>).
+    conversa = body.contexto.get("conversa") or body.contexto.get("atendimento")
+    if conversa:
+        await publicar(f"ext:maria:{conversa}", "maria_status", {"status": "digitando"})
     try:
         resp = await _cliente(s).responses.create(
             model=s.openai_llm_model,
@@ -153,6 +158,8 @@ async def concierge(
         raise HTTPException(502, f"LLM indisponível: {exc}") from exc
     if not texto:
         raise HTTPException(502, "LLM retornou resposta vazia")
+    if conversa:
+        await publicar(f"ext:maria:{conversa}", "maria_status", {"status": "pronto"})
     try:
         saida = json.loads(texto)
         resposta = str(saida.get("resposta", "")).strip()

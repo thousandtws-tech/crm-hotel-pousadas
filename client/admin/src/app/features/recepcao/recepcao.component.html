@@ -5,6 +5,16 @@
       <p class="eyebrow">Front Desk</p>
       <h2 class="titulo">Recepção</h2>
       <p class="sub">{{ hoje | date: "EEEE, d 'de' MMMM 'de' yyyy" }}</p>
+      @if (colegasRecepcao().length) {
+        <div class="colegas" role="status">
+          @for (c of colegasRecepcao(); track c.nome + c.rotulo) {
+            <span class="colega">
+              <span class="colega-dot" aria-hidden="true"></span>
+              {{ c.nome }} — {{ c.rotulo }}
+            </span>
+          }
+        </div>
+      }
     </div>
     <div class="fd-acoes">
       <button

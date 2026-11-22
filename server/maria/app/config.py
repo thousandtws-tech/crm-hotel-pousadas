@@ -13,6 +13,10 @@ class Settings(BaseSettings):
     # Chave compartilhada api↔maria p/ endpoints internos (concierge do
     # hóspede). O token público da reserva nunca chega aqui — só contexto.
     inna_internal_key: str = ""
+    # hub realtime (Phoenix) — ingest `ext:*` para status ao vivo da Maria;
+    # vazio = publicação desligada (comportamento anterior preservado).
+    realtime_url: str = ""
+    ingest_token: str = ""
 
     # Mesmo JWT_SECRET do backend — valida o token do usuário
     jwt_secret: str = ""

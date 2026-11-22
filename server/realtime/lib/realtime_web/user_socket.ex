@@ -14,6 +14,7 @@ defmodule RealtimeWeb.UserSocket do
   channel "delta:*", RealtimeWeb.DeltaChannel
   channel "avisos", RealtimeWeb.AvisoChannel
   channel "presenca", RealtimeWeb.PresencaChannel
+  channel "ext:maria:*", RealtimeWeb.MariaChannel
 
   @impl true
   def connect(%{"token" => token}, socket, _connect_info) do
