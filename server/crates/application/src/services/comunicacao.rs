@@ -431,8 +431,12 @@ impl ComunicacaoService {
     }
 
     /// Link da pré-ficha — chamado na confirmação da reserva e no cron.
-    pub async fn enviar_fnrh(&self, r: &ReservaAuto, template: &str) {
-        let Some(token) = r.token_publico else { return };
+    /// Monta o link público e enfileira. Retorna quantas mensagens
+    /// entraram na fila (0 quando a reserva não tem token público).
+    pub async fn enviar_fnrh(&self, r: &ReservaAuto, template: &str) -> usize {
+        let Some(token) = r.token_publico else {
+            return 0;
+        };
         let link = format!("{}/fnrh/{}", self.site_base, token);
         let corpo = serde_json::json!({
             "assunto": format!("Complete sua ficha de hospedagem — {}", self.pousada),
@@ -445,7 +449,7 @@ impl ComunicacaoService {
                 link
             ),
         });
-        self.enfileirar_hospede(r, template, corpo).await;
+        self.enfileirar_hospede(r, template, corpo).await
     }
 
     async fn enviar_checkout(&self, r: &ReservaAuto) {
@@ -537,10 +541,19 @@ impl ComunicacaoService {
         Ok(())
     }
 
-    async fn enfileirar_hospede(&self, r: &ReservaAuto, template: &str, corpo: serde_json::Value) {
+    /// Enfileira nos canais disponíveis do hóspede. Retorna quantas
+    /// mensagens entraram na fila — o envio manual usa isso pra não
+    /// responder sucesso quando nenhuma foi gravada.
+    async fn enfileirar_hospede(
+        &self,
+        r: &ReservaAuto,
+        template: &str,
+        corpo: serde_json::Value,
+    ) -> usize {
         let agora = Utc::now();
+        let mut enfileiradas = 0usize;
         if let Some(email) = &r.cliente_email {
-            let _ = self
+            match self
                 .fila
                 .enfileirar(NovoEnvio {
                     canal: CanalEnvio::Email,
@@ -552,13 +565,21 @@ impl ComunicacaoService {
                     idfuncionario: None,
                     agendado_para: agora,
                 })
-                .await;
+                .await
+            {
+                Ok(_) => enfileiradas += 1,
+                Err(e) => tracing::warn!(
+                    idreserva = r.idreserva,
+                    erro = %e,
+                    "comunicação: enfileirar e-mail falhou"
+                ),
+            }
         }
         // WhatsApp só com consentimento transacional gravado — e-mail
         // continua sendo o canal default quando o hóspede não optou.
         if r.whatsapp_optin {
             if let Some(fone) = &r.cliente_telefone {
-                let _ = self
+                match self
                     .fila
                     .enfileirar(NovoEnvio {
                         canal: CanalEnvio::Whatsapp,
@@ -570,9 +591,18 @@ impl ComunicacaoService {
                         idfuncionario: None,
                         agendado_para: agora,
                     })
-                    .await;
+                    .await
+                {
+                    Ok(_) => enfileiradas += 1,
+                    Err(e) => tracing::warn!(
+                        idreserva = r.idreserva,
+                        erro = %e,
+                        "comunicação: enfileirar WhatsApp falhou"
+                    ),
+                }
             }
         }
+        enfileiradas
     }
 
     // ------------------------------------------------------------------
@@ -1150,11 +1180,33 @@ impl ComunicacaoService {
     }
 
     /// Envio manual pela recepção — mesma mensagem do lembrete, na hora.
+    /// Falha explicita quando não há o que enviar: sem o link (token) ou
+    /// sem canal alcançável (e-mail/WhatsApp) o 202 anterior era um
+    /// sucesso falso — a recepção não sabia que nada foi enfileirado.
     pub async fn enviar_fnrh_manual(&self, idreserva: i64) -> AppResult<()> {
         let Some(r) = self.reserva_auto(idreserva).await? else {
             return Err(DomainError::nao_encontrado("Reserva não encontrada.").into());
         };
-        self.enviar_fnrh(&r, "fnrh_link").await;
+        if r.token_publico.is_none() {
+            return Err(DomainError::regra(
+                "Reserva sem link público de pré-check-in — use o QR Code para o hóspede preencher no celular.",
+            )
+            .into());
+        }
+        let tem_whatsapp = r.whatsapp_optin && r.cliente_telefone.is_some();
+        if r.cliente_email.is_none() && !tem_whatsapp {
+            return Err(DomainError::regra(
+                "Hóspede sem e-mail nem WhatsApp com opt-in — cadastre um contato no cliente ou use o QR Code.",
+            )
+            .into());
+        }
+        let enfileiradas = self.enviar_fnrh(&r, "fnrh_link").await;
+        if enfileiradas == 0 {
+            return Err(DomainError::regra(
+                "Não foi possível enfileirar o envio — tente novamente em instantes.",
+            )
+            .into());
+        }
         Ok(())
     }
 
