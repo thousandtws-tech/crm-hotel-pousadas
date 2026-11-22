@@ -109,6 +109,9 @@ export abstract class FinanceiroStore implements OnInit {
         'item_consumido',
         'adicional_consumo',
         'pagamento',
+        'lancamento',
+        'baixa_lancamento',
+        'caixa_movimento',
       );
       if (ultimo < 0) {
         ultimo = v;

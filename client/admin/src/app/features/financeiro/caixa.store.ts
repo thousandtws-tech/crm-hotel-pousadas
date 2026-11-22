@@ -1,6 +1,7 @@
 // Lógica e estado de caixa — separada da camada de UI (caixa.component.ts).
 // O componente herda os membros; templates e comportamento não mudam.
-import { computed, inject, signal, OnInit, Directive } from '@angular/core';
+import { computed, effect, inject, signal, OnInit, Directive } from '@angular/core';
+import { RealtimeService } from '@core/services/realtime.service';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { CaixaApi } from '@core/api/caixa.api';
 import { FinanceiroApi } from '@core/api/financeiro.api';
@@ -21,6 +22,23 @@ const fmt = (v: string | number | null | undefined) => BRL.format(num(v));
 
 @Directive()
 export abstract class FinCaixaStore implements OnInit {
+  private readonly rt = inject(RealtimeService);
+
+  constructor() {
+    let ultimo = -1;
+    effect(() => {
+      const v = this.rt.mudanca('caixa_turno', 'caixa_movimento', 'lancamento');
+      if (ultimo < 0) {
+        ultimo = v;
+        return;
+      }
+      if (v !== ultimo) {
+        ultimo = v;
+        this.carregar();
+      }
+    });
+  }
+
   private readonly caixaApi = inject(CaixaApi);
   private readonly financeiroApi = inject(FinanceiroApi);
   private readonly reservasApi = inject(ReservasApi);

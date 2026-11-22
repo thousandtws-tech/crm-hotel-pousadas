@@ -1,6 +1,7 @@
 // Lógica e estado de conciliacao — separada da camada de UI (conciliacao.component.ts).
 // O componente herda os membros; templates e comportamento não mudam.
-import { computed, inject, signal, OnInit, Directive } from '@angular/core';
+import { computed, effect, inject, signal, OnInit, Directive } from '@angular/core';
+import { RealtimeService } from '@core/services/realtime.service';
 import { FormControl, FormGroup } from '@angular/forms';
 import { FinanceiroApi } from '@core/api/financeiro.api';
 import { num } from '@core/utils/num.utils';
@@ -19,6 +20,23 @@ const fmt = (v: string | number | null | undefined) => BRL.format(num(v));
 
 @Directive()
 export abstract class FinConciliacaoStore implements OnInit {
+  private readonly rt = inject(RealtimeService);
+
+  constructor() {
+    let ultimo = -1;
+    effect(() => {
+      const v = this.rt.mudanca('extrato_item', 'conciliacao', 'lancamento');
+      if (ultimo < 0) {
+        ultimo = v;
+        return;
+      }
+      if (v !== ultimo) {
+        ultimo = v;
+        this.carregar();
+      }
+    });
+  }
+
   private readonly financeiroApi = inject(FinanceiroApi);
   private readonly notify = inject(NotifyService);
 
