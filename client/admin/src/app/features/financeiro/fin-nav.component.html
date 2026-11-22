@@ -1,5 +1,5 @@
 <nav class="fin-nav" aria-label="Seções do financeiro">
-  @for (item of itens; track item.rota) {
+  @for (item of store.itens; track item.rota) {
     <a
       [routerLink]="item.rota"
       routerLinkActive="ativo"

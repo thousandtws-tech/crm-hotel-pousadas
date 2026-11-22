@@ -21,11 +21,11 @@
       <p class="login-eyebrow">Painel de gestão</p>
       <h1 class="login-title">Acesse sua conta</h1>
 
-      @if (erro()) {
-        <div class="alert-err" role="alert">{{ erro() }}</div>
+      @if (store.erro()) {
+        <div class="alert-err" role="alert">{{ store.erro() }}</div>
       }
 
-      <form [formGroup]="form" (ngSubmit)="entrar()">
+      <form [formGroup]="store.form" (ngSubmit)="store.entrar()">
         <label class="form-group">
           <mat-icon class="form-ico" aria-hidden="true">person</mat-icon>
           <input
@@ -46,8 +46,8 @@
             autocomplete="current-password"
           />
         </label>
-        <button class="btn-entrar" type="submit" [disabled]="form.invalid || carregando()">
-          @if (carregando()) {
+        <button class="btn-entrar" type="submit" [disabled]="store.form.invalid || store.carregando()">
+          @if (store.carregando()) {
             <mat-spinner diameter="18" />
           } @else {
             Acessar
