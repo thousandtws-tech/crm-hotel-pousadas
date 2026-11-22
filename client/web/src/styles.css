@@ -688,11 +688,26 @@ footer a.bg-\[\#DDA554\] {
 }
 @media (min-width: 768px) {
   .qt-sheet-pane {
-    max-width: 860px;
+    max-width: 780px;
     margin-inline: auto;
   }
   .qt-sheet-pane .mat-bottom-sheet-container {
     border-radius: 18px 18px 0 0;
     max-height: 88dvh;
   }
+}
+
+/* ============ Dialog do quarto (desktop) — MatDialog centralizado ============ */
+.qt-dialog-pane .mat-mdc-dialog-surface,
+.qt-dialog-pane .mdc-dialog__surface {
+  border-radius: 20px;
+  box-shadow: 0 24px 64px rgba(5, 40, 54, 0.35);
+  overflow: hidden;
+}
+.qt-dialog-pane app-quarto-sheet {
+  display: block;
+  max-height: inherit;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }

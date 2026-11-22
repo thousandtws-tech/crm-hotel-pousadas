@@ -1,5 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { Accommodation } from '../../core/models/accommodation.model';
 import { IconComponent } from '../../shared/components/icons/icon.component';
 
@@ -11,8 +12,11 @@ export interface QuartoSheetData {
   selecionado: boolean;
 }
 
-/** Detalhe do quarto dentro de um MatBottomSheet — padrão Airbnb:
- *  arrasta pra baixo pra fechar, galeria com setas/miniaturas, CTA no rodapé. */
+type QuartoResult = 'escolher';
+
+/** Detalhe do quarto — renderizado como MatBottomSheet no mobile
+ *  (arrasta pra baixo pra fechar) ou MatDialog centralizado no desktop.
+ *  Galeria com setas/miniaturas, CTA fixo no rodapé. */
 @Component({
   selector: 'app-quarto-sheet',
   imports: [IconComponent],
@@ -21,10 +25,12 @@ export interface QuartoSheetData {
     '(keydown.arrowright)': 'nav(1)',
   },
   template: `
-    <!-- alça de arraste (affordance do swipe-to-close) -->
-    <div class="flex justify-center pt-2 pb-1" aria-hidden="true">
-      <span class="w-9 h-1 rounded-full bg-[#DCE6EA]"></span>
-    </div>
+    <!-- alça de arraste (affordance do swipe-to-close — só no bottom sheet) -->
+    @if (ehSheet) {
+      <div class="flex justify-center pt-2 pb-1" aria-hidden="true">
+        <span class="w-9 h-1 rounded-full bg-[#DCE6EA]"></span>
+      </div>
+    }
 
     <!-- galeria -->
     <div class="relative bg-[#032B38] aspect-[16/10] shrink-0 mx-3 rounded-xl overflow-hidden">
@@ -143,18 +149,29 @@ export interface QuartoSheetData {
   `,
 })
 export class QuartoSheetComponent {
-  private readonly ref = inject<MatBottomSheetRef<QuartoSheetComponent, 'escolher'>>(
+  private readonly bottomRef = inject<MatBottomSheetRef<QuartoSheetComponent, QuartoResult>>(
     MatBottomSheetRef,
+    { optional: true },
   );
-  protected readonly d = inject<QuartoSheetData>(MAT_BOTTOM_SHEET_DATA);
+  private readonly dialogRef = inject<MatDialogRef<QuartoSheetComponent, QuartoResult>>(
+    MatDialogRef,
+    { optional: true },
+  );
+  protected readonly d =
+    inject<QuartoSheetData>(MAT_BOTTOM_SHEET_DATA, { optional: true }) ??
+    inject<QuartoSheetData>(MAT_DIALOG_DATA);
+  /** true quando aberto como bottom sheet (mobile) — mostra a alça de arraste. */
+  protected readonly ehSheet = this.bottomRef !== null;
   protected readonly fotoIdx = signal(0);
 
   protected fechar(): void {
-    this.ref.dismiss();
+    if (this.bottomRef) this.bottomRef.dismiss();
+    else this.dialogRef?.close();
   }
 
   protected escolher(): void {
-    this.ref.dismiss('escolher');
+    if (this.bottomRef) this.bottomRef.dismiss('escolher');
+    else this.dialogRef?.close('escolher');
   }
 
   protected nav(dir: 1 | -1): void {
