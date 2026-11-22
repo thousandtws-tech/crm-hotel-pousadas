@@ -116,12 +116,8 @@ export abstract class FinSplitStore implements OnInit {
     {
       headerName: 'Origem',
       field: 'origem',
-      width: 115,
-      cellRenderer: StatusChipCell,
-      cellRendererParams: {
-        rotulo: (e: SplitEventoView) => (e.origem === 'consumo' ? 'Consumo' : 'Baixa'),
-        tom: () => 'info',
-      },
+      width: 110,
+      valueFormatter: (p) => (p.value === 'consumo' ? 'Consumo' : 'Baixa'),
     },
     {
       headerName: 'Descrição',

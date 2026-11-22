@@ -81,11 +81,10 @@ export abstract class FinCaixaStore implements OnInit {
       headerName: 'Tipo',
       field: 'tipo',
       width: 115,
-      cellRenderer: StatusChipCell,
-      cellRendererParams: {
-        rotulo: (m: MovimentoCaixaView) => m.tipo,
-        tom: (m: MovimentoCaixaView) => (m.tipo === 'sangria' ? 'erro' : 'ok'),
-      },
+      valueFormatter: (p) =>
+        typeof p.value === 'string'
+          ? p.value.charAt(0).toUpperCase() + p.value.slice(1)
+          : '—',
     },
     { headerName: 'Motivo', field: 'motivo', flex: 2, minWidth: 160 },
     { headerName: 'Por', field: 'funcionario', flex: 1, minWidth: 120 },

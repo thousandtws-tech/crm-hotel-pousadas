@@ -166,11 +166,7 @@ export abstract class EstoqueStore implements OnInit {
       headerName: 'Tipo',
       field: 'tipo',
       width: 105,
-      cellRenderer: StatusChipCell,
-      cellRendererParams: {
-        rotulo: (m: MovimentoView) => (m.tipo === 'entrada' ? 'Entrada' : 'Saída'),
-        tom: (m: MovimentoView) => (m.tipo === 'entrada' ? 'ok' : 'neutro'),
-      },
+      valueFormatter: (p) => (p.value === 'entrada' ? 'Entrada' : 'Saída'),
     },
     { headerName: 'Qtd', field: 'quantidade', width: 90, type: 'rightAligned' },
     { headerName: 'Funcionário', field: 'funcionario', flex: 1, minWidth: 140 },
