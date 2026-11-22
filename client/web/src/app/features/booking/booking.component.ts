@@ -10,7 +10,7 @@ import { SeoService } from '../../core/services/seo.service';
 import { IconComponent } from '../../shared/components/icons/icon.component';
 import { HOTEL_CONFIG } from '../../core/config/hotel-config';
 import { MotionService } from '../../core/services/motion.service';
-import { SearchBarComponent } from '../../shared/components/search/search-bar.component';
+import { DateRangePickerComponent } from '../../shared/components/search/date-range-picker.component';
 import { CardSlideshowComponent } from '../../shared/components/card-slideshow/card-slideshow.component';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { QuartoSheetComponent, QuartoSheetData } from './quarto-sheet.component';
@@ -32,7 +32,7 @@ interface CategoriaAcomodacao {
 
 @Component({
   selector: 'app-booking',
-  imports: [RouterLink, FormsModule, IconComponent, SearchBarComponent, CardSlideshowComponent],
+  imports: [RouterLink, FormsModule, IconComponent, DateRangePickerComponent, CardSlideshowComponent],
   template: `
     <header class="booking-page-header relative pt-28 pb-12 sm:pt-32 sm:pb-14 lg:pt-36 lg:pb-16 bg-[#032B38] text-white overflow-hidden">
       <div class="absolute inset-0 z-0">
@@ -120,31 +120,127 @@ interface CategoriaAcomodacao {
               </nav>
 
               @if (etapa() === 1) {
-              <!-- Step 1: Dates & Guests -->
-              <div class="bg-white p-5 sm:p-7 border border-[#DCE6EA] shadow-sm">
-                <span class="type-eyebrow text-[#8A5A1E] block mb-2">01 · Período</span>
-                <h2 class="font-serif text-2xl text-[#054054] mb-4 sm:mb-5">Datas da viagem</h2>
-
-                <app-search-bar [compacto]="true" (buscar)="aplicarBusca()" />
-
-                <div class="mt-4 pt-4 border-t border-[#DCE6EA] text-xs text-[#536B73] flex items-center justify-between">
-                  <span>Por diária:</span>
-                  <span class="font-medium text-[#054054]">
-                    @if (diariaMin(); as d) {
-                      a partir de {{ brl(d) }}
-                    } @else {
-                      —
-                    }
-                  </span>
+              <!-- Step 1: Dates & Guests — calendário aberto direto + hóspedes rápidos -->
+              <div class="bg-white p-5 sm:p-7 border border-[#DCE6EA] shadow-sm rounded-2xl">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-5">
+                  <div>
+                    <span class="type-eyebrow text-[#8A5A1E] block mb-1">01 · Período</span>
+                    <h2 class="font-serif text-2xl text-[#054054]">Quando você vem e com quantas pessoas?</h2>
+                  </div>
+                  @if (datesValid()) {
+                    <span class="inline-flex items-center gap-1.5 self-start sm:self-auto px-3 py-1 rounded-full bg-[#EEF4F6] text-[#054054] text-xs font-semibold">
+                      <app-icon name="calendar" [size]="13"></app-icon>
+                      {{ calculatedNights() }} {{ calculatedNights() === 1 ? 'diária' : 'diárias' }}
+                    </span>
+                  }
                 </div>
 
-                @if (dateError()) {
-                  <p class="mt-3 p-3 bg-[#FFF8F6] border border-[#C65D47] text-xs text-[#9E3B26]" role="alert">
+                <!-- Resumo interativo: Check-in | Check-out | Hóspedes (com - e + direto) -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
+                  <!-- Check-in -->
+                  <div
+                    class="rounded-xl border px-4 py-3 transition-colors"
+                    [class]="checkIn() ? 'border-[#054054] bg-[#F8FAFB]' : 'border-[#DCE6EA] bg-white'"
+                  >
+                    <span class="block text-[11px] font-semibold uppercase tracking-wider text-[#536B73]">Check-in</span>
+                    <span class="block text-sm sm:text-base font-semibold text-[#054054] mt-0.5">
+                      {{ checkIn() ? formatDateBr(checkIn()) : 'Toque no calendário' }}
+                    </span>
+                  </div>
+
+                  <!-- Check-out -->
+                  <div
+                    class="rounded-xl border px-4 py-3 transition-colors"
+                    [class]="checkOut() ? 'border-[#054054] bg-[#F8FAFB]' : 'border-[#DCE6EA] bg-white'"
+                  >
+                    <span class="block text-[11px] font-semibold uppercase tracking-wider text-[#536B73]">Check-out</span>
+                    <span class="block text-sm sm:text-base font-semibold text-[#054054] mt-0.5">
+                      {{ checkOut() ? formatDateBr(checkOut()) : 'Escolha a saída' }}
+                    </span>
+                  </div>
+
+                  <!-- Hóspedes com botões - / + diretos -->
+                  <div class="rounded-xl border border-[#DCE6EA] bg-white px-4 py-2.5 flex items-center justify-between gap-2">
+                    <div>
+                      <span class="block text-[11px] font-semibold uppercase tracking-wider text-[#536B73]">Hóspedes</span>
+                      <span class="block text-sm sm:text-base font-semibold text-[#054054] mt-0.5">
+                        {{ guests() }} {{ guests() === 1 ? 'hóspede' : 'hóspedes' }}
+                      </span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        class="w-9 h-9 rounded-full border border-[#DCE6EA] text-[#054054] inline-flex items-center justify-center text-lg font-medium leading-none hover:bg-[#EEF4F6] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                        aria-label="Diminuir hóspedes"
+                        [disabled]="guests() <= 1"
+                        (click)="ajustarHospedes(-1)"
+                      >−</button>
+                      <button
+                        type="button"
+                        class="w-9 h-9 rounded-full border border-[#DCE6EA] text-[#054054] inline-flex items-center justify-center text-lg font-medium leading-none hover:bg-[#EEF4F6] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                        aria-label="Aumentar hóspedes"
+                        [disabled]="guests() >= 10"
+                        (click)="ajustarHospedes(1)"
+                      >+</button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Atalhos rápidos de estadia -->
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-5 pb-4 border-b border-[#EEF3F5]">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs text-[#536B73] mr-1">Sugestões:</span>
+                    <button
+                      type="button"
+                      class="px-3 py-1.5 rounded-full border border-[#DCE6EA] text-xs font-medium text-[#054054] hover:bg-[#EEF4F6] transition-colors cursor-pointer"
+                      (click)="atalhoFimDeSemana()"
+                    >Próximo fim de semana</button>
+                    @for (n of [2, 3, 5, 7]; track n) {
+                      <button
+                        type="button"
+                        class="px-3 py-1.5 rounded-full border text-xs font-medium transition-colors cursor-pointer"
+                        [class]="calculatedNights() === n ? 'border-[#054054] bg-[#054054] text-white' : 'border-[#DCE6EA] text-[#054054] hover:bg-[#EEF4F6]'"
+                        (click)="atalhoNoites(n)"
+                      >{{ n }} diárias</button>
+                    }
+                  </div>
+                  @if (checkIn() || checkOut()) {
+                    <button
+                      type="button"
+                      class="text-xs font-medium text-[#536B73] underline underline-offset-2 hover:text-[#054054] cursor-pointer"
+                      (click)="limparDatas()"
+                    >Limpar datas</button>
+                  }
+                </div>
+
+                <!-- Calendário aberto direto na página (2 meses no desktop, 1 no celular) -->
+                <div class="py-1">
+                  <app-date-range-picker
+                    [(checkIn)]="checkIn"
+                    [(checkOut)]="checkOut"
+                    [hoje]="searchState.hoje()"
+                    [horizonte]="searchState.horizonte()"
+                  />
+                </div>
+
+                @if (dateError() && (checkIn() || checkOut())) {
+                  <p class="mt-4 p-3 rounded-lg bg-[#FFF8F6] border border-[#C65D47] text-xs text-[#9E3B26]" role="alert">
                     {{ dateError() }}
                   </p>
                 }
 
-                <div class="mt-5 pt-4 border-t border-[#DCE6EA] flex justify-end">
+                <!-- Rodapé de ação do Passo 1 -->
+                <div class="mt-6 pt-4 border-t border-[#DCE6EA] flex flex-wrap items-center justify-between gap-4">
+                  <div class="text-xs sm:text-sm text-[#536B73]">
+                    <span>Por diária: </span>
+                    <strong class="font-semibold text-[#054054]">
+                      @if (diariaMin(); as d) {
+                        a partir de {{ brl(d) }}
+                      } @else {
+                        selecione check-in e check-out
+                      }
+                    </strong>
+                  </div>
                   <button
                     type="button"
                     class="btn-primary px-6 py-2.5 text-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
@@ -792,6 +888,53 @@ export class BookingComponent implements OnInit {
   /** Taxa early/late — vem em R$ da API (não em centavos). */
   public fmtTaxa(reais: number): string {
     return reais.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  }
+
+  /** Ajusta o número de hóspedes direto nos botões - / + do passo 1. */
+  public ajustarHospedes(delta: 1 | -1): void {
+    const proximo = Math.min(10, Math.max(1, this.guests() + delta));
+    this.guests.set(proximo);
+    this.searchState.guests.set({ adults: proximo, children: 0, infants: 0, pets: 0 });
+  }
+
+  /** Define estadia de N diárias a partir do check-in atual (ou de hoje). */
+  public atalhoNoites(noites: number): void {
+    const baseIso = this.checkIn() || this.todayIso;
+    const base = new Date(`${baseIso}T00:00:00`);
+    const hoje = new Date(`${this.todayIso}T00:00:00`);
+    const inicio = base < hoje ? hoje : base;
+    const fim = new Date(inicio);
+    fim.setDate(fim.getDate() + noites);
+    const ci = this.toIsoDate(inicio);
+    const co = this.toIsoDate(fim);
+    this.checkIn.set(ci);
+    this.checkOut.set(co);
+    this.searchState.checkIn.set(ci);
+    this.searchState.checkOut.set(co);
+  }
+
+  /** Seleciona sexta → domingo do próximo fim de semana. */
+  public atalhoFimDeSemana(): void {
+    const base = new Date(`${this.todayIso}T00:00:00`);
+    const dow = base.getDay(); // 0=dom .. 5=sex .. 6=sab
+    const diasAteSexta = dow <= 5 ? 5 - dow : 6;
+    const sexta = new Date(base);
+    sexta.setDate(base.getDate() + diasAteSexta);
+    const domingo = new Date(sexta);
+    domingo.setDate(sexta.getDate() + 2);
+    const ci = this.toIsoDate(sexta);
+    const co = this.toIsoDate(domingo);
+    this.checkIn.set(ci);
+    this.checkOut.set(co);
+    this.searchState.checkIn.set(ci);
+    this.searchState.checkOut.set(co);
+  }
+
+  public limparDatas(): void {
+    this.checkIn.set('');
+    this.checkOut.set('');
+    this.searchState.checkIn.set('');
+    this.searchState.checkOut.set('');
   }
 
   /** Navegação direta na pílula do topo (estilo Airbnb) — clicar em Período
