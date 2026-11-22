@@ -121,11 +121,12 @@ export interface StatusCellParams<T> {
     :host { display:flex; align-items:center; height:100%; }
     .dg-st { padding:.18rem .55rem; border-radius:4px; font-size:.75rem; font-weight:600;
       white-space:nowrap; }
-    .dg-st.ok { background:#e4f6e8; color:#146c2e; }
-    .dg-st.aviso { background:#fdf3d7; color:#8a6200; }
-    .dg-st.erro { background:#fdecea; color:#b3261e; }
-    .dg-st.info { background:#e3f0f7; color:#0b5478; }
-    .dg-st.neutro { background:#eceff1; color:#546e7a; }
+    /* Tons dessaturados — fundo quase neutro + texto escuro, padrão enterprise. */
+    .dg-st.ok { background:#e9f1ea; color:#2f5d3d; }
+    .dg-st.aviso { background:#f2efe6; color:#6d5a1c; }
+    .dg-st.erro { background:#f3eae9; color:#8c3b34; }
+    .dg-st.info { background:#e9eff3; color:#2f5670; }
+    .dg-st.neutro { background:#eef0f1; color:#5d6b73; }
     .dg-btn { border:none; cursor:pointer; }
     .dg-btn:hover { filter:brightness(.96); }
   `,
