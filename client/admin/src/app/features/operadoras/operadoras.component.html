@@ -9,29 +9,29 @@
       <button
         class="btn-ghost"
         type="button"
-        (click)="store.iniciarTour()"
+        (click)="iniciarTour()"
         title="Ver tutorial da tela"
         aria-label="Ver tutorial da tela"
       >
         <mat-icon>school</mat-icon>
       </button>
-      <button type="button" class="btn-pri" id="tour-nova" (click)="store.abrirForm(null)">
+      <button type="button" class="btn-pri" id="tour-nova" (click)="abrirForm(null)">
         <mat-icon>add</mat-icon> Nova operadora
       </button>
     </div>
   </div>
 
-  @if (store.carregando()) {
+  @if (carregando()) {
     <p class="vazio">Carregando…</p>
   } @else {
-    @if (store.operadoras().length) {
+    @if (operadoras().length) {
       <div class="kpis">
         <div class="kpi">
           <div class="kpi-top">
             <span class="kpi-lbl">Cadastradas</span>
             <span class="kpi-ic"><mat-icon>handshake</mat-icon></span>
           </div>
-          <strong class="kpi-num">{{ store.operadoras().length }}</strong>
+          <strong class="kpi-num">{{ operadoras().length }}</strong>
           <span class="kpi-sub">operadoras no total</span>
         </div>
         <div class="kpi">
@@ -39,7 +39,7 @@
             <span class="kpi-lbl">Ativas</span>
             <span class="kpi-ic"><mat-icon>check_circle</mat-icon></span>
           </div>
-          <strong class="kpi-num">{{ store.ativas() }}</strong>
+          <strong class="kpi-num">{{ ativas() }}</strong>
           <span class="kpi-sub">com extranet liberada</span>
         </div>
         <div class="kpi">
@@ -47,7 +47,7 @@
             <span class="kpi-lbl">Inativas</span>
             <span class="kpi-ic"><mat-icon>block</mat-icon></span>
           </div>
-          <strong class="kpi-num">{{ store.inativas() }}</strong>
+          <strong class="kpi-num">{{ inativas() }}</strong>
           <span class="kpi-sub">acesso suspenso</span>
         </div>
         <div class="kpi">
@@ -55,13 +55,13 @@
             <span class="kpi-lbl">Comissão média</span>
             <span class="kpi-ic"><mat-icon>percent</mat-icon></span>
           </div>
-          <strong class="kpi-num">{{ store.comissaoMedia() }}</strong>
+          <strong class="kpi-num">{{ comissaoMedia() }}</strong>
           <span class="kpi-sub">sobre tarifa net · ativas</span>
         </div>
       </div>
     }
 
-    @if (store.operadoras().length === 0) {
+    @if (operadoras().length === 0) {
       <div class="inner-card vazio-card">
         <mat-icon>handshake</mat-icon>
         <p>Nenhuma operadora cadastrada. Cadastre a primeira para liberar a extranet.</p>
@@ -69,8 +69,8 @@
     } @else {
       <div class="inner-card" id="tour-lista">
         <app-data-grid
-            [dados]="store.operadoras()"
-            [colunas]="store.colunas"
+            [dados]="operadoras()"
+            [colunas]="colunas"
             vazioIcone="handshake"
             vazioTexto="Nenhuma operadora cadastrada."
           />
@@ -109,21 +109,21 @@
   }
 
   <!-- ============ modal cadastro/edição ============ -->
-  @if (store.modalForm()) {
+  @if (modalForm()) {
     <div
       class="modal-fundo"
-      (click)="store.fecharModal()"
-      (keydown.escape)="store.fecharModal()"
+      (click)="modalForm.set(false)"
+      (keydown.escape)="modalForm.set(false)"
       role="presentation"
     ></div>
     <div
       class="modal"
       role="dialog"
       aria-modal="true"
-      [attr.aria-label]="store.editando() ? 'Editar operadora' : 'Nova operadora'"
+      [attr.aria-label]="editando() ? 'Editar operadora' : 'Nova operadora'"
     >
-      <h2>{{ store.editando() ? 'Editar operadora' : 'Nova operadora' }}</h2>
-      <form [formGroup]="store.form" (ngSubmit)="store.salvar()">
+      <h2>{{ editando() ? 'Editar operadora' : 'Nova operadora' }}</h2>
+      <form [formGroup]="form" (ngSubmit)="salvar()">
         <label class="dl">
           <span>Nome *</span>
           <input class="input-inn" formControlName="nome" placeholder="Ex.: CVC Viagens" />
@@ -135,11 +135,11 @@
               class="input-inn"
               formControlName="cnpj"
               placeholder="00.000.000/0000-00"
-              (input)="store.mascaraCnpj($event)"
+              (input)="mascaraCnpj($event)"
             />
-            @if (store.cnpjBuscando()) {
+            @if (cnpjBuscando()) {
               <small class="hint">Consultando CNPJ…</small>
-            } @else if (store.cnpjMsg(); as msg) {
+            } @else if (cnpjMsg(); as msg) {
               <small class="hint erro">{{ msg }}</small>
             }
           </label>
@@ -174,9 +174,9 @@
           <textarea class="input-inn" formControlName="notas" rows="2"></textarea>
         </label>
         <div class="modal-acoes">
-          <button type="button" class="btn-sec" (click)="store.fecharModal()">Cancelar</button>
-          <button type="submit" class="btn-pri" [disabled]="store.salvando()">
-            {{ store.salvando() ? 'Salvando…' : 'Salvar' }}
+          <button type="button" class="btn-sec" (click)="modalForm.set(false)">Cancelar</button>
+          <button type="submit" class="btn-pri" [disabled]="salvando()">
+            {{ salvando() ? 'Salvando…' : 'Salvar' }}
           </button>
         </div>
       </form>
@@ -184,11 +184,11 @@
   }
 
   <!-- ============ modal token ============ -->
-  @if (store.modalToken(); as t) {
+  @if (modalToken(); as t) {
     <div
       class="modal-fundo"
-      (click)="store.fecharToken()"
-      (keydown.escape)="store.fecharToken()"
+      (click)="modalToken.set(null)"
+      (keydown.escape)="modalToken.set(null)"
       role="presentation"
     ></div>
     <div class="modal" role="dialog" aria-modal="true" aria-label="Token da extranet">
@@ -202,21 +202,21 @@
         <input class="input-inn mono" readonly [value]="t.token" aria-label="Token da extranet" />
       </label>
       <div class="modal-acoes">
-        <button type="button" class="btn-sec" (click)="store.copiar(t.token)">Copiar</button>
-        <button type="button" class="btn-sec perigo" (click)="store.rotacionar(t.id)">
+        <button type="button" class="btn-sec" (click)="copiar(t.token)">Copiar</button>
+        <button type="button" class="btn-sec perigo" (click)="rotacionar(t.id)">
           Rotacionar token
         </button>
-        <button type="button" class="btn-pri" (click)="store.fecharToken()">Fechar</button>
+        <button type="button" class="btn-pri" (click)="modalToken.set(null)">Fechar</button>
       </div>
     </div>
   }
 
   <!-- ============ modal faturamento ============ -->
-  @if (store.modalFat(); as f) {
+  @if (modalFat(); as f) {
     <div
       class="modal-fundo"
-      (click)="store.fecharFat()"
-      (keydown.escape)="store.fecharFat()"
+      (click)="modalFat.set(null)"
+      (keydown.escape)="modalFat.set(null)"
       role="presentation"
     ></div>
     <div class="modal largo" role="dialog" aria-modal="true" aria-label="Faturamento da operadora">
@@ -225,18 +225,18 @@
         <input
           class="input-inn"
           type="date"
-          [value]="store.fatDe()"
-          (change)="store.setFatDe(store.valorDe($event))"
+          [value]="fatDe()"
+          (change)="fatDe.set(valorDe($event))"
           aria-label="De"
         />
         <input
           class="input-inn"
           type="date"
-          [value]="store.fatAte()"
-          (change)="store.setFatAte(store.valorDe($event))"
+          [value]="fatAte()"
+          (change)="fatAte.set(valorDe($event))"
           aria-label="Até"
         />
-        <button type="button" class="btn-sec" (click)="store.buscarFaturamento(f.operadora.id)">
+        <button type="button" class="btn-sec" (click)="buscarFaturamento(f.operadora.id)">
           Buscar
         </button>
       </div>
@@ -245,7 +245,7 @@
           <strong>{{ f.reservas }}</strong><span>reservas</span>
         </div>
         <div class="fat-stat">
-          <strong>{{ store.brl(f.valor_total) }}</strong><span>total net</span>
+          <strong>{{ brl(f.valor_total) }}</strong><span>total net</span>
         </div>
       </div>
       @if (f.linhas.length === 0) {
@@ -266,18 +266,18 @@
               <tr>
                 <td>{{ l.idreserva }}</td>
                 <td>{{ l.hospede }}</td>
-                <td>{{ store.dataBr(l.entrada) }} → {{ store.dataBr(l.saida) }}</td>
+                <td>{{ dataBr(l.entrada) }} → {{ dataBr(l.saida) }}</td>
                 <td>
-                  <span class="pill">{{ store.statusRotulo(l.status) }}</span>
+                  <span class="pill">{{ statusRotulo(l.status) }}</span>
                 </td>
-                <td class="ac">{{ store.brl(l.valor_total) }}</td>
+                <td class="ac">{{ brl(l.valor_total) }}</td>
               </tr>
             }
           </tbody>
         </table>
       }
       <div class="modal-acoes">
-        <button type="button" class="btn-pri" (click)="store.fecharFat()">Fechar</button>
+        <button type="button" class="btn-pri" (click)="modalFat.set(null)">Fechar</button>
       </div>
     </div>
   }

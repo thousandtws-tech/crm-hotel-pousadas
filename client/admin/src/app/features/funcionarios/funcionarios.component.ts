@@ -1,5 +1,5 @@
 // UI de funcionarios — template, estilos e bindings. A lógica vive em funcionarios.store.ts.
-import { Component, inject } from '@angular/core';
+import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatPaginatorModule } from '@angular/material/paginator';
@@ -14,7 +14,7 @@ import { FuncionariosStore } from './funcionarios.store';
 
 @Component({
   selector: 'app-funcionarios',
-  host: { '(document:keydown.escape)': 'store.onEsc()' },
+  host: { '(document:keydown.escape)': 'onEsc()' },
   imports: [
     RouterLink,
     MatPaginatorModule,
@@ -25,9 +25,7 @@ import { FuncionariosStore } from './funcionarios.store';
     DateInputComponent,
     DataGridComponent,
   ],
-  providers: [FuncionariosStore],
   templateUrl: './funcionarios.component.html',
   styleUrl: './funcionarios.component.css',
 })
-export class FuncionariosComponent {
-  protected readonly store = inject(FuncionariosStore);}
+export class FuncionariosComponent extends FuncionariosStore {}

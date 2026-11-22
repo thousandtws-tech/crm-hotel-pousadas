@@ -8,15 +8,15 @@
       <button
         class="btn-ghost"
         type="button"
-        (click)="store.iniciarTour()"
+        (click)="iniciarTour()"
         title="Ver tutorial da tela"
         aria-label="Ver tutorial da tela"
       >
         <mat-icon>school</mat-icon>
       </button>
-      <input type="date" [(ngModel)]="store.de" (change)="store.carregar()" aria-label="De" />
-      <input type="date" [(ngModel)]="store.ate" (change)="store.carregar()" aria-label="Até" />
-      <select [(ngModel)]="store.status" (change)="store.carregar()" aria-label="Status">
+      <input type="date" [(ngModel)]="de" (change)="carregar()" aria-label="De" />
+      <input type="date" [(ngModel)]="ate" (change)="carregar()" aria-label="Até" />
+      <select [(ngModel)]="status" (change)="carregar()" aria-label="Status">
         <option value="">Todos os status</option>
         <option value="pago">Pagos</option>
         <option value="pendente">Pendentes</option>
@@ -27,46 +27,46 @@
       <button
         class="btn-mini"
         type="button"
-        [disabled]="store.sincronizando()"
-        (click)="store.sincronizarTudo()"
+        [disabled]="sincronizando()"
+        (click)="sincronizarTudo()"
         title="Consulta o status dos pendentes no provedor (Pix/cartão)"
       >
-        {{ store.sincronizando() ? 'Sincronizando…' : '↻ Sincronizar' }}
+        {{ sincronizando() ? 'Sincronizando…' : '↻ Sincronizar' }}
       </button>
     </div>
   </header>
 
-  @if (store.resumo(); as r) {
+  @if (resumo(); as r) {
     <div class="cards">
       <div class="card">
-        <span>Recebido</span><strong>{{ store.brl(r.recebido_centavos) }}</strong>
+        <span>Recebido</span><strong>{{ brl(r.recebido_centavos) }}</strong>
         <small>{{ r.total_pagos }} pagamentos</small>
       </div>
       <div class="card">
-        <span>Pendente</span><strong>{{ store.brl(r.pendente_centavos) }}</strong>
+        <span>Pendente</span><strong>{{ brl(r.pendente_centavos) }}</strong>
         <small>{{ r.total_pendentes }} aguardando</small>
       </div>
       <div class="card">
-        <span>Reembolsado</span><strong>{{ store.brl(r.reembolsado_centavos) }}</strong>
+        <span>Reembolsado</span><strong>{{ brl(r.reembolsado_centavos) }}</strong>
       </div>
       <div class="card">
         <span>Recusados</span><strong>{{ r.total_recusados }}</strong>
       </div>
       <div class="card">
-        <span>Cartão</span><strong>{{ store.brl(r.card_centavos) }}</strong>
+        <span>Cartão</span><strong>{{ brl(r.card_centavos) }}</strong>
       </div>
       <div class="card">
-        <span>Pix</span><strong>{{ store.brl(r.pix_centavos) }}</strong>
+        <span>Pix</span><strong>{{ brl(r.pix_centavos) }}</strong>
       </div>
     </div>
   }
 
-  @if (store.porAcomodacao().length) {
+  @if (porAcomodacao().length) {
     <div class="bloco">
       <h3>Receita por acomodação</h3>
       <app-data-grid
-        [dados]="store.porAcomodacao()"
-        [colunas]="store.colAcomod"
+        [dados]="porAcomodacao()"
+        [colunas]="colAcomod"
         campoId="idacomodacao"
         vazioIcone="hotel"
         vazioTexto="Sem receita por acomodação no período."
@@ -77,22 +77,22 @@
   <div class="bloco">
     <h3>Transações</h3>
     <app-data-grid
-      [dados]="store.lista()"
-      [colunas]="store.colunas"
-      [carregando]="store.carregando()"
+      [dados]="lista()"
+      [colunas]="colunas"
+      [carregando]="carregando()"
       [paginacao]="true"
       vazioIcone="payments"
       vazioTexto="Nenhuma transação no período."
     />
   </div>
 
-  @if (store.modal(); as p) {
-    <div class="overlay" (click)="store.definirModal(null)">
+  @if (modal(); as p) {
+    <div class="overlay" (click)="modal.set(null)">
       <div class="modal" (click)="$event.stopPropagation()">
         <h3>Reembolsar pagamento #{{ p.id }}</h3>
         <p>
           Reserva #{{ p.idreserva }} · {{ p.cliente_nome }} ·
-          {{ store.brl(p.valor_centavos - p.reembolsado_centavos) }} disponíveis
+          {{ brl(p.valor_centavos - p.reembolsado_centavos) }} disponíveis
         </p>
         <label
           >Valor (deixe vazio para integral)
@@ -100,19 +100,19 @@
             type="number"
             step="0.01"
             min="0.01"
-            [(ngModel)]="store.valorReembolso"
-            placeholder="{{ store.brl(p.valor_centavos - p.reembolsado_centavos) }}"
+            [(ngModel)]="valorReembolso"
+            placeholder="{{ brl(p.valor_centavos - p.reembolsado_centavos) }}"
           />
         </label>
         <label
           >Motivo
-          <input type="text" [(ngModel)]="store.motivoReembolso" maxlength="200" />
+          <input type="text" [(ngModel)]="motivoReembolso" maxlength="200" />
         </label>
         <div class="acoes">
-          <button class="btn" [disabled]="store.reembolsando()" (click)="store.confirmarReembolso(p)">
-            {{ store.reembolsando() ? 'Processando…' : 'Confirmar reembolso' }}
+          <button class="btn" [disabled]="reembolsando()" (click)="confirmarReembolso(p)">
+            {{ reembolsando() ? 'Processando…' : 'Confirmar reembolso' }}
           </button>
-          <button class="btn-sec" (click)="store.definirModal(null)">Cancelar</button>
+          <button class="btn-sec" (click)="modal.set(null)">Cancelar</button>
         </div>
       </div>
     </div>

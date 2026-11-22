@@ -1,30 +1,30 @@
 <div class="vp">
   <div class="vp-card">
-    <span class="vp-ic" [class.ok]="store.aprovada()"
-      ><mat-icon>{{ store.icone() }}</mat-icon></span
+    <span class="vp-ic" [class.ok]="aprovada()"
+      ><mat-icon>{{ icone() }}</mat-icon></span
     >
-    <h1 class="vp-t">{{ store.titulo() }}</h1>
-    <p class="vp-sub">{{ store.subtitulo() }}</p>
+    <h1 class="vp-t">{{ titulo() }}</h1>
+    <p class="vp-sub">{{ subtitulo() }}</p>
 
-    @if (store.v()?.url && store.pendente()) {
-      <button type="button" class="vp-btn" (click)="store.abrir()">
+    @if (v()?.url && pendente()) {
+      <button type="button" class="vp-btn" (click)="abrir()">
         <mat-icon>open_in_new</mat-icon> Continuar verificação
       </button>
-    } @else if (store.pendente() && store.criarDisponivel()) {
-      <button type="button" class="vp-btn" (click)="store.criarSessao()" [disabled]="store.criando()">
+    } @else if (pendente() && criarDisponivel()) {
+      <button type="button" class="vp-btn" (click)="criarSessao()" [disabled]="criando()">
         <mat-icon>verified_user</mat-icon>
-        {{ store.criando() ? 'Gerando link…' : 'Verificar minha identidade' }}
+        {{ criando() ? 'Gerando link…' : 'Verificar minha identidade' }}
       </button>
     }
 
     <p class="vp-status">
-      Status: <strong>{{ store.v()?.rotulo ?? 'Carregando…' }}</strong>
-      @if (store.ultimoCheck()) {
-        <span class="vp-mut">· atualizado {{ store.ultimoCheck() }}</span>
+      Status: <strong>{{ v()?.rotulo ?? 'Carregando…' }}</strong>
+      @if (ultimoCheck()) {
+        <span class="vp-mut">· atualizado {{ ultimoCheck() }}</span>
       }
     </p>
 
-    @if (store.recusada()) {
+    @if (recusada()) {
       <p class="vp-aviso">
         A verificação foi recusada ou expirou. Fale com o administrador para gerar um novo link ou
         verificar os dados enviados.
@@ -32,12 +32,12 @@
     }
 
     <div class="vp-acoes">
-      @if (store.v()?.admin && store.v()?.bloqueado) {
-        <button type="button" class="vp-bypass" (click)="store.bypass()">
+      @if (v()?.admin && v()?.bloqueado) {
+        <button type="button" class="vp-bypass" (click)="bypass()">
           Continuar assim mesmo (administrador)
         </button>
       }
-      <button type="button" class="vp-sair" (click)="store.sair()">
+      <button type="button" class="vp-sair" (click)="sair()">
         <mat-icon>logout</mat-icon> Sair
       </button>
     </div>

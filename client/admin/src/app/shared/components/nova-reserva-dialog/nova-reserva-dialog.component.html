@@ -10,7 +10,7 @@
       </button>
     </header>
 
-    @if (store.linkGerado(); as l) {
+    @if (linkGerado(); as l) {
       <!-- ===== reserva criada → link de pagamento "na hora" ===== -->
       <div class="nr-body">
         <div class="link-ok" role="status">
@@ -24,27 +24,27 @@
             <input class="nr-in" readonly [value]="l.url" aria-label="Link de pagamento" (click)="$any($event.target).select()" />
           </div>
           <div class="link-ok-ac">
-            <button type="button" class="btn-criar" (click)="store.abrirWhatsApp()">
+            <button type="button" class="btn-criar" (click)="abrirWhatsApp()">
               <mat-icon>chat</mat-icon> Enviar por WhatsApp
             </button>
-            <button type="button" class="btn-ghost-txt" (click)="store.copiarLink()">
+            <button type="button" class="btn-ghost-txt" (click)="copiarLink()">
               <mat-icon>content_copy</mat-icon> Copiar link
             </button>
           </div>
-          <button type="button" class="link-ok-fim" (click)="store.concluir()">
+          <button type="button" class="link-ok-fim" (click)="concluir()">
             Concluir sem enviar
           </button>
         </div>
       </div>
     } @else {
-    <form [formGroup]="store.form" (submit)="$event.preventDefault(); store.salvar()" class="nr-form">
+    <form [formGroup]="form" (submit)="$event.preventDefault(); salvar()" class="nr-form">
       <div class="nr-body">
         <!-- ============================ hóspede ============================ -->
         <section class="nr-sec">
           <h4 class="nr-sec-t"><mat-icon>person</mat-icon> Hóspede <em class="req">*</em></h4>
-          @if (store.clienteSel(); as cs) {
+          @if (clienteSel(); as cs) {
             <div class="cli-sel">
-              <span class="cli-av">{{ store.iniciais(cs.nome) }}</span>
+              <span class="cli-av">{{ iniciais(cs.nome) }}</span>
               <span class="cli-txt">
                 <strong>{{ cs.nome }}</strong>
                 <small>CPF {{ cs.cpf }}</small>
@@ -52,7 +52,7 @@
               <button
                 type="button"
                 class="nr-troca"
-                (click)="store.limparCliente()"
+                (click)="limparCliente()"
                 aria-label="Trocar cliente"
                 title="Trocar cliente"
               >
@@ -60,7 +60,7 @@
               </button>
             </div>
           } @else {
-            @if (store.novoCli()) {
+            @if (novoCli()) {
               <div class="cli-novo" role="group" aria-label="Cadastro rápido de hóspede">
                 <div class="nr-duo">
                   <div class="nr-campo">
@@ -69,8 +69,8 @@
                       id="nc-nome"
                       class="nr-in"
                       type="text"
-                      [value]="store.formCli.controls.nome.value"
-                      (input)="store.formCli.controls.nome.setValue($any($event.target).value)"
+                      [value]="formCli.controls.nome.value"
+                      (input)="formCli.controls.nome.setValue($any($event.target).value)"
                       autocomplete="off"
                     />
                   </div>
@@ -82,8 +82,8 @@
                       type="text"
                       inputmode="numeric"
                       placeholder="000.000.000-00"
-                      [value]="store.formCli.controls.cpf.value"
-                      (input)="store.mascaraCpf($any($event.target).value)"
+                      [value]="formCli.controls.cpf.value"
+                      (input)="mascaraCpf($any($event.target).value)"
                       autocomplete="off"
                     />
                   </div>
@@ -95,8 +95,8 @@
                       id="nc-nasc"
                       class="nr-in"
                       type="date"
-                      [value]="store.formCli.controls.data_nascimento.value"
-                      (change)="store.formCli.controls.data_nascimento.setValue($any($event.target).value)"
+                      [value]="formCli.controls.data_nascimento.value"
+                      (change)="formCli.controls.data_nascimento.setValue($any($event.target).value)"
                     />
                   </div>
                   <div class="nr-campo">
@@ -108,8 +108,8 @@
                       class="nr-in"
                       type="tel"
                       placeholder="(00) 90000-0000"
-                      [value]="store.formCli.controls.telefone.value"
-                      (input)="store.formCli.controls.telefone.setValue($any($event.target).value)"
+                      [value]="formCli.controls.telefone.value"
+                      (input)="formCli.controls.telefone.setValue($any($event.target).value)"
                       autocomplete="off"
                     />
                   </div>
@@ -118,47 +118,47 @@
                   <button
                     type="button"
                     class="btn-ghost-txt"
-                    (click)="store.definirNovoCli(false)"
+                    (click)="novoCli.set(false)"
                   >
                     Voltar à busca
                   </button>
                   <button
                     type="button"
                     class="btn-criar"
-                    [disabled]="store.salvandoCli()"
-                    (click)="store.criarClienteRapido()"
+                    [disabled]="salvandoCli()"
+                    (click)="criarClienteRapido()"
                   >
-                    <mat-icon>{{ store.salvandoCli() ? 'hourglass_top' : 'person_add' }}</mat-icon>
-                    {{ store.salvandoCli() ? 'Cadastrando…' : 'Cadastrar e selecionar' }}
+                    <mat-icon>{{ salvandoCli() ? 'hourglass_top' : 'person_add' }}</mat-icon>
+                    {{ salvandoCli() ? 'Cadastrando…' : 'Cadastrar e selecionar' }}
                   </button>
                 </div>
               </div>
             } @else {
-              <div class="nr-busca" [class.foco]="store.buscaFoco()">
+              <div class="nr-busca" [class.foco]="buscaFoco()">
                 <mat-icon class="nr-busca-ic">search</mat-icon>
                 <input
                   id="res-cli"
                   class="nr-busca-in"
                   type="search"
-                  [formControl]="store.buscaCliente"
+                  [formControl]="buscaCliente"
                   placeholder="Nome ou CPF do hóspede…"
                   aria-label="Buscar cliente por nome ou CPF"
                   autocomplete="off"
-                  (focus)="store.definirBuscaFoco(true)"
-                  (blur)="store.definirBuscaFoco(false)"
+                  (focus)="buscaFoco.set(true)"
+                  (blur)="buscaFoco.set(false)"
                 />
               </div>
-              @if (store.buscaCliente.value && store.buscaCliente.value.length >= 2) {
+              @if (buscaCliente.value && buscaCliente.value.length >= 2) {
                 <div class="cli-drop" role="listbox" aria-label="Clientes encontrados">
-                  @for (c of store.clientes(); track c.id) {
+                  @for (c of clientes(); track c.id) {
                     <button
                       type="button"
                       class="cli-opt"
                       role="option"
                       [attr.aria-selected]="false"
-                      (click)="store.selecionarCliente(c)"
+                      (click)="selecionarCliente(c)"
                     >
-                      <span class="cli-av mini">{{ store.iniciais(c.nome) }}</span>
+                      <span class="cli-av mini">{{ iniciais(c.nome) }}</span>
                       <span
                         >{{ c.nome }} <small>— {{ c.cpf }}</small></span
                       >
@@ -166,7 +166,7 @@
                   } @empty {
                     <div class="cli-vazio">
                       Nenhum cliente encontrado —
-                      <button type="button" class="cli-link" (click)="store.abrirNovoCliente()">
+                      <button type="button" class="cli-link" (click)="abrirNovoCliente()">
                         cadastrar hóspede
                       </button>
                     </div>
@@ -176,7 +176,7 @@
               <button
                 type="button"
                 class="cli-add"
-                (click)="store.abrirNovoCliente()"
+                (click)="abrirNovoCliente()"
                 title="Cadastrar novo hóspede sem sair da reserva"
               >
                 <mat-icon>person_add</mat-icon> Novo hóspede
@@ -203,13 +203,13 @@
           <button
             class="btn-disp"
             type="button"
-            (click)="store.verificar()"
-            [disabled]="!store.datasValidas() || store.verificando()"
+            (click)="verificar()"
+            [disabled]="!datasValidas() || verificando()"
           >
-            <mat-icon>{{ store.verificando() ? 'hourglass_top' : 'event_available' }}</mat-icon>
-            {{ store.verificando() ? 'Verificando…' : 'Verificar store.disponibilidade' }}
+            <mat-icon>{{ verificando() ? 'hourglass_top' : 'event_available' }}</mat-icon>
+            {{ verificando() ? 'Verificando…' : 'Verificar disponibilidade' }}
           </button>
-          @if (store.disp(); as d) {
+          @if (disp(); as d) {
             @if (d.disponivel) {
               <p class="disp-ok" role="status">
                 <mat-icon>check_circle</mat-icon>
@@ -227,20 +227,20 @@
         </section>
 
         <!-- ==================== acomodação ==================== -->
-        @if (store.disp()?.disponivel && store.disp()!.acomodacoes.length) {
+        @if (disp()?.disponivel && disp()!.acomodacoes.length) {
           <section class="nr-sec">
             <h4 class="nr-sec-t">
               <mat-icon>king_bed</mat-icon> Acomodação <em class="req">*</em>
             </h4>
             <div class="ac-grid" role="radiogroup" aria-label="Acomodações disponíveis">
-              @for (a of store.disp()!.acomodacoes; track a.id) {
+              @for (a of disp()!.acomodacoes; track a.id) {
                 <button
                   type="button"
                   role="radio"
                   class="ac-card"
-                  [class.sel]="store.idAcom() === a.id"
-                  [attr.aria-checked]="store.idAcom() === a.id"
-                  (click)="store.definirIdAcom(a.id)"
+                  [class.sel]="idAcom() === a.id"
+                  [attr.aria-checked]="idAcom() === a.id"
+                  (click)="idAcom.set(a.id)"
                 >
                   <mat-icon class="ac-check">check_circle</mat-icon>
                   <span class="ac-txt">
@@ -251,7 +251,7 @@
                     </small>
                   </span>
                   <span class="ac-val">
-                    <strong>R$ {{ store.num(a.valor) | number: '1.2-2' }}</strong>
+                    <strong>R$ {{ num(a.valor) | number: '1.2-2' }}</strong>
                     <small>/diária</small>
                   </span>
                 </button>
@@ -297,11 +297,11 @@
             </div>
           </div>
           <div class="nr-tgl">
-            <label class="tgl" [class.on]="store.form.value.early_checkin">
+            <label class="tgl" [class.on]="form.value.early_checkin">
               <input type="checkbox" formControlName="early_checkin" />
               <mat-icon>login</mat-icon> Early check-in
             </label>
-            <label class="tgl" [class.on]="store.form.value.late_checkout">
+            <label class="tgl" [class.on]="form.value.late_checkout">
               <input type="checkbox" formControlName="late_checkout" />
               <mat-icon>logout</mat-icon> Late checkout
             </label>
@@ -321,9 +321,9 @@
 
       <footer class="nr-foot">
         <button class="btn-ghost-txt" type="button" (click)="fechar.emit()">Cancelar</button>
-        <button class="btn-criar" type="submit" [disabled]="!store.pronto() || store.salvando()">
-          <mat-icon>{{ store.salvando() ? 'hourglass_top' : 'add' }}</mat-icon>
-          {{ store.salvando() ? 'Salvando…' : 'Criar reserva' }}
+        <button class="btn-criar" type="submit" [disabled]="!pronto() || salvando()">
+          <mat-icon>{{ salvando() ? 'hourglass_top' : 'add' }}</mat-icon>
+          {{ salvando() ? 'Salvando…' : 'Criar reserva' }}
         </button>
       </footer>
     </form>

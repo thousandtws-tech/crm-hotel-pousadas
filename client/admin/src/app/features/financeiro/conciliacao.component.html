@@ -10,7 +10,7 @@
       <button
         class="btn-ghost"
         type="button"
-        (click)="store.iniciarTour()"
+        (click)="iniciarTour()"
         title="Ver tutorial da tela"
         aria-label="Ver tutorial da tela"
       >
@@ -18,8 +18,8 @@
       </button>
     </div>
     <div class="acoes">
-      <select class="inp" [formControl]="store.contaCtrl" aria-label="Conta bancária">
-        @for (c of store.contasBanco(); track c.id) {
+      <select class="inp" [formControl]="contaCtrl" aria-label="Conta bancária">
+        @for (c of contasBanco(); track c.id) {
           <option [ngValue]="c.id">{{ c.nome }}</option>
         }
       </select>
@@ -31,52 +31,52 @@
         type="file"
         class="sr-only"
         accept=".ofx,.csv,.txt"
-        (change)="store.importar($event)"
+        (change)="importar($event)"
         aria-label="Arquivo de extrato"
       />
       <button
         type="button"
         class="btn-prim"
         id="tour-auto"
-        (click)="store.autoConciliar()"
-        [disabled]="store.rodando()"
+        (click)="autoConciliar()"
+        [disabled]="rodando()"
       >
-        <mat-icon>bolt</mat-icon> {{ store.rodando() ? 'Conciliando…' : 'Conciliar automático' }}
+        <mat-icon>bolt</mat-icon> {{ rodando() ? 'Conciliando…' : 'Conciliar automático' }}
       </button>
     </div>
   </div>
 
-  @if (store.resumo(); as r) {
+  @if (resumo(); as r) {
     <div class="resumo">
       <button
         type="button"
         class="rz pend"
-        [class.ativo]="store.status() === 'pendente'"
-        (click)="store.filtroStatus('pendente')"
+        [class.ativo]="status() === 'pendente'"
+        (click)="filtroStatus('pendente')"
       >
         <strong>{{ r.pendentes }}</strong><span>pendentes</span>
       </button>
       <button
         type="button"
         class="rz conc"
-        [class.ativo]="store.status() === 'conciliado'"
-        (click)="store.filtroStatus('conciliado')"
+        [class.ativo]="status() === 'conciliado'"
+        (click)="filtroStatus('conciliado')"
       >
         <strong>{{ r.conciliados }}</strong><span>conciliados</span>
       </button>
       <button
         type="button"
         class="rz ign"
-        [class.ativo]="store.status() === 'ignorado'"
-        (click)="store.filtroStatus('ignorado')"
+        [class.ativo]="status() === 'ignorado'"
+        (click)="filtroStatus('ignorado')"
       >
         <strong>{{ r.ignorados }}</strong><span>ignorados</span>
       </button>
       <button
         type="button"
         class="rz"
-        [class.ativo]="store.status() === null"
-        (click)="store.filtroStatus(null)"
+        [class.ativo]="status() === null"
+        (click)="filtroStatus(null)"
       >
         <strong>{{ r.pendentes + r.conciliados + r.ignorados }}</strong><span>todos</span>
       </button>
@@ -89,28 +89,28 @@
   }
 
   <section class="card">
-    @if (store.carregando()) {
+    @if (carregando()) {
       <div class="skel sk-tab"></div>
     } @else {
       <div class="tab-wrap">
         <app-data-grid
-          [dados]="store.itens()"
-          [colunas]="store.colunas"
-          [carregando]="store.carregando()"
+          [dados]="itens()"
+          [colunas]="colunas"
+          [carregando]="carregando()"
           vazioIcone="account_balance"
           vazioTexto="Nenhum item de extrato. Importe um OFX/CSV para começar."
         />
 
-        @if (store.extratoSug(); as e) {
+        @if (extratoSug(); as e) {
           <div class="det-panel">
-            @if (store.carregandoSug()) {
+            @if (carregandoSug()) {
               <p class="vazio">Buscando candidatos…</p>
-            } @else if (store.sugestoes().length) {
+            } @else if (sugestoes().length) {
               <div class="sug-lista">
-                @for (s of store.sugestoes(); track s.baixa.id) {
+                @for (s of sugestoes(); track s.baixa.id) {
                   <div class="sug">
-                    <span class="sug-score" [class.alto]="store.num(s.score) >= 80"
-                      >{{ store.num(s.score).toFixed(0) }}%</span
+                    <span class="sug-score" [class.alto]="num(s.score) >= 80"
+                      >{{ num(s.score).toFixed(0) }}%</span
                     >
                     <div class="sug-info">
                       <strong>{{ s.lancamento_descricao }}</strong>
@@ -120,11 +120,11 @@
                         {{ s.dias_diferenca }}d
                       </small>
                     </div>
-                    <span class="sug-valor">{{ store.fmt(s.baixa.valor) }}</span>
+                    <span class="sug-valor">{{ fmt(s.baixa.valor) }}</span>
                     <button
                       type="button"
                       class="btn-prim sm"
-                      (click)="store.conciliar(e, s.baixa.id)"
+                      (click)="conciliar(e, s.baixa.id)"
                     >
                       Conciliar
                     </button>
@@ -139,16 +139,16 @@
           </div>
         }
 
-        @if (store.extratoCls(); as e) {
+        @if (extratoCls(); as e) {
           <div class="det-panel">
-            <form class="cls-form" [formGroup]="store.clsForm" (ngSubmit)="store.confirmarClassificar(e)">
+            <form class="cls-form" [formGroup]="clsForm" (ngSubmit)="confirmarClassificar(e)">
               <strong
-                >Criar lançamento {{ store.num(e.valor) > 0 ? 'a receber' : 'a pagar' }} de
-                {{ store.fmt(store.num(e.valor) < 0 ? -store.num(e.valor) : e.valor) }}</strong
+                >Criar lançamento {{ num(e.valor) > 0 ? 'a receber' : 'a pagar' }} de
+                {{ fmt(num(e.valor) < 0 ? -num(e.valor) : e.valor) }}</strong
               >
               <select class="inp" formControlName="idplano_conta" aria-label="Plano de contas">
                 <option [ngValue]="null" disabled>Plano de contas *</option>
-                @for (p of store.planoPara(e); track p.id) {
+                @for (p of planoPara(e); track p.id) {
                   <option [ngValue]="p.id">{{ p.codigo }} — {{ p.nome }}</option>
                 }
               </select>
@@ -158,10 +158,10 @@
                 placeholder="Descrição (opcional)"
                 aria-label="Descrição"
               />
-              <button class="btn-prim sm" type="submit" [disabled]="store.clsForm.invalid">
+              <button class="btn-prim sm" type="submit" [disabled]="clsForm.invalid">
                 Classificar
               </button>
-              <button class="btn-ghost" type="button" (click)="store.definirClassAberto(null)">
+              <button class="btn-ghost" type="button" (click)="classAberto.set(null)">
                 Fechar
               </button>
             </form>
@@ -172,17 +172,17 @@
         <button
           type="button"
           class="btn-ghost"
-          [disabled]="store.page() <= 1"
-          (click)="store.pagina(store.page() - 1)"
+          [disabled]="page() <= 1"
+          (click)="pagina(page() - 1)"
         >
           <mat-icon>chevron_left</mat-icon> Anterior
         </button>
-        <span>{{ store.page() }} / {{ store.totalPaginas() }} — {{ store.total() }} itens</span>
+        <span>{{ page() }} / {{ totalPaginas() }} — {{ total() }} itens</span>
         <button
           type="button"
           class="btn-ghost"
-          [disabled]="store.page() >= store.totalPaginas()"
-          (click)="store.pagina(store.page() + 1)"
+          [disabled]="page() >= totalPaginas()"
+          (click)="pagina(page() + 1)"
         >
           Próxima <mat-icon>chevron_right</mat-icon>
         </button>

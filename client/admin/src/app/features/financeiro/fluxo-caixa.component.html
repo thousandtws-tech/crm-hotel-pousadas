@@ -10,7 +10,7 @@
       <button
         class="btn-ghost"
         type="button"
-        (click)="store.iniciarTour()"
+        (click)="iniciarTour()"
         title="Ver tutorial da tela"
         aria-label="Ver tutorial da tela"
       >
@@ -19,39 +19,39 @@
     </div>
     <div class="fin-periodo" id="tour-periodo">
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="fin-range">
-        <mat-date-range-input [rangePicker]="picker" [formGroup]="store.range">
+        <mat-date-range-input [rangePicker]="picker" [formGroup]="range">
           <input matStartDate formControlName="inicio" aria-label="Data inicial" />
           <input matEndDate formControlName="fim" aria-label="Data final" />
         </mat-date-range-input>
         <mat-datepicker-toggle matIconSuffix [for]="picker" />
-        <mat-date-range-picker #picker (closed)="store.aplicarRange()" />
+        <mat-date-range-picker #picker (closed)="aplicarRange()" />
       </mat-form-field>
     </div>
   </div>
 
-  @if (store.fx(); as f) {
+  @if (fx(); as f) {
     <div class="kpi">
       <div class="kpi-item">
-        <span class="kpi-num">{{ store.fmt(f.saldo_abertura) }}</span>
+        <span class="kpi-num">{{ fmt(f.saldo_abertura) }}</span>
         <span class="kpi-lbl"><mat-icon>account_balance_wallet</mat-icon> Abertura</span>
       </div>
       <div class="kpi-item">
-        <span class="kpi-num pos">{{ store.fmt(f.total_entradas) }}</span>
+        <span class="kpi-num pos">{{ fmt(f.total_entradas) }}</span>
         <span class="kpi-lbl"><mat-icon>arrow_downward</mat-icon> Entradas</span>
       </div>
       <div class="kpi-item">
-        <span class="kpi-num neg">{{ store.fmt(f.total_saidas) }}</span>
+        <span class="kpi-num neg">{{ fmt(f.total_saidas) }}</span>
         <span class="kpi-lbl"><mat-icon>arrow_upward</mat-icon> Saídas</span>
       </div>
       <div class="kpi-item">
-        <span class="kpi-num" [class.neg]="store.num(store.saldoFinalReal()) < 0">{{
-          store.fmt(store.saldoFinalReal())
+        <span class="kpi-num" [class.neg]="num(saldoFinalReal()) < 0">{{
+          fmt(saldoFinalReal())
         }}</span>
         <span class="kpi-lbl"><mat-icon>flag</mat-icon> Saldo final</span>
       </div>
       <div class="kpi-item">
-        <span class="kpi-num" [class.neg]="store.num(f.saldo_final_previsto) < 0">{{
-          store.fmt(f.saldo_final_previsto)
+        <span class="kpi-num" [class.neg]="num(f.saldo_final_previsto) < 0">{{
+          fmt(f.saldo_final_previsto)
         }}</span>
         <span class="kpi-lbl"><mat-icon>trending_up</mat-icon> Previsto c/ vencimentos</span>
       </div>
@@ -63,7 +63,7 @@
         <small>Barras: entradas × saídas — linha: saldo acumulado</small>
       </header>
       @defer (on viewport) {
-        <app-echart [option]="store.chartOption()" rotulo="Fluxo de caixa por dia" />
+        <app-echart [option]="chartOption()" rotulo="Fluxo de caixa por dia" />
       } @placeholder {
         <div class="chart-ph"></div>
       }
@@ -74,7 +74,7 @@
       <div class="tab-wrap">
         <app-data-grid
           [dados]="f.dias"
-          [colunas]="store.colDias"
+          [colunas]="colDias"
           campoId="data"
           vazioIcone="water"
           vazioTexto="Sem dados no período."

@@ -4,10 +4,10 @@
     <div>
       <p class="eyebrow">Front Desk</p>
       <h2 class="titulo">Recepção</h2>
-      <p class="sub">{{ store.hoje | date: "EEEE, d 'de' MMMM 'de' yyyy" }}</p>
-      @if (store.colegasRecepcao().length) {
+      <p class="sub">{{ hoje | date: "EEEE, d 'de' MMMM 'de' yyyy" }}</p>
+      @if (colegasRecepcao().length) {
         <div class="colegas" role="status">
-          @for (c of store.colegasRecepcao(); track c.nome + c.rotulo) {
+          @for (c of colegasRecepcao(); track c.nome + c.rotulo) {
             <span class="colega">
               <span class="colega-dot" aria-hidden="true"></span>
               {{ c.nome }} — {{ c.rotulo }}
@@ -20,7 +20,7 @@
       <button
         class="btn-ghost"
         type="button"
-        (click)="store.iniciarTour()"
+        (click)="iniciarTour()"
         title="Ver tutorial da tela"
         aria-label="Ver tutorial da tela"
       >
@@ -29,8 +29,8 @@
       <button
         class="btn-ghost"
         type="button"
-        (click)="store.carregar()"
-        [disabled]="store.carregando()"
+        (click)="carregar()"
+        [disabled]="carregando()"
         aria-label="Atualizar painel"
         title="Atualizar"
       >
@@ -39,12 +39,12 @@
       <button
         class="btn-ghost txt"
         type="button"
-        (click)="store.abrirLinkReserva()"
+        (click)="abrirLinkReserva()"
         title="Gerar link de reserva pré-preenchido para enviar ao hóspede"
       >
         <mat-icon>link</mat-icon> Link de reserva
       </button>
-      <button class="btn-pri" type="button" (click)="store.novaReserva()">
+      <button class="btn-pri" type="button" (click)="novaReserva()">
         <mat-icon>add</mat-icon> Nova reserva
       </button>
     </div>
@@ -56,11 +56,11 @@
       <div class="stat-txt">
         <span class="stat-l">Ocupação</span>
         <p>
-          <strong>{{ store.ocupacao() }}%</strong
-          ><small>{{ store.ocupados() }} de {{ store.mapa().length }} quartos</small>
+          <strong>{{ ocupacao() }}%</strong
+          ><small>{{ ocupados() }} de {{ mapa().length }} quartos</small>
         </p>
-        <div class="stat-bar" role="img" [attr.aria-label]="'Ocupação de ' + store.ocupacao() + '%'">
-          <i [style.width.%]="store.ocupacao()"></i>
+        <div class="stat-bar" role="img" [attr.aria-label]="'Ocupação de ' + ocupacao() + '%'">
+          <i [style.width.%]="ocupacao()"></i>
         </div>
       </div>
       <span class="stat-ico"><mat-icon>hotel</mat-icon></span>
@@ -68,14 +68,14 @@
     <button
       type="button"
       class="stat stat-btn"
-      (click)="store.atalho('chegadas')"
+      (click)="atalho('chegadas')"
       title="Ver chegadas previstas para hoje"
     >
       <div class="stat-txt">
         <span class="stat-l">Chegadas hoje</span>
         <p>
-          <strong [class.stat-warn]="store.chegadas().length > 0">{{ store.chegadas().length }}</strong>
-          <small>{{ store.chegadas().length === 1 ? 'reserva' : 'reservas' }}</small>
+          <strong [class.stat-warn]="chegadas().length > 0">{{ chegadas().length }}</strong>
+          <small>{{ chegadas().length === 1 ? 'reserva' : 'reservas' }}</small>
         </p>
       </div>
       <span class="stat-ico ico-in"><mat-icon>luggage</mat-icon></span>
@@ -83,14 +83,14 @@
     <button
       type="button"
       class="stat stat-btn"
-      (click)="store.atalho('saidas')"
+      (click)="atalho('saidas')"
       title="Ver hospedados com saída hoje"
     >
       <div class="stat-txt">
         <span class="stat-l">Saídas hoje</span>
         <p>
-          <strong [class.stat-warn]="store.saidas().length > 0">{{ store.saidas().length }}</strong>
-          <small>{{ store.saidas().length === 1 ? 'saída' : 'saídas' }}</small>
+          <strong [class.stat-warn]="saidas().length > 0">{{ saidas().length }}</strong>
+          <small>{{ saidas().length === 1 ? 'saída' : 'saídas' }}</small>
         </p>
       </div>
       <span class="stat-ico ico-out"><mat-icon>meeting_room</mat-icon></span>
@@ -98,14 +98,14 @@
     <button
       type="button"
       class="stat stat-btn"
-      (click)="store.atalho('hospedados')"
+      (click)="atalho('hospedados')"
       title="Ver hóspedes na pousada agora"
     >
       <div class="stat-txt">
         <span class="stat-l">Na casa</span>
         <p>
-          <strong>{{ store.naCasa().length }}</strong>
-          <small>{{ store.naCasa().length === 1 ? 'reserva' : 'reservas' }}</small>
+          <strong>{{ naCasa().length }}</strong>
+          <small>{{ naCasa().length === 1 ? 'reserva' : 'reservas' }}</small>
         </p>
       </div>
       <span class="stat-ico ico-casa"><mat-icon>king_bed</mat-icon></span>
@@ -113,14 +113,14 @@
     <button
       type="button"
       class="stat stat-btn"
-      (click)="store.rolarParaTape()"
+      (click)="rolarParaTape()"
       title="Ver quartos que precisam de atenção no mapa"
     >
       <div class="stat-txt">
         <span class="stat-l">Em atenção</span>
         <p>
-          <strong>{{ store.emAtencao() }}</strong>
-          <small>{{ store.limpezaPend() }} limpeza · {{ store.manutAberta() }} manut.</small>
+          <strong>{{ emAtencao() }}</strong>
+          <small>{{ limpezaPend() }} limpeza · {{ manutAberta() }} manut.</small>
         </p>
       </div>
       <span class="stat-ico ico-atn"><mat-icon>room_preferences</mat-icon></span>
@@ -133,16 +133,16 @@
       <section class="fd-card">
         <header class="sec-head">
           <h3><mat-icon>how_to_reg</mat-icon> Chegadas</h3>
-          <span class="pill p-arr">{{ store.chegadas().length }}</span>
+          <span class="pill p-arr">{{ chegadas().length }}</span>
         </header>
-        @if (store.carregando()) {
-          @for (s of store.skel; track s) {
+        @if (carregando()) {
+          @for (s of skel; track s) {
             <div class="skel skel-row"></div>
           }
         } @else {
-          @for (r of store.chegadas(); track r.id) {
+          @for (r of chegadas(); track r.id) {
             <div class="row">
-              <span class="av">{{ store.iniciais(r.cliente_nome) }}</span>
+              <span class="av">{{ iniciais(r.cliente_nome) }}</span>
               <span class="row-txt">
                 <strong>
                   {{ r.cliente_nome }}
@@ -157,18 +157,18 @@
                 <small>
                   {{ r.acomodacao_nome }} Nº{{ r.acomodacao_numero }} ·
                   {{ r.quantidade_hospedes }}
-                  {{ r.quantidade_hospedes === 1 ? 'hóspede' : 'hóspedes' }} · {{ store.diarias(r) }}
-                  {{ store.diarias(r) === 1 ? 'diária' : 'diárias' }}
+                  {{ r.quantidade_hospedes === 1 ? 'hóspede' : 'hóspedes' }} · {{ diarias(r) }}
+                  {{ diarias(r) === 1 ? 'diária' : 'diárias' }}
                 </small>
               </span>
               <button
                 class="btn-ck"
                 type="button"
-                [disabled]="store.aguardando() === r.id"
-                (click)="store.checkin(r)"
+                [disabled]="aguardando() === r.id"
+                (click)="checkin(r)"
               >
                 <mat-icon>key</mat-icon>
-                {{ store.aguardando() === r.id ? 'Check-in…' : 'Check-in' }}
+                {{ aguardando() === r.id ? 'Check-in…' : 'Check-in' }}
               </button>
             </div>
           } @empty {
@@ -184,16 +184,16 @@
       <section class="fd-card">
         <header class="sec-head">
           <h3><mat-icon>meeting_room</mat-icon> Saídas</h3>
-          <span class="pill p-out">{{ store.saidas().length }}</span>
+          <span class="pill p-out">{{ saidas().length }}</span>
         </header>
-        @if (store.carregando()) {
-          @for (s of store.skel; track s) {
+        @if (carregando()) {
+          @for (s of skel; track s) {
             <div class="skel skel-row"></div>
           }
         } @else {
-          @for (r of store.saidas(); track r.id) {
+          @for (r of saidas(); track r.id) {
             <a class="row link" [routerLink]="['/reservas', r.id]">
-              <span class="av">{{ store.iniciais(r.cliente_nome) }}</span>
+              <span class="av">{{ iniciais(r.cliente_nome) }}</span>
               <span class="row-txt">
                 <strong>{{ r.cliente_nome }}</strong>
                 <small>{{ r.acomodacao_nome }} Nº{{ r.acomodacao_numero }} · sai hoje</small>
@@ -216,16 +216,16 @@
       <section class="fd-card">
         <header class="sec-head">
           <h3><mat-icon>king_bed</mat-icon> Hóspedes na casa</h3>
-          <span class="pill p-casa">{{ store.naCasa().length }}</span>
+          <span class="pill p-casa">{{ naCasa().length }}</span>
         </header>
-        @if (store.carregando()) {
-          @for (s of store.skel; track s) {
+        @if (carregando()) {
+          @for (s of skel; track s) {
             <div class="skel skel-row"></div>
           }
         } @else {
-          @for (r of store.naCasa(); track r.id) {
+          @for (r of naCasa(); track r.id) {
             <a class="row link" [routerLink]="['/reservas', r.id]">
-              <span class="av">{{ store.iniciais(r.cliente_nome) }}</span>
+              <span class="av">{{ iniciais(r.cliente_nome) }}</span>
               <span class="row-txt">
                 <strong>{{ r.cliente_nome }}</strong>
                 <small>{{ r.acomodacao_nome }} Nº{{ r.acomodacao_numero }}</small>
@@ -248,9 +248,9 @@
   <!-- ==================== mapa unificado: calendário × quartos ==================== -->
   <section id="tape" class="fd-card fd-tape">
     <app-tape-chart
-      [mapa]="store.mapa()"
-      (quartoAcao)="store.acaoQuarto($event)"
-      (novaReserva)="store.abrirNovaReserva($event)"
+      [mapa]="mapa()"
+      (quartoAcao)="acaoQuarto($event)"
+      (novaReserva)="abrirNovaReserva($event)"
     />
   </section>
 
@@ -259,24 +259,24 @@
     <header class="sec-head">
       <h3><mat-icon>event_note</mat-icon> Reservas</h3>
       <div class="res-tools">
-        <div class="rv-busca" [class.foco]="store.buscaFoco()">
+        <div class="rv-busca" [class.foco]="buscaFoco()">
           <mat-icon class="rv-busca-icone">search</mat-icon>
           <input
             class="rv-busca-input"
             type="search"
-            [formControl]="store.fBusca"
+            [formControl]="fBusca"
             placeholder="Hóspede, acomodação ou nº da reserva…"
             aria-label="Buscar reserva"
             autocomplete="off"
-            (focus)="store.definirBuscaFoco(true)"
-            (blur)="store.definirBuscaFoco(false)"
+            (focus)="buscaFoco.set(true)"
+            (blur)="buscaFoco.set(false)"
           />
-          @if (store.fBusca.value) {
+          @if (fBusca.value) {
             <button
               type="button"
               class="rv-limpar"
               aria-label="Limpar busca"
-              (click)="store.fBusca.setValue('')"
+              (click)="fBusca.setValue('')"
             >
               <mat-icon>close</mat-icon>
             </button>
@@ -286,23 +286,23 @@
           <input
             type="date"
             class="inp inp-dt"
-            [value]="store.fInicio"
-            (change)="store.fInicio = $any($event.target).value; store.recarregar()"
+            [value]="fInicio"
+            (change)="fInicio = $any($event.target).value; recarregar()"
             aria-label="Entrada a partir de"
           />
           <mat-icon>arrow_forward</mat-icon>
           <input
             type="date"
             class="inp inp-dt"
-            [value]="store.fFim"
-            (change)="store.fFim = $any($event.target).value; store.recarregar()"
+            [value]="fFim"
+            (change)="fFim = $any($event.target).value; recarregar()"
             aria-label="Saída até"
           />
-          @if (store.rangeAtiva()) {
+          @if (rangeAtiva()) {
             <button
               type="button"
               class="f-chip"
-              (click)="store.limparRange()"
+              (click)="limparRange()"
               title="Limpar período"
             >
               <mat-icon>date_range</mat-icon> Limpar
@@ -313,13 +313,13 @@
     </header>
 
     <div class="pills" role="group" aria-label="Filtrar por status">
-      @for (s of store.statusFiltro; track s.id) {
+      @for (s of statusFiltro; track s.id) {
         <button
           type="button"
           class="pf"
-          [class.on]="store.fStatus() === s.id"
-          [attr.aria-pressed]="store.fStatus() === s.id"
-          (click)="store.filtrarStatus(s.id)"
+          [class.on]="fStatus() === s.id"
+          [attr.aria-pressed]="fStatus() === s.id"
+          (click)="filtrarStatus(s.id)"
         >
           {{ s.rotulo }}
         </button>
@@ -328,12 +328,12 @@
 
     <div class="rv-tabela-wrap">
       <app-data-grid
-        [dados]="store.items()"
-        [colunas]="store.colunas"
-        [carregando]="store.carregandoLista()"
+        [dados]="items()"
+        [colunas]="colunas"
+        [carregando]="carregandoLista()"
         vazioIcone="event_busy"
         [vazioTexto]="
-          store.temFiltro()
+          temFiltro()
             ? 'Nenhuma reserva encontrada para esses filtros.'
             : 'Nenhuma reserva registrada ainda.'
         "
@@ -341,10 +341,10 @@
     </div>
 
     <mat-paginator
-      [length]="store.total()"
+      [length]="total()"
       [pageSize]="10"
-      [pageIndex]="store.pagina() - 1"
-      (page)="store.mudouPagina($event)"
+      [pageIndex]="pagina() - 1"
+      (page)="mudouPagina($event)"
     />
   </section>
 
@@ -360,15 +360,15 @@
           <input
             class="inp"
             placeholder="Nome do grupo *"
-            [value]="store.gNome"
-            (input)="store.gNome = $any($event.target).value"
+            [value]="gNome"
+            (input)="gNome = $any($event.target).value"
             aria-label="Nome do grupo"
           />
           <input
             class="inp"
             placeholder="Contato"
-            [value]="store.gContato"
-            (input)="store.gContato = $any($event.target).value"
+            [value]="gContato"
+            (input)="gContato = $any($event.target).value"
             aria-label="Contato"
           />
         </div>
@@ -376,41 +376,41 @@
           <select
             class="inp"
             aria-label="Empresa de turismo (opcional)"
-            (change)="store.selecionarOperadora($any($event.target).value)"
+            (change)="selecionarOperadora($any($event.target).value)"
           >
-            <option value="" [selected]="store.gOperadoraId() === null">
+            <option value="" [selected]="gOperadoraId() === null">
               Empresa de turismo (opcional)
             </option>
-            @for (o of store.operadoras(); track o.id) {
-              <option [value]="o.id" [selected]="store.gOperadoraId() === o.id">{{ o.nome }}</option>
+            @for (o of operadoras(); track o.id) {
+              <option [value]="o.id" [selected]="gOperadoraId() === o.id">{{ o.nome }}</option>
             }
           </select>
           <button
             type="button"
             class="gr-emp-nova-btn"
-            [class.on]="store.novaEmpresa()"
-            (click)="store.alternarNovaEmpresa()"
+            [class.on]="novaEmpresa()"
+            (click)="novaEmpresa.set(!novaEmpresa())"
           >
             <mat-icon>domain_add</mat-icon> Nova empresa
           </button>
         </div>
-        @if (store.novaEmpresa()) {
+        @if (novaEmpresa()) {
           <div class="gr-emp-form" role="group" aria-label="Cadastro rápido de empresa">
             <input
               class="inp"
               placeholder="Nome da empresa de turismo"
-              [value]="store.novaEmpresaNome"
-              (input)="store.novaEmpresaNome = $any($event.target).value"
-              (keydown.enter)="store.criarEmpresaRapida()"
+              [value]="novaEmpresaNome"
+              (input)="novaEmpresaNome = $any($event.target).value"
+              (keydown.enter)="criarEmpresaRapida()"
               aria-label="Nome da nova empresa"
             />
             <button
               type="button"
               class="btn-pri"
-              [disabled]="store.salvandoEmpresa()"
-              (click)="store.criarEmpresaRapida()"
+              [disabled]="salvandoEmpresa()"
+              (click)="criarEmpresaRapida()"
             >
-              {{ store.salvandoEmpresa() ? 'Salvando…' : 'Cadastrar' }}
+              {{ salvandoEmpresa() ? 'Salvando…' : 'Cadastrar' }}
             </button>
           </div>
         }
@@ -418,49 +418,49 @@
           <input
             type="date"
             class="inp inp-dt"
-            [value]="store.gInicio"
-            (change)="store.gInicio = $any($event.target).value"
+            [value]="gInicio"
+            (change)="gInicio = $any($event.target).value"
             aria-label="Início do período do grupo"
           />
           <mat-icon>arrow_forward</mat-icon>
           <input
             type="date"
             class="inp inp-dt"
-            [value]="store.gFim"
-            (change)="store.gFim = $any($event.target).value"
+            [value]="gFim"
+            (change)="gFim = $any($event.target).value"
             aria-label="Fim do período do grupo"
           />
         </div>
         <p class="gr-sub">Unidades (rooming list):</p>
         <div class="gr-units">
-          @for (a of store.acomodacoes(); track a.id) {
-            <label class="gr-unit" [class.sel]="store.gSel().has(a.id)">
+          @for (a of acomodacoes(); track a.id) {
+            <label class="gr-unit" [class.sel]="gSel().has(a.id)">
               <input
                 type="checkbox"
-                [checked]="store.gSel().has(a.id)"
-                (change)="store.toggleUnidade(a.id)"
+                [checked]="gSel().has(a.id)"
+                (change)="toggleUnidade(a.id)"
               />
               {{ a.numero }} · {{ a.nome }}
             </label>
           }
         </div>
         <label class="gr-blk">
-          <input type="checkbox" [checked]="store.gBloquear" (change)="store.gBloquear = !store.gBloquear" />
+          <input type="checkbox" [checked]="gBloquear" (change)="gBloquear = !gBloquear" />
           Bloquear as unidades para venda no período
         </label>
         <button
           type="button"
           class="btn-pri gr-cta"
-          [disabled]="store.salvandoGrupo()"
-          (click)="store.criarGrupo()"
+          [disabled]="salvandoGrupo()"
+          (click)="criarGrupo()"
         >
-          <mat-icon>{{ store.salvandoGrupo() ? 'hourglass_top' : 'add' }}</mat-icon>
-          {{ store.salvandoGrupo() ? 'Salvando…' : 'Criar grupo' }}
+          <mat-icon>{{ salvandoGrupo() ? 'hourglass_top' : 'add' }}</mat-icon>
+          {{ salvandoGrupo() ? 'Salvando…' : 'Criar grupo' }}
         </button>
       </div>
 
       <div class="gr-lista">
-        @for (g of store.grupos(); track g.id) {
+        @for (g of grupos(); track g.id) {
           <div class="gr-card">
             <div class="gr-head">
               <span class="gr-av"><mat-icon>groups</mat-icon></span>
@@ -471,14 +471,14 @@
                   {{ g.inicio | date: 'dd/MM' }} → {{ g.fim | date: 'dd/MM' }}
                 </small>
               </div>
-              <button type="button" class="gr-btn" (click)="store.toggleRooming(g.id)">
-                {{ store.roomingAberto() === g.id ? 'Fechar' : 'Rooming' }}
+              <button type="button" class="gr-btn" (click)="toggleRooming(g.id)">
+                {{ roomingAberto() === g.id ? 'Fechar' : 'Rooming' }}
               </button>
               <button
                 type="button"
                 class="gr-btn danger"
                 aria-label="Remover grupo"
-                (click)="store.removerGrupo(g)"
+                (click)="removerGrupo(g)"
               >
                 <mat-icon>delete</mat-icon>
               </button>
@@ -489,7 +489,7 @@
             @if (g.contato) {
               <p class="gr-contato"><mat-icon>person</mat-icon> {{ g.contato }}</p>
             }
-            @if (store.roomingAberto() === g.id) {
+            @if (roomingAberto() === g.id) {
               <table class="plain bordered gr-tb">
                 <thead>
                   <tr>
@@ -499,7 +499,7 @@
                   </tr>
                 </thead>
                 <tbody>
-                  @for (u of store.rooming(); track u.id) {
+                  @for (u of rooming(); track u.id) {
                     <tr>
                       <td>{{ u.acomodacao_numero }} · {{ u.acomodacao_nome }}</td>
                       <td>{{ u.hospede ?? '—' }}</td>
@@ -532,16 +532,16 @@
   </section>
 </div>
 
-@if (store.modalNova()) {
+@if (modalNova()) {
   <app-nova-reserva-dialog
-    [preseed]="store.seedNova()"
-    (fechar)="store.fecharNova()"
-    (criada)="store.reservaCriada()"
+    [preseed]="seedNova()"
+    (fechar)="fecharNova()"
+    (criada)="reservaCriada()"
   />
 }
 
-@if (store.bloqueioAlvo(); as alvo) {
-  <div class="bloq-ovl" (click)="store.definirBloqueioAlvo(null)">
+@if (bloqueioAlvo(); as alvo) {
+  <div class="bloq-ovl" (click)="bloqueioAlvo.set(null)">
     <div
       class="bloq-dlg"
       role="dialog"
@@ -555,16 +555,16 @@
           >Início
           <input
             type="date"
-            [value]="store.bInicio"
-            (input)="store.bInicio = $any($event.target).value"
+            [value]="bInicio"
+            (input)="bInicio = $any($event.target).value"
             aria-label="Início do bloqueio"
         /></label>
         <label
           >Fim
           <input
             type="date"
-            [value]="store.bFim"
-            (input)="store.bFim = $any($event.target).value"
+            [value]="bFim"
+            (input)="bFim = $any($event.target).value"
             aria-label="Fim do bloqueio"
         /></label>
       </div>
@@ -573,28 +573,28 @@
         <input
           type="text"
           placeholder="reforma, uso próprio…"
-          [value]="store.bMot"
-          (input)="store.bMot = $any($event.target).value"
+          [value]="bMot"
+          (input)="bMot = $any($event.target).value"
       /></label>
       <div class="bloq-acoes">
-        <button type="button" class="bloq-cancela" (click)="store.definirBloqueioAlvo(null)">
+        <button type="button" class="bloq-cancela" (click)="bloqueioAlvo.set(null)">
           Cancelar
         </button>
         <button
           type="button"
           class="btn-pri"
-          [disabled]="store.salvandoBloq() || !store.bInicio || !store.bFim || store.bFim <= store.bInicio"
-          (click)="store.salvarBloqueio()"
+          [disabled]="salvandoBloq() || !bInicio || !bFim || bFim <= bInicio"
+          (click)="salvarBloqueio()"
         >
-          {{ store.salvandoBloq() ? 'Bloqueando…' : 'Confirmar bloqueio' }}
+          {{ salvandoBloq() ? 'Bloqueando…' : 'Confirmar bloqueio' }}
         </button>
       </div>
     </div>
   </div>
 }
 
-@if (store.modalLinkRes()) {
-  <div class="bloq-ovl" (click)="store.definirModalLinkRes(false)">
+@if (modalLinkRes()) {
+  <div class="bloq-ovl" (click)="modalLinkRes.set(false)">
     <div
       class="bloq-dlg"
       role="dialog"
@@ -611,18 +611,18 @@
       <label
         >Quarto <small class="lnk-opc">(opcional — padrão: hóspede escolhe)</small>
         <select
-          [value]="store.lkIdacom()"
-          (change)="store.definirLkIdacom(+$any($event.target).value)"
+          [value]="lkIdacom()"
+          (change)="lkIdacom.set(+$any($event.target).value)"
           aria-label="Quarto do link de reserva"
         >
           <option [value]="0">O hóspede escolhe no site</option>
-          @for (a of store.cmsQuartos(); track a.id) {
+          @for (a of cmsQuartos(); track a.id) {
             <option [value]="a.id">{{ a.nome }} — Nº {{ a.numero }}</option>
           }
         </select>
       </label>
 
-      @if (store.linkResUrl(); as url) {
+      @if (linkResUrl(); as url) {
         <input
           class="lnk-url"
           readonly
@@ -633,22 +633,22 @@
       }
 
       <div class="bloq-acoes">
-        <button type="button" class="bloq-cancela" (click)="store.definirModalLinkRes(false)">
+        <button type="button" class="bloq-cancela" (click)="modalLinkRes.set(false)">
           Fechar
         </button>
         <button
           type="button"
           class="btn-ghost txt"
-          [disabled]="!store.linkResUrl()"
-          (click)="store.copiarLinkRes()"
+          [disabled]="!linkResUrl()"
+          (click)="copiarLinkRes()"
         >
           <mat-icon>content_copy</mat-icon> Copiar
         </button>
         <button
           type="button"
           class="btn-pri"
-          [disabled]="!store.linkResUrl()"
-          (click)="store.waLinkRes()"
+          [disabled]="!linkResUrl()"
+          (click)="waLinkRes()"
         >
           <mat-icon>chat</mat-icon> WhatsApp
         </button>

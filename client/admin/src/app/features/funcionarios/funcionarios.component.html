@@ -10,18 +10,18 @@
     </div>
     <div class="fn-acoes">
       <a class="btn-tour" routerLink="/auditoria"> <mat-icon>history</mat-icon> Auditoria </a>
-      <button class="btn-tour" type="button" (click)="store.abrirCargos()" id="tour-cargos">
+      <button class="btn-tour" type="button" (click)="abrirCargos()" id="tour-cargos">
         <mat-icon>work</mat-icon> Cargos
       </button>
       <button
         class="btn-tour"
         type="button"
-        (click)="store.iniciarTour()"
+        (click)="iniciarTour()"
         aria-label="Ver tutorial da tela"
       >
         <mat-icon>school</mat-icon> Tutorial
       </button>
-      <button id="tour-novo" class="btn-dark-blue" type="button" (click)="store.abrirNovo()">
+      <button id="tour-novo" class="btn-dark-blue" type="button" (click)="abrirNovo()">
         <mat-icon>person_add</mat-icon> Novo funcionário
       </button>
     </div>
@@ -64,23 +64,23 @@
   <!-- ================= Barra de números ================= -->
   <div class="fn-resumo">
     <div class="fn-est">
-      <span class="fn-est-num">{{ store.total() }}</span>
+      <span class="fn-est-num">{{ total() }}</span>
       <span class="fn-est-lbl"><mat-icon>groups</mat-icon> Funcionários</span>
     </div>
     <div class="fn-est">
-      <span class="fn-est-num">{{ store.ativos() }}</span>
+      <span class="fn-est-num">{{ ativos() }}</span>
       <span class="fn-est-lbl"><mat-icon>check_circle</mat-icon> Ativos</span>
     </div>
     <div class="fn-est">
-      <span class="fn-est-num">{{ store.porNivel(3) }}</span>
+      <span class="fn-est-num">{{ porNivel(3) }}</span>
       <span class="fn-est-lbl"><mat-icon>room_service</mat-icon> Recepção</span>
     </div>
     <div class="fn-est">
-      <span class="fn-est-num">{{ store.porNivel(2) }}</span>
+      <span class="fn-est-num">{{ porNivel(2) }}</span>
       <span class="fn-est-lbl"><mat-icon>manage_accounts</mat-icon> Gerentes</span>
     </div>
     <div class="fn-est">
-      <span class="fn-est-num">{{ store.porNivel(1) }}</span>
+      <span class="fn-est-num">{{ porNivel(1) }}</span>
       <span class="fn-est-lbl"><mat-icon>admin_panel_settings</mat-icon> Admins</span>
     </div>
   </div>
@@ -88,59 +88,59 @@
   <!-- ================= Lista ================= -->
   <div class="inner-card fn-card" id="tour-tabela">
     <div class="fn-toolbar">
-      <div class="fn-busca" [class.foco]="store.buscaFoco()">
+      <div class="fn-busca" [class.foco]="buscaFoco()">
         <mat-icon class="fn-busca-icone">search</mat-icon>
         <input
           class="fn-busca-input"
           type="search"
-          [value]="store.termo()"
-          (input)="store.definirTermo(store.valorDe($event)); store.definirPagina(0)"
+          [value]="termo()"
+          (input)="termo.set(valorDe($event)); pagina.set(0)"
           placeholder="Buscar por nome, login ou CPF…"
           aria-label="Buscar funcionário"
           autocomplete="off"
-          (focus)="store.definirBuscaFoco(true)"
-          (blur)="store.definirBuscaFoco(false)"
+          (focus)="buscaFoco.set(true)"
+          (blur)="buscaFoco.set(false)"
         />
-        @if (store.termo()) {
+        @if (termo()) {
           <button
             type="button"
             class="fn-limpar"
             aria-label="Limpar busca"
-            (click)="store.definirTermo(''); store.definirPagina(0)"
+            (click)="termo.set(''); pagina.set(0)"
           >
             <mat-icon>close</mat-icon>
           </button>
         }
       </div>
-      <span class="fn-contagem">{{ store.filtrados().length }} de {{ store.items().length }}</span>
+      <span class="fn-contagem">{{ filtrados().length }} de {{ items().length }}</span>
     </div>
 
     <div class="fn-tabela-wrap">
       <app-data-grid
-        [dados]="store.paginados()"
-        [colunas]="store.colunas"
-        [carregando]="store.carregando()"
+        [dados]="paginados()"
+        [colunas]="colunas"
+        [carregando]="carregando()"
         vazioIcone="badge"
         [vazioTexto]="
-          store.termo()
+          termo()
             ? 'Nenhum funcionário encontrado para a busca.'
             : 'Nenhum funcionário cadastrado — clique em Novo funcionário.'
         "
       />
     </div>
     <mat-paginator
-      [length]="store.filtrados().length"
-      [pageSize]="store.pageSize()"
-      [pageIndex]="store.pagina()"
+      [length]="filtrados().length"
+      [pageSize]="pageSize()"
+      [pageIndex]="pagina()"
       [pageSizeOptions]="[10, 20, 50]"
-      (page)="store.mudouPagina($event)"
+      (page)="mudouPagina($event)"
     />
   </div>
 </div>
 
 <!-- ================= Modal: link de verificação ================= -->
-@if (store.linkVerificacao(); as lv) {
-  <div class="vl-backdrop" (click)="store.definirLinkVerificacao(null)" role="presentation">
+@if (linkVerificacao(); as lv) {
+  <div class="vl-backdrop" (click)="linkVerificacao.set(null)" role="presentation">
     <div
       class="vl-modal"
       (click)="$event.stopPropagation()"
@@ -155,28 +155,28 @@
       </p>
       <div class="vl-linha">
         <input class="vl-url" [value]="lv.url" readonly aria-label="URL de verificação" />
-        <button type="button" class="btn-dark-blue" (click)="store.copiarLink()">
+        <button type="button" class="btn-dark-blue" (click)="copiarLink()">
           <mat-icon>content_copy</mat-icon> Copiar
         </button>
       </div>
-      <button type="button" class="vl-fechar" (click)="store.definirLinkVerificacao(null)">Fechar</button>
+      <button type="button" class="vl-fechar" (click)="linkVerificacao.set(null)">Fechar</button>
     </div>
   </div>
 }
 
 <!-- ================= Drawer: funcionário (criar/editar) ================= -->
-@if (store.drawerAberto()) {
-  <div class="drawer-backdrop" (click.self)="store.fecharDrawer()">
+@if (drawerAberto()) {
+  <div class="drawer-backdrop" (click.self)="fecharDrawer()">
     <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="titulo-drawer">
       <header class="drawer-head">
         <div class="drawer-head-txt">
           <h5 id="titulo-drawer">
-            {{ store.editando() ? 'Editar funcionário' : 'Novo funcionário' }}
+            {{ editando() ? 'Editar funcionário' : 'Novo funcionário' }}
           </h5>
           <p>
             {{
-              store.editando()
-                ? 'Atualize os dados de ' + store.editando()!.nome
+              editando()
+                ? 'Atualize os dados de ' + editando()!.nome
                 : 'Cadastre um membro da equipe e sua conta de acesso'
             }}
           </p>
@@ -184,14 +184,14 @@
         <button
           type="button"
           class="drawer-fechar"
-          (click)="store.fecharDrawer()"
+          (click)="fecharDrawer()"
           aria-label="Fechar painel"
         >
           <mat-icon>close</mat-icon>
         </button>
       </header>
 
-      <form [formGroup]="store.form" (ngSubmit)="store.salvar()" autocomplete="off" class="drawer-form">
+      <form [formGroup]="form" (ngSubmit)="salvar()" autocomplete="off" class="drawer-form">
         <div class="drawer-body">
           <!-- Dados pessoais -->
           <section class="dsec">
@@ -205,9 +205,9 @@
                   type="text"
                   formControlName="nome"
                   placeholder="Ex.: Maria Silva Souza"
-                  [class.inval]="store.invalido('nome')"
+                  [class.inval]="invalido('nome')"
                 />
-                @if (store.invalido('nome')) {
+                @if (invalido('nome')) {
                   <small class="erro-campo">Informe o nome completo.</small>
                 }
               </div>
@@ -216,7 +216,7 @@
                   >Data de nascimento <small class="req">*</small></label
                 >
                 <app-date formControlName="data_nascimento" />
-                @if (store.invalido('data_nascimento')) {
+                @if (invalido('data_nascimento')) {
                   <small class="erro-campo">Informe a data de nascimento.</small>
                 }
               </div>
@@ -228,9 +228,9 @@
                   type="text"
                   formControlName="cpf"
                   placeholder="000.000.000-00"
-                  [class.inval]="store.invalido('cpf')"
+                  [class.inval]="invalido('cpf')"
                 />
-                @if (store.invalido('cpf')) {
+                @if (invalido('cpf')) {
                   <small class="erro-campo">Informe o CPF.</small>
                 }
               </div>
@@ -247,22 +247,22 @@
                   appearance="outline"
                   subscriptSizing="dynamic"
                   class="campo-mat"
-                  [class.err]="store.invalido('cargo_id')"
+                  [class.err]="invalido('cargo_id')"
                 >
                   <mat-select id="fu-cargo" formControlName="cargo_id" placeholder="Selecione…">
-                    @for (c of store.cargos(); track c.id) {
-                      @if (c.ativo || c.id === store.editando()?.cargo_id) {
+                    @for (c of cargos(); track c.id) {
+                      @if (c.ativo || c.id === editando()?.cargo_id) {
                         <mat-option [value]="c.id">
-                          {{ c.nome }} — {{ store.nivelNome(c.nivel).toLowerCase() }}
+                          {{ c.nome }} — {{ nivelNome(c.nivel).toLowerCase() }}
                         </mat-option>
                       }
                     }
                   </mat-select>
                 </mat-form-field>
-                @if (store.invalido('cargo_id')) {
+                @if (invalido('cargo_id')) {
                   <small class="erro-campo">Escolha o cargo.</small>
                 }
-                <button type="button" class="link-gerir" (click)="store.abrirCargos()">
+                <button type="button" class="link-gerir" (click)="abrirCargos()">
                   <mat-icon>settings</mat-icon> Gerenciar cargos
                 </button>
               </div>
@@ -274,51 +274,51 @@
                   type="text"
                   formControlName="login"
                   placeholder="Ex.: maria.s"
-                  [class.inval]="store.invalido('login')"
+                  [class.inval]="invalido('login')"
                 />
-                @if (store.invalido('login')) {
+                @if (invalido('login')) {
                   <small class="erro-campo">Informe o login.</small>
                 }
               </div>
               <div class="campo">
                 <span class="lbl">
                   Senha
-                  @if (!store.editando()) {
+                  @if (!editando()) {
                     <small class="req">*</small>
                   }
                 </span>
-                @if (store.editando()) {
-                  <label class="senha-toggle" [class.on]="store.trocaSenha()">
-                    <input type="checkbox" [checked]="store.trocaSenha()" (change)="store.alternarSenha()" />
-                    <mat-icon>{{ store.trocaSenha() ? 'lock_reset' : 'lock' }}</mat-icon>
-                    <span>{{ store.trocaSenha() ? 'Redefinindo senha' : 'Alterar senha' }}</span>
+                @if (editando()) {
+                  <label class="senha-toggle" [class.on]="trocaSenha()">
+                    <input type="checkbox" [checked]="trocaSenha()" (change)="alternarSenha()" />
+                    <mat-icon>{{ trocaSenha() ? 'lock_reset' : 'lock' }}</mat-icon>
+                    <span>{{ trocaSenha() ? 'Redefinindo senha' : 'Alterar senha' }}</span>
                   </label>
                 }
-                @if (!store.editando() || store.trocaSenha()) {
+                @if (!editando() || trocaSenha()) {
                   <div class="senha-wrap">
                     <input
                       id="fu-senha"
                       class="input-inn"
-                      [type]="store.verSenha() ? 'text' : 'password'"
+                      [type]="verSenha() ? 'text' : 'password'"
                       formControlName="senha"
-                      [placeholder]="store.editando() ? 'Nova senha (mín. 8)' : 'Mínimo 8 caracteres'"
+                      [placeholder]="editando() ? 'Nova senha (mín. 8)' : 'Mínimo 8 caracteres'"
                       autocomplete="new-password"
-                      [class.inval]="store.invalido('senha')"
+                      [class.inval]="invalido('senha')"
                     />
                     <button
                       type="button"
                       class="senha-eye"
-                      [attr.aria-label]="store.verSenha() ? 'Ocultar senha' : 'Mostrar senha'"
-                      [title]="store.verSenha() ? 'Ocultar senha' : 'Mostrar senha'"
-                      (click)="store.alternarVerSenha()"
+                      [attr.aria-label]="verSenha() ? 'Ocultar senha' : 'Mostrar senha'"
+                      [title]="verSenha() ? 'Ocultar senha' : 'Mostrar senha'"
+                      (click)="verSenha.set(!verSenha())"
                     >
-                      <mat-icon>{{ store.verSenha() ? 'visibility_off' : 'visibility' }}</mat-icon>
+                      <mat-icon>{{ verSenha() ? 'visibility_off' : 'visibility' }}</mat-icon>
                     </button>
                   </div>
                 } @else {
                   <small class="senha-hint">A senha atual será mantida.</small>
                 }
-                @if (store.invalido('senha')) {
+                @if (invalido('senha')) {
                   <small class="erro-campo">Senha obrigatória, mínimo de 8 caracteres.</small>
                 }
               </div>
@@ -340,10 +340,10 @@
         <footer class="drawer-foot">
           <span class="drawer-req"><small class="req">*</small> Campos obrigatórios</span>
           <div class="drawer-foot-acoes">
-            <button class="btn-gray" type="button" (click)="store.fecharDrawer()">Cancelar</button>
+            <button class="btn-gray" type="button" (click)="fecharDrawer()">Cancelar</button>
             <button class="btn-dark-blue" type="submit">
               <mat-icon>save</mat-icon>
-              {{ store.editando() ? 'Salvar alterações' : 'Cadastrar funcionário' }}
+              {{ editando() ? 'Salvar alterações' : 'Cadastrar funcionário' }}
             </button>
           </div>
         </footer>
@@ -353,8 +353,8 @@
 }
 
 <!-- ================= Drawer: cargos ================= -->
-@if (store.cargosAberto()) {
-  <div class="drawer-backdrop" (click.self)="store.fecharCargos()">
+@if (cargosAberto()) {
+  <div class="drawer-backdrop" (click.self)="fecharCargos()">
     <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="titulo-cargos">
       <header class="drawer-head">
         <div class="drawer-head-txt">
@@ -364,7 +364,7 @@
         <button
           type="button"
           class="drawer-fechar"
-          (click)="store.fecharCargos()"
+          (click)="fecharCargos()"
           aria-label="Fechar painel"
         >
           <mat-icon>close</mat-icon>
@@ -375,10 +375,10 @@
         <!-- Criar / editar -->
         <section class="dsec">
           <div class="dsec-tit">
-            <mat-icon>{{ store.editandoCargo() ? 'edit' : 'add' }}</mat-icon>
-            {{ store.editandoCargo() ? 'Editar cargo' : 'Novo cargo' }}
+            <mat-icon>{{ editandoCargo() ? 'edit' : 'add' }}</mat-icon>
+            {{ editandoCargo() ? 'Editar cargo' : 'Novo cargo' }}
           </div>
-          <form [formGroup]="store.cargoForm" (ngSubmit)="store.salvarCargo()" autocomplete="off">
+          <form [formGroup]="cargoForm" (ngSubmit)="salvarCargo()" autocomplete="off">
             <div class="dgrid">
               <div class="campo full">
                 <label class="lbl" for="cg-nome">Nome <small class="req">*</small></label>
@@ -388,9 +388,9 @@
                   type="text"
                   formControlName="nome"
                   placeholder="Ex.: Camareira, Cozinheira, Manutenção"
-                  [class.inval]="store.invalidoCargo('nome')"
+                  [class.inval]="invalidoCargo('nome')"
                 />
-                @if (store.invalidoCargo('nome')) {
+                @if (invalidoCargo('nome')) {
                   <small class="erro-campo">Informe o nome do cargo.</small>
                 }
               </div>
@@ -412,7 +412,7 @@
                   appearance="outline"
                   subscriptSizing="dynamic"
                   class="campo-mat"
-                  [class.err]="store.invalidoCargo('nivel')"
+                  [class.err]="invalidoCargo('nivel')"
                 >
                   <mat-select id="cg-nivel" formControlName="nivel">
                     <mat-option [value]="3">Recepção — opera o dia a dia</mat-option>
@@ -420,7 +420,7 @@
                     <mat-option [value]="1">Administrador — acesso total</mat-option>
                   </mat-select>
                 </mat-form-field>
-                @if (store.editandoCargo()?.sistema) {
+                @if (editandoCargo()?.sistema) {
                   <small class="senha-hint">O nível de um cargo-base não pode ser alterado.</small>
                 } @else {
                   <small class="senha-hint"
@@ -430,13 +430,13 @@
               </div>
             </div>
             <div class="cg-acoes">
-              @if (store.editandoCargo()) {
-                <button class="btn-gray" type="button" (click)="store.cancelarCargo()">
+              @if (editandoCargo()) {
+                <button class="btn-gray" type="button" (click)="cancelarCargo()">
                   Cancelar edição
                 </button>
               }
               <button class="btn-dark-blue" type="submit">
-                <mat-icon>save</mat-icon> {{ store.editandoCargo() ? 'Salvar cargo' : 'Criar cargo' }}
+                <mat-icon>save</mat-icon> {{ editandoCargo() ? 'Salvar cargo' : 'Criar cargo' }}
               </button>
             </div>
           </form>
@@ -446,7 +446,7 @@
         <section class="dsec">
           <div class="dsec-tit"><mat-icon>list</mat-icon> Cargos cadastrados</div>
           <ul class="cg-lista">
-            @for (c of store.cargos(); track c.id) {
+            @for (c of cargos(); track c.id) {
               <li class="cg-item" [class.inativo]="!c.ativo">
                 <div class="cg-info">
                   <strong>
@@ -456,7 +456,7 @@
                     }
                   </strong>
                   <small>
-                    {{ store.nivelNome(c.nivel) }}{{ c.descricao ? ' · ' + c.descricao : '' }} ·
+                    {{ nivelNome(c.nivel) }}{{ c.descricao ? ' · ' + c.descricao : '' }} ·
                     {{ c.total_funcionarios }}
                     {{ c.total_funcionarios === 1 ? 'pessoa' : 'pessoas' }}
                   </small>
@@ -467,7 +467,7 @@
                     class="st-chip"
                     [class.off]="!c.ativo"
                     [title]="c.ativo ? 'Clique para desativar' : 'Clique para ativar'"
-                    (click)="store.statusCargo(c, !c.ativo)"
+                    (click)="statusCargo(c, !c.ativo)"
                   >
                     {{ c.ativo ? 'Ativo' : 'Inativo' }}
                   </button>
@@ -476,7 +476,7 @@
                     class="acao-btn"
                     aria-label="Editar cargo"
                     title="Editar"
-                    (click)="store.editarCargo(c)"
+                    (click)="editarCargo(c)"
                   >
                     <mat-icon>edit</mat-icon>
                   </button>
@@ -492,7 +492,7 @@
                           ? 'Há funcionários com este cargo'
                           : 'Excluir'
                     "
-                    (click)="store.excluirCargo(c)"
+                    (click)="excluirCargo(c)"
                   >
                     <mat-icon>delete</mat-icon>
                   </button>

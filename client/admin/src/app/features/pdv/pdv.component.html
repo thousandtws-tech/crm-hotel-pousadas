@@ -7,26 +7,26 @@
     </div>
   </header>
   <nav class="abas" aria-label="Seções do PDV">
-    @for (a of store.abas; track a.id) {
-      <button type="button" class="aba" [class.ativa]="store.aba() === a.id" (click)="store.mudarAba(a.id)">
+    @for (a of abas; track a.id) {
+      <button type="button" class="aba" [class.ativa]="aba() === a.id" (click)="mudarAba(a.id)">
         <mat-icon>{{ a.icone }}</mat-icon> {{ a.rotulo }}
       </button>
     }
   </nav>
 
   <!-- =========================================== aba: mesas · workspace -->
-  @if (store.aba() === 'mesas') {
-    @if (!store.comanda()) {
+  @if (aba() === 'mesas') {
+    @if (!comanda()) {
       <!-- ============ VISÃO SALÃO — grade de atendimentos ============ -->
       <div class="salao">
         <div class="salao-tools card0">
           <div class="seg3" role="group" aria-label="Tipo de atendimento">
-            @for (t of store.tiposAtend; track t.id) {
+            @for (t of tiposAtend; track t.id) {
               <button
                 type="button"
                 class="seg3-btn"
-                [class.ativo]="store.tipoAtend() === t.id"
-                (click)="store.definirTipoAtend(t.id)"
+                [class.ativo]="tipoAtend() === t.id"
+                (click)="tipoAtend.set(t.id)"
               >
                 {{ t.rotulo }}
               </button>
@@ -38,37 +38,37 @@
               class="salao-inp"
               type="search"
               placeholder="Mesa, quarto ou comanda"
-              [value]="store.buscaAtend()"
-              (input)="store.definirBuscaAtend($any($event.target).value)"
+              [value]="buscaAtend()"
+              (input)="buscaAtend.set($any($event.target).value)"
               aria-label="Buscar mesa, quarto ou comanda"
               autocomplete="off"
             />
           </div>
-          @if (store.tipoAtend() !== 'balcao') {
+          @if (tipoAtend() !== 'balcao') {
             <select
               class="inp sm"
-              [value]="store.filtroLista()"
+              [value]="filtroLista()"
               aria-label="Filtrar atendimentos"
-              (change)="store.definirFiltroLista($any($event.target).value)"
+              (change)="filtroLista.set($any($event.target).value)"
             >
               <option value="todas">
-                {{ store.tipoAtend() === 'mesa' ? 'Todas as mesas' : 'Todos os quartos' }}
+                {{ tipoAtend() === 'mesa' ? 'Todas as mesas' : 'Todos os quartos' }}
               </option>
               <option value="livre">
-                {{ store.tipoAtend() === 'mesa' ? 'Livres' : 'Sem comanda' }}
+                {{ tipoAtend() === 'mesa' ? 'Livres' : 'Sem comanda' }}
               </option>
               <option value="ocupada">Com consumo</option>
             </select>
           }
-          @if (store.tipoAtend() === 'mesa') {
-            <button type="button" class="btn-mini-cta" (click)="store.alternarNovaMesa()">
+          @if (tipoAtend() === 'mesa') {
+            <button type="button" class="btn-mini-cta" (click)="novaMesa.set(!novaMesa())">
               <mat-icon>add</mat-icon> Nova mesa
             </button>
           }
         </div>
 
-        @if (store.novaMesa() && store.tipoAtend() === 'mesa') {
-          <form class="mini-form salao-mesa-form" [formGroup]="store.mesaForm" (ngSubmit)="store.criarMesa()">
+        @if (novaMesa() && tipoAtend() === 'mesa') {
+          <form class="mini-form salao-mesa-form" [formGroup]="mesaForm" (ngSubmit)="criarMesa()">
             <input
               class="inp"
               formControlName="numero"
@@ -83,15 +83,15 @@
               placeholder="Lugares"
               aria-label="Lugares"
             />
-            <button class="btn-prim" type="submit" [disabled]="store.mesaForm.invalid">
+            <button class="btn-prim" type="submit" [disabled]="mesaForm.invalid">
               <mat-icon>check</mat-icon> Criar mesa
             </button>
           </form>
         }
 
         <!-- abertura rápida — tocou num atendimento livre -->
-        @if (store.selecao(); as sel) {
-          <form class="quick" [formGroup]="store.abrirForm" (ngSubmit)="store.abrirComanda()">
+        @if (selecao(); as sel) {
+          <form class="quick" [formGroup]="abrirForm" (ngSubmit)="abrirComanda()">
             <p class="quick-t">
               <mat-icon>receipt</mat-icon>
               {{
@@ -114,7 +114,7 @@
               >Garçom
               <select class="inp" formControlName="idgarcom" aria-label="Garçom responsável">
                 <option [ngValue]="null">—</option>
-                @for (g of store.garconsAtivos(); track g.idfuncionario) {
+                @for (g of garconsAtivos(); track g.idfuncionario) {
                   <option [ngValue]="g.idfuncionario">
                     {{ g.funcionario_nome }} ({{ g.percentual }}%)
                   </option>
@@ -122,8 +122,8 @@
               </select>
             </label>
             <div class="quick-acoes">
-              <button type="button" class="btn-gray" (click)="store.limparSelecao()">Voltar</button>
-              <button class="btn-prim" type="submit" [disabled]="!store.abrirValido() || store.salvando()">
+              <button type="button" class="btn-gray" (click)="limparSelecao()">Voltar</button>
+              <button class="btn-prim" type="submit" [disabled]="!abrirValido() || salvando()">
                 <mat-icon>receipt</mat-icon> Abrir
               </button>
             </div>
@@ -131,19 +131,19 @@
         }
 
         <!-- grade de tiles -->
-        @if (store.tipoAtend() === 'mesa') {
+        @if (tipoAtend() === 'mesa') {
           <div class="tiles" role="list" aria-label="Mesas">
-            @for (m of store.mesasVisiveis(); track m.id) {
+            @for (m of mesasVisiveis(); track m.id) {
               <div
                 class="tile"
                 role="listitem"
                 [class.ocupada]="m.idcomanda !== null"
-                [class.sel]="store.selecionada(m.idcomanda, m.id)"
+                [class.sel]="selecionada(m.idcomanda, m.id)"
               >
                 <button
                   type="button"
                   class="tile-main"
-                  (click)="store.clicarMesa(m)"
+                  (click)="clicarMesa(m)"
                   [attr.aria-label]="
                     'Mesa ' + m.numero + (m.idcomanda !== null ? ' — com consumo' : ' — livre')
                   "
@@ -154,13 +154,13 @@
                     m.idcomanda === null ? 'Livre' : 'Com consumo'
                   }}</span>
                   <span class="tile-val">{{
-                    m.idcomanda === null ? '' : store.fmt(m.total_aberto)
+                    m.idcomanda === null ? '' : fmt(m.total_aberto)
                   }}</span>
                 </button>
                 <button
                   type="button"
                   class="mesa-toggle"
-                  (click)="store.toggleMesa(m)"
+                  (click)="toggleMesa(m)"
                   [disabled]="m.idcomanda !== null"
                   [attr.aria-label]="'Desativar mesa ' + m.numero"
                   [title]="
@@ -176,11 +176,11 @@
               <p class="vazio tile-vazio">Nenhuma mesa encontrada.</p>
             }
           </div>
-          @if (store.mesasInativas().length) {
+          @if (mesasInativas().length) {
             <details class="inativas">
-              <summary>Mesas inativas ({{ store.mesasInativas().length }})</summary>
+              <summary>Mesas inativas ({{ mesasInativas().length }})</summary>
               <div class="tiles">
-                @for (m of store.mesasInativas(); track m.id) {
+                @for (m of mesasInativas(); track m.id) {
                   <div class="tile inativa">
                     <span class="tile-main">
                       <span class="tile-num">{{ m.numero }}</span>
@@ -190,7 +190,7 @@
                     <button
                       type="button"
                       class="mesa-toggle on"
-                      (click)="store.toggleMesa(m)"
+                      (click)="toggleMesa(m)"
                       [attr.aria-label]="'Reativar mesa ' + m.numero"
                       title="Reativar mesa"
                     >
@@ -203,28 +203,28 @@
           }
         }
 
-        @if (store.tipoAtend() === 'quarto') {
+        @if (tipoAtend() === 'quarto') {
           <div class="tiles" role="list" aria-label="Quartos em estadia">
-            @for (r of store.quartosVisiveis(); track r.idquarto) {
-              @if (store.comandaDoQuarto(r.quarto_numero); as cq) {
+            @for (r of quartosVisiveis(); track r.idquarto) {
+              @if (comandaDoQuarto(r.quarto_numero); as cq) {
                 <button
                   type="button"
                   class="tile ocupada"
-                  [class.sel]="cq.id === store.comanda()?.id"
-                  (click)="store.clicarQuarto(r)"
+                  [class.sel]="cq.id === comanda()?.id"
+                  (click)="clicarQuarto(r)"
                   [attr.aria-label]="'Quarto ' + r.quarto_numero + ' — com consumo'"
                 >
                   <span class="tile-num">{{ r.quarto_numero }}</span>
                   <span class="tile-meta tile-nome">{{ r.cliente_nome }}</span>
                   <span class="tile-status">Com consumo</span>
-                  <span class="tile-val">{{ store.fmt(cq.total_itens) }}</span>
+                  <span class="tile-val">{{ fmt(cq.total_itens) }}</span>
                 </button>
               } @else {
                 <button
                   type="button"
                   class="tile"
-                  [class.sel]="store.selecao()?.tipo === 'quarto' && store.selecao()?.id === r.idquarto"
-                  (click)="store.clicarQuarto(r)"
+                  [class.sel]="selecao()?.tipo === 'quarto' && selecao()?.id === r.idquarto"
+                  (click)="clicarQuarto(r)"
                   [attr.aria-label]="'Quarto ' + r.quarto_numero + ' — em estadia'"
                 >
                   <span class="tile-num">{{ r.quarto_numero }}</span>
@@ -239,24 +239,24 @@
           </div>
         }
 
-        @if (store.tipoAtend() === 'balcao') {
+        @if (tipoAtend() === 'balcao') {
           <div class="tiles" role="list" aria-label="Comandas de balcão">
-            <button type="button" class="tile novo" (click)="store.novoBalcao()">
+            <button type="button" class="tile novo" (click)="novoBalcao()">
               <mat-icon>add</mat-icon>
               <span>Nova comanda<br />de balcão</span>
             </button>
-            @for (c of store.balcaoVisiveis(); track c.id) {
+            @for (c of balcaoVisiveis(); track c.id) {
               <button
                 type="button"
                 class="tile ocupada"
-                [class.sel]="store.comanda()?.id === c.id"
-                (click)="store.abrirDetalhe(c.id)"
-                [attr.aria-label]="store.rotulo(c)"
+                [class.sel]="comanda()?.id === c.id"
+                (click)="abrirDetalhe(c.id)"
+                [attr.aria-label]="rotulo(c)"
               >
                 <span class="tile-num"><mat-icon>storefront</mat-icon></span>
-                <span class="tile-meta tile-nome">{{ store.rotulo(c) }}</span>
+                <span class="tile-meta tile-nome">{{ rotulo(c) }}</span>
                 <span class="tile-status">Aberta</span>
-                <span class="tile-val">{{ store.fmt(c.total_itens) }}</span>
+                <span class="tile-val">{{ fmt(c.total_itens) }}</span>
               </button>
             }
           </div>
@@ -265,7 +265,7 @@
     } @else {
       <!-- ============ VISÃO PEDIDO — catálogo + comanda ============ -->
       <div class="atend">
-        <button type="button" class="cc-voltar voltar-salao" (click)="store.fecharDetalhe()">
+        <button type="button" class="cc-voltar voltar-salao" (click)="fecharDetalhe()">
           <mat-icon>arrow_back</mat-icon> Voltar ao salão
         </button>
 
@@ -276,8 +276,8 @@
               <h3>Adicionar produtos</h3>
               <p class="cat-sub">
                 {{
-                  store.comanda()
-                    ? 'Inclua itens na comanda ' + store.rotulo(store.comanda()!) + '.'
+                  comanda()
+                    ? 'Inclua itens na comanda ' + rotulo(comanda()!) + '.'
                     : 'Selecione um atendimento para lançar itens.'
                 }}
               </p>
@@ -285,7 +285,7 @@
             <span class="pill-gold">Catálogo</span>
           </header>
 
-          @if (store.comanda(); as com) {
+          @if (comanda(); as com) {
             @if (com.status === 'aberta') {
               <label class="lbl" for="busca-prod">Buscar produto</label>
               <input
@@ -293,8 +293,8 @@
                 id="busca-prod"
                 type="search"
                 placeholder="Digite o nome ou código do produto"
-                [value]="store.buscaProd()"
-                (input)="store.definirBuscaProd($any($event.target).value)"
+                [value]="buscaProd()"
+                (input)="buscaProd.set($any($event.target).value)"
                 aria-label="Buscar produto"
               />
 
@@ -302,17 +302,17 @@
                 <button
                   type="button"
                   class="cat-pill"
-                  [class.ativo]="store.catProd() === null"
-                  (click)="store.definirCatProd(null)"
+                  [class.ativo]="catProd() === null"
+                  (click)="catProd.set(null)"
                 >
                   Todos
                 </button>
-                @for (c of store.categorias(); track c) {
+                @for (c of categorias(); track c) {
                   <button
                     type="button"
                     class="cat-pill"
-                    [class.ativo]="store.catProd() === c"
-                    (click)="store.definirCatProd(c)"
+                    [class.ativo]="catProd() === c"
+                    (click)="catProd.set(c)"
                   >
                     {{ c }}
                   </button>
@@ -320,7 +320,7 @@
               </div>
 
               <div class="produtos">
-                @for (i of store.itensFiltrados(); track i.id) {
+                @for (i of itensFiltrados(); track i.id) {
                   <div class="prod">
                     <div class="prod-desc">
                       <strong>{{ i.nome }}</strong>
@@ -329,12 +329,12 @@
                       >
                     </div>
                     <div class="prod-rod">
-                      <span class="prod-preco">{{ store.fmt(i.valor_unitario) }}</span>
+                      <span class="prod-preco">{{ fmt(i.valor_unitario) }}</span>
                       <button
                         type="button"
                         class="btn-add"
-                        [disabled]="store.salvando() || store.num(i.quantidade) < 1"
-                        (click)="store.adicionarProduto(i)"
+                        [disabled]="salvando() || num(i.quantidade) < 1"
+                        (click)="adicionarProduto(i)"
                         [attr.aria-label]="'Adicionar ' + i.nome"
                       >
                         <mat-icon>add</mat-icon> Adicionar
@@ -364,16 +364,16 @@
 
         <!-- ---------- comanda ---------- -->
         <aside class="com-card card0" aria-label="Comanda">
-          @if (store.comanda(); as com) {
+          @if (comanda(); as com) {
             <header class="cc-head">
               <div>
-                <span class="eyebrow sm">{{ store.eyebrowComanda(com) }}</span>
+                <span class="eyebrow sm">{{ eyebrowComanda(com) }}</span>
                 <h3>
-                  {{ store.rotulo(com) }} <small>Nº {{ com.id }}</small>
+                  {{ rotulo(com) }} <small>Nº {{ com.id }}</small>
                 </h3>
               </div>
               <span class="chip" [class]="'chip-' + com.status">{{
-                store.rotuloStatus(com.status)
+                rotuloStatus(com.status)
               }}</span>
             </header>
 
@@ -393,27 +393,27 @@
             <div class="cc-pedido">
               <header class="cc-ped-head">
                 <h4>Pedido</h4>
-                <span>{{ store.itens().length }} {{ store.itens().length === 1 ? 'item' : 'itens' }}</span>
+                <span>{{ itens().length }} {{ itens().length === 1 ? 'item' : 'itens' }}</span>
               </header>
 
               <div class="cc-consumo">
                 <div>
                   <strong>Consumo registrado</strong>
-                  <span class="cc-total-sm">{{ store.fmt(com.total_itens) }}</span>
+                  <span class="cc-total-sm">{{ fmt(com.total_itens) }}</span>
                 </div>
                 <p>Valor acumulado dos itens lançados nesta comanda.</p>
               </div>
 
               <ul class="cc-itens">
-                @for (i of store.itens(); track i.id) {
+                @for (i of itens(); track i.id) {
                   <li [class.cancelado]="i.status === 'cancelado'">
                     <span class="cc-qtd">{{ i.quantidade }}×</span>
                     <span class="cc-item">
                       <strong>{{ i.item_nome }}</strong>
                       <small>
-                        {{ store.fmt(i.valor_total) }}
+                        {{ fmt(i.valor_total) }}
                         <span class="chip" [class]="'chip-' + i.status">{{
-                          store.rotuloItem(i.status)
+                          rotuloItem(i.status)
                         }}</span>
                       </small>
                     </span>
@@ -423,7 +423,7 @@
                           <button
                             type="button"
                             class="btn-mini ok"
-                            (click)="store.entregarItem(i.id)"
+                            (click)="entregarItem(i.id)"
                             aria-label="Marcar entregue"
                             title="Marcar entregue"
                           >
@@ -433,7 +433,7 @@
                         <button
                           type="button"
                           class="btn-mini dan"
-                          (click)="store.iniciarCancelamento('item', i.id)"
+                          (click)="iniciarCancelamento('item', i.id)"
                           aria-label="Cancelar item"
                           title="Cancelar e devolver ao estoque"
                         >
@@ -457,14 +457,14 @@
             <footer class="cc-foot">
               <div class="cc-total">
                 <div><strong>Total da comanda</strong><small>Consumo registrado</small></div>
-                <span class="cc-total-vl">{{ store.fmt(com.total_itens) }}</span>
+                <span class="cc-total-vl">{{ fmt(com.total_itens) }}</span>
               </div>
               @if (com.status === 'aberta') {
                 <button
                   type="button"
                   class="btn-outline block"
-                  (click)="store.definirFechando(true)"
-                  [disabled]="store.itens().length === 0"
+                  (click)="fechando.set(true)"
+                  [disabled]="itens().length === 0"
                 >
                   <mat-icon>point_of_sale</mat-icon> Revisar fechamento
                 </button>
@@ -472,16 +472,16 @@
                 <button
                   type="button"
                   class="btn-ghost-danger block"
-                  (click)="store.iniciarCancelamento('comanda')"
-                  [disabled]="store.salvando()"
+                  (click)="iniciarCancelamento('comanda')"
+                  [disabled]="salvando()"
                 >
                   Cancelar comanda
                 </button>
-                <button type="button" class="cc-voltar" (click)="store.fecharDetalhe()">
+                <button type="button" class="cc-voltar" (click)="fecharDetalhe()">
                   <mat-icon>arrow_back</mat-icon> Voltar ao salão
                 </button>
               } @else {
-                <button type="button" class="btn-gray block" (click)="store.fecharDetalhe()">
+                <button type="button" class="btn-gray block" (click)="fecharDetalhe()">
                   <mat-icon>arrow_back</mat-icon> Voltar
                 </button>
               }
@@ -493,25 +493,25 @@
   }
 
   <!-- ============ modal · fechamento ============ -->
-  @if (store.fechando()) {
-    @if (store.comanda(); as com) {
-      <div class="overlay" (click.self)="store.definirFechando(false)">
+  @if (fechando()) {
+    @if (comanda(); as com) {
+      <div class="overlay" (click.self)="fechando.set(false)">
         <div class="modal-inn" role="dialog" aria-modal="true" aria-labelledby="fechar-tit">
           <div class="modal-head">
             <h5 id="fechar-tit">
-              <mat-icon>point_of_sale</mat-icon> Fechamento — {{ store.rotulo(com) }}
+              <mat-icon>point_of_sale</mat-icon> Fechamento — {{ rotulo(com) }}
             </h5>
-            <button type="button" class="close" (click)="store.definirFechando(false)" aria-label="Fechar">
+            <button type="button" class="close" (click)="fechando.set(false)" aria-label="Fechar">
               &times;
             </button>
           </div>
-          <form class="modal-body" [formGroup]="store.fecharForm" (ngSubmit)="store.fecharComanda()">
+          <form class="modal-body" [formGroup]="fecharForm" (ngSubmit)="fecharComanda()">
             <div class="seg" role="group" aria-label="Modo de fechamento">
               <button
                 type="button"
                 class="seg-btn"
-                [class.ativo]="store.modo() === 'pagar'"
-                (click)="store.setModo('pagar')"
+                [class.ativo]="modo() === 'pagar'"
+                (click)="setModo('pagar')"
               >
                 <mat-icon>payments</mat-icon> Pagar agora
               </button>
@@ -519,15 +519,15 @@
                 <button
                   type="button"
                   class="seg-btn"
-                  [class.ativo]="store.modo() === 'faturar'"
-                  (click)="store.setModo('faturar')"
+                  [class.ativo]="modo() === 'faturar'"
+                  (click)="setModo('faturar')"
                 >
                   <mat-icon>hotel</mat-icon> Faturar ao quarto
                 </button>
               }
             </div>
             <div class="fechar-grid">
-              @if (store.modo() === 'pagar') {
+              @if (modo() === 'pagar') {
                 <label class="lbl"
                   >Conta *
                   <select
@@ -536,7 +536,7 @@
                     aria-label="Conta financeira"
                   >
                     <option [ngValue]="null" disabled>Selecione…</option>
-                    @for (c of store.contas(); track c.id) {
+                    @for (c of contas(); track c.id) {
                       <option [ngValue]="c.id">{{ c.nome }}</option>
                     }
                   </select>
@@ -549,7 +549,7 @@
                     aria-label="Forma de pagamento"
                   >
                     <option [ngValue]="null" disabled>Selecione…</option>
-                    @for (f of store.formas(); track f.id) {
+                    @for (f of formas(); track f.id) {
                       <option [ngValue]="f.id">{{ f.nome }}</option>
                     }
                   </select>
@@ -568,22 +568,22 @@
               </label>
             </div>
             <p class="fechar-total">
-              Subtotal {{ store.fmt(com.total_itens) }}
-              @if (store.num(store.fecharForm.controls.desconto.value) > 0) {
-                − desconto {{ store.fmt(store.fecharForm.controls.desconto.value) }}
+              Subtotal {{ fmt(com.total_itens) }}
+              @if (num(fecharForm.controls.desconto.value) > 0) {
+                − desconto {{ fmt(fecharForm.controls.desconto.value) }}
               }
               =
               <strong>{{
-                store.fmt(store.num(com.total_itens) - store.num(store.fecharForm.controls.desconto.value))
+                fmt(num(com.total_itens) - num(fecharForm.controls.desconto.value))
               }}</strong>
             </p>
             <div class="fechar-acoes">
-              <button type="button" class="btn-gray" #modalVoltar (click)="store.definirFechando(false)">
+              <button type="button" class="btn-gray" #modalVoltar (click)="fechando.set(false)">
                 Voltar
               </button>
-              <button type="submit" class="btn-prim" [disabled]="!store.fecharValido() || store.salvando()">
+              <button type="submit" class="btn-prim" [disabled]="!fecharValido() || salvando()">
                 <mat-icon>check_circle</mat-icon>
-                {{ store.modo() === 'pagar' ? 'Confirmar pagamento' : 'Faturar' }}
+                {{ modo() === 'pagar' ? 'Confirmar pagamento' : 'Faturar' }}
               </button>
             </div>
           </form>
@@ -593,19 +593,19 @@
   }
 
   <!-- ============ modal · cancelamento ============ -->
-  @if (store.cancelando(); as tipo) {
-    <div class="overlay" (click.self)="store.definirCancelando(null)">
+  @if (cancelando(); as tipo) {
+    <div class="overlay" (click.self)="cancelando.set(null)">
       <div class="modal-inn" role="alertdialog" aria-modal="true" aria-labelledby="cancel-tit">
         <div class="modal-head">
           <h5 id="cancel-tit">
             <mat-icon>cancel</mat-icon> Cancelar
             {{ tipo === 'item' ? 'item' : 'comanda inteira' }}
           </h5>
-          <button type="button" class="close" (click)="store.definirCancelando(null)" aria-label="Fechar">
+          <button type="button" class="close" (click)="cancelando.set(null)" aria-label="Fechar">
             &times;
           </button>
         </div>
-        <form class="modal-body" [formGroup]="store.cancelForm" (ngSubmit)="store.confirmarCancelamento()">
+        <form class="modal-body" [formGroup]="cancelForm" (ngSubmit)="confirmarCancelamento()">
           <p class="cancel-aviso">
             <mat-icon>info</mat-icon>
             {{
@@ -621,10 +621,10 @@
             aria-label="Motivo do cancelamento"
           />
           <div class="fechar-acoes">
-            <button type="button" class="btn-gray" #modalVoltar (click)="store.definirCancelando(null)">
+            <button type="button" class="btn-gray" #modalVoltar (click)="cancelando.set(null)">
               Voltar
             </button>
-            <button type="submit" class="btn-danger" [disabled]="store.cancelForm.invalid || store.salvando()">
+            <button type="submit" class="btn-danger" [disabled]="cancelForm.invalid || salvando()">
               <mat-icon>cancel</mat-icon> Confirmar
             </button>
           </div>
@@ -634,50 +634,50 @@
   }
 
   <!-- ================================================== aba: comandas -->
-  @if (store.aba() === 'comandas') {
+  @if (aba() === 'comandas') {
     <section class="card">
       <header class="card-head">
         <h3><mat-icon>receipt_long</mat-icon> Comandas</h3>
         <div class="filtros">
-          <select class="inp sm" [formControl]="store.filtroStatus" aria-label="Filtrar por status">
+          <select class="inp sm" [formControl]="filtroStatus" aria-label="Filtrar por status">
             <option value="aberta">Abertas</option>
             <option value="fechada">Fechadas</option>
             <option value="cancelada">Canceladas</option>
             <option [ngValue]="null">Todas</option>
           </select>
-          <button type="button" class="btn-mini-cta" (click)="store.alternarAbrindo()">
+          <button type="button" class="btn-mini-cta" (click)="abrindo.set(!abrindo())">
             <mat-icon>add</mat-icon> Nova comanda
           </button>
         </div>
       </header>
 
-      @if (store.abrindo()) {
-        <form class="ab-form" [formGroup]="store.abrirForm" (ngSubmit)="store.abrirComanda()">
+      @if (abrindo()) {
+        <form class="ab-form" [formGroup]="abrirForm" (ngSubmit)="abrirComanda()">
           <div class="seg" role="group" aria-label="Tipo da comanda">
-            @for (t of store.tipos; track t.id) {
+            @for (t of tipos; track t.id) {
               <button
                 type="button"
                 class="seg-btn"
-                [class.ativo]="store.abrirForm.controls.tipo.value === t.id"
-                (click)="store.setTipo(t.id)"
+                [class.ativo]="abrirForm.controls.tipo.value === t.id"
+                (click)="setTipo(t.id)"
               >
                 <mat-icon>{{ t.icone }}</mat-icon> {{ t.rotulo }}
               </button>
             }
           </div>
           <div class="ab-campos">
-            @if (store.abrirForm.controls.tipo.value === 'mesa') {
+            @if (abrirForm.controls.tipo.value === 'mesa') {
               <label class="lbl"
                 >Mesa *
                 <select class="inp" formControlName="idmesa" aria-label="Mesa">
                   <option [ngValue]="null" disabled>Selecione…</option>
-                  @for (m of store.mesasLivres(); track m.id) {
+                  @for (m of mesasLivres(); track m.id) {
                     <option [ngValue]="m.id">Mesa {{ m.numero }} ({{ m.lugares }} lug.)</option>
                   }
                 </select>
               </label>
             }
-            @if (store.abrirForm.controls.tipo.value === 'quarto') {
+            @if (abrirForm.controls.tipo.value === 'quarto') {
               <label class="lbl grow"
                 >Quarto (reserva em estadia) *
                 <select
@@ -686,7 +686,7 @@
                   aria-label="Quarto com reserva em estadia"
                 >
                   <option [ngValue]="null" disabled>Selecione…</option>
-                  @for (r of store.reservasEstadia(); track r.id) {
+                  @for (r of reservasEstadia(); track r.id) {
                     <option [ngValue]="r.idquarto">
                       Quarto {{ r.quarto_numero }} — {{ r.cliente_nome }}
                     </option>
@@ -694,7 +694,7 @@
                 </select>
               </label>
             }
-            @if (store.abrirForm.controls.tipo.value === 'balcao') {
+            @if (abrirForm.controls.tipo.value === 'balcao') {
               <label class="lbl grow"
                 >Rótulo *
                 <input
@@ -709,14 +709,14 @@
               >Garçom
               <select class="inp" formControlName="idgarcom" aria-label="Garçom responsável">
                 <option [ngValue]="null">—</option>
-                @for (g of store.garconsAtivos(); track g.idfuncionario) {
+                @for (g of garconsAtivos(); track g.idfuncionario) {
                   <option [ngValue]="g.idfuncionario">
                     {{ g.funcionario_nome }} ({{ g.percentual }}%)
                   </option>
                 }
               </select>
             </label>
-            <button class="btn-prim" type="submit" [disabled]="!store.abrirValido() || store.salvando()">
+            <button class="btn-prim" type="submit" [disabled]="!abrirValido() || salvando()">
               <mat-icon>receipt</mat-icon> Abrir
             </button>
           </div>
@@ -725,32 +725,32 @@
 
       <div class="tab-wrap">
         <app-data-grid
-          [dados]="store.comandas()"
-          [colunas]="store.colunasComandas"
+          [dados]="comandas()"
+          [colunas]="colunasComandas"
           vazioIcone="assignment"
           vazioTexto="Nenhuma comanda encontrada."
-          (clicou)="store.abrirDetalhe($event.data!.id)"
+          (clicou)="abrirDetalhe($event.data!.id)"
         />
       </div>
-      @if (store.comandasTotal() > store.POR_PAGINA) {
+      @if (comandasTotal() > POR_PAGINA) {
         <footer class="pag">
           <button
             type="button"
             class="btn-mini-cta"
-            [disabled]="store.comandasPage() <= 1"
-            (click)="store.paginarComandas(store.comandasPage() - 1)"
+            [disabled]="comandasPage() <= 1"
+            (click)="paginarComandas(comandasPage() - 1)"
           >
             <mat-icon>chevron_left</mat-icon> Anterior
           </button>
           <span
-            >{{ store.comandasPage() }} / {{ store.comandasTotalPaginas() }} —
-            {{ store.comandasTotal() }} comandas</span
+            >{{ comandasPage() }} / {{ comandasTotalPaginas() }} —
+            {{ comandasTotal() }} comandas</span
           >
           <button
             type="button"
             class="btn-mini-cta"
-            [disabled]="store.comandasPage() >= store.comandasTotalPaginas()"
-            (click)="store.paginarComandas(store.comandasPage() + 1)"
+            [disabled]="comandasPage() >= comandasTotalPaginas()"
+            (click)="paginarComandas(comandasPage() + 1)"
           >
             Próxima <mat-icon>chevron_right</mat-icon>
           </button>
@@ -760,16 +760,16 @@
   }
 
   <!-- ==================================================== aba: garçons -->
-  @if (store.aba() === 'garcons') {
+  @if (aba() === 'garcons') {
     <section class="card">
       <header class="card-head">
         <h3><mat-icon>room_service</mat-icon> Garçons &amp; comissão</h3>
         <small>percentual aplicado sobre o total da comanda fechada</small>
       </header>
-      <form class="mini-form" [formGroup]="store.garcomForm" (ngSubmit)="store.salvarGarcom()">
+      <form class="mini-form" [formGroup]="garcomForm" (ngSubmit)="salvarGarcom()">
         <select class="inp grow" formControlName="idfuncionario" aria-label="Funcionário">
           <option [ngValue]="null" disabled>Funcionário *</option>
-          @for (f of store.funcionarios(); track f.id) {
+          @for (f of funcionarios(); track f.id) {
             <option [ngValue]="f.id">{{ f.nome }}</option>
           }
         </select>
@@ -783,14 +783,14 @@
           placeholder="% comissão"
           aria-label="Percentual de comissão"
         />
-        <button class="btn-prim" type="submit" [disabled]="store.garcomForm.invalid">
+        <button class="btn-prim" type="submit" [disabled]="garcomForm.invalid">
           <mat-icon>save</mat-icon>
         </button>
       </form>
       <div class="tab-wrap">
         <app-data-grid
-          [dados]="store.garcons()"
-          [colunas]="store.colunasGarcons"
+          [dados]="garcons()"
+          [colunas]="colunasGarcons"
           vazioIcone="group"
           vazioTexto="Cadastre o primeiro garçom acima."
         />
@@ -803,11 +803,11 @@
       </header>
 
       <div class="kpi">
-        @for (r of store.resumoComissoes(); track r.idgarcom) {
+        @for (r of resumoComissoes(); track r.idgarcom) {
           <div class="kpi-item">
-            <span class="kpi-num neg">{{ store.fmt(r.valor_pendente) }}</span>
+            <span class="kpi-num neg">{{ fmt(r.valor_pendente) }}</span>
             <span class="kpi-lbl"><mat-icon>person</mat-icon> {{ r.garcom_nome }} — pendente</span>
-            <small class="pago">pago: {{ store.fmt(r.valor_pago) }}</small>
+            <small class="pago">pago: {{ fmt(r.valor_pago) }}</small>
           </div>
         } @empty {
           <p class="vazio">Nenhuma comissão provisionada ainda.</p>
@@ -816,39 +816,39 @@
 
       <div class="tab-wrap">
         <app-data-grid
-          [dados]="store.comissoes()"
-          [colunas]="store.colunasComissoes"
+          [dados]="comissoes()"
+          [colunas]="colunasComissoes"
           vazioIcone="payments"
           vazioTexto="Sem comissões no período."
         />
       </div>
-      @if (store.comissoesTotal() > store.POR_PAGINA) {
+      @if (comissoesTotal() > POR_PAGINA) {
         <footer class="pag">
           <button
             type="button"
             class="btn-mini-cta"
-            [disabled]="store.comissoesPage() <= 1"
-            (click)="store.paginarComissoes(store.comissoesPage() - 1)"
+            [disabled]="comissoesPage() <= 1"
+            (click)="paginarComissoes(comissoesPage() - 1)"
           >
             <mat-icon>chevron_left</mat-icon> Anterior
           </button>
           <span
-            >{{ store.comissoesPage() }} / {{ store.comissoesTotalPaginas() }} —
-            {{ store.comissoesTotal() }} comissões</span
+            >{{ comissoesPage() }} / {{ comissoesTotalPaginas() }} —
+            {{ comissoesTotal() }} comissões</span
           >
           <button
             type="button"
             class="btn-mini-cta"
-            [disabled]="store.comissoesPage() >= store.comissoesTotalPaginas()"
-            (click)="store.paginarComissoes(store.comissoesPage() + 1)"
+            [disabled]="comissoesPage() >= comissoesTotalPaginas()"
+            (click)="paginarComissoes(comissoesPage() + 1)"
           >
             Próxima <mat-icon>chevron_right</mat-icon>
           </button>
         </footer>
       }
 
-      @if (store.pagando(); as pid) {
-        <form class="fechar" [formGroup]="store.pagarForm" (ngSubmit)="store.pagarComissao(pid)">
+      @if (pagando(); as pid) {
+        <form class="fechar" [formGroup]="pagarForm" (ngSubmit)="pagarComissao(pid)">
           <h4><mat-icon>payments</mat-icon> Pagar comissão Nº{{ pid }}</h4>
           <div class="fechar-grid">
             <label class="lbl"
@@ -859,7 +859,7 @@
                 aria-label="Conta financeira"
               >
                 <option [ngValue]="null" disabled>Selecione…</option>
-                @for (c of store.contas(); track c.id) {
+                @for (c of contas(); track c.id) {
                   <option [ngValue]="c.id">{{ c.nome }}</option>
                 }
               </select>
@@ -872,15 +872,15 @@
                 aria-label="Forma de pagamento"
               >
                 <option [ngValue]="null">—</option>
-                @for (f of store.formas(); track f.id) {
+                @for (f of formas(); track f.id) {
                   <option [ngValue]="f.id">{{ f.nome }}</option>
                 }
               </select>
             </label>
           </div>
           <div class="fechar-acoes">
-            <button type="button" class="btn-gray" (click)="store.definirPagando(null)">Voltar</button>
-            <button type="submit" class="btn-prim" [disabled]="store.pagarForm.invalid || store.salvando()">
+            <button type="button" class="btn-gray" (click)="pagando.set(null)">Voltar</button>
+            <button type="submit" class="btn-prim" [disabled]="pagarForm.invalid || salvando()">
               <mat-icon>check_circle</mat-icon> Confirmar pagamento
             </button>
           </div>

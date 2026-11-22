@@ -1,5 +1,5 @@
 // UI de clientes — template, estilos e bindings. A lógica vive em clientes.store.ts.
-import { Component, inject } from '@angular/core';
+import { Component } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatPaginatorModule } from '@angular/material/paginator';
 import { MatIconModule } from '@angular/material/icon';
@@ -14,7 +14,7 @@ import { ClientesStore } from './clientes.store';
 
 @Component({
   selector: 'app-clientes',
-  host: { '(document:keydown.escape)': 'store.onEsc()' },
+  host: { '(document:keydown.escape)': 'onEsc()' },
   imports: [
     MatPaginatorModule,
     MatIconModule,
@@ -26,9 +26,7 @@ import { ClientesStore } from './clientes.store';
     DocumentosModalComponent,
     DataGridComponent,
   ],
-  providers: [ClientesStore],
   templateUrl: './clientes.component.html',
   styleUrl: './clientes.component.css',
 })
-export class ClientesComponent {
-  protected readonly store = inject(ClientesStore);}
+export class ClientesComponent extends ClientesStore {}

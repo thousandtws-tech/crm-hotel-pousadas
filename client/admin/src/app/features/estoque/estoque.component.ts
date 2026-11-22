@@ -1,5 +1,5 @@
 // UI de estoque — template, estilos e bindings. A lógica vive em estoque.store.ts.
-import { Component, inject } from '@angular/core';
+import { Component } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatIconModule } from '@angular/material/icon';
@@ -13,7 +13,7 @@ import { EstoqueStore } from './estoque.store';
 
 @Component({
   selector: 'app-estoque',
-  host: { '(document:keydown.escape)': 'store.onEsc()' },
+  host: { '(document:keydown.escape)': 'onEsc()' },
   imports: [
     MatTabsModule,
     MatIconModule,
@@ -23,9 +23,7 @@ import { EstoqueStore } from './estoque.store';
     RouterLink,
     DataGridComponent,
   ],
-  providers: [EstoqueStore],
   templateUrl: './estoque.component.html',
   styleUrl: './estoque.component.css',
 })
-export class EstoqueComponent {
-  protected readonly store = inject(EstoqueStore);}
+export class EstoqueComponent extends EstoqueStore {}

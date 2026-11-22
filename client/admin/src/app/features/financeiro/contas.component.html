@@ -10,13 +10,13 @@
       <button
         class="btn-ghost"
         type="button"
-        (click)="store.iniciarTour()"
+        (click)="iniciarTour()"
         title="Ver tutorial da tela"
         aria-label="Ver tutorial da tela"
       >
         <mat-icon>school</mat-icon>
       </button>
-      <button type="button" class="btn-prim" id="tour-novo" (click)="store.toggleForm()">
+      <button type="button" class="btn-prim" id="tour-novo" (click)="toggleForm()">
         <mat-icon>add</mat-icon> Novo lançamento
       </button>
     </div>
@@ -26,12 +26,12 @@
   <section class="card cf-card">
     <header class="card-head">
       <h3><mat-icon>account_balance_wallet</mat-icon> Contas financeiras</h3>
-      <button type="button" class="btn-ghost" (click)="store.toggleCfForm()">
+      <button type="button" class="btn-ghost" (click)="toggleCfForm()">
         <mat-icon>add</mat-icon> Nova conta
       </button>
     </header>
-    @if (store.cfFormAberto()) {
-      <form class="cf-form" [formGroup]="store.cfForm" (ngSubmit)="store.salvarConta()">
+    @if (cfFormAberto()) {
+      <form class="cf-form" [formGroup]="cfForm" (ngSubmit)="salvarConta()">
         <input
           class="inp"
           formControlName="nome"
@@ -55,15 +55,15 @@
           placeholder="Saldo inicial"
           aria-label="Saldo inicial"
         />
-        <button class="btn-prim" type="submit" [disabled]="store.cfForm.invalid">Salvar</button>
+        <button class="btn-prim" type="submit" [disabled]="cfForm.invalid">Salvar</button>
       </form>
     }
     <div class="cf-lista">
-      @for (c of store.contas(); track c.id) {
+      @for (c of contas(); track c.id) {
         <div class="cf-chip" [class.inativa]="!c.ativo">
-          <mat-icon>{{ store.iconeConta(c.tipo) }}</mat-icon>
+          <mat-icon>{{ iconeConta(c.tipo) }}</mat-icon>
           <span class="cf-nome">{{ c.nome }}</span>
-          <span class="cf-saldo">{{ store.fmt(store.saldos()[c.id] ?? c.saldo_inicial) }}</span>
+          <span class="cf-saldo">{{ fmt(saldos()[c.id] ?? c.saldo_inicial) }}</span>
           @if (!c.ativo) {
             <span class="cf-tag">inativa</span>
           }
@@ -75,36 +75,36 @@
   </section>
 
   <!-- novo lançamento -->
-  @if (store.formAberto()) {
+  @if (formAberto()) {
     <section class="card form-card">
       <header class="card-head">
         <h3><mat-icon>note_add</mat-icon> Novo lançamento</h3>
         <button
           type="button"
           class="btn-ghost"
-          (click)="store.toggleForm()"
+          (click)="toggleForm()"
           aria-label="Fechar formulário"
         >
           <mat-icon>close</mat-icon>
         </button>
       </header>
-      <form class="l-form" [formGroup]="store.form" (ngSubmit)="store.salvar()">
+      <form class="l-form" [formGroup]="form" (ngSubmit)="salvar()">
         <div class="seg" role="group" aria-label="Tipo do lançamento">
           <button
             type="button"
             class="seg-btn rec"
-            [class.ativo]="store.form.controls.tipo.value === 'receber'"
-            [attr.aria-pressed]="store.form.controls.tipo.value === 'receber'"
-            (click)="store.form.controls.tipo.setValue('receber')"
+            [class.ativo]="form.controls.tipo.value === 'receber'"
+            [attr.aria-pressed]="form.controls.tipo.value === 'receber'"
+            (click)="form.controls.tipo.setValue('receber')"
           >
             <mat-icon>arrow_downward</mat-icon> A receber
           </button>
           <button
             type="button"
             class="seg-btn pag"
-            [class.ativo]="store.form.controls.tipo.value === 'pagar'"
-            [attr.aria-pressed]="store.form.controls.tipo.value === 'pagar'"
-            (click)="store.form.controls.tipo.setValue('pagar')"
+            [class.ativo]="form.controls.tipo.value === 'pagar'"
+            [attr.aria-pressed]="form.controls.tipo.value === 'pagar'"
+            (click)="form.controls.tipo.setValue('pagar')"
           >
             <mat-icon>arrow_upward</mat-icon> A pagar
           </button>
@@ -153,7 +153,7 @@
           >Plano de contas
           <select class="inp" formControlName="idplano_conta">
             <option [ngValue]="null">Sem classificação</option>
-            @for (p of store.planoFiltrado(); track p.id) {
+            @for (p of planoFiltrado(); track p.id) {
               <option [ngValue]="p.id">{{ p.codigo }} — {{ p.nome }}</option>
             }
           </select>
@@ -162,7 +162,7 @@
           >Conta financeira
           <select class="inp" formControlName="idconta_financeira">
             <option [ngValue]="null">Sem conta</option>
-            @for (c of store.contas(); track c.id) {
+            @for (c of contas(); track c.id) {
               @if (c.ativo) {
                 <option [ngValue]="c.id">{{ c.nome }}</option>
               }
@@ -179,11 +179,11 @@
         </label>
         <div class="l-acoes">
           <span class="l-hint">* Campos obrigatórios</span>
-          <button class="btn-ghost" type="button" (click)="store.toggleForm()" [disabled]="store.salvando()">
+          <button class="btn-ghost" type="button" (click)="toggleForm()" [disabled]="salvando()">
             Cancelar
           </button>
-          <button class="btn-prim" type="submit" [disabled]="store.form.invalid || store.salvando()">
-            {{ store.salvando() ? 'Salvando…' : 'Salvar lançamento' }}
+          <button class="btn-prim" type="submit" [disabled]="form.invalid || salvando()">
+            {{ salvando() ? 'Salvando…' : 'Salvar lançamento' }}
           </button>
         </div>
       </form>
@@ -195,21 +195,21 @@
     <button
       type="button"
       class="aba rec"
-      [class.ativo]="store.aba() === 'receber'"
-      (click)="store.mudarAba('receber')"
+      [class.ativo]="aba() === 'receber'"
+      (click)="mudarAba('receber')"
     >
       <mat-icon>arrow_downward</mat-icon> A receber
     </button>
     <button
       type="button"
       class="aba pag"
-      [class.ativo]="store.aba() === 'pagar'"
-      (click)="store.mudarAba('pagar')"
+      [class.ativo]="aba() === 'pagar'"
+      (click)="mudarAba('pagar')"
     >
       <mat-icon>arrow_upward</mat-icon> A pagar
     </button>
     <div class="filtros">
-      <select class="inp" [formControl]="store.statusCtrl" aria-label="Status">
+      <select class="inp" [formControl]="statusCtrl" aria-label="Status">
         <option value="">Todos os status</option>
         <option value="aberto">Em aberto</option>
         <option value="parcial">Parcial</option>
@@ -217,11 +217,11 @@
         <option value="cancelado">Cancelado</option>
       </select>
       <label class="chk">
-        <input type="checkbox" [formControl]="store.vencidosCtrl" /> Só vencidos
+        <input type="checkbox" [formControl]="vencidosCtrl" /> Só vencidos
       </label>
       <input
         class="inp"
-        [formControl]="store.buscaCtrl"
+        [formControl]="buscaCtrl"
         placeholder="Buscar…"
         aria-label="Buscar lançamentos"
       />
@@ -230,28 +230,28 @@
 
   <!-- tabela -->
   <section class="card">
-    @if (store.carregando()) {
+    @if (carregando()) {
       <div class="skel sk-tab"></div>
     } @else {
       <div class="tab-wrap">
         <app-data-grid
-          [dados]="store.itens()"
-          [colunas]="store.colunas"
-          [carregando]="store.carregando()"
+          [dados]="itens()"
+          [colunas]="colunas"
+          [carregando]="carregando()"
           vazioIcone="receipt_long"
           vazioTexto="Nenhum lançamento encontrado."
         />
 
-        @if (store.lancBaixa(); as l) {
+        @if (lancBaixa(); as l) {
           <div class="bx-panel">
-            <form class="bx-form" [formGroup]="store.baixaForm" (ngSubmit)="store.confirmarBaixa(l)">
-              <strong>Baixa de {{ store.fmt(l.saldo) }} — {{ l.descricao }}</strong>
+            <form class="bx-form" [formGroup]="baixaForm" (ngSubmit)="confirmarBaixa(l)">
+              <strong>Baixa de {{ fmt(l.saldo) }} — {{ l.descricao }}</strong>
               <select
                 class="inp"
                 formControlName="idconta_financeira"
                 aria-label="Conta de destino"
               >
-                @for (c of store.contas(); track c.id) {
+                @for (c of contas(); track c.id) {
                   @if (c.ativo) {
                     <option [ngValue]="c.id">{{ c.nome }}</option>
                   }
@@ -263,7 +263,7 @@
                 type="number"
                 step="0.01"
                 min="0.01"
-                [max]="store.num(l.saldo)"
+                [max]="num(l.saldo)"
                 aria-label="Valor da baixa"
               />
               <app-date class="inp-date" formControlName="data" rotulo="Data da baixa" />
@@ -273,7 +273,7 @@
                 aria-label="Forma de pagamento"
               >
                 <option [ngValue]="null">Pagamento…</option>
-                @for (f of store.pagamentos(); track f.id) {
+                @for (f of pagamentos(); track f.id) {
                   <option [ngValue]="f.id">{{ f.nome }}</option>
                 }
               </select>
@@ -283,18 +283,18 @@
                 placeholder="Observação"
                 aria-label="Observação"
               />
-              <button class="btn-prim" type="submit" [disabled]="store.baixaForm.invalid">
+              <button class="btn-prim" type="submit" [disabled]="baixaForm.invalid">
                 Confirmar
               </button>
-              <button class="btn-ghost" type="button" (click)="store.fecharBaixa()">Fechar</button>
+              <button class="btn-ghost" type="button" (click)="fecharBaixa()">Fechar</button>
             </form>
           </div>
         }
 
-        @if (store.lancBaixas(); as lb) {
+        @if (lancBaixas(); as lb) {
           <div class="bx-panel">
             <p class="bx-titulo">Baixas — {{ lb.descricao }}</p>
-            @if (store.baixas().length) {
+            @if (baixas().length) {
               <table class="tab tab-mini">
                 <thead>
                   <tr>
@@ -306,13 +306,13 @@
                   </tr>
                 </thead>
                 <tbody>
-                  @for (b of store.baixas(); track b.id) {
+                  @for (b of baixas(); track b.id) {
                     <tr>
                       <td>{{ b.data | date: 'dd/MM/yy' }}</td>
                       <td>{{ b.conta_financeira ?? '—' }}</td>
                       <td>{{ b.forma_pagamento ?? '—' }}</td>
                       <td>{{ b.funcionario ?? '—' }}</td>
-                      <td class="tr">{{ store.fmt(b.valor) }}</td>
+                      <td class="tr">{{ fmt(b.valor) }}</td>
                     </tr>
                   }
                 </tbody>
@@ -327,17 +327,17 @@
         <button
           type="button"
           class="btn-ghost"
-          [disabled]="store.page() <= 1"
-          (click)="store.pagina(store.page() - 1)"
+          [disabled]="page() <= 1"
+          (click)="pagina(page() - 1)"
         >
           <mat-icon>chevron_left</mat-icon> Anterior
         </button>
-        <span>{{ store.page() }} / {{ store.totalPaginas() }} — {{ store.total() }} títulos</span>
+        <span>{{ page() }} / {{ totalPaginas() }} — {{ total() }} títulos</span>
         <button
           type="button"
           class="btn-ghost"
-          [disabled]="store.page() >= store.totalPaginas()"
-          (click)="store.pagina(store.page() + 1)"
+          [disabled]="page() >= totalPaginas()"
+          (click)="pagina(page() + 1)"
         >
           Próxima <mat-icon>chevron_right</mat-icon>
         </button>

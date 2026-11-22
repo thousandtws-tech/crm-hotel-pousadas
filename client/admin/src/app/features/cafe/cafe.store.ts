@@ -1,14 +1,6 @@
-// Quadro de presença do café da manhã — NgRx SignalStore (padrão do projeto).
-import { computed, effect, inject } from '@angular/core';
-import {
-  patchState,
-  signalStore,
-  withComputed,
-  withHooks,
-  withMethods,
-  withProps,
-  withState,
-} from '@ngrx/signals';
+// Lógica e estado de cafe — separada da camada de UI (cafe.component.ts).
+// O componente herda os membros; templates e comportamento não mudam.
+import { OnDestroy, OnInit, computed, effect, inject, signal, Directive } from '@angular/core';
 import { CafeApi } from '@core/api/cafe.api';
 import { RealtimeService } from '../../core/services/realtime.service';
 import { NotifyService } from '../../core/services/notify.service';
@@ -17,241 +9,209 @@ import { CafeQuadroItem } from '@core/models/cafe.models';
 
 type FiltroPresenca = 'todas' | 'aguardando' | 'presentes';
 
-const isoHoje = (): string => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+@Directive()
+export abstract class CafeStore implements OnInit, OnDestroy {
+  protected readonly rt = inject(RealtimeService);
+  private readonly cafeApi = inject(CafeApi);
+  private readonly notify = inject(NotifyService);
+  private readonly tour = inject(TourService);
 
-interface CafeState {
-  quadro: CafeQuadroItem[];
-  carregando: boolean;
-  dia: string;
-  /** idreserva com stepper aberto — 0 = nenhum. */
-  escolhendo: number;
-  qtd: number;
-  ocupando: boolean;
-  busca: string;
-  filtro: FiltroPresenca;
-}
+  readonly quadro = signal<CafeQuadroItem[]>([]);
+  readonly carregando = signal(true);
+  readonly dia = signal(this.isoHoje());
+  readonly escolhendo = signal(0); // idreserva com stepper aberto
+  readonly qtd = signal(1);
+  readonly ocupando = signal(false);
+  readonly busca = signal('');
+  readonly filtro = signal<FiltroPresenca>('todas');
 
-export const CafeStore = signalStore(
-  withState<CafeState>({
-    quadro: [],
-    carregando: true,
-    dia: isoHoje(),
-    escolhendo: 0,
-    qtd: 1,
-    ocupando: false,
-    busca: '',
-    filtro: 'todas',
-  }),
+  readonly filtros: { v: FiltroPresenca; rotulo: string }[] = [
+    { v: 'todas', rotulo: 'Todas' },
+    { v: 'aguardando', rotulo: 'Aguardando' },
+    { v: 'presentes', rotulo: 'Presentes' },
+  ];
 
-  withProps(() => ({
-    filtros: [
-      { v: 'todas', rotulo: 'Todas' },
-      { v: 'aguardando', rotulo: 'Aguardando' },
-      { v: 'presentes', rotulo: 'Presentes' },
-    ] as { v: FiltroPresenca; rotulo: string }[],
-  })),
+  readonly presentes = computed(() => this.quadro().filter((r) => r.presenca_id !== null).length);
+  readonly aguardando = computed(() => this.quadro().filter((r) => r.presenca_id === null).length);
+  readonly pessoasServidas = computed(() =>
+    this.quadro().reduce((s, r) => s + (r.presenca_quantidade ?? 0), 0),
+  );
 
-  withComputed(({ quadro, busca, filtro }) => ({
-    presentes: computed(() => quadro().filter((r) => r.presenca_id !== null).length),
-    aguardando: computed(() => quadro().filter((r) => r.presenca_id === null).length),
-    pessoasServidas: computed(() =>
-      quadro().reduce((s, r) => s + (r.presenca_quantidade ?? 0), 0),
-    ),
+  readonly quadroFiltrado = computed(() => {
+    const q = this.busca().trim().toLowerCase();
+    const f = this.filtro();
+    return this.quadro().filter((r) => {
+      if (f === 'aguardando' && r.presenca_id !== null) return false;
+      if (f === 'presentes' && r.presenca_id === null) return false;
+      if (!q) return true;
+      return (
+        r.cliente_nome.toLowerCase().includes(q) ||
+        (r.quarto_numero ?? '').toLowerCase().includes(q) ||
+        r.acomodacao_nome.toLowerCase().includes(q)
+      );
+    });
+  });
 
-    quadroFiltrado: computed(() => {
-      const q = busca().trim().toLowerCase();
-      const f = filtro();
-      return quadro().filter((r) => {
-        if (f === 'aguardando' && r.presenca_id !== null) return false;
-        if (f === 'presentes' && r.presenca_id === null) return false;
-        if (!q) return true;
-        return (
-          r.cliente_nome.toLowerCase().includes(q) ||
-          (r.quarto_numero ?? '').toLowerCase().includes(q) ||
-          r.acomodacao_nome.toLowerCase().includes(q)
+  contagemFiltro(f: FiltroPresenca): number {
+    if (f === 'todas') return this.quadro().length;
+    return f === 'aguardando' ? this.aguardando() : this.presentes();
+  }
+
+  constructor() {
+    // realtime — qualquer presença (outra recepção/tablet) reflete aqui
+    effect(() => {
+      this.rt.delta('cafe_presenca');
+      this.rt.delta('reserva');
+      this.carregar(false);
+    });
+  }
+
+  ngOnInit(): void {
+    this.carregar(true);
+  }
+
+  ngOnDestroy(): void {
+    /* nada a limpar */
+  }
+
+  carregar(spinner: boolean): void {
+    if (spinner) this.carregando.set(true);
+    this.cafeApi.quadroCafe(this.dia()).subscribe({
+      next: (q) => {
+        this.quadro.set(q);
+        this.carregando.set(false);
+      },
+      error: () => {
+        this.carregando.set(false);
+        this.notify.erro('Não foi possível carregar o quadro do café.');
+      },
+    });
+  }
+
+  abrir(r: CafeQuadroItem): void {
+    this.qtd.set(r.quantidade_hospedes);
+    this.escolhendo.set(r.idreserva);
+  }
+
+  passo(d: number, r: CafeQuadroItem): void {
+    this.qtd.update((q) => Math.min(r.quantidade_hospedes, Math.max(1, q + d)));
+  }
+
+  confirmar(r: CafeQuadroItem): void {
+    if (this.ocupando()) return;
+    this.ocupando.set(true);
+    this.cafeApi.registrarPresenca(r.idreserva, this.qtd(), this.dia()).subscribe({
+      next: () => {
+        this.ocupando.set(false);
+        this.escolhendo.set(0);
+        this.carregar(false);
+      },
+      error: (e: { error?: { erro?: { mensagem?: string } | string } }) => {
+        this.ocupando.set(false);
+        const m = e?.error?.erro;
+        this.notify.erro(
+          typeof m === 'string' ? m : (m?.mensagem ?? 'Não foi possível registrar.'),
         );
-      });
-    }),
-  })),
-
-  withMethods(
-    (
-      store,
-      api = inject(CafeApi),
-      notify = inject(NotifyService),
-      tour = inject(TourService),
-    ) => ({
-      definirBusca(v: string): void {
-        patchState(store, { busca: v });
       },
+    });
+  }
 
-      definirFiltro(f: FiltroPresenca): void {
-        patchState(store, { filtro: f });
+  desmarcar(r: CafeQuadroItem): void {
+    if (this.ocupando() || r.presenca_id === null) return;
+    this.ocupando.set(true);
+    this.cafeApi.removerPresenca(r.presenca_id).subscribe({
+      next: () => {
+        this.ocupando.set(false);
+        this.carregar(false);
       },
-
-      fecharEscolha(): void {
-        patchState(store, { escolhendo: 0 });
+      error: () => {
+        this.ocupando.set(false);
+        this.notify.erro('Não foi possível desfazer.');
       },
+    });
+  }
 
-      contagemFiltro(f: FiltroPresenca): number {
-        if (f === 'todas') return store.quadro().length;
-        return f === 'aguardando' ? store.aguardando() : store.presentes();
+  mudarDia(d: number): void {
+    const dt = new Date(this.dia() + 'T12:00:00');
+    dt.setDate(dt.getDate() + d);
+    this.dia.set(dt.toISOString().slice(0, 10));
+    this.carregar(true);
+  }
+
+  definirDia(v: string): void {
+    if (v && v !== this.dia()) {
+      this.dia.set(v);
+      this.carregar(true);
+    }
+  }
+
+  hoje(): void {
+    this.dia.set(this.isoHoje());
+    this.carregar(true);
+  }
+
+  ehHoje(): boolean {
+    return this.dia() === this.isoHoje();
+  }
+
+  diaFormatado(): string {
+    return new Date(this.dia() + 'T12:00:00').toLocaleDateString('pt-BR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+  }
+
+  hora(iso: string): string {
+    return new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  private isoHoje(): string {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  iniciarTour(): void {
+    this.tour.iniciar([
+      {
+        popover: {
+          title: 'Café da Manhã',
+          description:
+            'O quadro de presença do café — feito para o tablet do salão: ' +
+            'achar a reserva e registrar presença em segundos.',
+        },
       },
-
-      carregar(spinner: boolean): void {
-        if (spinner) patchState(store, { carregando: true });
-        api.quadroCafe(store.dia()).subscribe({
-          next: (q) => patchState(store, { quadro: q, carregando: false }),
-          error: () => {
-            patchState(store, { carregando: false });
-            notify.erro('Não foi possível carregar o quadro do café.');
-          },
-        });
+      {
+        element: '#tour-dia',
+        popover: {
+          title: 'Navegue pelos dias',
+          description:
+            'Veja o quadro de hoje ou volte dias anteriores para conferir ' +
+            'presenças passadas.',
+          side: 'bottom',
+        },
       },
-
-      abrir(r: CafeQuadroItem): void {
-        patchState(store, { qtd: r.quantidade_hospedes, escolhendo: r.idreserva });
+      {
+        element: '#tour-stats',
+        popover: {
+          title: 'Cobertura em tempo real',
+          description:
+            'Reservas na casa, quantas já <b>passaram pelo café</b> e total de ' +
+            'pessoas servidas — atualiza sozinho quando outro tablet registra.',
+          side: 'bottom',
+        },
       },
-
-      passo(d: number, r: CafeQuadroItem): void {
-        patchState(store, {
-          qtd: Math.min(r.quantidade_hospedes, Math.max(1, store.qtd() + d)),
-        });
+      {
+        element: '#tour-quadro',
+        popover: {
+          title: 'Marcar presença',
+          description:
+            'Busque por nome ou quarto e marque a presença informando ' +
+            '<b>quantas pessoas</b> vieram — a cozinha acompanha a demanda ' +
+            'ao vivo.',
+          side: 'top',
+        },
       },
-
-      confirmar(r: CafeQuadroItem): void {
-        if (store.ocupando()) return;
-        patchState(store, { ocupando: true });
-        api.registrarPresenca(r.idreserva, store.qtd(), store.dia()).subscribe({
-          next: () => {
-            patchState(store, { ocupando: false, escolhendo: 0 });
-            this.carregar(false);
-          },
-          error: (e: { error?: { erro?: { mensagem?: string } | string } }) => {
-            patchState(store, { ocupando: false });
-            const m = e?.error?.erro;
-            notify.erro(
-              typeof m === 'string' ? m : (m?.mensagem ?? 'Não foi possível registrar.'),
-            );
-          },
-        });
-      },
-
-      desmarcar(r: CafeQuadroItem): void {
-        if (store.ocupando() || r.presenca_id === null) return;
-        patchState(store, { ocupando: true });
-        api.removerPresenca(r.presenca_id).subscribe({
-          next: () => {
-            patchState(store, { ocupando: false });
-            this.carregar(false);
-          },
-          error: () => {
-            patchState(store, { ocupando: false });
-            notify.erro('Não foi possível desfazer.');
-          },
-        });
-      },
-
-      mudarDia(d: number): void {
-        const dt = new Date(store.dia() + 'T12:00:00');
-        dt.setDate(dt.getDate() + d);
-        patchState(store, { dia: dt.toISOString().slice(0, 10) });
-        this.carregar(true);
-      },
-
-      definirDia(v: string): void {
-        if (v && v !== store.dia()) {
-          patchState(store, { dia: v });
-          this.carregar(true);
-        }
-      },
-
-      hoje(): void {
-        patchState(store, { dia: isoHoje() });
-        this.carregar(true);
-      },
-
-      ehHoje(): boolean {
-        return store.dia() === isoHoje();
-      },
-
-      diaFormatado(): string {
-        return new Date(store.dia() + 'T12:00:00').toLocaleDateString('pt-BR', {
-          day: '2-digit',
-          month: '2-digit',
-          year: 'numeric',
-        });
-      },
-
-      hora(iso: string): string {
-        return new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-      },
-
-      iniciarTour(): void {
-        tour.iniciar([
-          {
-            popover: {
-              title: 'Café da Manhã',
-              description:
-                'O quadro de presença do café — feito para o tablet do salão: ' +
-                'achar a reserva e registrar presença em segundos.',
-            },
-          },
-          {
-            element: '#tour-dia',
-            popover: {
-              title: 'Navegue pelos dias',
-              description:
-                'Veja o quadro de hoje ou volte dias anteriores para conferir ' +
-                'presenças passadas.',
-              side: 'bottom',
-            },
-          },
-          {
-            element: '#tour-stats',
-            popover: {
-              title: 'Cobertura em tempo real',
-              description:
-                'Reservas na casa, quantas já <b>passaram pelo café</b> e total de ' +
-                'pessoas servidas — atualiza sozinho quando outro tablet registra.',
-              side: 'bottom',
-            },
-          },
-          {
-            element: '#tour-quadro',
-            popover: {
-              title: 'Marcar presença',
-              description:
-                'Busque por nome ou quarto e marque a presença informando ' +
-                '<b>quantas pessoas</b> vieram — a cozinha acompanha a demanda ' +
-                'ao vivo.',
-              side: 'top',
-            },
-          },
-        ]);
-      },
-    }),
-  ),
-
-  withHooks({
-    onInit(store, rt = inject(RealtimeService)): void {
-      // realtime — qualquer presença (outra recepção/tablet) reflete aqui
-      let ultimo = -1;
-      effect(() => {
-        const v = rt.mudanca('cafe_presenca', 'reserva');
-        if (ultimo < 0) {
-          ultimo = v;
-          return;
-        }
-        if (v !== ultimo) {
-          ultimo = v;
-          store.carregar(false);
-        }
-      });
-      store.carregar(true);
-    },
-  }),
-);
+    ]);
+  }
+}

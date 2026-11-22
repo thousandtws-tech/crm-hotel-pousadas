@@ -8,36 +8,36 @@
       <button
         class="btn-ghost"
         type="button"
-        (click)="store.iniciarTour()"
+        (click)="iniciarTour()"
         title="Ver tutorial da tela"
         aria-label="Ver tutorial da tela"
       >
         <mat-icon>school</mat-icon>
       </button>
-      <input type="date" [(ngModel)]="store.inicio" (change)="store.carregar()" aria-label="Início" />
-      <input type="date" [(ngModel)]="store.fim" (change)="store.carregar()" aria-label="Fim" />
-      <button class="btn-mini" id="tour-clt" (click)="store.validarClt()">Validar CLT</button>
+      <input type="date" [(ngModel)]="inicio" (change)="carregar()" aria-label="Início" />
+      <input type="date" [(ngModel)]="fim" (change)="carregar()" aria-label="Fim" />
+      <button class="btn-mini" id="tour-clt" (click)="validarClt()">Validar CLT</button>
     </div>
   </header>
 
   <nav class="abas" id="tour-abas">
-    <button class="aba" [class.ativa]="store.aba() === 'grade'" (click)="store.definirAba('grade')">
+    <button class="aba" [class.ativa]="aba() === 'grade'" (click)="aba.set('grade')">
       Grade de turnos
     </button>
-    <button class="aba" [class.ativa]="store.aba() === 'jornadas'" (click)="store.definirAba('jornadas')">
+    <button class="aba" [class.ativa]="aba() === 'jornadas'" (click)="aba.set('jornadas')">
       Jornadas
     </button>
-    <button class="aba" [class.ativa]="store.aba() === 'clt'" (click)="store.definirAba('clt'); store.validarClt()">
+    <button class="aba" [class.ativa]="aba() === 'clt'" (click)="aba.set('clt'); validarClt()">
       Conformidade CLT
-      @if (store.violacoes().length) {
-        <span class="badge">{{ store.violacoes().length }}</span>
+      @if (violacoes().length) {
+        <span class="badge">{{ violacoes().length }}</span>
       }
     </button>
   </nav>
 
-  @if (store.aba() === 'grade') {
+  @if (aba() === 'grade') {
     <div class="bloco">
-      <h3>{{ store.turnos().length }} turnos no período</h3>
+      <h3>{{ turnos().length }} turnos no período</h3>
       <table>
         <thead>
           <tr>
@@ -51,33 +51,33 @@
           </tr>
         </thead>
         <tbody>
-          @for (t of store.turnos(); track t.id) {
+          @for (t of turnos(); track t.id) {
             <tr>
               <td>{{ t.data | date: 'EEE dd/MM' }}</td>
-              <td>{{ store.nomeFunc(t.idfuncionario) }}</td>
+              <td>{{ nomeFunc(t.idfuncionario) }}</td>
               <td>
                 <input
                   type="time"
-                  [ngModel]="store.hhmm(t.inicio)"
-                  (ngModelChange)="store.horasEdit.set(t.id + '-i', $event); store.editado(t)"
+                  [ngModel]="hhmm(t.inicio)"
+                  (ngModelChange)="horasEdit.set(t.id + '-i', $event); editado(t)"
                   aria-label="Início"
                 />
               </td>
               <td>
                 <input
                   type="time"
-                  [ngModel]="store.hhmm(t.fim)"
-                  (ngModelChange)="store.horasEdit.set(t.id + '-f', $event); store.editado(t)"
+                  [ngModel]="hhmm(t.fim)"
+                  (ngModelChange)="horasEdit.set(t.id + '-f', $event); editado(t)"
                   aria-label="Fim"
                 />
               </td>
               <td>{{ t.almoco_min }}min</td>
               <td>{{ t.origem }}</td>
               <td>
-                @if (store.alterados().has(t.id)) {
-                  <button class="btn-mini" (click)="store.salvarTurno(t)">Salvar</button>
+                @if (alterados().has(t.id)) {
+                  <button class="btn-mini" (click)="salvarTurno(t)">Salvar</button>
                 }
-                <button class="btn-mini danger" (click)="store.removerTurno(t)">Excluir</button>
+                <button class="btn-mini danger" (click)="removerTurno(t)">Excluir</button>
               </td>
             </tr>
           } @empty {
@@ -90,15 +90,15 @@
     </div>
   }
 
-  @if (store.aba() === 'jornadas') {
+  @if (aba() === 'jornadas') {
     <div class="bloco">
       <h3>
         Regimes cadastrados
-        <button class="btn-mini" (click)="store.definirModalJornada(true)">Nova jornada</button>
+        <button class="btn-mini" (click)="modalJornada.set(true)">Nova jornada</button>
       </h3>
       <app-data-grid
-        [dados]="store.jornadas()"
-        [colunas]="store.colunasJornadas"
+        [dados]="jornadas()"
+        [colunas]="colunasJornadas"
         vazioIcone="schedule"
         vazioTexto="Nenhuma jornada — cadastre para gerar turnos."
       />
@@ -106,24 +106,24 @@
     </div>
   }
 
-  @if (store.aba() === 'clt') {
+  @if (aba() === 'clt') {
     <div class="bloco">
       <h3>Violações encontradas (próximos 14 dias)</h3>
       <app-data-grid
-        [dados]="store.violacoes()"
-        [colunas]="store.colunasViolacoes"
-        [chave]="store.chaveViolacao"
+        [dados]="violacoes()"
+        [colunas]="colunasViolacoes"
+        [chave]="chaveViolacao"
         vazioIcone="verified"
         vazioTexto="Nenhuma violação — escalas em conformidade."
       />
     </div>
   }
 
-  @if (store.modalJornada()) {
+  @if (modalJornada()) {
     <div
       class="overlay"
-      (click)="store.definirModalJornada(false)"
-      (keydown.escape)="store.definirModalJornada(false)"
+      (click)="modalJornada.set(false)"
+      (keydown.escape)="modalJornada.set(false)"
     >
       <div
         class="modal"
@@ -135,33 +135,33 @@
         <h3>Nova jornada</h3>
         <label
           >Funcionário
-          <select [(ngModel)]="store.jornadaForm.idfuncionario">
-            @for (f of store.funcionarios(); track f.id) {
+          <select [(ngModel)]="jornadaForm.idfuncionario">
+            @for (f of funcionarios(); track f.id) {
               <option [ngValue]="f.id">{{ f.nome }}</option>
             }
           </select>
         </label>
         <label
           >Regime
-          <select [(ngModel)]="store.jornadaForm.regime">
+          <select [(ngModel)]="jornadaForm.regime">
             <option value="5x1">5x1 — 5 dias trabalho, 1 folga</option>
             <option value="6x1">6x1 — 6 dias trabalho, 1 folga</option>
             <option value="12x36">12x36 — 12h trabalho, 36h folga</option>
           </select>
         </label>
         <div class="duo">
-          <label>Entrada <input type="time" [(ngModel)]="store.jornadaForm.entrada" /></label>
-          <label>Saída <input type="time" [(ngModel)]="store.jornadaForm.saida" /></label>
+          <label>Entrada <input type="time" [(ngModel)]="jornadaForm.entrada" /></label>
+          <label>Saída <input type="time" [(ngModel)]="jornadaForm.saida" /></label>
         </div>
-        <label>Almoço (minutos) <input type="number" [(ngModel)]="store.jornadaForm.almoco_min" /></label>
+        <label>Almoço (minutos) <input type="number" [(ngModel)]="jornadaForm.almoco_min" /></label>
         <label
           >Data âncora (1º dia de trabalho do ciclo)
-          <input type="date" [(ngModel)]="store.jornadaForm.ancora" />
+          <input type="date" [(ngModel)]="jornadaForm.ancora" />
         </label>
-        <label>Dias a gerar <input type="number" [(ngModel)]="store.diasGerar" min="7" max="90" /></label>
+        <label>Dias a gerar <input type="number" [(ngModel)]="diasGerar" min="7" max="90" /></label>
         <div class="acoes">
-          <button class="btn-sec" (click)="store.definirModalJornada(false)">Cancelar</button>
-          <button class="btn" [disabled]="!store.jornadaForm.idfuncionario" (click)="store.gravarJornada()">
+          <button class="btn-sec" (click)="modalJornada.set(false)">Cancelar</button>
+          <button class="btn" [disabled]="!jornadaForm.idfuncionario" (click)="gravarJornada()">
             Salvar e gerar turnos
           </button>
         </div>

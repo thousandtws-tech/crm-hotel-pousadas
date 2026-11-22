@@ -4,13 +4,13 @@
     <div>
       <p class="eyebrow">Central de reservas</p>
       <h2 class="titulo">Reservas</h2>
-      <p class="sub">{{ store.hojeExtenso }}</p>
+      <p class="sub">{{ hojeExtenso }}</p>
     </div>
     <div class="rv-acoes">
       <button
         class="btn-ghost"
         type="button"
-        (click)="store.iniciarTour()"
+        (click)="iniciarTour()"
         title="Ver tutorial da tela"
         aria-label="Ver tutorial da tela"
       >
@@ -19,14 +19,14 @@
       <button
         class="btn-ghost"
         type="button"
-        (click)="store.atualizar()"
-        [disabled]="store.carregando()"
+        (click)="atualizar()"
+        [disabled]="carregando()"
         title="Atualizar"
         aria-label="Atualizar"
       >
         <mat-icon>refresh</mat-icon>
       </button>
-      <button id="tour-nova" class="btn-pri" type="button" (click)="store.novaReserva()">
+      <button id="tour-nova" class="btn-pri" type="button" (click)="novaReserva()">
         <mat-icon>add</mat-icon> Nova reserva
       </button>
     </div>
@@ -37,14 +37,14 @@
     <button
       type="button"
       class="stat stat-btn"
-      (click)="store.atalho('chegadas')"
+      (click)="atalho('chegadas')"
       title="Ver chegadas previstas para hoje"
     >
       <div class="stat-txt">
         <span class="stat-l">Chegadas hoje</span>
         <p>
-          <strong [class.stat-warn]="store.chegadasHoje() > 0">{{ store.chegadasHoje() }}</strong>
-          <small>{{ store.chegadasHoje() === 1 ? 'reserva' : 'reservas' }}</small>
+          <strong [class.stat-warn]="chegadasHoje() > 0">{{ chegadasHoje() }}</strong>
+          <small>{{ chegadasHoje() === 1 ? 'reserva' : 'reservas' }}</small>
         </p>
       </div>
       <span class="stat-ico ico-in"><mat-icon>luggage</mat-icon></span>
@@ -52,14 +52,14 @@
     <button
       type="button"
       class="stat stat-btn"
-      (click)="store.atalho('saidas')"
+      (click)="atalho('saidas')"
       title="Ver hospedados com saída hoje"
     >
       <div class="stat-txt">
         <span class="stat-l">Saídas hoje</span>
         <p>
-          <strong [class.stat-warn]="store.saidasHoje() > 0">{{ store.saidasHoje() }}</strong>
-          <small>{{ store.saidasHoje() === 1 ? 'saída' : 'saídas' }}</small>
+          <strong [class.stat-warn]="saidasHoje() > 0">{{ saidasHoje() }}</strong>
+          <small>{{ saidasHoje() === 1 ? 'saída' : 'saídas' }}</small>
         </p>
       </div>
       <span class="stat-ico ico-out"><mat-icon>meeting_room</mat-icon></span>
@@ -67,14 +67,14 @@
     <button
       type="button"
       class="stat stat-btn"
-      (click)="store.atalho('hospedados')"
+      (click)="atalho('hospedados')"
       title="Ver hóspedes na pousada agora"
     >
       <div class="stat-txt">
         <span class="stat-l">Hospedados</span>
         <p>
-          <strong>{{ store.hospedados() }}</strong>
-          <small>{{ store.hospedados() === 1 ? 'reserva ativa' : 'reservas ativas' }}</small>
+          <strong>{{ hospedados() }}</strong>
+          <small>{{ hospedados() === 1 ? 'reserva ativa' : 'reservas ativas' }}</small>
         </p>
       </div>
       <span class="stat-ico ico-casa"><mat-icon>king_bed</mat-icon></span>
@@ -82,14 +82,14 @@
     <button
       type="button"
       class="stat stat-btn"
-      (click)="store.atalho('pendentes')"
+      (click)="atalho('pendentes')"
       title="Ver reservas pendentes"
     >
       <div class="stat-txt">
         <span class="stat-l">Pendentes</span>
         <p>
-          <strong>{{ store.pendentes() }}</strong>
-          <small>{{ store.pendentes() === 1 ? 'reserva' : 'reservas' }}</small>
+          <strong>{{ pendentes() }}</strong>
+          <small>{{ pendentes() === 1 ? 'reserva' : 'reservas' }}</small>
         </p>
       </div>
       <span class="stat-ico ico-atn"><mat-icon>schedule</mat-icon></span>
@@ -100,46 +100,46 @@
   <section class="fd-card rv-card">
     <div class="rv-toolbar">
       <div id="tour-visao" class="seg" role="tablist" aria-label="Alternar visualização">
-        @for (v of store.visoes; track v.id) {
+        @for (v of visoes; track v.id) {
           <button
             type="button"
             role="tab"
             class="seg-btn"
-            [class.ativo]="store.visao() === v.id"
-            [attr.aria-selected]="store.visao() === v.id"
-            (click)="store.mudarVisao(v.id)"
+            [class.ativo]="visao() === v.id"
+            [attr.aria-selected]="visao() === v.id"
+            (click)="mudarVisao(v.id)"
           >
             <mat-icon>{{ v.icone }}</mat-icon> {{ v.rotulo }}
           </button>
         }
       </div>
 
-      @if (store.visao() === 'lista') {
-        <div id="tour-busca" class="rv-busca" [class.foco]="store.buscaFoco()">
+      @if (visao() === 'lista') {
+        <div id="tour-busca" class="rv-busca" [class.foco]="buscaFoco()">
           <mat-icon class="rv-busca-icone">search</mat-icon>
           <input
             class="rv-busca-input"
             type="search"
-            [formControl]="store.fBusca"
+            [formControl]="fBusca"
             placeholder="Hóspede, acomodação ou nº da reserva…"
             aria-label="Buscar reserva"
             autocomplete="off"
-            (focus)="store.definirBuscaFoco(true)"
-            (blur)="store.definirBuscaFoco(false)"
+            (focus)="buscaFoco.set(true)"
+            (blur)="buscaFoco.set(false)"
           />
-          @if (store.fBusca.value) {
+          @if (fBusca.value) {
             <button
               type="button"
               class="rv-limpar"
               aria-label="Limpar busca"
-              (click)="store.fBusca.setValue('')"
+              (click)="fBusca.setValue('')"
             >
               <mat-icon>close</mat-icon>
             </button>
           }
         </div>
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="campo-mat rs-range">
-          <mat-date-range-input [rangePicker]="picker" [formGroup]="store.range">
+          <mat-date-range-input [rangePicker]="picker" [formGroup]="range">
             <input
               matStartDate
               formControlName="inicio"
@@ -151,23 +151,23 @@
           <mat-datepicker-toggle matIconSuffix [for]="picker" />
           <mat-date-range-picker #picker />
         </mat-form-field>
-        @if (store.rangeAtiva()) {
-          <button type="button" class="btn-linha" (click)="store.limparRange()" title="Limpar período">
+        @if (rangeAtiva()) {
+          <button type="button" class="btn-linha" (click)="limparRange()" title="Limpar período">
             <mat-icon>date_range</mat-icon> Limpar
           </button>
         }
       }
     </div>
 
-    @if (store.visao() === 'lista') {
+    @if (visao() === 'lista') {
       <div id="tour-status" class="pills" role="group" aria-label="Filtrar por status">
-        @for (s of store.statusFiltro; track s.id) {
+        @for (s of statusFiltro; track s.id) {
           <button
             type="button"
             class="pf"
-            [class.on]="store.fStatus() === s.id"
-            [attr.aria-pressed]="store.fStatus() === s.id"
-            (click)="store.filtrarStatus(s.id)"
+            [class.on]="fStatus() === s.id"
+            [attr.aria-pressed]="fStatus() === s.id"
+            (click)="filtrarStatus(s.id)"
           >
             {{ s.rotulo }}
           </button>
@@ -176,15 +176,15 @@
     }
 
     <!-- ==================== VISÃO: LISTA ==================== -->
-    @if (store.visao() === 'lista') {
+    @if (visao() === 'lista') {
       <div id="tour-tabela" class="rv-tabela-wrap">
         <app-data-grid
-          [dados]="store.items()"
-          [colunas]="store.colunas"
-          [carregando]="store.carregando()"
+          [dados]="items()"
+          [colunas]="colunas"
+          [carregando]="carregando()"
           vazioIcone="event_busy"
           [vazioTexto]="
-            store.temFiltro()
+            temFiltro()
               ? 'Nenhuma reserva encontrada para esses filtros.'
               : 'Nenhuma reserva registrada ainda.'
           "
@@ -192,22 +192,22 @@
       </div>
 
       <mat-paginator
-        [length]="store.total()"
+        [length]="total()"
         [pageSize]="24"
-        [pageIndex]="store.pagina() - 1"
-        (page)="store.mudouPagina($event)"
+        [pageIndex]="pagina() - 1"
+        (page)="mudouPagina($event)"
       />
     }
 
     <!-- ==================== VISÃO: CALENDÁRIO ==================== -->
-    @if (store.visao() === 'cal') {
+    @if (visao() === 'cal') {
       <div id="tour-mapa">
-        <app-tape-chart (novaReserva)="store.abrirNova($event)" />
+        <app-tape-chart (novaReserva)="abrirNova($event)" />
       </div>
     }
 
     <!-- ==================== VISÃO: MAPA ==================== -->
-    @if (store.visao() === 'mapa') {
+    @if (visao() === 'mapa') {
       <div class="leg" role="list" aria-label="Legenda de status">
         <span role="listitem"><i class="dt lv"></i>Livre</span>
         <span role="listitem"><i class="dt oc"></i>Ocupado</span>
@@ -217,14 +217,14 @@
         <span role="listitem"><i class="dt mn"></i>Manutenção</span>
       </div>
 
-      @if (store.carregandoMapa()) {
+      @if (carregandoMapa()) {
         <div class="qt-grid">
-          @for (s of store.skelMapa; track s) {
+          @for (s of skelMapa; track s) {
             <div class="skel skel-qt"></div>
           }
         </div>
       } @else {
-        @for (f of store.andares(); track f.andar) {
+        @for (f of andares(); track f.andar) {
           <div class="andar">
             <span class="andar-lbl">
               {{ f.andar === 0 ? 'Térreo' : f.andar + 'º andar' }}
@@ -232,7 +232,7 @@
             </span>
             <div class="qt-grid">
               @for (a of f.quartos; track a.id) {
-                <div class="qt" [class]="'qt ' + store.statusQuarto(a)">
+                <div class="qt" [class]="'qt ' + statusQuarto(a)">
                   <div class="qt-topo">
                     <b>{{ a.numero }}</b>
                     <small>{{ a.nome }}</small>
@@ -254,7 +254,7 @@
                           type="button"
                           class="tg tg-limp tg-btn"
                           title="Marcar limpeza como concluída"
-                          (click)="store.marcarLimpa(a, $event)"
+                          (click)="marcarLimpa(a, $event)"
                         >
                           <mat-icon>cleaning_services</mat-icon>{{ a.limpeza_pendente }}
                         </button>
@@ -276,12 +276,12 @@
                         Reserva #{{ a.idreserva_hoje }}
                       </a>
                     }
-                    @if (store.bloqueioDe(a.id); as b) {
-                      <button type="button" class="qt-btn" (click)="store.desbloquear(b.id)">
+                    @if (bloqueioDe(a.id); as b) {
+                      <button type="button" class="qt-btn" (click)="desbloquear(b.id)">
                         <mat-icon>lock_open</mat-icon> Desbloquear
                       </button>
                     } @else {
-                      <button type="button" class="qt-btn" (click)="store.abrirBloqueio(a)">
+                      <button type="button" class="qt-btn" (click)="abrirBloqueio(a)">
                         <mat-icon>lock</mat-icon> Bloquear
                       </button>
                     }
@@ -297,7 +297,7 @@
     }
 
     <!-- ==================== VISÃO: GRUPOS ==================== -->
-    @if (store.visao() === 'grupos') {
+    @if (visao() === 'grupos') {
       <div class="gr-wrap">
         <div class="gr-novo">
           <h3 class="gr-tit"><mat-icon>group</mat-icon> Novo grupo / evento</h3>
@@ -305,20 +305,20 @@
             <input
               class="inp"
               placeholder="Nome do grupo *"
-              [value]="store.gNome"
-              (input)="store.gNome = $any($event.target).value"
+              [value]="gNome"
+              (input)="gNome = $any($event.target).value"
               aria-label="Nome do grupo"
             />
             <input
               class="inp"
               placeholder="Contato"
-              [value]="store.gContato"
-              (input)="store.gContato = $any($event.target).value"
+              [value]="gContato"
+              (input)="gContato = $any($event.target).value"
               aria-label="Contato"
             />
           </div>
           <mat-form-field appearance="outline" subscriptSizing="dynamic" class="campo-mat gr-range">
-            <mat-date-range-input [rangePicker]="gPicker" [formGroup]="store.gRange">
+            <mat-date-range-input [rangePicker]="gPicker" [formGroup]="gRange">
               <input
                 matStartDate
                 formControlName="inicio"
@@ -337,34 +337,34 @@
           </mat-form-field>
           <p class="gr-sub">Unidades (rooming list):</p>
           <div class="gr-units">
-            @for (a of store.acomodacoes(); track a.id) {
-              <label class="gr-unit" [class.sel]="store.gSel().has(a.id)">
+            @for (a of acomodacoes(); track a.id) {
+              <label class="gr-unit" [class.sel]="gSel().has(a.id)">
                 <input
                   type="checkbox"
-                  [checked]="store.gSel().has(a.id)"
-                  (change)="store.toggleUnidade(a.id)"
+                  [checked]="gSel().has(a.id)"
+                  (change)="toggleUnidade(a.id)"
                 />
                 {{ a.numero }} · {{ a.nome }}
               </label>
             }
           </div>
           <label class="gr-blk">
-            <input type="checkbox" [checked]="store.gBloquear" (change)="store.gBloquear = !store.gBloquear" />
+            <input type="checkbox" [checked]="gBloquear" (change)="gBloquear = !gBloquear" />
             Bloquear as unidades para venda no período
           </label>
           <button
             type="button"
             class="btn-pri gr-cta"
-            [disabled]="store.salvandoGrupo()"
-            (click)="store.criarGrupo()"
+            [disabled]="salvandoGrupo()"
+            (click)="criarGrupo()"
           >
-            <mat-icon>{{ store.salvandoGrupo() ? 'hourglass_top' : 'add' }}</mat-icon>
-            {{ store.salvandoGrupo() ? 'Salvando…' : 'Criar grupo' }}
+            <mat-icon>{{ salvandoGrupo() ? 'hourglass_top' : 'add' }}</mat-icon>
+            {{ salvandoGrupo() ? 'Salvando…' : 'Criar grupo' }}
           </button>
         </div>
 
         <div class="gr-lista">
-          @for (g of store.grupos(); track g.id) {
+          @for (g of grupos(); track g.id) {
             <div class="gr-card">
               <div class="gr-head">
                 <span class="gr-av"><mat-icon>groups</mat-icon></span>
@@ -375,17 +375,17 @@
                     {{ g.inicio | date: 'dd/MM' }} → {{ g.fim | date: 'dd/MM' }}
                   </small>
                 </div>
-                <button type="button" class="qt-btn" (click)="store.toggleRooming(g.id)">
-                  {{ store.roomingAberto() === g.id ? 'Fechar' : 'Rooming' }}
+                <button type="button" class="qt-btn" (click)="toggleRooming(g.id)">
+                  {{ roomingAberto() === g.id ? 'Fechar' : 'Rooming' }}
                 </button>
-                <button type="button" class="qt-btn danger" (click)="store.removerGrupo(g)">
+                <button type="button" class="qt-btn danger" (click)="removerGrupo(g)">
                   <mat-icon>delete</mat-icon>
                 </button>
               </div>
               @if (g.contato) {
                 <p class="gr-contato"><mat-icon>person</mat-icon> {{ g.contato }}</p>
               }
-              @if (store.roomingAberto() === g.id) {
+              @if (roomingAberto() === g.id) {
                 <table class="plain bordered gr-tb">
                   <thead>
                     <tr>
@@ -395,7 +395,7 @@
                     </tr>
                   </thead>
                   <tbody>
-                    @for (u of store.rooming(); track u.id) {
+                    @for (u of rooming(); track u.id) {
                       <tr>
                         <td>{{ u.acomodacao_numero }} · {{ u.acomodacao_nome }}</td>
                         <td>{{ u.hospede ?? '—' }}</td>
@@ -429,12 +429,12 @@
   </section>
 </div>
 
-@if (store.bloqueioAlvo(); as alvo) {
-  <div class="ovl" (click)="store.definirBloqueioAlvo(null)" (keydown.escape)="store.definirBloqueioAlvo(null)">
+@if (bloqueioAlvo(); as alvo) {
+  <div class="ovl" (click)="bloqueioAlvo.set(null)" (keydown.escape)="bloqueioAlvo.set(null)">
     <div class="dlg" role="dialog" aria-modal="true" aria-label="Bloquear acomodação">
       <h3><mat-icon>lock</mat-icon> Bloquear {{ alvo.nome }} — Nº {{ alvo.numero }}</h3>
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="campo-mat">
-        <mat-date-range-input [rangePicker]="bPicker" [formGroup]="store.bRange">
+        <mat-date-range-input [rangePicker]="bPicker" [formGroup]="bRange">
           <input
             matStartDate
             formControlName="inicio"
@@ -452,28 +452,28 @@
           type="text"
           class="inp"
           placeholder="reforma, uso próprio…"
-          [value]="store.bMot"
-          (input)="store.bMot = $any($event.target).value"
+          [value]="bMot"
+          (input)="bMot = $any($event.target).value"
       /></label>
       <div class="dlg-acoes">
-        <button type="button" class="qt-btn" (click)="store.definirBloqueioAlvo(null)">Cancelar</button>
+        <button type="button" class="qt-btn" (click)="bloqueioAlvo.set(null)">Cancelar</button>
         <button
           type="button"
           class="btn-pri"
-          [disabled]="store.salvandoBloq()"
-          (click)="store.confirmarBloqueio()"
+          [disabled]="salvandoBloq()"
+          (click)="confirmarBloqueio()"
         >
-          {{ store.salvandoBloq() ? 'Bloqueando…' : 'Confirmar bloqueio' }}
+          {{ salvandoBloq() ? 'Bloqueando…' : 'Confirmar bloqueio' }}
         </button>
       </div>
     </div>
   </div>
 }
 
-@if (store.modalNova()) {
+@if (modalNova()) {
   <app-nova-reserva-dialog
-    [preseed]="store.seedNova()"
-    (fechar)="store.fecharNova()"
-    (criada)="store.reservaCriada()"
+    [preseed]="seedNova()"
+    (fechar)="fecharNova()"
+    (criada)="reservaCriada()"
   />
 }

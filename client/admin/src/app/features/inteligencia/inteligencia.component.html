@@ -7,7 +7,7 @@
     <button
       class="btn-ghost"
       type="button"
-      (click)="store.iniciarTour()"
+      (click)="iniciarTour()"
       title="Ver tutorial da tela"
       aria-label="Ver tutorial da tela"
     >
@@ -16,21 +16,21 @@
   </header>
 
   <nav class="abas" id="tour-abas">
-    <button class="aba" [class.ativa]="store.aba() === 'visao'" (click)="store.trocar('visao')">
+    <button class="aba" [class.ativa]="aba() === 'visao'" (click)="trocar('visao')">
       Visão & BI
     </button>
-    <button class="aba" [class.ativa]="store.aba() === 'riscos'" (click)="store.trocar('riscos')">
+    <button class="aba" [class.ativa]="aba() === 'riscos'" (click)="trocar('riscos')">
       Riscos
     </button>
-    <button class="aba" [class.ativa]="store.aba() === 'hospedes'" (click)="store.trocar('hospedes')">
+    <button class="aba" [class.ativa]="aba() === 'hospedes'" (click)="trocar('hospedes')">
       Hóspedes & Upsell
     </button>
-    <button class="aba" [class.ativa]="store.aba() === 'operacao'" (click)="store.trocar('operacao')">
+    <button class="aba" [class.ativa]="aba() === 'operacao'" (click)="trocar('operacao')">
       Operação
     </button>
   </nav>
 
-  @if (store.aba() === 'visao' && store.resumo(); as r) {
+  @if (aba() === 'visao' && resumo(); as r) {
     <div class="cards" id="tour-cards">
       <div class="card">
         <span class="card-label">Ocupação média 14d</span>
@@ -38,7 +38,7 @@
       </div>
       <div class="card">
         <span class="card-label">Receita prevista 4 sem.</span>
-        <strong>{{ store.somaReceita(r) | currency: 'BRL' : 'symbol' : '1.0-0' }}</strong>
+        <strong>{{ somaReceita(r) | currency: 'BRL' : 'symbol' : '1.0-0' }}</strong>
       </div>
       <div class="card">
         <span class="card-label">Fluxo previsto 30d</span>
@@ -79,8 +79,8 @@
           >
             <div
               class="barra"
-              [style.height.%]="store.pct(d.ocupados, d.total_quartos)"
-              [class.alta]="store.pct(d.ocupados, d.total_quartos) >= 80"
+              [style.height.%]="pct(d.ocupados, d.total_quartos)"
+              [class.alta]="pct(d.ocupados, d.total_quartos) >= 80"
             ></div>
             <span>{{ d.data | date: 'dd' }}</span>
           </div>
@@ -105,7 +105,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (m of store.historico(); track m.mes) {
+          @for (m of historico(); track m.mes) {
             <tr>
               <td>{{ m.mes | date: 'MMM/yy' }}</td>
               <td>{{ m.ocupacao_pct }}%</td>
@@ -120,7 +120,7 @@
     </div>
   }
 
-  @if (store.aba() === 'riscos') {
+  @if (aba() === 'riscos') {
     <div class="bloco">
       <h3>Risco de cancelamento / no-show — score 0-100</h3>
       <table>
@@ -135,7 +135,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (x of store.riscos(); track x.idreserva) {
+          @for (x of riscos(); track x.idreserva) {
             <tr [class.linha-vermelho]="x.nivel === 'vermelho'">
               <td>#{{ x.idreserva }}</td>
               <td>
@@ -174,7 +174,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (q of store.riscoQuartos(); track q.idquarto) {
+          @for (q of riscoQuartos(); track q.idquarto) {
             @if (q.nivel !== 'verde') {
               <tr [class.linha-vermelho]="q.nivel === 'vermelho'">
                 <td>{{ q.quarto }}</td>
@@ -194,12 +194,12 @@
     </div>
   }
 
-  @if (store.aba() === 'hospedes') {
-    @if (store.resumo(); as r) {
+  @if (aba() === 'hospedes') {
+    @if (resumo(); as r) {
       <div class="cards">
-        @for (c of store.classesOrdenadas; track c) {
+        @for (c of classesOrdenadas; track c) {
           <div class="card">
-            <span class="card-label">{{ store.classeRotulo[c] }}</span><strong>{{
+            <span class="card-label">{{ classeRotulo[c] }}</span><strong>{{
               r.perfis[c] ?? 0
             }}</strong>
           </div>
@@ -220,7 +220,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (u of store.upsells(); track u.idreserva) {
+          @for (u of upsells(); track u.idreserva) {
             <tr>
               <td>#{{ u.idreserva }}</td>
               <td>{{ u.cliente }}</td>
@@ -255,11 +255,11 @@
           </tr>
         </thead>
         <tbody>
-          @for (p of store.perfis(); track p.idcliente) {
+          @for (p of perfis(); track p.idcliente) {
             <tr>
               <td>{{ p.nome }}</td>
               <td>
-                <span class="tag tag-{{ p.classe }}">{{ store.classeRotulo[p.classe] ?? p.classe }}</span>
+                <span class="tag tag-{{ p.classe }}">{{ classeRotulo[p.classe] ?? p.classe }}</span>
               </td>
               <td>{{ p.estadias }}</td>
               <td>{{ p.ultima_estadia ? (p.ultima_estadia | date: 'dd/MM/yy') : '—' }}</td>
@@ -271,7 +271,7 @@
     </div>
   }
 
-  @if (store.aba() === 'operacao') {
+  @if (aba() === 'operacao') {
     <div class="bloco">
       <h3>Headcount ideal por setor — próximos 14 dias</h3>
       <table>
@@ -286,7 +286,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (e of store.escala(); track e.data + e.setor) {
+          @for (e of escala(); track e.data + e.setor) {
             @if (e.sugerido > 0 || e.deficit !== 0) {
               <tr [class.linha-vermelho]="e.deficit > 0">
                 <td>{{ e.data | date: 'dd/MM (EEE)' }}</td>
@@ -320,7 +320,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (i of store.estoque(); track i.iditem) {
+          @for (i of estoque(); track i.iditem) {
             <tr [class.linha-vermelho]="i.dias_restantes !== null && i.dias_restantes < 14">
               <td>{{ i.nome }}</td>
               <td>{{ i.saldo }}</td>

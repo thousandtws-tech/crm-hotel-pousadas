@@ -5,14 +5,14 @@
     <div>
       <h2 class="fin-titulo">Financeiro</h2>
       <p class="fin-periodo">
-        {{ store.ini() | date: "dd 'de' MMMM" }} — {{ store.fim() | date: "dd 'de' MMMM 'de' yyyy" }}
+        {{ ini() | date: "dd 'de' MMMM" }} — {{ fim() | date: "dd 'de' MMMM 'de' yyyy" }}
       </p>
     </div>
     <div class="fin-head-acoes">
       <button
         class="btn-tour"
         type="button"
-        (click)="store.iniciarTour()"
+        (click)="iniciarTour()"
         aria-label="Ver tutorial da tela"
       >
         <mat-icon>school</mat-icon> Tutorial
@@ -26,38 +26,38 @@
       <button
         type="button"
         class="pre-btn"
-        [class.ativo]="store.preset() === 'mes'"
-        (click)="store.aplicarPreset('mes')"
+        [class.ativo]="preset() === 'mes'"
+        (click)="aplicarPreset('mes')"
       >
         Este mês
       </button>
       <button
         type="button"
         class="pre-btn"
-        [class.ativo]="store.preset() === 'mesAnt'"
-        (click)="store.aplicarPreset('mesAnt')"
+        [class.ativo]="preset() === 'mesAnt'"
+        (click)="aplicarPreset('mesAnt')"
       >
         Mês passado
       </button>
       <button
         type="button"
         class="pre-btn"
-        [class.ativo]="store.preset() === 'd30'"
-        (click)="store.aplicarPreset('d30')"
+        [class.ativo]="preset() === 'd30'"
+        (click)="aplicarPreset('d30')"
       >
         Últimos 30 dias
       </button>
       <button
         type="button"
         class="pre-btn"
-        [class.ativo]="store.preset() === 'ano'"
-        (click)="store.aplicarPreset('ano')"
+        [class.ativo]="preset() === 'ano'"
+        (click)="aplicarPreset('ano')"
       >
         Este ano
       </button>
     </div>
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="campo-mat fin-range">
-      <mat-date-range-input [rangePicker]="picker" [formGroup]="store.range">
+      <mat-date-range-input [rangePicker]="picker" [formGroup]="range">
         <input matStartDate formControlName="inicio" placeholder="De" aria-label="Data inicial" />
         <input matEndDate formControlName="fim" placeholder="Até" aria-label="Data final" />
       </mat-date-range-input>
@@ -69,31 +69,31 @@
   <!-- ================= Barra de números ================= -->
   <div class="fin-resumo" id="tour-kpis">
     <div class="fin-est">
-      <span class="fin-est-num">{{ store.fmt(store.num(store.resumo()?.recebido)) }}</span>
+      <span class="fin-est-num">{{ fmt(num(resumo()?.recebido)) }}</span>
       <span class="fin-est-lbl"><mat-icon>payments</mat-icon> Recebido</span>
-      @if (store.num(store.resumo()?.recebido_online) > 0) {
+      @if (num(resumo()?.recebido_online) > 0) {
         <span
           class="fin-est-online"
           title="Cobranças online confirmadas (Pix/cartão antecipado) — já incluídas no total"
         >
-          {{ store.fmt(store.num(store.resumo()?.recebido_online)) }} online
+          {{ fmt(num(resumo()?.recebido_online)) }} online
         </span>
       }
     </div>
     <div class="fin-est">
-      <span class="fin-est-num">{{ store.fmt(store.num(store.resumo()?.previsto)) }}</span>
+      <span class="fin-est-num">{{ fmt(num(resumo()?.previsto)) }}</span>
       <span class="fin-est-lbl"><mat-icon>event_available</mat-icon> Previsto</span>
     </div>
     <div class="fin-est">
-      <span class="fin-est-num">{{ store.fmt(store.num(store.resumo()?.descontos)) }}</span>
+      <span class="fin-est-num">{{ fmt(num(resumo()?.descontos)) }}</span>
       <span class="fin-est-lbl"><mat-icon>percent</mat-icon> Descontos</span>
     </div>
     <div class="fin-est">
-      <span class="fin-est-num">{{ store.resumo()?.qtd_contas_fechadas ?? 0 }}</span>
+      <span class="fin-est-num">{{ resumo()?.qtd_contas_fechadas ?? 0 }}</span>
       <span class="fin-est-lbl"><mat-icon>receipt_long</mat-icon> Contas fechadas</span>
     </div>
     <div class="fin-est">
-      <span class="fin-est-num">{{ store.fmt(store.ticketMedio()) }}</span>
+      <span class="fin-est-num">{{ fmt(ticketMedio()) }}</span>
       <span class="fin-est-lbl"><mat-icon>point_of_sale</mat-icon> Ticket médio</span>
     </div>
     <span class="fin-resumo-info">
@@ -109,13 +109,13 @@
           <h3>Receita no período</h3>
           <small>Caixa recebido por dia × reservas faturadas</small>
         </div>
-        <strong class="fin-card-total">{{ store.fmt(store.totalRecebido()) }}</strong>
+        <strong class="fin-card-total">{{ fmt(totalRecebido()) }}</strong>
       </header>
-      @if (store.carregando()) {
+      @if (carregando()) {
         <div class="skel sk-chart"></div>
-      } @else if (store.serieRecebido().length) {
+      } @else if (serieRecebido().length) {
         @defer (on viewport) {
-          <app-echart [option]="store.optFluxo()" rotulo="Receita recebida por dia" />
+          <app-echart [option]="optFluxo()" rotulo="Receita recebida por dia" />
         } @placeholder {
           <div class="chart-ph"></div>
         }
@@ -131,11 +131,11 @@
           <small>De onde veio o valor recebido</small>
         </div>
       </header>
-      @if (store.carregando()) {
+      @if (carregando()) {
         <div class="skel sk-chart"></div>
-      } @else if (store.temComposicao()) {
+      } @else if (temComposicao()) {
         @defer (on viewport) {
-          <app-echart [option]="store.optComposicao()" rotulo="Composição da receita" />
+          <app-echart [option]="optComposicao()" rotulo="Composição da receita" />
         } @placeholder {
           <div class="chart-ph"></div>
         }
@@ -151,11 +151,11 @@
           <small>Participação de cada meio no recebido</small>
         </div>
       </header>
-      @if (store.carregando()) {
+      @if (carregando()) {
         <div class="skel sk-chart"></div>
-      } @else if (store.seriePagamento().length) {
+      } @else if (seriePagamento().length) {
         @defer (on viewport) {
-          <app-echart [option]="store.optPagamento()" rotulo="Recebido por forma de pagamento" />
+          <app-echart [option]="optPagamento()" rotulo="Recebido por forma de pagamento" />
         } @placeholder {
           <div class="chart-ph"></div>
         }
@@ -171,11 +171,11 @@
           <small>Ranking de faturamento de reservas</small>
         </div>
       </header>
-      @if (store.carregando()) {
+      @if (carregando()) {
         <div class="skel sk-chart"></div>
-      } @else if (store.serieAcomodacao().length) {
+      } @else if (serieAcomodacao().length) {
         @defer (on viewport) {
-          <app-echart [option]="store.optAcomodacao()" rotulo="Receita por acomodação" />
+          <app-echart [option]="optAcomodacao()" rotulo="Receita por acomodação" />
         } @placeholder {
           <div class="chart-ph"></div>
         }
@@ -190,13 +190,13 @@
           <h3>Vendas por dia</h3>
           <small>Itens e consumo vendidos</small>
         </div>
-        <strong class="fin-card-total">{{ store.fmt(store.totalVendas()) }}</strong>
+        <strong class="fin-card-total">{{ fmt(totalVendas()) }}</strong>
       </header>
-      @if (store.carregando()) {
+      @if (carregando()) {
         <div class="skel sk-chart"></div>
-      } @else if (store.serieVendas().length) {
+      } @else if (serieVendas().length) {
         @defer (on viewport) {
-          <app-echart [option]="store.optVendas()" rotulo="Vendas por dia" />
+          <app-echart [option]="optVendas()" rotulo="Vendas por dia" />
         } @placeholder {
           <div class="chart-ph"></div>
         }
@@ -209,14 +209,14 @@
       <header class="fin-card-head">
         <div>
           <h3>Itens mais vendidos</h3>
-          <small>Por quantidade — {{ store.totalItens() }} unid. no período</small>
+          <small>Por quantidade — {{ totalItens() }} unid. no período</small>
         </div>
       </header>
-      @if (store.carregando()) {
+      @if (carregando()) {
         <div class="skel sk-chart"></div>
-      } @else if (store.itensVendidos().length) {
+      } @else if (itensVendidos().length) {
         @defer (on viewport) {
-          <app-echart [option]="store.optItens()" rotulo="Itens mais vendidos" />
+          <app-echart [option]="optItens()" rotulo="Itens mais vendidos" />
         } @placeholder {
           <div class="chart-ph"></div>
         }
@@ -232,8 +232,8 @@
       <mat-tab label="Reservas do período">
         <div class="fin-tabela-wrap">
           <app-data-grid
-            [dados]="store.reservas()"
-            [colunas]="store.colReservas"
+            [dados]="reservas()"
+            [colunas]="colReservas"
             vazioIcone="event_busy"
             vazioTexto="Nenhuma reserva no período."
           />
@@ -243,9 +243,9 @@
       <mat-tab label="Vendas do período">
         <div class="fin-tabela-wrap">
           <app-data-grid
-            [dados]="store.vendasItens()"
-            [colunas]="store.colVendas"
-            [chave]="store.chaveVenda"
+            [dados]="vendasItens()"
+            [colunas]="colVendas"
+            [chave]="chaveVenda"
             vazioIcone="shopping_cart_off"
             vazioTexto="Nenhuma venda no período."
           />

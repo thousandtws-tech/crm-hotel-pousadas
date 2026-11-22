@@ -9,27 +9,27 @@
       <button
         class="btn-ghost"
         type="button"
-        (click)="store.iniciarTour()"
+        (click)="iniciarTour()"
         title="Ver tutorial da tela"
         aria-label="Ver tutorial da tela"
       >
         <mat-icon>school</mat-icon>
       </button>
       <a class="btn ghost" routerLink="/estoque"> <mat-icon>inventory_2</mat-icon> Estoque </a>
-      <button class="btn primary" id="tour-nfe" type="button" (click)="store.abrirNfe()">
+      <button class="btn primary" id="tour-nfe" type="button" (click)="abrirNfe()">
         <mat-icon>upload_file</mat-icon> Importar NF-e
       </button>
     </div>
   </header>
 
-  @if (store.alertas().length) {
+  @if (alertas().length) {
     <section class="alertas" aria-live="polite">
       <div class="alertas-titulo">
         <mat-icon>warning_amber</mat-icon>
-        <b>{{ store.alertas().length }} item(ns) no mínimo ou abaixo</b>
+        <b>{{ alertas().length }} item(ns) no mínimo ou abaixo</b>
       </div>
       <div class="alertas-lista">
-        @for (a of store.alertas(); track a.id) {
+        @for (a of alertas(); track a.id) {
           <div class="alerta" [class.zerado]="a.quantidade === 0">
             <span class="alerta-nome">{{ a.nome }}</span>
             <span class="alerta-qtd"
@@ -51,30 +51,30 @@
           type="search"
           placeholder="Buscar item…"
           aria-label="Buscar item"
-          [formControl]="store.busca"
+          [formControl]="busca"
         />
       </div>
       <div class="lista">
-        @for (i of store.itensFiltrados(); track i.id) {
+        @for (i of itensFiltrados(); track i.id) {
           <button
             type="button"
             class="linha"
-            [class.sel]="store.selecionado()?.id === i.id"
-            (click)="store.selecionar(i)"
+            [class.sel]="selecionado()?.id === i.id"
+            (click)="selecionar(i)"
           >
             <span class="l-nome">
               {{ i.nome }}
               @if (i.eh_insumo) {
                 <em class="tag insumo">insumo</em>
               }
-              @if (store.baixo(i)) {
+              @if (baixo(i)) {
                 <em class="tag baixo">baixo</em>
               }
             </span>
             <span class="l-qtd">{{ i.quantidade }} {{ i.unidade }}</span>
           </button>
         }
-        @if (!store.itensFiltrados().length) {
+        @if (!itensFiltrados().length) {
           <p class="vazio">Nenhum item encontrado.</p>
         }
       </div>
@@ -82,7 +82,7 @@
 
     <!-- coluna direita: detalhe do item selecionado -->
     <div class="col-dir">
-      @if (store.selecionado(); as item) {
+      @if (selecionado(); as item) {
         <section class="card">
           <div class="card-head">
             <h2>Ficha técnica — {{ item.nome }}</h2>
@@ -91,7 +91,7 @@
             Baixa automática: ao vender <b>1 {{ item.unidade }}</b> de <b>{{ item.nome }}</b> o
             estoque debita os insumos abaixo. Sem ficha, debita o próprio item.
           </p>
-          @if (store.ficha().length) {
+          @if (ficha().length) {
             <table class="tab">
               <thead>
                 <tr>
@@ -102,17 +102,17 @@
                 </tr>
               </thead>
               <tbody>
-                @for (f of store.ficha(); track f.id) {
+                @for (f of ficha(); track f.id) {
                   <tr>
                     <td>{{ f.insumo }}</td>
                     <td>{{ f.quantidade }} {{ f.unidade }}</td>
-                    <td>{{ store.fmt(f.custo_unit) }}</td>
+                    <td>{{ fmt(f.custo_unit) }}</td>
                     <td>
                       <button
                         class="ic-btn"
                         type="button"
                         aria-label="Remover insumo"
-                        (click)="store.removerFicha(f)"
+                        (click)="removerFicha(f)"
                       >
                         <mat-icon>delete</mat-icon>
                       </button>
@@ -124,7 +124,7 @@
                 <tr>
                   <td colspan="2">Custo estimado por unidade</td>
                   <td colspan="2">
-                    <b>{{ store.fmt(store.custoFicha()) }}</b>
+                    <b>{{ fmt(custoFicha()) }}</b>
                   </td>
                 </tr>
               </tfoot>
@@ -132,11 +132,11 @@
           } @else {
             <p class="vazio">Sem ficha — a venda debita o item diretamente.</p>
           }
-          <form class="addlinha" [formGroup]="store.formFicha" (ngSubmit)="store.addFicha()">
+          <form class="addlinha" [formGroup]="formFicha" (ngSubmit)="addFicha()">
             <label>
               Insumo
               <select formControlName="idinsumo">
-                @for (c of store.candidatosInsumo(); track c.id) {
+                @for (c of candidatosInsumo(); track c.id) {
                   <option [ngValue]="c.id">{{ c.nome }} ({{ c.unidade }})</option>
                 }
               </select>
@@ -145,7 +145,7 @@
               Qtd
               <input type="number" min="1" formControlName="quantidade" />
             </label>
-            <button class="btn primary" type="submit" [disabled]="store.formFicha.invalid">
+            <button class="btn primary" type="submit" [disabled]="formFicha.invalid">
               <mat-icon>add</mat-icon> Incluir
             </button>
           </form>
@@ -157,7 +157,7 @@
             Unidade base: <b>{{ item.unidade }}</b>. Cadastre como o item é comprado (ex.: 1 FARDO =
             12 {{ item.unidade }}).
           </p>
-          @if (store.conversoes().length) {
+          @if (conversoes().length) {
             <table class="tab">
               <thead>
                 <tr>
@@ -167,7 +167,7 @@
                 </tr>
               </thead>
               <tbody>
-                @for (c of store.conversoes(); track c.id) {
+                @for (c of conversoes(); track c.id) {
                   <tr>
                     <td>1 {{ c.unidade_compra }}</td>
                     <td>{{ c.fator }} {{ item.unidade }}</td>
@@ -176,7 +176,7 @@
                         class="ic-btn"
                         type="button"
                         aria-label="Remover conversão"
-                        (click)="store.removerConversao(c)"
+                        (click)="removerConversao(c)"
                       >
                         <mat-icon>delete</mat-icon>
                       </button>
@@ -188,7 +188,7 @@
           } @else {
             <p class="vazio">Sem conversões cadastradas.</p>
           }
-          <form class="addlinha" [formGroup]="store.formConv" (ngSubmit)="store.addConv()">
+          <form class="addlinha" [formGroup]="formConv" (ngSubmit)="addConv()">
             <label>
               Unidade de compra
               <input formControlName="unidade_compra" placeholder="FARDO, CX, KG…" />
@@ -197,7 +197,7 @@
               Fator
               <input type="number" min="1" formControlName="fator" />
             </label>
-            <button class="btn primary" type="submit" [disabled]="store.formConv.invalid">
+            <button class="btn primary" type="submit" [disabled]="formConv.invalid">
               <mat-icon>add</mat-icon> Incluir
             </button>
           </form>
@@ -213,8 +213,8 @@
 </div>
 
 <!-- ============================ NF-e ============================ -->
-@if (store.nfeAberto()) {
-  <div class="overlay" (click)="store.fecharNfe()">
+@if (nfeAberto()) {
+  <div class="overlay" (click)="fecharNfe()">
     <section
       class="modal"
       role="dialog"
@@ -224,12 +224,12 @@
     >
       <div class="modal-head">
         <h2>Importar NF-e (XML)</h2>
-        <button class="ic-btn" type="button" aria-label="Fechar" (click)="store.fecharNfe()">
+        <button class="ic-btn" type="button" aria-label="Fechar" (click)="fecharNfe()">
           <mat-icon>close</mat-icon>
         </button>
       </div>
 
-      @if (!store.nfe()) {
+      @if (!nfe()) {
         <div class="nfe-upload">
           <p>
             Selecione o arquivo <b>.xml</b> da NF-e do fornecedor. Os itens entram no estoque e a
@@ -237,20 +237,20 @@
           </p>
           <label class="upload-box">
             <mat-icon>upload_file</mat-icon>
-            <span>{{ store.nomeArquivo() || 'Escolher XML…' }}</span>
+            <span>{{ nomeArquivo() || 'Escolher XML…' }}</span>
             <input
               type="file"
               accept=".xml,text/xml"
               class="sr-only"
-              (change)="store.lerArquivo($event)"
+              (change)="lerArquivo($event)"
             />
           </label>
-          @if (store.nfeErro()) {
-            <p class="erro" role="alert">{{ store.nfeErro() }}</p>
+          @if (nfeErro()) {
+            <p class="erro" role="alert">{{ nfeErro() }}</p>
           }
         </div>
       } @else {
-        @let n = store.nfe()!;
+        @let n = nfe()!;
         <div class="nfe-resumo">
           <div>
             <span>Emitente</span><b>{{ n.emitente || '—' }}</b>
@@ -259,7 +259,7 @@
             <span>Nº / Emissão</span><b>{{ n.numero || '—' }} · {{ n.emissao || '—' }}</b>
           </div>
           <div>
-            <span>Total</span><b>{{ store.fmt(n.total) }}</b>
+            <span>Total</span><b>{{ fmt(n.total) }}</b>
           </div>
           <div>
             <span>Chave</span><b class="chave">{{ n.chave }}</b>
@@ -272,49 +272,49 @@
         }
 
         <div class="nfe-itens">
-          @for (l of store.linhas(); track $index) {
+          @for (l of linhas(); track $index) {
             <div class="nfe-linha">
               <div class="nl-info">
                 <b>{{ l.nome }}</b>
                 <span>
-                  {{ l.quantidade }} {{ l.unidade_compra }} × {{ store.fmt(l.valor_unit) }} =
-                  {{ store.fmt(l.valor_total) }}
+                  {{ l.quantidade }} {{ l.unidade_compra }} × {{ fmt(l.valor_unit) }} =
+                  {{ fmt(l.valor_total) }}
                 </span>
               </div>
               <div class="nl-map">
                 <select [formControl]="l.iditem" aria-label="Mapear item">
                   <option [ngValue]="null">+ Criar insumo novo</option>
-                  @for (i of store.itens(); track i.id) {
+                  @for (i of itens(); track i.id) {
                     <option [ngValue]="i.id">{{ i.nome }}</option>
                   }
                 </select>
                 <label class="fator">
                   ×
                   <input type="number" min="1" [formControl]="l.fator" />
-                  <span class="u">{{ store.unidadeDe(l) }}</span>
+                  <span class="u">{{ unidadeDe(l) }}</span>
                 </label>
               </div>
             </div>
           }
         </div>
 
-        <form class="nfe-rodape" [formGroup]="store.formNfe">
+        <form class="nfe-rodape" [formGroup]="formNfe">
           <label>
             Vencimento da fatura
             <app-date formControlName="vencimento" rotulo="Vencimento da fatura" />
           </label>
           <label class="chk">
             <input type="checkbox" formControlName="gerar_pagamento" />
-            Gerar conta a pagar de {{ store.fmt(n.total) }}
+            Gerar conta a pagar de {{ fmt(n.total) }}
           </label>
           <button
             class="btn primary"
             type="button"
-            [disabled]="n.ja_importada || store.importando()"
-            (click)="store.confirmarNfe()"
+            [disabled]="n.ja_importada || importando()"
+            (click)="confirmarNfe()"
           >
             <mat-icon>check</mat-icon>
-            {{ store.importando() ? 'Importando…' : 'Confirmar importação' }}
+            {{ importando() ? 'Importando…' : 'Confirmar importação' }}
           </button>
         </form>
       }

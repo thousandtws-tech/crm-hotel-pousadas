@@ -12,7 +12,7 @@
       <button
         class="btn-ghost"
         type="button"
-        (click)="store.iniciarTour()"
+        (click)="iniciarTour()"
         title="Ver tutorial da tela"
         aria-label="Ver tutorial da tela"
       >
@@ -22,22 +22,22 @@
         type="button"
         class="btn-out"
         id="tour-abas"
-        [class.on]="store.aba() === 'fornecedores'"
-        (click)="store.alternarAba()"
+        [class.on]="aba() === 'fornecedores'"
+        (click)="alternarAba()"
       >
-        <mat-icon>{{ store.aba() === 'fornecedores' ? 'receipt_long' : 'local_shipping' }}</mat-icon>
-        {{ store.aba() === 'fornecedores' ? 'Ver pedidos' : 'Fornecedores' }}
-        <span class="pill-cnt">{{ store.fornecedoresAtivos().length }}</span>
+        <mat-icon>{{ aba() === 'fornecedores' ? 'receipt_long' : 'local_shipping' }}</mat-icon>
+        {{ aba() === 'fornecedores' ? 'Ver pedidos' : 'Fornecedores' }}
+        <span class="pill-cnt">{{ fornecedoresAtivos().length }}</span>
       </button>
       <button
         type="button"
         class="btn-dark"
         id="tour-novo"
-        [disabled]="store.abrindoNovo()"
-        (click)="store.novoPedido()"
+        [disabled]="abrindoNovo()"
+        (click)="novoPedido()"
       >
-        <mat-icon>{{ store.abrindoNovo() ? 'hourglass_top' : 'add' }}</mat-icon>
-        {{ store.abrindoNovo() ? 'Abrindo…' : 'Novo pedido' }}
+        <mat-icon>{{ abrindoNovo() ? 'hourglass_top' : 'add' }}</mat-icon>
+        {{ abrindoNovo() ? 'Abrindo…' : 'Novo pedido' }}
       </button>
     </div>
   </header>
@@ -47,49 +47,49 @@
     <button
       type="button"
       class="kpi-card"
-      [class.ativo]="store.aba() === 'pedidos' && store.filtro() === 'pendente'"
-      (click)="store.irParaStatus('pendente')"
+      [class.ativo]="aba() === 'pedidos' && filtro() === 'pendente'"
+      (click)="irParaStatus('pendente')"
     >
       <div class="kpi-ic kpi-pend"><mat-icon>schedule</mat-icon></div>
       <div class="kpi-txt">
-        <span class="kpi-val">{{ store.contagens()['pendente'] ?? 0 }}</span>
+        <span class="kpi-val">{{ contagens()['pendente'] ?? 0 }}</span>
         <span class="kpi-lbl">Aguardando entrega</span>
       </div>
     </button>
     <button
       type="button"
       class="kpi-card"
-      [class.ativo]="store.aba() === 'pedidos' && store.filtro() === 'parcial'"
-      (click)="store.irParaStatus('parcial')"
+      [class.ativo]="aba() === 'pedidos' && filtro() === 'parcial'"
+      (click)="irParaStatus('parcial')"
     >
       <div class="kpi-ic kpi-parc"><mat-icon>hourglass_top</mat-icon></div>
       <div class="kpi-txt">
-        <span class="kpi-val">{{ store.contagens()['parcial'] ?? 0 }}</span>
+        <span class="kpi-val">{{ contagens()['parcial'] ?? 0 }}</span>
         <span class="kpi-lbl">Recebimento parcial</span>
       </div>
     </button>
     <button
       type="button"
       class="kpi-card"
-      [class.ativo]="store.aba() === 'pedidos' && store.filtro() === 'recebido'"
-      (click)="store.irParaStatus('recebido')"
+      [class.ativo]="aba() === 'pedidos' && filtro() === 'recebido'"
+      (click)="irParaStatus('recebido')"
     >
       <div class="kpi-ic kpi-rec"><mat-icon>inventory</mat-icon></div>
       <div class="kpi-txt">
-        <span class="kpi-val">{{ store.contagens()['recebido'] ?? 0 }}</span>
+        <span class="kpi-val">{{ contagens()['recebido'] ?? 0 }}</span>
         <span class="kpi-lbl">Concluídos no estoque</span>
       </div>
     </button>
     <button
       type="button"
       class="kpi-card"
-      [class.ativo]="store.aba() === 'fornecedores'"
-      (click)="store.definirAba('fornecedores')"
+      [class.ativo]="aba() === 'fornecedores'"
+      (click)="aba.set('fornecedores')"
     >
       <div class="kpi-ic kpi-forn"><mat-icon>handshake</mat-icon></div>
       <div class="kpi-txt">
         <span class="kpi-val"
-          >{{ store.fornecedoresAtivos().length }}<small>/{{ store.fornecedores().length }}</small></span
+          >{{ fornecedoresAtivos().length }}<small>/{{ fornecedores().length }}</small></span
         >
         <span class="kpi-lbl">Fornecedores ativos</span>
       </div>
@@ -97,10 +97,10 @@
   </section>
 
   <!-- ============ ABA: PEDIDOS (Figma 38:205) ============ -->
-  @if (store.aba() === 'pedidos') {
+  @if (aba() === 'pedidos') {
     <div class="sec">
       <h2>Pedidos de compra</h2>
-      <span class="sec-cnt">{{ store.legendaPedidos() }}</span>
+      <span class="sec-cnt">{{ legendaPedidos() }}</span>
     </div>
 
     <section class="card">
@@ -112,15 +112,15 @@
             <input
               class="inp inp-busca"
               placeholder="Nº do pedido ou nome do fornecedor…"
-              [value]="store.busca()"
-              (input)="store.definirBusca(store.inp($event))"
+              [value]="busca()"
+              (input)="busca.set(inp($event))"
               aria-label="Buscar pedido"
             />
-            @if (store.busca()) {
+            @if (busca()) {
               <button
                 type="button"
                 class="busca-limpar"
-                (click)="store.definirBusca('')"
+                (click)="busca.set('')"
                 aria-label="Limpar busca"
               >
                 <mat-icon>close</mat-icon>
@@ -129,18 +129,18 @@
           </div>
         </label>
         <div class="tabs" role="tablist" aria-label="Filtrar por situação">
-          @for (t of store.TABS; track t.v) {
+          @for (t of TABS; track t.v) {
             <button
               type="button"
               role="tab"
               class="tab"
-              [class.on]="store.filtro() === t.v"
-              [attr.aria-selected]="store.filtro() === t.v"
-              (click)="store.setFiltro(t.v)"
+              [class.on]="filtro() === t.v"
+              [attr.aria-selected]="filtro() === t.v"
+              (click)="setFiltro(t.v)"
             >
               {{ t.rotulo }}
-              @if (store.contagens()[t.v] !== undefined) {
-                <span class="tab-cnt">{{ store.contagens()[t.v] }}</span>
+              @if (contagens()[t.v] !== undefined) {
+                <span class="tab-cnt">{{ contagens()[t.v] }}</span>
               }
             </button>
           }
@@ -159,8 +159,8 @@
             </tr>
           </thead>
           <tbody>
-            @for (p of store.pedidosFiltrados(); track p.id) {
-              <tr class="row-click" (click)="store.abrir(p)">
+            @for (p of pedidosFiltrados(); track p.id) {
+              <tr class="row-click" (click)="abrir(p)">
                 <td>
                   <div class="ped">
                     <div class="ped-ic"><mat-icon>description</mat-icon></div>
@@ -199,31 +199,31 @@
                         >
                       }
                     </div>
-                    <div class="prog-bar" [attr.aria-label]="'Progresso ' + store.pctPedido(p) + '%'">
+                    <div class="prog-bar" [attr.aria-label]="'Progresso ' + pctPedido(p) + '%'">
                       <div
                         class="prog-fill"
                         [class.prog-ok]="p.status === 'recebido'"
                         [class.prog-parc]="p.status === 'parcial'"
-                        [style.width.%]="store.pctPedido(p)"
+                        [style.width.%]="pctPedido(p)"
                       ></div>
                     </div>
                   </div>
                 </td>
                 <td>
-                  @if (store.pos(p.valor_total)) {
-                    <strong class="val-str">R$ {{ store.moeda(p.valor_total) }}</strong>
+                  @if (pos(p.valor_total)) {
+                    <strong class="val-str">R$ {{ moeda(p.valor_total) }}</strong>
                   } @else {
                     <span class="mut-inline">A definir</span>
                   }
                 </td>
                 <td>
                   <span [class]="'st st_' + p.status">
-                    <mat-icon>{{ store.statusIcon(p.status) }}</mat-icon>
-                    {{ store.rotulo(p.status) }}
+                    <mat-icon>{{ statusIcon(p.status) }}</mat-icon>
+                    {{ rotulo(p.status) }}
                   </span>
                 </td>
                 <td class="ta" (click)="$event.stopPropagation()">
-                  <button type="button" class="btn-ver" (click)="store.abrir(p)">
+                  <button type="button" class="btn-ver" (click)="abrir(p)">
                     Ver detalhes <mat-icon>arrow_forward</mat-icon>
                   </button>
                 </td>
@@ -231,12 +231,12 @@
             } @empty {
               <tr>
                 <td colspan="5">
-                  @if (!store.carregando()) {
+                  @if (!carregando()) {
                     <div class="vazio">
                       <mat-icon>shopping_bag</mat-icon>
                       <strong>Nenhum pedido encontrado</strong>
                       <p>Crie um novo pedido de compra para abastecer o estoque da pousada.</p>
-                      <button type="button" class="btn-dark" (click)="store.novoPedido()">
+                      <button type="button" class="btn-dark" (click)="novoPedido()">
                         <mat-icon>add</mat-icon> Criar primeiro pedido
                       </button>
                     </div>
@@ -254,22 +254,22 @@
       </div>
 
       <footer class="card-foot">
-        <span class="mut">Exibindo {{ store.pedidosFiltrados().length }} de {{ store.total() }} pedidos</span>
+        <span class="mut">Exibindo {{ pedidosFiltrados().length }} de {{ total() }} pedidos</span>
         <div class="pager">
           <button
             type="button"
             class="btn-pg"
-            [disabled]="store.pagina() <= 1"
-            (click)="store.definirPagina(store.pagina() - 1); store.carregar()"
+            [disabled]="pagina() <= 1"
+            (click)="pagina.set(pagina() - 1); carregar()"
           >
             Anterior
           </button>
-          <span>Página {{ store.pagina() }} de {{ store.totalPaginas() }}</span>
+          <span>Página {{ pagina() }} de {{ totalPaginas() }}</span>
           <button
             type="button"
             class="btn-pg"
-            [disabled]="store.pagina() >= store.totalPaginas()"
-            (click)="store.definirPagina(store.pagina() + 1); store.carregar()"
+            [disabled]="pagina() >= totalPaginas()"
+            (click)="pagina.set(pagina() + 1); carregar()"
           >
             Próxima
           </button>
@@ -279,11 +279,11 @@
   }
 
   <!-- ============ ABA: FORNECEDORES ============ -->
-  @if (store.aba() === 'fornecedores') {
+  @if (aba() === 'fornecedores') {
     <div class="sec">
       <h2>Fornecedores homologados</h2>
       <span class="sec-cnt"
-        >{{ store.fornecedoresAtivos().length }} ativos de {{ store.fornecedores().length }} cadastrados</span
+        >{{ fornecedoresAtivos().length }} ativos de {{ fornecedores().length }} cadastrados</span
       >
     </div>
 
@@ -291,17 +291,17 @@
       <section class="card card-pad forn-form-card">
         <div class="forn-card-head">
           <h3>
-            <mat-icon>{{ store.fornForm.controls.id.value ? 'edit' : 'person_add' }}</mat-icon>
-            {{ store.fornForm.controls.id.value ? 'Atualizar fornecedor' : 'Novo fornecedor' }}
+            <mat-icon>{{ fornForm.controls.id.value ? 'edit' : 'person_add' }}</mat-icon>
+            {{ fornForm.controls.id.value ? 'Atualizar fornecedor' : 'Novo fornecedor' }}
           </h3>
-          @if (store.fornForm.controls.id.value) {
-            <button type="button" class="btn-link" (click)="store.fornForm.reset({ lead_time_dias: 0 })">
+          @if (fornForm.controls.id.value) {
+            <button type="button" class="btn-link" (click)="fornForm.reset({ lead_time_dias: 0 })">
               Limpar edição
             </button>
           }
         </div>
 
-        @if (store.fornForm.controls.id.value) {
+        @if (fornForm.controls.id.value) {
           <div class="aviso aviso-sm">
             <mat-icon>info</mat-icon>
             <span
@@ -311,7 +311,7 @@
           </div>
         }
 
-        <form class="forn-form" [formGroup]="store.fornForm" (ngSubmit)="store.salvarFornecedor()">
+        <form class="forn-form" [formGroup]="fornForm" (ngSubmit)="salvarFornecedor()">
           <label class="fld">
             <span class="lbl">Razão social / Nome fantasia *</span>
             <input
@@ -324,7 +324,7 @@
             <label class="fld">
               <span class="lbl">
                 CNPJ
-                @if (store.cnpjFornBuscando()) {
+                @if (cnpjFornBuscando()) {
                   <small class="lbl-hint">consultando…</small>
                 }
               </span>
@@ -332,9 +332,9 @@
                 class="inp"
                 formControlName="cnpj"
                 placeholder="00.000.000/0000-00"
-                (input)="store.mascaraCnpjForn($event)"
+                (input)="mascaraCnpjForn($event)"
               />
-              @if (store.cnpjFornMsg(); as msg) {
+              @if (cnpjFornMsg(); as msg) {
                 <small class="lbl-hint">{{ msg }}</small>
               }
             </label>
@@ -357,13 +357,13 @@
             <button
               class="btn-dark w-full"
               type="submit"
-              [disabled]="store.fornForm.invalid || store.salvandoForn()"
+              [disabled]="fornForm.invalid || salvandoForn()"
             >
               <mat-icon>save</mat-icon>
               {{
-                store.salvandoForn()
+                salvandoForn()
                   ? 'Salvando…'
-                  : store.fornForm.controls.id.value
+                  : fornForm.controls.id.value
                     ? 'Salvar alterações'
                     : 'Cadastrar fornecedor'
               }}
@@ -381,8 +381,8 @@
               <input
                 class="inp inp-busca"
                 placeholder="Nome, CNPJ ou contato…"
-                [value]="store.buscaForn()"
-                (input)="store.definirBuscaForn(store.inp($event))"
+                [value]="buscaForn()"
+                (input)="buscaForn.set(inp($event))"
                 aria-label="Buscar fornecedor"
               />
             </div>
@@ -400,7 +400,7 @@
               </tr>
             </thead>
             <tbody>
-              @for (f of store.fornecedoresFiltrados(); track f.id) {
+              @for (f of fornecedoresFiltrados(); track f.id) {
                 <tr [class.inativo]="!f.ativo">
                   <td>
                     <div class="ped">
@@ -434,7 +434,7 @@
                       <button
                         type="button"
                         class="ic"
-                        (click)="store.editarForn(f)"
+                        (click)="editarForn(f)"
                         title="Editar dados"
                         aria-label="Editar fornecedor"
                       >
@@ -443,7 +443,7 @@
                       <button
                         type="button"
                         class="ic"
-                        (click)="store.toggleForn(f)"
+                        (click)="toggleForn(f)"
                         [title]="f.ativo ? 'Desativar fornecedor' : 'Reativar fornecedor'"
                         [attr.aria-label]="f.ativo ? 'Desativar fornecedor' : 'Reativar fornecedor'"
                       >
@@ -471,8 +471,8 @@
   }
 
   <!-- ============ MODAL: NOVO PEDIDO DE COMPRA ============ -->
-  @if (store.novo()) {
-    <div class="overlay" (click.self)="store.definirNovo(false)">
+  @if (novo()) {
+    <div class="overlay" (click.self)="novo.set(false)">
       <div
         class="modal-inn modal-compra"
         role="dialog"
@@ -481,13 +481,13 @@
       >
         <div class="modal-head">
           <h5 id="np-titulo"><mat-icon>add_shopping_cart</mat-icon> Novo pedido de compra</h5>
-          <button type="button" class="close" (click)="store.definirNovo(false)" aria-label="Fechar">
+          <button type="button" class="close" (click)="novo.set(false)" aria-label="Fechar">
             &times;
           </button>
         </div>
 
-        <form class="modal-body np-body" [formGroup]="store.pedForm" (ngSubmit)="store.criarPedido()">
-          @if (store.abrindoNovo()) {
+        <form class="modal-body np-body" [formGroup]="pedForm" (ngSubmit)="criarPedido()">
+          @if (abrindoNovo()) {
             <div class="aviso">
               <mat-icon>hourglass_top</mat-icon>
               <span>Carregando fornecedores e catálogo de insumos…</span>
@@ -505,27 +505,27 @@
               <button
                 type="button"
                 class="btn-link"
-                (click)="store.alternarCriandoFornRapido()"
+                (click)="criandoFornRapido.set(!criandoFornRapido())"
               >
-                <mat-icon>{{ store.criandoFornRapido() ? 'expand_less' : 'add' }}</mat-icon>
-                {{ store.criandoFornRapido() ? 'Fechar cadastro rápido' : 'Novo fornecedor rápido' }}
+                <mat-icon>{{ criandoFornRapido() ? 'expand_less' : 'add' }}</mat-icon>
+                {{ criandoFornRapido() ? 'Fechar cadastro rápido' : 'Novo fornecedor rápido' }}
               </button>
             </div>
 
-            @if (store.criandoFornRapido()) {
+            @if (criandoFornRapido()) {
               <div class="quick-forn">
                 <input
                   class="inp"
                   placeholder="Nome do fornecedor *"
-                  [value]="store.rapidoNome()"
-                  (input)="store.definirRapidoNome(store.inp($event))"
+                  [value]="rapidoNome()"
+                  (input)="rapidoNome.set(inp($event))"
                   aria-label="Nome do novo fornecedor"
                 />
                 <input
                   class="inp"
                   placeholder="CNPJ (opcional)"
-                  [value]="store.rapidoCnpj()"
-                  (input)="store.mascaraCnpjRapido($event)"
+                  [value]="rapidoCnpj()"
+                  (input)="mascaraCnpjRapido($event)"
                   aria-label="CNPJ do novo fornecedor"
                 />
                 <input
@@ -533,15 +533,15 @@
                   type="number"
                   min="0"
                   placeholder="Prazo (dias)"
-                  [value]="store.rapidoLead()"
-                  (input)="store.definirRapidoLead(store.num($event))"
+                  [value]="rapidoLead()"
+                  (input)="rapidoLead.set(num($event))"
                   aria-label="Lead time em dias"
                 />
                 <button
                   type="button"
                   class="btn-dark"
-                  [disabled]="!store.rapidoNome().trim() || store.salvandoForn()"
-                  (click)="store.criarFornecedorRapido()"
+                  [disabled]="!rapidoNome().trim() || salvandoForn()"
+                  (click)="criarFornecedorRapido()"
                 >
                   <mat-icon>check</mat-icon> Salvar e selecionar
                 </button>
@@ -554,25 +554,25 @@
                 <select
                   class="inp"
                   formControlName="idfornecedor"
-                  (change)="store.sincronizarFornecedor()"
+                  (change)="sincronizarFornecedor()"
                   aria-label="Fornecedor"
                 >
                   <option [ngValue]="null" disabled>Selecione um fornecedor ativo…</option>
-                  @for (f of store.fornecedoresAtivos(); track f.id) {
+                  @for (f of fornecedoresAtivos(); track f.id) {
                     <option [ngValue]="f.id">
                       {{ f.nome }}{{ f.cnpj ? ' · ' + f.cnpj : '' }} (prazo {{ f.lead_time_dias }}d)
                     </option>
                   }
                 </select>
-                @if (store.fornecedorSelecionado(); as fs) {
+                @if (fornecedorSelecionado(); as fs) {
                   <small class="hint ok-hint">
                     <mat-icon class="mini">event_available</mat-icon>
-                    Entrega prevista: <b>{{ store.dataPrevistaEstimada(fs.lead_time_dias) }}</b> ({{
+                    Entrega prevista: <b>{{ dataPrevistaEstimada(fs.lead_time_dias) }}</b> ({{
                       fs.lead_time_dias
                     }}
                     {{ fs.lead_time_dias === 1 ? 'dia corrido' : 'dias corridos' }})
                   </small>
-                } @else if (!store.abrindoNovo() && !store.fornecedoresAtivos().length) {
+                } @else if (!abrindoNovo() && !fornecedoresAtivos().length) {
                   <small class="hint warn-hint">
                     Nenhum fornecedor ativo. Clique em "Novo fornecedor rápido" acima.
                   </small>
@@ -585,14 +585,14 @@
                   <input
                     type="checkbox"
                     formControlName="gerar_pagamento"
-                    (change)="store.definirGeraPag(store.chk($event))"
+                    (change)="geraPag.set(chk($event))"
                   />
                   <div>
                     <strong>Gerar conta a pagar automaticamente</strong>
                     <small>Lança a despesa no Financeiro vinculada a este pedido</small>
                   </div>
                 </label>
-                @if (store.geraPag()) {
+                @if (geraPag()) {
                   <label class="fld mt-6">
                     <span class="lbl">Vencimento da fatura (opcional)</span>
                     <app-date formControlName="vencimento" rotulo="Vencimento da conta a pagar" />
@@ -613,7 +613,7 @@
                   >Selecione os produtos do estoque, quantidades e custo unitário negociado.</small
                 >
               </div>
-              <button type="button" class="btn-out btn-sm" (click)="store.adicionarLinha()">
+              <button type="button" class="btn-out btn-sm" (click)="adicionarLinha()">
                 <mat-icon>add</mat-icon> Adicionar linha
               </button>
             </div>
@@ -627,23 +627,23 @@
                 <span></span>
               </div>
 
-              @for (ln of store.linhas(); track ln.uid; let idx = $index) {
+              @for (ln of linhas(); track ln.uid; let idx = $index) {
                 <div class="np-linha">
                   <div class="np-item-col">
                     <select
                       class="inp"
                       [value]="ln.iditem ?? ''"
-                      (change)="store.selecionarItemLinha(ln.uid, $event)"
+                      (change)="selecionarItemLinha(ln.uid, $event)"
                       [attr.aria-label]="'Item da linha ' + (idx + 1)"
                     >
                       <option value="" disabled>Selecione o produto ou insumo…</option>
-                      @for (it of store.itens(); track it.id) {
+                      @for (it of itens(); track it.id) {
                         <option [value]="it.id">
                           {{ it.nome }} ({{ it.unidade }}) — saldo: {{ it.quantidade }}
                         </option>
                       }
                     </select>
-                    @if (store.itemPorId(ln.iditem); as itSel) {
+                    @if (itemPorId(ln.iditem); as itSel) {
                       <small class="item-meta">
                         Estoque atual: <b>{{ itSel.quantidade }} {{ itSel.unidade }}</b> · Mínimo:
                         {{ itSel.estoque_minimo }} {{ itSel.unidade }}
@@ -661,7 +661,7 @@
                     step="1"
                     placeholder="Qtd"
                     [value]="ln.quantidade"
-                    (input)="store.atualizarQtdLinha(ln.uid, $event)"
+                    (input)="atualizarQtdLinha(ln.uid, $event)"
                     aria-label="Quantidade"
                   />
 
@@ -672,13 +672,13 @@
                     step="0.01"
                     placeholder="0,00"
                     [value]="ln.valor_unit ?? ''"
-                    (input)="store.atualizarValorLinha(ln.uid, $event)"
+                    (input)="atualizarValorLinha(ln.uid, $event)"
                     aria-label="Custo unitário"
                   />
 
                   <div class="np-sub ta">
                     @if (ln.valor_unit !== null && ln.quantidade > 0) {
-                      <strong>R$ {{ store.moeda(ln.quantidade * ln.valor_unit) }}</strong>
+                      <strong>R$ {{ moeda(ln.quantidade * ln.valor_unit) }}</strong>
                     } @else {
                       <span class="mut-inline">—</span>
                     }
@@ -687,9 +687,9 @@
                   <button
                     type="button"
                     class="ic ic-del"
-                    (click)="store.removerLinha(ln.uid)"
+                    (click)="removerLinha(ln.uid)"
                     aria-label="Remover item"
-                    [disabled]="store.linhas().length === 1"
+                    [disabled]="linhas().length === 1"
                     title="Remover linha"
                   >
                     <mat-icon>delete_outline</mat-icon>
@@ -713,24 +713,24 @@
             <div class="resumo-box">
               <div class="resumo-ln">
                 <span>Itens válidos</span>
-                <b>{{ store.itensValidosCount() }} {{ store.itensValidosCount() === 1 ? 'item' : 'itens' }}</b>
+                <b>{{ itensValidosCount() }} {{ itensValidosCount() === 1 ? 'item' : 'itens' }}</b>
               </div>
               <div class="resumo-ln resumo-tot">
                 <span>Total estimado</span>
-                <strong>R$ {{ store.moeda(store.totalPrevisto()) }}</strong>
+                <strong>R$ {{ moeda(totalPrevisto()) }}</strong>
               </div>
             </div>
           </div>
 
           <div class="np-acoes">
-            <button type="button" class="btn-out" (click)="store.definirNovo(false)">Cancelar</button>
+            <button type="button" class="btn-out" (click)="novo.set(false)">Cancelar</button>
             <button
               type="submit"
               class="btn-dark"
-              [disabled]="!store.podeCriar() || store.criando() || store.abrindoNovo()"
+              [disabled]="!podeCriar() || criando() || abrindoNovo()"
             >
               <mat-icon>check_circle</mat-icon>
-              {{ store.criando() ? 'Registrando pedido…' : 'Confirmar pedido de compra' }}
+              {{ criando() ? 'Registrando pedido…' : 'Confirmar pedido de compra' }}
             </button>
           </div>
         </form>
@@ -739,8 +739,8 @@
   }
 
   <!-- ============ MODAL: DETALHE E RECEBIMENTO DO PEDIDO ============ -->
-  @if (store.detalhe(); as p) {
-    <div class="overlay" (click.self)="store.fechar()">
+  @if (detalhe(); as p) {
+    <div class="overlay" (click.self)="fechar()">
       <div
         class="modal-inn modal-compra"
         role="dialog"
@@ -752,13 +752,13 @@
             <mat-icon>receipt_long</mat-icon>
             Pedido Nº {{ p.id }}
             <span [class]="'st st_' + p.status">
-              <mat-icon>{{ store.statusIcon(p.status) }}</mat-icon> {{ store.rotulo(p.status) }}
+              <mat-icon>{{ statusIcon(p.status) }}</mat-icon> {{ rotulo(p.status) }}
             </span>
             @if (p.origem === 'maria') {
               <span class="maria">Maria</span>
             }
           </h5>
-          <button type="button" class="close" (click)="store.fechar()" aria-label="Fechar">
+          <button type="button" class="close" (click)="fechar()" aria-label="Fechar">
             &times;
           </button>
         </div>
@@ -789,14 +789,14 @@
                   class="prog-fill"
                   [class.prog-ok]="p.status === 'recebido'"
                   [class.prog-parc]="p.status === 'parcial'"
-                  [style.width.%]="store.pctPedido(p)"
+                  [style.width.%]="pctPedido(p)"
                 ></div>
               </div>
             </div>
             <div class="det-box">
               <span class="det-lbl">Financeiro</span>
               <strong>
-                {{ store.pos(p.valor_total) ? 'R$ ' + store.moeda(p.valor_total) : 'Sem valor' }}
+                {{ pos(p.valor_total) ? 'R$ ' + moeda(p.valor_total) : 'Sem valor' }}
               </strong>
               <small>
                 @if (p.idlancamento) {
@@ -826,13 +826,13 @@
                   <th>Pendente</th>
                   <th>Custo un.</th>
                   <th class="ta">Subtotal</th>
-                  @if (store.recebendo()) {
+                  @if (recebendo()) {
                     <th class="ta">Dar entrada agora</th>
                   }
                 </tr>
               </thead>
               <tbody>
-                @for (i of store.detalheItens(); track i.id) {
+                @for (i of detalheItens(); track i.id) {
                   <tr>
                     <td>
                       <strong>{{ i.item }}</strong>
@@ -840,27 +840,27 @@
                     </td>
                     <td>{{ i.quantidade }} {{ i.unidade }}</td>
                     <td>{{ i.quantidade_recebida }} {{ i.unidade }}</td>
-                    <td [class.ok]="store.pendente(i) === 0" [class.pend-num]="store.pendente(i) > 0">
-                      {{ store.pendente(i) }} {{ i.unidade }}
+                    <td [class.ok]="pendente(i) === 0" [class.pend-num]="pendente(i) > 0">
+                      {{ pendente(i) }} {{ i.unidade }}
                     </td>
-                    <td>{{ store.pos(i.valor_unit) ? 'R$ ' + store.moeda(i.valor_unit) : '—' }}</td>
+                    <td>{{ pos(i.valor_unit) ? 'R$ ' + moeda(i.valor_unit) : '—' }}</td>
                     <td class="ta">
-                      @if (store.pos(i.valor_unit)) {
-                        <strong>R$ {{ store.moeda(i.quantidade * store.numVal(i.valor_unit)) }}</strong>
+                      @if (pos(i.valor_unit)) {
+                        <strong>R$ {{ moeda(i.quantidade * numVal(i.valor_unit)) }}</strong>
                       } @else {
                         —
                       }
                     </td>
-                    @if (store.recebendo()) {
+                    @if (recebendo()) {
                       <td class="ta">
-                        @if (store.pendente(i) > 0) {
+                        @if (pendente(i) > 0) {
                           <input
                             class="rq"
                             type="number"
                             min="0"
-                            [max]="store.pendente(i)"
-                            [value]="store.recebMap()[i.iditem] ?? store.pendente(i)"
-                            (input)="store.setReceb(i.iditem, store.pendente(i), $event)"
+                            [max]="pendente(i)"
+                            [value]="recebMap()[i.iditem] ?? pendente(i)"
+                            (input)="setReceb(i.iditem, pendente(i), $event)"
                             [attr.aria-label]="'Quantidade recebida de ' + i.item"
                           />
                         } @else {
@@ -874,7 +874,7 @@
             </table>
           </div>
 
-          @if (store.recebendo()) {
+          @if (recebendo()) {
             <div class="rec-panel">
               <div class="rec-panel-head">
                 <div>
@@ -884,7 +884,7 @@
                     na hora.</small
                   >
                 </div>
-                <button type="button" class="btn-out btn-sm" (click)="store.receberTudo()">
+                <button type="button" class="btn-out btn-sm" (click)="receberTudo()">
                   <mat-icon>done_all</mat-icon> Preencher tudo pendente
                 </button>
               </div>
@@ -895,48 +895,48 @@
                   placeholder="Nota fiscal, lote ou observação da entrega (opcional)…"
                   aria-label="Observação do recebimento"
                 />
-                <button type="button" class="btn-out" (click)="store.definirRecebendo(false)">Voltar</button>
+                <button type="button" class="btn-out" (click)="recebendo.set(false)">Voltar</button>
                 <button
                   type="button"
                   class="btn-dark"
-                  [disabled]="store.totalReceb() === 0 || store.salvandoReceb()"
-                  (click)="store.confirmarRecebimento(p, obsRec.value)"
+                  [disabled]="totalReceb() === 0 || salvandoReceb()"
+                  (click)="confirmarRecebimento(p, obsRec.value)"
                 >
                   <mat-icon>inventory</mat-icon>
                   {{
-                    store.salvandoReceb()
+                    salvandoReceb()
                       ? 'Dando entrada…'
-                      : 'Confirmar entrada (' + store.totalReceb() + ' un.)'
+                      : 'Confirmar entrada (' + totalReceb() + ' un.)'
                   }}
                 </button>
               </div>
             </div>
           }
 
-          @if (!store.recebendo()) {
+          @if (!recebendo()) {
             <div class="det-acoes">
               @if (p.status === 'pendente' || p.status === 'parcial') {
-                <button type="button" class="btn-dan" (click)="store.cancelar(p)">
+                <button type="button" class="btn-dan" (click)="cancelar(p)">
                   <mat-icon>cancel</mat-icon> Cancelar pedido
                 </button>
                 <div class="det-acoes-dir">
                   <button
                     type="button"
                     class="btn-out"
-                    [disabled]="store.salvandoReceb()"
-                    (click)="store.receberTotalDireto(p)"
+                    [disabled]="salvandoReceb()"
+                    (click)="receberTotalDireto(p)"
                   >
                     <mat-icon>done_all</mat-icon> Receber tudo de uma vez
                   </button>
-                  <button type="button" class="btn-dark" (click)="store.iniciarRecebimento()">
+                  <button type="button" class="btn-dark" (click)="iniciarRecebimento()">
                     <mat-icon>inventory_2</mat-icon> Conferir / Receber parcial
                   </button>
                 </div>
               } @else {
                 <span class="mut"
-                  >Este pedido já foi finalizado ({{ store.rotulo(p.status).toLowerCase() }}).</span
+                  >Este pedido já foi finalizado ({{ rotulo(p.status).toLowerCase() }}).</span
                 >
-                <button type="button" class="btn-out" (click)="store.fechar()">Fechar</button>
+                <button type="button" class="btn-out" (click)="fechar()">Fechar</button>
               }
             </div>
           }

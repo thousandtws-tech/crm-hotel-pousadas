@@ -8,32 +8,32 @@
       <button
         class="btn-ghost"
         type="button"
-        (click)="store.iniciarTour()"
+        (click)="iniciarTour()"
         title="Ver tutorial da tela"
         aria-label="Ver tutorial da tela"
       >
         <mat-icon>school</mat-icon>
       </button>
-      <button class="btn-mini" id="tour-nova-os" (click)="store.definirModalOrdem(true)">Nova OS</button>
+      <button class="btn-mini" id="tour-nova-os" (click)="modalOrdem.set(true)">Nova OS</button>
     </div>
   </header>
 
   <nav class="abas" id="tour-abas">
-    <button class="aba" [class.ativa]="store.aba() === 'ordens'" (click)="store.definirAba('ordens')">
+    <button class="aba" [class.ativa]="aba() === 'ordens'" (click)="aba.set('ordens')">
       Ordens de serviço
     </button>
-    <button class="aba" [class.ativa]="store.aba() === 'pmoc'" (click)="store.definirAba('pmoc'); store.carregarPmoc()">
+    <button class="aba" [class.ativa]="aba() === 'pmoc'" (click)="aba.set('pmoc'); carregarPmoc()">
       PMOC
     </button>
   </nav>
 
-  @if (store.aba() === 'ordens') {
+  @if (aba() === 'ordens') {
     <div class="filtros">
-      @for (s of store.statusFiltros; track s.v) {
+      @for (s of statusFiltros; track s.v) {
         <button
           class="chip"
-          [class.ativa]="store.filtroStatus() === s.v"
-          (click)="store.definirFiltroStatus(s.v); store.carregar()"
+          [class.ativa]="filtroStatus() === s.v"
+          (click)="filtroStatus.set(s.v); carregar()"
         >
           {{ s.r }}
         </button>
@@ -41,40 +41,40 @@
     </div>
     <div class="bloco">
       <app-data-grid
-        [dados]="store.ordens()"
-        [colunas]="store.colunasOrdens"
-        [linhaRegras]="store.linhaCritica"
+        [dados]="ordens()"
+        [colunas]="colunasOrdens"
+        [linhaRegras]="linhaCritica"
         vazioIcone="build"
         [vazioTexto]="
-          'Nenhuma ordem' + (store.filtroStatus() ? ' com status ' + store.filtroStatus() : '') + '.'
+          'Nenhuma ordem' + (filtroStatus() ? ' com status ' + filtroStatus() : '') + '.'
         "
       />
     </div>
   }
 
-  @if (store.aba() === 'pmoc') {
+  @if (aba() === 'pmoc') {
     <div class="bloco">
       <h3>
         Checklist PMOC (10 itens obrigatórios)
-        <button class="btn-mini" (click)="store.definirModalPmoc(true)">Registrar inspeção</button>
+        <button class="btn-mini" (click)="modalPmoc.set(true)">Registrar inspeção</button>
       </h3>
-      @if (store.vencimentoPmoc(); as v) {
+      @if (vencimentoPmoc(); as v) {
         <p class="aviso-pmoc" [class.vencido]="v.vencido">
           {{ v.vencido ? 'PMOC VENCIDO — ' : 'Próxima inspeção: '
           }}{{ v.data | date: 'dd/MM/yyyy' }}
         </p>
       }
       <app-data-grid
-        [dados]="store.pmoc()"
-        [colunas]="store.colunasPmoc"
+        [dados]="pmoc()"
+        [colunas]="colunasPmoc"
         vazioIcone="fact_check"
         vazioTexto="Nenhuma inspeção registrada — a lei exige periodicidade."
       />
     </div>
   }
 
-  @if (store.modalOrdem()) {
-    <div class="overlay" (click)="store.definirModalOrdem(false)" (keydown.escape)="store.definirModalOrdem(false)">
+  @if (modalOrdem()) {
+    <div class="overlay" (click)="modalOrdem.set(false)" (keydown.escape)="modalOrdem.set(false)">
       <div
         class="modal"
         role="dialog"
@@ -84,27 +84,27 @@
       >
         <h3>Nova ordem de serviço</h3>
         <label
-          >Título <input [(ngModel)]="store.novaOrdem.titulo" placeholder="Ex.: Vazamento torneira"
+          >Título <input [(ngModel)]="novaOrdem.titulo" placeholder="Ex.: Vazamento torneira"
         /></label>
         <label
           >Quarto (opcional)
-          <input type="number" [(ngModel)]="store.novaOrdem.idquarto" placeholder="ID do quarto" />
+          <input type="number" [(ngModel)]="novaOrdem.idquarto" placeholder="ID do quarto" />
         </label>
         <label
-          >Local <input [(ngModel)]="store.novaOrdem.local" placeholder="Ex.: Cozinha, corredor…"
+          >Local <input [(ngModel)]="novaOrdem.local" placeholder="Ex.: Cozinha, corredor…"
         /></label>
         <label
           >Prioridade
-          <select [(ngModel)]="store.novaOrdem.prioridade">
-            @for (p of store.prioridades; track p) {
+          <select [(ngModel)]="novaOrdem.prioridade">
+            @for (p of prioridades; track p) {
               <option [ngValue]="p">{{ p }}</option>
             }
           </select>
         </label>
-        <label>Descrição <textarea [(ngModel)]="store.novaOrdem.descricao" rows="3"></textarea></label>
+        <label>Descrição <textarea [(ngModel)]="novaOrdem.descricao" rows="3"></textarea></label>
         <div class="acoes">
-          <button class="btn-sec" (click)="store.definirModalOrdem(false)">Cancelar</button>
-          <button class="btn" [disabled]="!store.novaOrdem.titulo" (click)="store.criarOrdem()">
+          <button class="btn-sec" (click)="modalOrdem.set(false)">Cancelar</button>
+          <button class="btn" [disabled]="!novaOrdem.titulo" (click)="criarOrdem()">
             Abrir OS
           </button>
         </div>
@@ -112,8 +112,8 @@
     </div>
   }
 
-  @if (store.modalPmoc()) {
-    <div class="overlay" (click)="store.definirModalPmoc(false)" (keydown.escape)="store.definirModalPmoc(false)">
+  @if (modalPmoc()) {
+    <div class="overlay" (click)="modalPmoc.set(false)" (keydown.escape)="modalPmoc.set(false)">
       <div
         class="modal modal-lg"
         role="dialog"
@@ -123,21 +123,21 @@
       >
         <h3>Inspeção PMOC — checklist</h3>
         <div class="itens">
-          @for (item of store.itensPmoc(); track item; let i = $index) {
+          @for (item of itensPmoc(); track item; let i = $index) {
             <label class="item-check">
-              <input type="checkbox" [(ngModel)]="store.checkPmoc[i]" /> {{ item }}
+              <input type="checkbox" [(ngModel)]="checkPmoc[i]" /> {{ item }}
             </label>
           }
         </div>
-        <label>Responsável técnico <input [(ngModel)]="store.pmocForm.nome" /></label>
+        <label>Responsável técnico <input [(ngModel)]="pmocForm.nome" /></label>
         <div class="duo">
-          <label>CREA <input [(ngModel)]="store.pmocForm.crea" placeholder="CREA-XX 000000" /></label>
-          <label>ART <input [(ngModel)]="store.pmocForm.art" placeholder="nº da ART" /></label>
+          <label>CREA <input [(ngModel)]="pmocForm.crea" placeholder="CREA-XX 000000" /></label>
+          <label>ART <input [(ngModel)]="pmocForm.art" placeholder="nº da ART" /></label>
         </div>
-        <label>Observações <textarea [(ngModel)]="store.pmocForm.obs" rows="2"></textarea></label>
+        <label>Observações <textarea [(ngModel)]="pmocForm.obs" rows="2"></textarea></label>
         <div class="acoes">
-          <button class="btn-sec" (click)="store.definirModalPmoc(false)">Cancelar</button>
-          <button class="btn" [disabled]="!store.pmocForm.nome" (click)="store.registrarPmoc()">
+          <button class="btn-sec" (click)="modalPmoc.set(false)">Cancelar</button>
+          <button class="btn" [disabled]="!pmocForm.nome" (click)="registrarPmoc()">
             Registrar inspeção
           </button>
         </div>

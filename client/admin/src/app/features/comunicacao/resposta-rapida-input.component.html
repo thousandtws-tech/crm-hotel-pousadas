@@ -4,25 +4,25 @@
   [rows]="rows()"
   [placeholder]="placeholder()"
   [value]="texto()"
-  (input)="store.digitar($event)"
-  (keydown)="store.tecla($event)"
-  (blur)="store.fecharMenu()"
+  (input)="digitar($event)"
+  (keydown)="tecla($event)"
+  (blur)="menuAberto.set(false)"
   role="combobox"
   aria-autocomplete="list"
-  [attr.aria-expanded]="store.menuAberto()"
+  [attr.aria-expanded]="menuAberto()"
   aria-controls="rr-menu"
-  [attr.aria-activedescendant]="store.ativoDesc()"
+  [attr.aria-activedescendant]="ativoDesc()"
 ></textarea>
-@if (store.menuAberto() && store.sugestoes().length) {
+@if (menuAberto() && sugestoes().length) {
   <ul class="rr-menu" id="rr-menu" role="listbox" aria-label="Respostas rápidas">
-    @for (r of store.sugestoes(); track r.id; let i = $index) {
+    @for (r of sugestoes(); track r.id; let i = $index) {
       <li
         role="option"
         [id]="'rr-op-' + r.id"
-        [attr.aria-selected]="i === store.indice()"
-        [class.sel]="i === store.indice()"
+        [attr.aria-selected]="i === indice()"
+        [class.sel]="i === indice()"
       >
-        <button type="button" (mousedown)="$event.preventDefault(); store.escolher(r)">
+        <button type="button" (mousedown)="$event.preventDefault(); escolher(r)">
           <code>/{{ r.atalho }}</code>
           <span>{{ r.titulo }}</span>
         </button>

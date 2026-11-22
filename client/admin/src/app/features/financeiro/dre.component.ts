@@ -1,5 +1,5 @@
 // UI de dre — template, estilos e bindings. A lógica vive em dre.store.ts.
-import { Component, inject } from '@angular/core';
+import { Component } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -13,7 +13,7 @@ import { FinDreStore } from './dre.store';
 
 @Component({
   selector: 'app-fin-dre',
-  providers: [provideNativeDateAdapter(), FinDreStore],
+  providers: [provideNativeDateAdapter()],
   imports: [
     FinNavComponent,
     DatePipe,
@@ -26,6 +26,4 @@ import { FinDreStore } from './dre.store';
   templateUrl: './dre.component.html',
   styleUrl: './dre.component.css',
 })
-export class FinDreComponent {
-  protected readonly store = inject(FinDreStore);
-}
+export class FinDreComponent extends FinDreStore {}

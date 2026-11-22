@@ -1,6 +1,5 @@
-// Ciclo de vida do gráfico ECharts — NgRx SignalStore (padrão do projeto).
-// Inputs/viewChild ficam no componente; ele chama `conectar(el, option)`
-// no construtor (contexto de injeção) para ligar efeito e teardown.
+// Lógica e estado de echart — separada da camada de UI (echart.component.ts).
+// O componente herda os membros; templates e comportamento não mudam.
 import { DestroyRef, ElementRef, afterRenderEffect, inject } from '@angular/core';
 import * as echarts from 'echarts/core';
 import { BarChart, GaugeChart, LineChart, PieChart } from 'echarts/charts';
@@ -19,7 +18,7 @@ import type {
   TooltipComponentOption,
 } from 'echarts/components';
 import type { InputSignal, Signal } from '@angular/core';
-import { signalStore, withMethods, withProps } from '@ngrx/signals';
+import { Directive } from '@angular/core';
 
 // Tree-shaking: só os módulos usados entram no bundle.
 echarts.use([
@@ -43,49 +42,46 @@ export type EChartOption = ComposeOption<
   | TooltipComponentOption
 >;
 
-export const EChartStore = signalStore(
-  withProps(() => ({
-    chart: null as echarts.ECharts | null,
-    ro: null as ResizeObserver | null,
-    rafResize: 0,
-  })),
+@Directive()
+export abstract class EChartStore {
+  declare protected readonly option: InputSignal<EChartOption>;
+  declare protected readonly rotulo: InputSignal<string>;
+  declare protected readonly el: Signal<ElementRef<HTMLDivElement>>;
 
-  withMethods((store) => ({
-    /** Liga o ciclo de vida do gráfico aos inputs do componente.
-     *  Deve ser chamado num contexto de injeção (construtor do componente). */
-    conectar(
-      el: Signal<ElementRef<HTMLDivElement>>,
-      option: InputSignal<EChartOption>,
-    ): void {
-      inject(DestroyRef).onDestroy(() => {
-        if (store.rafResize) cancelAnimationFrame(store.rafResize);
-        store.ro?.disconnect();
-        store.chart?.dispose();
-        store.chart = null;
-      });
-      afterRenderEffect(() => {
-        const elNat = el().nativeElement;
-        if (!store.chart) {
-          store.chart = echarts.init(elNat);
-          // rAF: coalesce rajadas e tira o resize do "main process" do
-          // setOption — chamá-lo ali dentro dispara warning do ECharts.
-          store.ro = new ResizeObserver(() => {
-            if (store.rafResize) return;
-            store.rafResize = requestAnimationFrame(() => {
-              store.rafResize = 0;
-              store.chart?.resize();
-            });
+  private chart: echarts.ECharts | null = null;
+  private ro: ResizeObserver | null = null;
+  private rafResize = 0;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      if (this.rafResize) cancelAnimationFrame(this.rafResize);
+      this.ro?.disconnect();
+      this.chart?.dispose();
+      this.chart = null;
+    });
+    afterRenderEffect(() => {
+      const el = this.el().nativeElement;
+      if (!this.chart) {
+        this.chart = echarts.init(el);
+        // rAF: coalesce rajadas e tira o resize do "main process" do
+        // setOption — chamá-lo ali dentro dispara warning do ECharts.
+        this.ro = new ResizeObserver(() => {
+          if (this.rafResize) return;
+          this.rafResize = requestAnimationFrame(() => {
+            this.rafResize = 0;
+            this.chart?.resize();
           });
-          store.ro.observe(elNat);
-        }
-        const opt = option();
-        // replaceMerge troca só os componentes mudados e lazyUpdate agrupa
-        // updates na mesma frame — updates de dados não dão reflow no canvas.
-        store.chart.setOption(opt, {
-          replaceMerge: ['xAxis', 'yAxis', 'series', 'grid', 'tooltip', 'legend'],
-          lazyUpdate: true,
         });
+        this.ro.observe(el);
+      }
+      const opt = this.option();
+      // notMerge:true reconstruía o gráfico inteiro a cada atualização.
+      // replaceMerge troca só os componentes mudados e lazyUpdate agrupa
+      // updates na mesma frame — updates de dados não dão reflow no canvas.
+      this.chart.setOption(opt, {
+        replaceMerge: ['xAxis', 'yAxis', 'series', 'grid', 'tooltip', 'legend'],
+        lazyUpdate: true,
       });
-    },
-  })),
-);
+    });
+  }
+}

@@ -1,5 +1,5 @@
 // UI de recepcao — template, estilos e bindings. A lógica vive em recepcao.store.ts.
-import { Component, inject } from '@angular/core';
+import { Component } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ReactiveFormsModule } from '@angular/forms';
@@ -22,9 +22,7 @@ import { RecepcaoStore } from './recepcao.store';
     NovaReservaDialogComponent,
     DataGridComponent,
   ],
-  providers: [RecepcaoStore],
   templateUrl: './recepcao.component.html',
   styleUrls: ['./recepcao.component.css', './recepcao.extra.css'],
 })
-export class RecepcaoComponent {
-  protected readonly store = inject(RecepcaoStore);}
+export class RecepcaoComponent extends RecepcaoStore {}

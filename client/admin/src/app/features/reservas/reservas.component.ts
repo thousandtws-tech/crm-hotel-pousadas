@@ -1,5 +1,5 @@
 // UI de reservas — template, estilos e bindings. A lógica vive em reservas.store.ts.
-import { Component, inject } from '@angular/core';
+import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ReactiveFormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
@@ -17,7 +17,7 @@ import { ReservasStore } from './reservas.store';
 
 @Component({
   selector: 'app-reservas',
-  providers: [ReservasStore, provideNativeDateAdapter()],
+  providers: [provideNativeDateAdapter()],
   imports: [
     RouterLink,
     DatePipe,
@@ -34,5 +34,4 @@ import { ReservasStore } from './reservas.store';
   templateUrl: './reservas.component.html',
   styleUrls: ['./reservas.component.css', './reservas.extra.css'],
 })
-export class ReservasComponent {
-  protected readonly store = inject(ReservasStore);}
+export class ReservasComponent extends ReservasStore {}

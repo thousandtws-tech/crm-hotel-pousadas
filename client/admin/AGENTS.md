@@ -78,18 +78,13 @@ src/app/
 │   ├── interceptors/   authInterceptor (Bearer + single-flight refresh em 401)
 │   └── config/
 ├── features/<dominio>/ páginas e componentes do domínio
-│   │                   Convenção UI×lógica (NgRx SignalStore — padrão do projeto):
-│   │                   `x.store.ts` exporta `const XStore = signalStore(` com
-│   │                   `withState` (estado), `withProps` (FormControls/constantes
-│   │                   e, por último, colunas AG Grid que usam métodos),
-│   │                   `withComputed` (derivados), `withMethods` (ações — estado
-│   │                   muda só via `patchState`; estado é read-only fora do
-│   │                   store) e `withHooks.onInit` (boot, efeitos realtime e
-│   │                   subscriptions — roda em contexto de injeção).
-│   │                   `x.component.ts` declara `providers: [XStore]` +
-│   │                   `protected readonly store = inject(XStore)` — store é
-│   │                   por-instância. Templates usam `store.<membro>`; `.set()`
-│   │                   direto no template vira método (`focarBusca`, `alternarX`).
+│   │                   Convenção UI×lógica: cada `x.component.ts` carrega
+│   │                   apenas decorador (templateUrl/styleUrl/imports) e declara
+│   │                   `class XComponent extends XStore` (mais input/output/
+│   │                   model/viewChild — detectados na classe decorada).
+│   │                   O `x.store.ts` irmão tem `@Directive() export abstract
+│   │                   class XStore` com todo o estado/lógica; membros são
+│   │                   herdados, então bindings do template não mudam.
 │   │                   Template e estilos ficam em `x.component.html` e
 │   │                   `x.component.css` ao lado; CSS acima do budget pode
 │   │                   ser dividido em `x.extra.css` (`styleUrls` em array).

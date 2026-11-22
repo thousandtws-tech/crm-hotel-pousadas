@@ -8,48 +8,48 @@
       <button
         class="btn-ghost"
         type="button"
-        (click)="store.iniciarTour()"
+        (click)="iniciarTour()"
         title="Ver tutorial da tela"
         aria-label="Ver tutorial da tela"
       >
         <mat-icon>school</mat-icon>
       </button>
-      <input type="date" [(ngModel)]="store.dataQuadro" (change)="store.carregarQuadro()" aria-label="Data" />
-      <button class="btn-mini" id="tour-d1" (click)="store.gerarD1()">Gerar tarefas de amanhã</button>
+      <input type="date" [(ngModel)]="dataQuadro" (change)="carregarQuadro()" aria-label="Data" />
+      <button class="btn-mini" id="tour-d1" (click)="gerarD1()">Gerar tarefas de amanhã</button>
     </div>
   </header>
 
   <nav class="abas" id="tour-abas">
-    <button class="aba" [class.ativa]="store.aba() === 'quadro'" (click)="store.definirAba('quadro')">
+    <button class="aba" [class.ativa]="aba() === 'quadro'" (click)="aba.set('quadro')">
       Quadro do dia
     </button>
-    <button class="aba" [class.ativa]="store.aba() === 'previsao'" (click)="store.definirAba('previsao')">
+    <button class="aba" [class.ativa]="aba() === 'previsao'" (click)="aba.set('previsao')">
       Previsão 14 dias
     </button>
-    <button class="aba" [class.ativa]="store.aba() === 'lavanderia'" (click)="store.definirAba('lavanderia')">
+    <button class="aba" [class.ativa]="aba() === 'lavanderia'" (click)="aba.set('lavanderia')">
       Lavanderia & Enxoval
     </button>
   </nav>
 
-  @if (store.aba() === 'quadro') {
+  @if (aba() === 'quadro') {
     <div class="bloco">
-      <h3>{{ store.tarefas().length }} tarefas em {{ store.dataQuadro | date: 'dd/MM/yyyy' }}</h3>
+      <h3>{{ tarefas().length }} tarefas em {{ dataQuadro | date: 'dd/MM/yyyy' }}</h3>
       <app-data-grid
-        [dados]="store.tarefas()"
-        [colunas]="store.colunasTarefas"
+        [dados]="tarefas()"
+        [colunas]="colunasTarefas"
         vazioIcone="task_alt"
         vazioTexto="Nenhuma tarefa — o cron gera às 22h UTC ou use o botão acima."
       />
     </div>
   }
 
-  @if (store.aba() === 'previsao') {
+  @if (aba() === 'previsao') {
     <div class="bloco">
       <h3>Demanda × capacidade da equipe (14 dias)</h3>
       <app-data-grid
-        [dados]="store.previsao()"
-        [colunas]="store.colunasPrevisao"
-        [linhaRegras]="store.linhaCriticaPrev"
+        [dados]="previsao()"
+        [colunas]="colunasPrevisao"
+        [linhaRegras]="linhaCriticaPrev"
         vazioIcone="event_note"
         vazioTexto="Sem previsão calculada ainda."
       />
@@ -59,9 +59,9 @@
     </div>
   }
 
-  @if (store.aba() === 'lavanderia') {
+  @if (aba() === 'lavanderia') {
     <div class="cards">
-      @for (s of store.saldoEnxoval(); track s[0]) {
+      @for (s of saldoEnxoval(); track s[0]) {
         <div class="card">
           <span>{{ s[0] }}</span><strong>{{ s[1] }}</strong
           ><small>em estoque</small>
@@ -74,8 +74,8 @@
     <div class="bloco">
       <h3>
         Lotes de lavanderia
-        <button class="btn-mini" (click)="store.definirModalLote(true)">Novo lote</button>
-        <button class="btn-mini" (click)="store.fecharMes()">Fechar mês (conta a pagar)</button>
+        <button class="btn-mini" (click)="modalLote.set(true)">Novo lote</button>
+        <button class="btn-mini" (click)="fecharMes()">Fechar mês (conta a pagar)</button>
       </h3>
       <table>
         <thead>
@@ -91,20 +91,20 @@
           </tr>
         </thead>
         <tbody>
-          @for (l of store.lotes(); track l.id) {
+          @for (l of lotes(); track l.id) {
             <tr>
               <td>{{ l.fornecedor }}</td>
               <td>{{ l.competencia | date: 'MM/yyyy' }}</td>
               <td>{{ l.enviado_em | date: 'dd/MM' }}</td>
               <td>{{ l.qtd_itens }}</td>
               <td>{{ l.qtd_devolvida }}</td>
-              <td>{{ store.brl(l.custo_centavos) }}</td>
+              <td>{{ brl(l.custo_centavos) }}</td>
               <td>
                 <span class="st st-{{ l.status }}">{{ l.status.replace('_', ' ') }}</span>
               </td>
               <td>
                 @if (l.status !== 'fechado' && l.qtd_devolvida < l.qtd_itens) {
-                  <button class="btn-mini" (click)="store.devolver(l)">Devolução</button>
+                  <button class="btn-mini" (click)="devolver(l)">Devolução</button>
                 }
               </td>
             </tr>
@@ -120,7 +120,7 @@
     <div class="bloco">
       <h3>
         Movimentações de enxoval
-        <button class="btn-mini" (click)="store.definirModalMov(true)">Registrar</button>
+        <button class="btn-mini" (click)="modalMov.set(true)">Registrar</button>
       </h3>
       <table>
         <thead>
@@ -132,7 +132,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (m of store.movs(); track m.id) {
+          @for (m of movs(); track m.id) {
             <tr>
               <td>{{ m.data | date: 'dd/MM HH:mm' }}</td>
               <td>{{ m.tipo_item }}</td>
@@ -149,8 +149,8 @@
     </div>
   }
 
-  @if (store.modalLote()) {
-    <div class="overlay" (click)="store.definirModalLote(false)" (keydown.escape)="store.definirModalLote(false)">
+  @if (modalLote()) {
+    <div class="overlay" (click)="modalLote.set(false)" (keydown.escape)="modalLote.set(false)">
       <div
         class="modal"
         role="dialog"
@@ -159,17 +159,17 @@
         (keydown)="$event.stopPropagation()"
       >
         <h3>Novo lote de lavanderia</h3>
-        <label>Fornecedor <input [(ngModel)]="store.novoLote.fornecedor" /></label>
-        <label>Quantidade de itens <input type="number" [(ngModel)]="store.novoLote.qtd_itens" /></label>
+        <label>Fornecedor <input [(ngModel)]="novoLote.fornecedor" /></label>
+        <label>Quantidade de itens <input type="number" [(ngModel)]="novoLote.qtd_itens" /></label>
         <label
-          >Custo total (R$) <input type="number" step="0.01" [(ngModel)]="store.novoLote.custo"
+          >Custo total (R$) <input type="number" step="0.01" [(ngModel)]="novoLote.custo"
         /></label>
         <div class="acoes">
-          <button class="btn-sec" (click)="store.definirModalLote(false)">Cancelar</button>
+          <button class="btn-sec" (click)="modalLote.set(false)">Cancelar</button>
           <button
             class="btn"
-            [disabled]="!store.novoLote.fornecedor || !store.novoLote.qtd_itens"
-            (click)="store.abrirLote()"
+            [disabled]="!novoLote.fornecedor || !novoLote.qtd_itens"
+            (click)="abrirLote()"
           >
             Enviar lote
           </button>
@@ -178,8 +178,8 @@
     </div>
   }
 
-  @if (store.modalMov()) {
-    <div class="overlay" (click)="store.definirModalMov(false)" (keydown.escape)="store.definirModalMov(false)">
+  @if (modalMov()) {
+    <div class="overlay" (click)="modalMov.set(false)" (keydown.escape)="modalMov.set(false)">
       <div
         class="modal"
         role="dialog"
@@ -189,12 +189,12 @@
       >
         <h3>Movimentação de enxoval</h3>
         <label
-          >Peça <input [(ngModel)]="store.novaMov.tipo_item" placeholder="Lençol casal, toalha banho…"
+          >Peça <input [(ngModel)]="novaMov.tipo_item" placeholder="Lençol casal, toalha banho…"
         /></label>
-        <label>Quantidade <input type="number" [(ngModel)]="store.novaMov.quantidade" /></label>
+        <label>Quantidade <input type="number" [(ngModel)]="novaMov.quantidade" /></label>
         <label
           >Origem
-          <select [(ngModel)]="store.novaMov.origem">
+          <select [(ngModel)]="novaMov.origem">
             <option value="estoque">Estoque</option>
             <option value="quarto">Quarto</option>
             <option value="lavanderia">Lavanderia</option>
@@ -203,7 +203,7 @@
         </label>
         <label
           >Destino
-          <select [(ngModel)]="store.novaMov.destino">
+          <select [(ngModel)]="novaMov.destino">
             <option value="quarto">Quarto</option>
             <option value="lavanderia">Lavanderia</option>
             <option value="estoque">Estoque</option>
@@ -211,11 +211,11 @@
           </select>
         </label>
         <div class="acoes">
-          <button class="btn-sec" (click)="store.definirModalMov(false)">Cancelar</button>
+          <button class="btn-sec" (click)="modalMov.set(false)">Cancelar</button>
           <button
             class="btn"
-            [disabled]="!store.novaMov.tipo_item || !store.novaMov.quantidade"
-            (click)="store.gravarMov()"
+            [disabled]="!novaMov.tipo_item || !novaMov.quantidade"
+            (click)="gravarMov()"
           >
             Registrar
           </button>

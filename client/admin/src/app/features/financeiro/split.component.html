@@ -12,13 +12,13 @@
       <button
         class="btn-ghost"
         type="button"
-        (click)="store.iniciarTour()"
+        (click)="iniciarTour()"
         title="Ver tutorial da tela"
         aria-label="Ver tutorial da tela"
       >
         <mat-icon>school</mat-icon>
       </button>
-      <button type="button" class="btn-ghost" id="tour-aliquotas" (click)="store.toggleConfig()">
+      <button type="button" class="btn-ghost" id="tour-aliquotas" (click)="toggleConfig()">
         <mat-icon>tune</mat-icon> Alíquotas
       </button>
     </div>
@@ -28,27 +28,27 @@
   <section class="card cfg">
     <header class="card-head">
       <h3><mat-icon>percent</mat-icon> Alíquotas vigentes</h3>
-      @if (store.config(); as c) {
+      @if (config(); as c) {
         <small>Desde {{ c.vigente_desde | date: 'dd/MM/yyyy' }} · regime: {{ c.regime }}</small>
       }
     </header>
-    @if (store.config(); as c) {
+    @if (config(); as c) {
       <div class="cfg-nums">
         <div class="cfg-num">
-          <strong>{{ store.PCT(c.aliq_ibs) }}</strong><span>IBS</span>
+          <strong>{{ PCT(c.aliq_ibs) }}</strong><span>IBS</span>
         </div>
         <div class="cfg-num">
-          <strong>{{ store.PCT(c.aliq_cbs) }}</strong><span>CBS</span>
+          <strong>{{ PCT(c.aliq_cbs) }}</strong><span>CBS</span>
         </div>
         <div class="cfg-num">
-          <strong>{{ store.PCT(store.num(c.aliq_ibs) + store.num(c.aliq_cbs)) }}</strong><span>Total segregado</span>
+          <strong>{{ PCT(num(c.aliq_ibs) + num(c.aliq_cbs)) }}</strong><span>Total segregado</span>
         </div>
       </div>
     } @else {
       <p class="vazio">Sem configuração — cadastre as alíquotas para habilitar o split.</p>
     }
-    @if (store.cfgAberto()) {
-      <form class="cfg-form" [formGroup]="store.cfgForm" (ngSubmit)="store.salvarConfig()">
+    @if (cfgAberto()) {
+      <form class="cfg-form" [formGroup]="cfgForm" (ngSubmit)="salvarConfig()">
         <input
           class="inp"
           formControlName="aliq_ibs"
@@ -72,33 +72,33 @@
           <option value="destaque">Destaque na nota</option>
         </select>
         <app-date class="inp-date" formControlName="vigente_desde" rotulo="Vigente desde" />
-        <button class="btn-prim" type="submit" [disabled]="store.cfgForm.invalid">Salvar</button>
+        <button class="btn-prim" type="submit" [disabled]="cfgForm.invalid">Salvar</button>
       </form>
     }
   </section>
 
   <!-- resumo do período -->
-  @if (store.resumo(); as r) {
+  @if (resumo(); as r) {
     <div class="kpi">
       <div class="kpi-item">
-        <span class="kpi-num">{{ store.fmt(r.base) }}</span>
+        <span class="kpi-num">{{ fmt(r.base) }}</span>
         <span class="kpi-lbl"><mat-icon>receipt</mat-icon> Base tributada</span>
       </div>
       <div class="kpi-item">
-        <span class="kpi-num">{{ store.fmt(r.valor_ibs) }}</span>
+        <span class="kpi-num">{{ fmt(r.valor_ibs) }}</span>
         <span class="kpi-lbl"><mat-icon>account_balance</mat-icon> IBS</span>
       </div>
       <div class="kpi-item">
-        <span class="kpi-num">{{ store.fmt(r.valor_cbs) }}</span>
+        <span class="kpi-num">{{ fmt(r.valor_cbs) }}</span>
         <span class="kpi-lbl"><mat-icon>account_balance</mat-icon> CBS</span>
       </div>
       <div class="kpi-item">
-        <span class="kpi-num">{{ store.fmt(r.valor_liquido) }}</span>
+        <span class="kpi-num">{{ fmt(r.valor_liquido) }}</span>
         <span class="kpi-lbl"><mat-icon>payments</mat-icon> Líquido p/ pousada</span>
       </div>
       <div class="kpi-item">
         <span class="kpi-num ouro">{{
-          store.fmt(store.num(r.provisionado_ibs) + store.num(r.provisionado_cbs))
+          fmt(num(r.provisionado_ibs) + num(r.provisionado_cbs))
         }}</span>
         <span class="kpi-lbl"><mat-icon>lock</mat-icon> Provisionado (não recolhido)</span>
       </div>
@@ -109,21 +109,21 @@
   <section class="card">
     <header class="card-head">
       <h3><mat-icon>calendar_month</mat-icon> Apurações mensais</h3>
-      <button type="button" class="btn-ghost" (click)="store.toggleRecolher()">
+      <button type="button" class="btn-ghost" (click)="toggleRecolher()">
         <mat-icon>task_alt</mat-icon> Fechar competência
       </button>
     </header>
-    @if (store.recAberto()) {
-      <form class="cfg-form" [formGroup]="store.recForm" (ngSubmit)="store.confirmarRecolher()">
+    @if (recAberto()) {
+      <form class="cfg-form" [formGroup]="recForm" (ngSubmit)="confirmarRecolher()">
         <input class="inp" formControlName="competencia" type="month" aria-label="Competência" />
-        <button class="btn-prim" type="submit" [disabled]="store.recForm.invalid">Recolher</button>
-        <button class="btn-ghost" type="button" (click)="store.definirRecAberto(false)">Fechar</button>
+        <button class="btn-prim" type="submit" [disabled]="recForm.invalid">Recolher</button>
+        <button class="btn-ghost" type="button" (click)="recAberto.set(false)">Fechar</button>
       </form>
     }
     <div class="tab-wrap">
       <app-data-grid
-        [dados]="store.apuracoes()"
-        [colunas]="store.colApuracoes"
+        [dados]="apuracoes()"
+        [colunas]="colApuracoes"
         vazioIcone="request_quote"
         vazioTexto="Nenhuma apuração fechada ainda."
       />
@@ -134,26 +134,26 @@
   <section class="card">
     <header class="card-head">
       <h3><mat-icon>receipt_long</mat-icon> Eventos do período</h3>
-      <small>{{ store.resumo()?.qtd_eventos ?? 0 }} eventos</small>
+      <small>{{ resumo()?.qtd_eventos ?? 0 }} eventos</small>
     </header>
     <div class="tab-wrap">
       <app-data-grid
-        [dados]="store.eventos()"
-        [colunas]="store.colEventos"
+        [dados]="eventos()"
+        [colunas]="colEventos"
         vazioIcone="receipt_long"
         vazioTexto="Nenhum evento no período."
       />
     </div>
     <footer class="pag">
-      <button type="button" class="btn-ghost" [disabled]="store.page() <= 1" (click)="store.pagina(store.page() - 1)">
+      <button type="button" class="btn-ghost" [disabled]="page() <= 1" (click)="pagina(page() - 1)">
         <mat-icon>chevron_left</mat-icon> Anterior
       </button>
-      <span>{{ store.page() }} / {{ store.totalPaginas() }}</span>
+      <span>{{ page() }} / {{ totalPaginas() }}</span>
       <button
         type="button"
         class="btn-ghost"
-        [disabled]="store.page() >= store.totalPaginas()"
-        (click)="store.pagina(store.page() + 1)"
+        [disabled]="page() >= totalPaginas()"
+        (click)="pagina(page() + 1)"
       >
         Próxima <mat-icon>chevron_right</mat-icon>
       </button>

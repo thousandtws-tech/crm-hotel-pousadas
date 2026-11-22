@@ -11,7 +11,7 @@
     <button
       class="btn-ghost"
       type="button"
-      (click)="store.iniciarTour()"
+      (click)="iniciarTour()"
       title="Ver tutorial da tela"
       aria-label="Ver tutorial da tela"
     >
@@ -19,9 +19,9 @@
     </button>
   </div>
 
-  @if (store.carregando()) {
+  @if (carregando()) {
     <div class="grade">
-      @for (s of store.skel; track s) {
+      @for (s of skel; track s) {
         <div class="card-prov" aria-hidden="true">
           <span class="skel sk-t"></span>
           <span class="skel sk-l"></span>
@@ -29,22 +29,22 @@
         </div>
       }
     </div>
-  } @else if (store.falhou()) {
+  } @else if (falhou()) {
     <div class="inner-card vazio-card">
       <mat-icon>cloud_off</mat-icon>
       <p>Não foi possível carregar as integrações.</p>
-      <button type="button" class="btn-sec" (click)="store.carregar()">Tentar novamente</button>
+      <button type="button" class="btn-sec" (click)="carregar()">Tentar novamente</button>
     </div>
   } @else {
-    <div class="faixa-padrao" id="tour-padrao" [class.sem]="!store.padraoSite()">
-      <mat-icon>{{ store.padraoSite() ? 'check_circle' : 'info' }}</mat-icon>
+    <div class="faixa-padrao" id="tour-padrao" [class.sem]="!padraoSite()">
+      <mat-icon>{{ padraoSite() ? 'check_circle' : 'info' }}</mat-icon>
       <div>
         <strong>Novas cobranças do site</strong>
-        <span>{{ store.descricaoPadrao() }}</span>
+        <span>{{ descricaoPadrao() }}</span>
       </div>
     </div>
 
-    @for (sec of store.secoes(); track sec.categoria) {
+    @for (sec of secoes(); track sec.categoria) {
       <section class="secao" [attr.aria-label]="sec.rotulo">
         <h3 class="secao-t">{{ sec.rotulo }}</h3>
         <div class="grade">
@@ -52,8 +52,8 @@
             <section class="card-prov">
               <header class="prov-cab">
                 <div>
-                  <h3 class="prov-nome">{{ store.rotuloProvedor(g.provedor) }}</h3>
-                  <p class="prov-desc">{{ store.descriptorDe(g.provedor) }}</p>
+                  <h3 class="prov-nome">{{ rotuloProvedor(g.provedor) }}</h3>
+                  <p class="prov-desc">{{ descriptorDe(g.provedor) }}</p>
                 </div>
               </header>
 
@@ -64,25 +64,25 @@
                       class="env-linha"
                       [routerLink]="['/integracoes', i.provedor, i.ambiente]"
                       [attr.aria-label]="
-                        'Abrir ' + store.rotuloProvedor(i.provedor) + ' ' + store.rotuloAmbiente(i.ambiente)
+                        'Abrir ' + rotuloProvedor(i.provedor) + ' ' + rotuloAmbiente(i.ambiente)
                       "
                     >
                       <span class="env" [class.env-teste]="i.ambiente === 'teste'">
-                        {{ store.rotuloAmbiente(i.ambiente) }}
+                        {{ rotuloAmbiente(i.ambiente) }}
                       </span>
 
                       <span class="env-meio">
                         <span class="env-pills">
-                          <span [class]="'pill ' + store.estadoDe(i.estado).pill">
-                            {{ store.estadoDe(i.estado).rotulo }}
+                          <span [class]="'pill ' + estadoDe(i.estado).pill">
+                            {{ estadoDe(i.estado).rotulo }}
                           </span>
                           @if (i.provedor === 'zapi' && i.estado !== 'nao_configurada') {
                             <span
                               class="pill"
-                              [class.pill-ok]="store.sessaoConectada(i)"
-                              [class.pill-warn]="!store.sessaoConectada(i)"
+                              [class.pill-ok]="sessaoConectada(i)"
+                              [class.pill-warn]="!sessaoConectada(i)"
                             >
-                              {{ store.sessaoConectada(i) ? 'Conectado' : 'Aguardando pareamento' }}
+                              {{ sessaoConectada(i) ? 'Conectado' : 'Aguardando pareamento' }}
                             </span>
                           }
                           @if (i.padrao_site) {
@@ -96,7 +96,7 @@
                           @if (i.verificacao_status === 'falha' && i.verificacao_erro) {
                             {{ i.verificacao_erro }}
                           } @else {
-                            {{ store.resumoDe(i) }}
+                            {{ resumoDe(i) }}
                           }
                         </span>
                       </span>

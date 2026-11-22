@@ -5,7 +5,7 @@
   <button
     class="btn-ghost volta-tour"
     type="button"
-    (click)="store.iniciarTour()"
+    (click)="iniciarTour()"
     title="Ver tutorial da tela"
     aria-label="Ver tutorial da tela"
   >
@@ -13,23 +13,23 @@
   </button>
 
       <h2 class="titulo">
-        Didit <span class="amb">{{ store.rotuloAmb() }}</span>
+        Didit <span class="amb">{{ rotuloAmb }}</span>
       </h2>
       <p class="sub">
         Verificação de identidade (KYC) dos funcionários — documento, biometria facial e análise de
         IP em sessão hospedada pela Didit.
       </p>
     </div>
-    @if (store.i(); as int) {
-      <span class="pill" [class]="store.estadoDe(int.estado).pill">{{
-        store.estadoDe(int.estado).rotulo
+    @if (i(); as int) {
+      <span class="pill" [class]="estadoDe(int.estado).pill">{{
+        estadoDe(int.estado).rotulo
       }}</span>
     }
   </div>
 
-  @if (store.carregando()) {
+  @if (carregando()) {
     <p class="mut">Carregando…</p>
-  } @else if (!store.i()) {
+  } @else if (!i()) {
     <div class="card">
       <p class="mut">Integração ainda não criada — salve as credenciais.</p>
     </div>
@@ -39,41 +39,41 @@
   <section class="card">
     <h3 class="card-t"><mat-icon>key</mat-icon> Credenciais</h3>
     <p class="mut">Valores nunca são exibidos — só o estado configurado.</p>
-    @for (c of store.campos; track c.nome) {
+    @for (c of campos; track c.nome) {
       <label class="fld">
         <span class="fld-l"
           >{{ c.rotulo }}
-          @if (store.configurado(c)) {
+          @if (configurado(c)) {
             <em class="conf">•••••• configurado</em>
           }
         </span>
         <input
           class="fld-i"
           [type]="c.segredo ? 'password' : 'text'"
-          [formControl]="store.controle(c.nome)"
-          [placeholder]="c.placeholder ?? (store.configurado(c) ? 'Deixe em branco para manter' : '')"
+          [formControl]="controle(c.nome)"
+          [placeholder]="c.placeholder ?? (configurado(c) ? 'Deixe em branco para manter' : '')"
           autocomplete="off"
         />
         @if (c.dica) {
           <span class="fld-d">{{ c.dica }}</span>
         }
-        @if (store.configurado(c)) {
+        @if (configurado(c)) {
           <label class="mini"
-            ><input type="checkbox" [checked]="store.limpar()[c.nome]" (change)="store.toggleLimpar(c.nome)" />
+            ><input type="checkbox" [checked]="limpar()[c.nome]" (change)="toggleLimpar(c.nome)" />
             Limpar ao salvar</label
           >
         }
       </label>
     }
     <div class="acoes">
-      <button type="button" class="btn-pri" (click)="store.salvar()" [disabled]="store.salvando()">
-        {{ store.salvando() ? 'Salvando…' : 'Salvar credenciais' }}
+      <button type="button" class="btn-pri" (click)="salvar()" [disabled]="salvando()">
+        {{ salvando() ? 'Salvando…' : 'Salvar credenciais' }}
       </button>
-      <button type="button" class="btn-sec" (click)="store.testar()" [disabled]="store.testando()">
-        <mat-icon>bolt</mat-icon> {{ store.testando() ? 'Testando…' : 'Testar conexão' }}
+      <button type="button" class="btn-sec" (click)="testar()" [disabled]="testando()">
+        <mat-icon>bolt</mat-icon> {{ testando() ? 'Testando…' : 'Testar conexão' }}
       </button>
     </div>
-    @if (store.teste(); as t) {
+    @if (teste(); as t) {
       <p
         class="teste"
         [class.ok]="t.verificacao_status === 'ok'"
@@ -85,15 +85,15 @@
   </section>
 
   <!-- Operação -->
-  @if (store.i(); as int) {
+  @if (i(); as int) {
     <section class="card">
       <h3 class="card-t"><mat-icon>tune</mat-icon> Operação</h3>
       <label class="sw">
         <input
           type="checkbox"
           [checked]="int.habilitado"
-          (change)="store.alternar(int)"
-          [disabled]="store.alternando()"
+          (change)="alternar(int)"
+          [disabled]="alternando()"
         />
         <span
           ><strong>Integração habilitada</strong> — sessões de verificação podem ser criadas.</span
@@ -111,27 +111,27 @@
     </p>
     <label class="fld">
       <span class="fld-l">Workflow ID</span>
-      <input class="fld-i" [formControl]="store.fWorkflow" placeholder="UUID do workflow Didit" />
+      <input class="fld-i" [formControl]="fWorkflow" placeholder="UUID do workflow Didit" />
     </label>
     <label class="fld">
       <span class="fld-l">URL de retorno (opcional)</span>
       <input
         class="fld-i"
-        [formControl]="store.fCallback"
+        [formControl]="fCallback"
         placeholder="https://crm.espiritodomar.com.br/verificacao"
       />
       <span class="fld-d">Para onde o funcionário volta ao terminar a verificação hospedada.</span>
     </label>
     <label class="sw">
-      <input type="checkbox" [formControl]="store.fExigir" />
+      <input type="checkbox" [formControl]="fExigir" />
       <span>
         <strong>Exigir verificação no login</strong> — funcionários não aprovados ficam na tela de
         verificação até concluir o KYC (válido só para a integração de produção).
       </span>
     </label>
     <div class="acoes">
-      <button type="button" class="btn-pri" (click)="store.salvarConfig()" [disabled]="store.salvandoCfg()">
-        {{ store.salvandoCfg() ? 'Salvando…' : 'Salvar configuração' }}
+      <button type="button" class="btn-pri" (click)="salvarConfig()" [disabled]="salvandoCfg()">
+        {{ salvandoCfg() ? 'Salvando…' : 'Salvar configuração' }}
       </button>
     </div>
   </section>
@@ -139,10 +139,10 @@
   <!-- Webhook -->
   <section class="card">
     <h3 class="card-t"><mat-icon>webhook</mat-icon> Webhook</h3>
-    @if (store.i()?.webhook_url) {
+    @if (i()?.webhook_url) {
       <div class="hook">
-        <code class="hook-url">{{ store.i()!.webhook_url }}</code>
-        <button type="button" class="btn-sec" (click)="store.copiar(store.i()!.webhook_url!)">
+        <code class="hook-url">{{ i()!.webhook_url }}</code>
+        <button type="button" class="btn-sec" (click)="copiar(i()!.webhook_url!)">
           <mat-icon>content_copy</mat-icon> Copiar
         </button>
       </div>
@@ -157,11 +157,11 @@
       <button
         type="button"
         class="btn-sec"
-        (click)="store.registrarWebhook()"
-        [disabled]="store.registrandoHook()"
+        (click)="registrarWebhook()"
+        [disabled]="registrandoHook()"
       >
         <mat-icon>add_link</mat-icon>
-        {{ store.registrandoHook() ? 'Registrando…' : 'Registrar webhook na Didit' }}
+        {{ registrandoHook() ? 'Registrando…' : 'Registrar webhook na Didit' }}
       </button>
     </div>
   </section>

@@ -1,5 +1,5 @@
 // UI de financeiro — template, estilos e bindings. A lógica vive em financeiro.store.ts.
-import { Component, inject } from '@angular/core';
+import { Component } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -16,7 +16,7 @@ import { DataGridComponent } from '@shared/data-grid/data-grid.component';
 
 @Component({
   selector: 'app-financeiro',
-  providers: [FinanceiroStore, provideNativeDateAdapter()],
+  providers: [provideNativeDateAdapter()],
   imports: [
     DatePipe,
     ReactiveFormsModule,
@@ -32,5 +32,4 @@ import { DataGridComponent } from '@shared/data-grid/data-grid.component';
   templateUrl: './financeiro.component.html',
   styleUrl: './financeiro.component.css',
 })
-export class FinanceiroComponent {
-  protected readonly store = inject(FinanceiroStore);}
+export class FinanceiroComponent extends FinanceiroStore {}

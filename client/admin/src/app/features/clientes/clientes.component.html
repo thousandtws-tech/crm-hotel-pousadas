@@ -5,7 +5,7 @@
       <div class="cli-titulo-linha">
         <h2 class="cli-titulo">Clientes</h2>
         <span class="cli-contador" title="Total de clientes cadastrados">
-          {{ store.total() }} {{ store.total() === 1 ? 'hóspede' : 'hóspedes' }}
+          {{ total() }} {{ total() === 1 ? 'hóspede' : 'hóspedes' }}
         </span>
       </div>
     </div>
@@ -13,7 +13,7 @@
       <button
         class="btn-tour"
         type="button"
-        (click)="store.iniciarTour()"
+        (click)="iniciarTour()"
         aria-label="Ver tutorial da tela"
       >
         <mat-icon>school</mat-icon> Tutorial
@@ -22,35 +22,35 @@
         class="btn-gray"
         type="button"
         [matMenuTriggerFor]="menuRel"
-        [disabled]="store.exportando()"
+        [disabled]="exportando()"
       >
         <mat-icon>description</mat-icon> Relatório
         <mat-icon class="rel-seta">expand_more</mat-icon>
       </button>
       <mat-menu #menuRel="matMenu" class="menu-rel">
-        <button mat-menu-item (click)="store.exportar('pdf')" id="tour-rel-pdf">
+        <button mat-menu-item (click)="exportar('pdf')" id="tour-rel-pdf">
           <mat-icon class="rel-ic">picture_as_pdf</mat-icon>
           <span>PDF <small>documento formatado</small></span>
         </button>
-        <button mat-menu-item (click)="store.exportar('xlsx')">
+        <button mat-menu-item (click)="exportar('xlsx')">
           <mat-icon class="rel-ic">table_view</mat-icon>
           <span>Excel <small>planilha .xlsx</small></span>
         </button>
-        <button mat-menu-item (click)="store.exportar('doc')">
+        <button mat-menu-item (click)="exportar('doc')">
           <mat-icon class="rel-ic">article</mat-icon>
           <span>Word <small>documento .doc</small></span>
         </button>
         <mat-divider />
-        <button mat-menu-item (click)="store.exportar('email')">
+        <button mat-menu-item (click)="exportar('email')">
           <mat-icon class="rel-ic">mail</mat-icon>
           <span>E-mail <small>abre seu app de e-mail</small></span>
         </button>
-        <button mat-menu-item (click)="store.exportar('whats')">
+        <button mat-menu-item (click)="exportar('whats')">
           <mat-icon class="rel-ic">chat</mat-icon>
           <span>WhatsApp <small>resumo formatado</small></span>
         </button>
       </mat-menu>
-      <button id="tour-novo" class="btn-dark-blue" type="button" (click)="store.abrirForm()">
+      <button id="tour-novo" class="btn-dark-blue" type="button" (click)="abrirForm()">
         <mat-icon>person_add</mat-icon> Cadastrar Cliente
       </button>
     </div>
@@ -90,77 +90,77 @@
 
   <div class="inner-card cli-card">
     <div class="cli-toolbar">
-      <div id="tour-busca" class="cli-busca" [class.foco]="store.buscaFoco()">
+      <div id="tour-busca" class="cli-busca" [class.foco]="buscaFoco()">
         <mat-icon class="cli-busca-icone">search</mat-icon>
         <input
           class="cli-busca-input"
           type="search"
-          [formControl]="store.busca"
+          [formControl]="busca"
           placeholder="Buscar por nome, CPF ou e-mail…"
           aria-label="Buscar cliente"
           autocomplete="off"
           role="combobox"
-          [attr.aria-expanded]="store.sugestaoAberta()"
+          [attr.aria-expanded]="sugestaoAberta()"
           aria-controls="sug-lista"
-          [attr.aria-activedescendant]="store.sugestaoIdx() >= 0 ? 'sug-' + store.sugestaoIdx() : null"
-          (focus)="store.definirBuscaFoco(true); store.reabrirSugestoes()"
-          (blur)="store.fecharSugestoes(); store.definirBuscaFoco(false)"
-          (keydown)="store.teclaBusca($event)"
+          [attr.aria-activedescendant]="sugestaoIdx() >= 0 ? 'sug-' + sugestaoIdx() : null"
+          (focus)="buscaFoco.set(true); reabrirSugestoes()"
+          (blur)="fecharSugestoes(); buscaFoco.set(false)"
+          (keydown)="teclaBusca($event)"
         />
-        @if (store.busca.value) {
+        @if (busca.value) {
           <button
             type="button"
             class="cli-limpar"
             aria-label="Limpar busca"
-            (click)="store.limparBusca()"
+            (click)="limparBusca()"
           >
             <mat-icon>close</mat-icon>
           </button>
         }
 
-        @if (store.sugestaoAberta()) {
+        @if (sugestaoAberta()) {
           <div class="sug-dropdown" id="sug-lista" role="listbox">
-            @if (store.buscandoSug()) {
+            @if (buscandoSug()) {
               @for (s of [1, 2, 3]; track s) {
                 <div class="sug-item sug-skel">
                   <span class="skel skel-avatar"></span>
                   <span class="skel skel-nome" style="margin-left: 0"></span>
                 </div>
               }
-            } @else if (!store.sugestoes().length) {
+            } @else if (!sugestoes().length) {
               <div class="sug-vazio">
                 <mat-icon>search_off</mat-icon>
-                <span>Nenhum cliente para “{{ store.busca.value }}”</span>
+                <span>Nenhum cliente para “{{ busca.value }}”</span>
               </div>
             } @else {
               <div class="sug-titulo">Clientes</div>
-              @for (s of store.sugestoes(); track s.id; let i = $index) {
+              @for (s of sugestoes(); track s.id; let i = $index) {
                 <button
                   type="button"
                   role="option"
                   id="sug-{{ i }}"
                   class="sug-item"
-                  [class.sel]="i === store.sugestaoIdx()"
-                  [attr.aria-selected]="i === store.sugestaoIdx()"
+                  [class.sel]="i === sugestaoIdx()"
+                  [attr.aria-selected]="i === sugestaoIdx()"
                   (mousedown)="$event.preventDefault()"
-                  (click)="store.selecionarSugestao(s)"
+                  (click)="selecionarSugestao(s)"
                 >
                   <span class="avatar-sm sug-avatar">
-                    @if (store.fotos().get(s.id); as url) {
+                    @if (fotos().get(s.id); as url) {
                       <img loading="lazy" decoding="async" [src]="url" alt="" />
                     } @else {
-                      <span class="avatar-iniciais">{{ store.iniciais(s.nome) }}</span>
+                      <span class="avatar-iniciais">{{ iniciais(s.nome) }}</span>
                     }
                   </span>
                   <span class="sug-txt">
                     <strong>
-                      {{ store.partes(s.nome).antes }}<mark>{{ store.partes(s.nome).meio }}</mark
-                      >{{ store.partes(s.nome).depois }}
+                      {{ partes(s.nome).antes }}<mark>{{ partes(s.nome).meio }}</mark
+                      >{{ partes(s.nome).depois }}
                     </strong>
                     <small>{{ s.email || '—' }}</small>
                   </span>
                   <span class="sug-cpf mono">
-                    @if (store.cpfSite(s.cpf)) {
+                    @if (cpfSite(s.cpf)) {
                       Via site
                     } @else {
                       {{ s.cpf }}
@@ -170,7 +170,7 @@
                 </button>
               }
               <div class="sug-foot">
-                <span>{{ store.totalSug() }} resultado(s)</span>
+                <span>{{ totalSug() }} resultado(s)</span>
                 <span class="sug-dica">↑↓ navegar · Enter abrir · Esc fechar</span>
               </div>
             }
@@ -181,10 +181,10 @@
         id="tour-ativos"
         type="button"
         class="cli-toggle"
-        [class.on]="store.apenasAtivos()"
+        [class.on]="apenasAtivos()"
         role="switch"
-        [attr.aria-checked]="store.apenasAtivos()"
-        (click)="store.toggleAtivos(!store.apenasAtivos())"
+        [attr.aria-checked]="apenasAtivos()"
+        (click)="toggleAtivos(!apenasAtivos())"
       >
         <span class="cli-trilho"><span class="cli-bolinha"></span></span>
         Somente ativos
@@ -193,13 +193,13 @@
 
     <div id="tour-tabela" class="cli-tabela-wrap">
       <app-data-grid
-        [dados]="store.items()"
-        [colunas]="store.colunas"
-        [carregando]="store.carregando()"
+        [dados]="items()"
+        [colunas]="colunas"
+        [carregando]="carregando()"
         vazioIcone="group_off"
         [vazioTexto]="
-          store.busca.value
-            ? 'Nenhum cliente encontrado para &quot;' + store.busca.value + '&quot;.'
+          busca.value
+            ? 'Nenhum cliente encontrado para &quot;' + busca.value + '&quot;.'
             : 'Nenhum cliente cadastrado ainda.'
         "
       />
@@ -207,24 +207,24 @@
 
     <mat-paginator
       id="tour-pag"
-      [length]="store.total()"
+      [length]="total()"
       [pageSize]="20"
-      [pageIndex]="store.pagina() - 1"
-      (page)="store.mudouPagina($event)"
+      [pageIndex]="pagina() - 1"
+      (page)="mudouPagina($event)"
     />
   </div>
 </div>
 
 <!-- ============ Drawer Cliente (cadastrar/editar) ============ -->
-@if (store.modalAberto()) {
-  <div class="drawer-backdrop" (click.self)="store.fecharModal()">
+@if (modalAberto()) {
+  <div class="drawer-backdrop" (click.self)="fecharModal()">
     <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="titulo-drawer">
       <header class="drawer-head">
         <div class="drawer-head-txt">
-          <h5 id="titulo-drawer">{{ store.editando() ? 'Editar cliente' : 'Novo cliente' }}</h5>
+          <h5 id="titulo-drawer">{{ editando() ? 'Editar cliente' : 'Novo cliente' }}</h5>
           <p>
             {{
-              store.editando()
+              editando()
                 ? 'Atualize os dados do hóspede'
                 : 'Preencha os dados para cadastrar o hóspede'
             }}
@@ -233,39 +233,39 @@
         <button
           type="button"
           class="drawer-fechar"
-          (click)="store.fecharModal()"
+          (click)="fecharModal()"
           aria-label="Fechar painel"
         >
           <mat-icon>close</mat-icon>
         </button>
       </header>
 
-      <form [formGroup]="store.form" (ngSubmit)="store.salvar()" autocomplete="off" class="drawer-form">
+      <form [formGroup]="form" (ngSubmit)="salvar()" autocomplete="off" class="drawer-form">
         <div class="drawer-body">
           <!-- Foto -->
           <section class="dsec">
             <div class="foto-linha">
               <div class="avatar-lg">
-                @if (store.fotoPreview(); as url) {
+                @if (fotoPreview(); as url) {
                   <img loading="lazy" decoding="async" [src]="url" alt="Foto do cliente" />
                 } @else {
                   <mat-icon>person</mat-icon>
                 }
               </div>
               <div class="foto-acoes">
-                <button type="button" class="btn-dark-blue btn-foto" (click)="store.definirCapturando(true)">
+                <button type="button" class="btn-dark-blue btn-foto" (click)="capturando.set(true)">
                   <mat-icon>photo_camera</mat-icon> Tirar foto
                 </button>
                 <button type="button" class="btn-gray btn-foto" (click)="arq.click()">
                   <mat-icon>upload</mat-icon> Arquivo
                 </button>
-                @if (store.fotoPreview() || store.editando()?.tem_foto) {
-                  <button type="button" class="btn-gray btn-foto" (click)="store.removerFoto()">
+                @if (fotoPreview() || editando()?.tem_foto) {
+                  <button type="button" class="btn-gray btn-foto" (click)="removerFoto()">
                     <mat-icon>delete</mat-icon> Remover
                   </button>
                 }
               </div>
-              <input #arq type="file" accept="image/*" hidden (change)="store.arquivoFoto($event)" />
+              <input #arq type="file" accept="image/*" hidden (change)="arquivoFoto($event)" />
             </div>
           </section>
 
@@ -281,9 +281,9 @@
                   type="text"
                   formControlName="nome"
                   placeholder="Ex.: Maria da Silva"
-                  [class.inval]="store.invalido('nome')"
+                  [class.inval]="invalido('nome')"
                 />
-                @if (store.invalido('nome')) {
+                @if (invalido('nome')) {
                   <small class="erro-campo">Informe o nome completo.</small>
                 }
               </div>
@@ -296,10 +296,10 @@
                   inputmode="numeric"
                   formControlName="cpf"
                   placeholder="000.000.000-00"
-                  (input)="store.mascaraCpf($event)"
-                  [class.inval]="store.invalido('cpf')"
+                  (input)="mascaraCpf($event)"
+                  [class.inval]="invalido('cpf')"
                 />
-                @if (store.invalido('cpf')) {
+                @if (invalido('cpf')) {
                   <small class="erro-campo">Informe o CPF.</small>
                 }
               </div>
@@ -308,7 +308,7 @@
                   >Data de nascimento <small class="req">*</small></span
                 >
                 <app-date formControlName="data_nascimento" aria-labelledby="lbl-nasc" />
-                @if (store.invalido('data_nascimento')) {
+                @if (invalido('data_nascimento')) {
                   <small class="erro-campo">Informe a data de nascimento.</small>
                 }
               </div>
@@ -332,7 +332,7 @@
               <div class="campo">
                 <label class="lbl" for="cli-fone">Telefone</label>
                 <div class="fone-wrap">
-                  @if (store.ddiAtual(); as ddi) {
+                  @if (ddiAtual(); as ddi) {
                     <span class="ddi" [title]="'DDI ' + ddi">{{ ddi }}</span>
                   }
                   <input
@@ -340,10 +340,10 @@
                     class="input-inn"
                     type="tel"
                     inputmode="tel"
-                    [class.com-ddi]="!!store.ddiAtual()"
+                    [class.com-ddi]="!!ddiAtual()"
                     formControlName="telefone"
                     placeholder="(00) 00000-0000"
-                    (input)="store.mascaraTelefone($event)"
+                    (input)="mascaraTelefone($event)"
                   />
                 </div>
               </div>
@@ -366,15 +366,15 @@
                     placeholder="Brasileira"
                     autocomplete="off"
                     role="combobox"
-                    [attr.aria-expanded]="store.nacAberto() && store.nacFiltradas().length > 0"
+                    [attr.aria-expanded]="nacAberto() && nacFiltradas().length > 0"
                     aria-controls="nac-lista"
-                    [attr.aria-activedescendant]="store.nacIdx() >= 0 ? 'nac-' + store.nacIdx() : null"
-                    (focus)="store.abrirNac()"
-                    (input)="store.abrirNac()"
-                    (keydown)="store.teclaNac($event)"
+                    [attr.aria-activedescendant]="nacIdx() >= 0 ? 'nac-' + nacIdx() : null"
+                    (focus)="abrirNac()"
+                    (input)="abrirNac()"
+                    (keydown)="teclaNac($event)"
                   />
-                  @if (store.nacAberto() && store.nacFiltradas().length) {
-                    <div class="pais-fechar" (click)="store.definirNacAberto(false)"></div>
+                  @if (nacAberto() && nacFiltradas().length) {
+                    <div class="pais-fechar" (click)="nacAberto.set(false)"></div>
                     <div
                       class="pais-drop"
                       id="nac-lista"
@@ -382,16 +382,16 @@
                       aria-label="Nacionalidades"
                     >
                       <div class="pais-lista">
-                        @for (n of store.nacFiltradas(); track n; let i = $index) {
+                        @for (n of nacFiltradas(); track n; let i = $index) {
                           <button
                             type="button"
                             role="option"
                             id="nac-{{ i }}"
                             class="pais-item"
-                            [class.sel]="i === store.nacIdx() || n === store.form.controls.nacionalidade.value"
-                            [attr.aria-selected]="i === store.nacIdx()"
+                            [class.sel]="i === nacIdx() || n === form.controls.nacionalidade.value"
+                            [attr.aria-selected]="i === nacIdx()"
                             (mousedown)="$event.preventDefault()"
-                            (click)="store.selecionarNac(n)"
+                            (click)="selecionarNac(n)"
                           >
                             <span>{{ n }}</span>
                           </button>
@@ -425,13 +425,13 @@
                     inputmode="numeric"
                     formControlName="cep"
                     placeholder="00000-000"
-                    (input)="store.mascaraCep($event)"
+                    (input)="mascaraCep($event)"
                   />
-                  @if (store.cepBuscando()) {
+                  @if (cepBuscando()) {
                     <mat-icon class="cep-spin" aria-hidden="true">sync</mat-icon>
                   }
                 </div>
-                @if (store.cepErro()) {
+                @if (cepErro()) {
                   <small class="cep-erro">CEP não encontrado — preencha manualmente.</small>
                 }
               </div>
@@ -442,56 +442,56 @@
                     type="button"
                     class="pais-btn"
                     aria-labelledby="lbl-pais"
-                    [attr.aria-expanded]="store.paisAberto()"
-                    (click)="store.togglePais()"
+                    [attr.aria-expanded]="paisAberto()"
+                    (click)="togglePais()"
                   >
-                    @if (store.paisSelecionado(); as p) {
+                    @if (paisSelecionado(); as p) {
                       <img
                         class="flag"
                         loading="lazy"
                         decoding="async"
-                        [src]="store.bandeira(p.cca2)"
-                        [srcset]="store.bandeira(p.cca2, 80) + ' 2x'"
+                        [src]="bandeira(p.cca2)"
+                        [srcset]="bandeira(p.cca2, 80) + ' 2x'"
                         alt=""
                       />
                     }
-                    <span class="pais-btn-txt">{{ store.form.controls.pais.value || 'Selecione' }}</span>
+                    <span class="pais-btn-txt">{{ form.controls.pais.value || 'Selecione' }}</span>
                     <mat-icon>expand_more</mat-icon>
                   </button>
-                  @if (store.paisAberto()) {
-                    <div class="pais-fechar" (click)="store.definirPaisAberto(false)"></div>
+                  @if (paisAberto()) {
+                    <div class="pais-fechar" (click)="paisAberto.set(false)"></div>
                     <div class="pais-drop" role="listbox" aria-label="Países">
                       <div class="pais-busca-wrap">
                         <mat-icon>search</mat-icon>
                         <input
                           type="search"
-                          [formControl]="store.paisBusca"
+                          [formControl]="paisBusca"
                           placeholder="Buscar país…"
                           aria-label="Buscar país"
                         />
                       </div>
                       <div class="pais-lista">
-                        @for (p of store.paisesFiltrados(); track p.cca2) {
+                        @for (p of paisesFiltrados(); track p.cca2) {
                           <button
                             type="button"
                             role="option"
                             class="pais-item"
-                            [class.sel]="p.nome === store.form.controls.pais.value"
-                            [attr.aria-selected]="p.nome === store.form.controls.pais.value"
-                            (click)="store.selecionarPais(p)"
+                            [class.sel]="p.nome === form.controls.pais.value"
+                            [attr.aria-selected]="p.nome === form.controls.pais.value"
+                            (click)="selecionarPais(p)"
                           >
                             <img
                               loading="lazy"
                               decoding="async"
                               class="flag"
-                              [src]="store.bandeira(p.cca2)"
+                              [src]="bandeira(p.cca2)"
                               alt=""
                             />
                             <span>{{ p.nome }}</span>
                           </button>
                         } @empty {
                           <span class="pais-vazio">
-                            {{ store.paises().length ? 'Nenhum país encontrado' : 'Carregando…' }}
+                            {{ paises().length ? 'Nenhum país encontrado' : 'Carregando…' }}
                           </span>
                         }
                       </div>
@@ -549,10 +549,10 @@
         <footer class="drawer-foot">
           <span class="drawer-req"><small class="req">*</small> Campos obrigatórios</span>
           <div class="drawer-foot-acoes">
-            <button class="btn-gray" type="button" (click)="store.fecharModal()">Cancelar</button>
+            <button class="btn-gray" type="button" (click)="fecharModal()">Cancelar</button>
             <button class="btn-dark-blue" type="submit">
               <mat-icon>save</mat-icon>
-              {{ store.editando() ? 'Salvar alterações' : 'Cadastrar cliente' }}
+              {{ editando() ? 'Salvar alterações' : 'Cadastrar cliente' }}
             </button>
           </div>
         </footer>
@@ -561,10 +561,10 @@
   </div>
 }
 
-@if (store.capturando()) {
-  <app-foto-capture (confirmada)="store.fotoCapturada($event)" (cancelada)="store.definirCapturando(false)" />
+@if (capturando()) {
+  <app-foto-capture (confirmada)="fotoCapturada($event)" (cancelada)="capturando.set(false)" />
 }
 
-@if (store.docsCliente(); as c) {
-  <app-documentos-modal [cliente]="c" (fechou)="store.definirDocsCliente(null)" />
+@if (docsCliente(); as c) {
+  <app-documentos-modal [cliente]="c" (fechou)="docsCliente.set(null)" />
 }

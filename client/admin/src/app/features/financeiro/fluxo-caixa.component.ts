@@ -1,5 +1,5 @@
 // UI de fluxo-caixa — template, estilos e bindings. A lógica vive em fluxo-caixa.store.ts.
-import { Component, inject } from '@angular/core';
+import { Component } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -14,7 +14,7 @@ import { DataGridComponent } from '@shared/data-grid/data-grid.component';
 
 @Component({
   selector: 'app-fin-fluxo-caixa',
-  providers: [FinFluxoCaixaStore, provideNativeDateAdapter()],
+  providers: [provideNativeDateAdapter()],
   imports: [
     FinNavComponent,
     ReactiveFormsModule,
@@ -28,5 +28,4 @@ import { DataGridComponent } from '@shared/data-grid/data-grid.component';
   templateUrl: './fluxo-caixa.component.html',
   styleUrl: './fluxo-caixa.component.css',
 })
-export class FinFluxoCaixaComponent {
-  protected readonly store = inject(FinFluxoCaixaStore);}
+export class FinFluxoCaixaComponent extends FinFluxoCaixaStore {}

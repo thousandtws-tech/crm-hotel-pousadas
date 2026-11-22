@@ -1,5 +1,5 @@
 // UI de nova-reserva-dialog — template, estilos e bindings. A lógica vive em nova-reserva-dialog.store.ts.
-import { Component, input, output, inject } from '@angular/core';
+import { Component, input, output } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { DecimalPipe } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
@@ -11,20 +11,13 @@ import { NovaReservaDialogStore } from './nova-reserva-dialog.store';
 @Component({
   selector: 'app-nova-reserva-dialog',
   imports: [ReactiveFormsModule, DecimalPipe, MatIconModule, DateInputComponent],
-  providers: [NovaReservaDialogStore],
   templateUrl: './nova-reserva-dialog.component.html',
   styleUrl: './nova-reserva-dialog.component.css',
 })
-export class NovaReservaDialogComponent {
-  protected readonly store = inject(NovaReservaDialogStore);
-
-
-  constructor() {
-    this.store.vincular({ preseed: this.preseed, criada: this.criada });
-  }
-  readonly fechar = output<void>();
-  readonly criada = output<void>();
-  readonly preseed = input<{
+export class NovaReservaDialogComponent extends NovaReservaDialogStore {
+  override readonly fechar = output<void>();
+  override readonly criada = output<void>();
+  override readonly preseed = input<{
     idacomodacao: number;
     entrada: string;
     saida: string;

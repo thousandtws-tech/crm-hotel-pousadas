@@ -1,9 +1,8 @@
 // Lógica e estado de reservas — separada da camada de UI (reservas.component.ts).
 // O componente herda os membros; templates e comportamento não mudam.
-import { computed, inject, effect } from '@angular/core';
-import { FormBuilder } from '@angular/forms';
+import { computed, inject, signal, OnInit, effect, Directive } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormControl } from '@angular/forms';
+import { FormBuilder, FormControl } from '@angular/forms';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 import { PageEvent } from '@angular/material/paginator';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -26,113 +25,114 @@ const DIA_MS = 86_400_000;
 type Visao = 'lista' | 'cal' | 'mapa' | 'grupos';
 
 /** Reservas — central de reservas com 4 visões: lista, calendário, mapa e grupos. */
-import { patchState, signalStore, withComputed, withHooks, withMethods, withProps, withState } from '@ngrx/signals';
+@Directive()
+export abstract class ReservasStore implements OnInit {
+  protected readonly rt = inject(RealtimeService);
+  private readonly acomodacoesApi = inject(AcomodacoesApi);
+  private readonly reservasApi = inject(ReservasApi);
+  private readonly operacaoApi = inject(OperacaoApi);
+  private readonly notify = inject(NotifyService);
+  private readonly confirm = inject(ConfirmService);
+  private readonly tour = inject(TourService);
+  private readonly fb = inject(FormBuilder);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  protected readonly auth = inject(AuthStore);
 
-interface ReservasState {
-  modalNova: boolean;
-  items: ReservaResumo[];
-  total: number;
-  pagina: number;
-  carregando: boolean;
-  aguardando: number | null;
-  buscaFoco: boolean;
-  fStatus: StatusReserva | '';
-  visao: Visao;
-  mapa: MapaQuarto[];
-  carregandoMapa: boolean;
-  bloqueios: Bloqueio[];
-  grupos: Grupo[];
-  rooming: GrupoUnidadeView[];
-  roomingAberto: number | null;
-  salvandoGrupo: boolean;
-  gSel: Set<number>;
-  bloqueioAlvo: MapaQuarto | null;
-  salvandoBloq: boolean;
-  eventosHoje: ReservaResumo[];
-  acomodacoes: Acomodacao[];
-  pendentesTotal: number;
-  seedNova: {
-    idacomodacao: number;
-    entrada: string;
-    saida: string;
-  } | null;
-}
+  protected readonly modalNova = signal(false);
+  protected readonly items = signal<ReservaResumo[]>([]);
+  protected readonly total = signal(0);
+  protected readonly pagina = signal(1);
+  protected readonly carregando = signal(false);
+  protected readonly aguardando = signal<number | null>(null);
+  protected readonly num = num;
 
-export const ReservasStore = signalStore(
-  withState<ReservasState>({
-    modalNova: false,
-    items: [],
-    total: 0,
-    pagina: 1,
-    carregando: false,
-    aguardando: null,
-    buscaFoco: false,
-    fStatus: '',
-    visao: 'lista',
-    mapa: [],
-    carregandoMapa: false,
-    bloqueios: [],
-    grupos: [],
-    rooming: [],
-    roomingAberto: null,
-    salvandoGrupo: false,
-    gSel: new Set<number>(),
-    bloqueioAlvo: null,
-    salvandoBloq: false,
-    eventosHoje: [],
-    acomodacoes: [],
-    pendentesTotal: 0,
-    seedNova: null,
-  }),
-  withProps(() => {
-      const fb = inject(FormBuilder);
-    return {
-      num: num,
-      colunas: undefined as unknown as ReturnType<typeof reservaColunas> /* lateInit */,
-      skelMapa: Array.from({ length: 12 }, (_, i) => i),
-      fBusca: new FormControl('', { nonNullable: true }),
-      range: fb.group({
+  // -- AG Grid -----------------------------------------------------------------
+  protected readonly colunas = reservaColunas({
+    iniciais: (n) => this.iniciais(n),
+    noites: (r) => this.noites(r),
+    emCurso: (r) => this.emCurso(r),
+    chegaHoje: (r) => this.chegaHoje(r),
+    st: (s) => this.st(s),
+    acoes: (r) => [
+      ...(this.chegaHoje(r)
+        ? [
+            {
+              icone: 'key',
+              titulo: 'Fazer check-in',
+              classe: 'ok',
+              onClick: (x: ReservaResumo) => this.checkin(x),
+            },
+          ]
+        : []),
+      {
+        icone: 'visibility',
+        titulo: 'Abrir reserva',
+        onClick: (x: ReservaResumo) => void this.router.navigate(['/reservas', x.id]),
+      },
+      ...(this.auth.isAdmin() && (r.status === 'p' || r.status === 'c')
+        ? [
+            {
+              icone: 'delete',
+              titulo: 'Excluir',
+              classe: 'perigo',
+              onClick: (x: ReservaResumo) => this.excluir(x),
+            },
+          ]
+        : []),
+    ],
+  });
+  protected readonly skelMapa = Array.from({ length: 12 }, (_, i) => i);
+  protected readonly buscaFoco = signal(false);
+
+  protected readonly fBusca = new FormControl('', { nonNullable: true });
+  protected readonly fStatus = signal<StatusReserva | ''>('');
+  protected readonly range = this.fb.group({
     inicio: [null as Date | null],
     fim: [null as Date | null],
-  }),
-      visoes: [
+  });
+
+  protected readonly visoes: { id: Visao; rotulo: string; icone: string }[] = [
     { id: 'lista', rotulo: 'Lista', icone: 'view_list' },
     { id: 'cal', rotulo: 'Calendário', icone: 'calendar_view_week' },
     { id: 'mapa', rotulo: 'Mapa', icone: 'map' },
     { id: 'grupos', rotulo: 'Grupos', icone: 'groups' },
-  ] as const,
-      statusFiltro: [
+  ];
+  protected readonly statusFiltro: { id: StatusReserva | ''; rotulo: string }[] = [
     { id: '', rotulo: 'Todas' },
     { id: 'p', rotulo: 'Pendente' },
     { id: 'i', rotulo: 'Hospedado' },
     { id: 'f', rotulo: 'Finalizado' },
     { id: 'c', rotulo: 'Cancelada' },
-  ] as const,
-      gNome: '',
-      gContato: '',
-      gRange: fb.group({
+  ];
+
+  // ---- mapa de ocupação -------------------------------------------------------
+  protected readonly visao = signal<Visao>('lista');
+  protected readonly mapa = signal<MapaQuarto[]>([]);
+  protected readonly carregandoMapa = signal(false);
+  protected readonly bloqueios = signal<Bloqueio[]>([]);
+  protected readonly grupos = signal<Grupo[]>([]);
+  protected readonly rooming = signal<GrupoUnidadeView[]>([]);
+  protected readonly roomingAberto = signal<number | null>(null);
+  protected readonly salvandoGrupo = signal(false);
+  protected readonly gSel = signal<Set<number>>(new Set());
+  protected gNome = '';
+  protected gContato = '';
+  protected readonly gRange = this.fb.group({
     inicio: [null as Date | null],
     fim: [null as Date | null],
-  }),
-      gBloquear: true,
-      bRange: fb.group({
+  });
+  protected gBloquear = true;
+  protected readonly bloqueioAlvo = signal<MapaQuarto | null>(null);
+  protected readonly salvandoBloq = signal(false);
+  protected readonly bRange = this.fb.group({
     inicio: [null as Date | null],
     fim: [null as Date | null],
-  }),
-      bMot: '',
-      hojeIso: undefined as unknown as string /* lateInit */,
-      hojeExtenso: new Date().toLocaleDateString('pt-BR', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }),
-    };
-  }),
-  withComputed((store) => ({
-    andares: computed(() => {
+  });
+  protected bMot = '';
+  protected readonly andares = computed(() => {
     const por = new Map<number, MapaQuarto[]>();
-    for (const q of store.mapa()) {
+    for (const q of this.mapa()) {
       const arr = por.get(q.andar) ?? [];
       arr.push(q);
       por.set(q.andar, arr);
@@ -140,590 +140,583 @@ export const ReservasStore = signalStore(
     return [...por.entries()]
       .sort((a, b) => b[0] - a[0])
       .map(([andar, quartos]) => ({ andar, quartos }));
-  }),
-  })),
-  withComputed((store) => ({
-    chegadasHoje: computed(
+  });
+  protected readonly eventosHoje = signal<ReservaResumo[]>([]);
+  protected readonly acomodacoes = signal<Acomodacao[]>([]);
+  protected readonly pendentesTotal = signal(0);
+  protected readonly hojeIso = this.isoLocal(new Date());
+  /** "terça-feira, 27 de outubro de 2026" — subtítulo do cabeçalho. */
+  protected readonly hojeExtenso = new Date().toLocaleDateString('pt-BR', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+
+  // ---- KPIs -------------------------------------------------------------------
+  protected readonly chegadasHoje = computed(
     () =>
-      store.eventosHoje().filter(
-        (e) => e.entradaprevista.slice(0, 10) === store.hojeIso && e.status === 'p',
+      this.eventosHoje().filter(
+        (e) => e.entradaprevista.slice(0, 10) === this.hojeIso && e.status === 'p',
       ).length,
-  ),
-  })),
-  withComputed((store) => ({
-    saidasHoje: computed(
+  );
+  protected readonly saidasHoje = computed(
     () =>
-      store.eventosHoje().filter(
-        (e) => e.saidaprevista.slice(0, 10) === store.hojeIso && e.status === 'i',
+      this.eventosHoje().filter(
+        (e) => e.saidaprevista.slice(0, 10) === this.hojeIso && e.status === 'i',
       ).length,
-  ),
-  })),
-  withComputed((store) => ({
-    hospedados: computed(
-    () => store.eventosHoje().filter((e) => e.status === 'i').length,
-  ),
-  })),
-  withComputed((store) => ({
-    pendentes: computed(() => store.pendentesTotal()),
-  })),
-  withMethods(
-    (store,
-      rt = inject(RealtimeService),
-      acomodacoesApi = inject(AcomodacoesApi),
-      reservasApi = inject(ReservasApi),
-      operacaoApi = inject(OperacaoApi),
-      notify = inject(NotifyService),
-      confirm = inject(ConfirmService),
-      tour = inject(TourService),
-      fb = inject(FormBuilder),
-      router = inject(Router),
-      route = inject(ActivatedRoute),
-      auth = inject(AuthStore),
-    ) => {
-      let STATUS: Record<StatusReserva, { rotulo: string; bg: string; fg: string }> = {
+  );
+  protected readonly hospedados = computed(
+    () => this.eventosHoje().filter((e) => e.status === 'i').length,
+  );
+  protected readonly pendentes = computed(() => this.pendentesTotal());
+
+  /** Status na paleta da pousada (o STATUS_RESERVA global é do legado). */
+  private readonly STATUS: Record<StatusReserva, { rotulo: string; bg: string; fg: string }> = {
     p: { rotulo: 'Pendente', bg: '#eef2f5', fg: '#8a6200' },
     i: { rotulo: 'Hospedado', bg: '#eef2f5', fg: '#1a6f8a' },
     f: { rotulo: 'Finalizado', bg: '#eef2f5', fg: '#40525d' },
     c: { rotulo: 'Cancelada', bg: '#eef2f5', fg: '#7d97a1' },
   };
 
-      return {
-        definirBuscaFoco(v: boolean): void {
-                patchState(store, { buscaFoco: v });
-              },
-        definirBloqueioAlvo(v: MapaQuarto | null): void {
-                patchState(store, { bloqueioAlvo: v });
-              },
+  constructor() {
+    let ultimo = -1;
+    effect(() => {
+      const v = this.rt.mudanca(
+        'reserva',
+        'consumo',
+        'item_consumido',
+        'adicional_consumo',
+        'acomodacao',
+        'bloqueio',
+      );
+      if (ultimo < 0) {
+        ultimo = v;
+        return;
+      }
+      if (v !== ultimo) {
+        ultimo = v;
+        this.carregar();
+        this.carregarKpis();
+        if (this.visao() === 'mapa') this.carregarMapa();
+        if (this.visao() === 'grupos') this.carregarGrupos();
+      }
+    });
+    this.fBusca.valueChanges
+      .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed())
+      .subscribe(() => this.recarregar());
+    this.range.valueChanges.pipe(debounceTime(150), takeUntilDestroyed()).subscribe((v) => {
+      if (v.inicio && v.fim) this.recarregar();
+    });
+  }
 
-        /** Recarrega a visão ativa + KPIs (botão de refresh do cabeçalho). */
-        atualizar(): void {
-            this.carregar();
-            this.carregarKpis();
-            if (store.visao() === 'mapa') this.carregarMapa();
-            if (store.visao() === 'grupos') this.carregarGrupos();
-          },
-        // ---- lista -----------------------------------------------------------------
-        carregar(): void {
-            patchState(store, { carregando: true });
-            const { inicio, fim } = store.range.getRawValue();
-            reservasApi
-              .listarReservas({
-                busca: store.fBusca.value?.trim() || null,
-                status: store.fStatus() || null,
-                inicio: inicio ? this.isoLocal(inicio) : null,
-                fim: fim ? this.isoLocal(fim) : null,
-                page: store.pagina(),
-                porPagina: 24,
-              })
-              .subscribe({
-                next: (p) => {
-                  patchState(store, { items: p.items });
-                  patchState(store, { total: p.total });
-                  patchState(store, { carregando: false });
-                },
-                error: (e) => {
-                  patchState(store, { carregando: false });
-                  notify.erro(e);
-                },
-              });
-          },
-        recarregar(): void {
-            patchState(store, { pagina: 1 });
-            this.carregar();
-          },
-        mudouPagina(e: PageEvent): void {
-            patchState(store, { pagina: e.pageIndex + 1 });
-            this.carregar();
-          },
-        filtrarStatus(s: StatusReserva | ''): void {
-            patchState(store, { fStatus: s });
-            this.recarregar();
-          },
-        limparRange(): void {
-            store.range.reset({ inicio: null, fim: null }, { emitEvent: false });
-            this.recarregar();
-          },
-        rangeAtiva(): boolean {
-            const v = store.range.getRawValue();
-            return !!(v.inicio || v.fim);
-          },
-        temFiltro(): boolean {
-            return !!store.fBusca.value?.trim() || !!store.fStatus() || this.rangeAtiva();
-          },
-        /** Atalhos dos cartões de KPI — aplicam o filtro correspondente na lista. */
-        atalho(k: 'chegadas' | 'saidas' | 'hospedados' | 'pendentes'): void {
-            patchState(store, { visao: 'lista' });
-            store.fBusca.setValue('', { emitEvent: false });
-            const hoje = this.hoje();
-            if (k === 'chegadas') {
-              patchState(store, { fStatus: 'p' });
-              store.range.setValue({ inicio: hoje, fim: hoje }, { emitEvent: false });
-            } else if (k === 'saidas') {
-              patchState(store, { fStatus: 'i' });
-              store.range.setValue({ inicio: hoje, fim: hoje }, { emitEvent: false });
-            } else {
-              patchState(store, { fStatus: k === 'hospedados' ? 'i' : 'p' });
-              store.range.reset({ inicio: null, fim: null }, { emitEvent: false });
-            }
-            this.recarregar();
-          },
-        novaReserva(): void {
-            patchState(store, { seedNova: null });
-            patchState(store, { modalNova: true });
-          },
-        reservaCriada(): void {
-            patchState(store, { modalNova: false });
-            patchState(store, { seedNova: null });
-            notify.ok('Reserva criada.');
-            this.carregar();
-            this.carregarKpis();
-          },
-        /** Check-in direto da lista — reservas que chegam hoje. */
-        checkin(r: ReservaResumo): void {
-            patchState(store, { aguardando: r.id });
-            reservasApi.checkin(r.id, null, null).subscribe({
-              next: () => {
-                patchState(store, { aguardando: null });
-                notify.ok(`Check-in de ${r.cliente_nome} realizado.`);
-                this.carregar();
-                this.carregarKpis();
-              },
-              error: (e) => {
-                patchState(store, { aguardando: null });
-                notify.erro(e);
-              },
-            });
-          },
-        async excluir(r: ReservaResumo): Promise<void> {
-            const ok = await confirm.perguntar(
-              `Excluir a reserva Nº${r.id} de ${r.cliente_nome}? A conta de consumo vinculada também será removida.`,
-              { titulo: 'Excluir reserva', confirmar: 'Excluir' },
-            );
-            if (!ok) return;
-            reservasApi.excluirReserva(r.id).subscribe({
-              next: () => {
-                notify.ok('Reserva excluída.');
-                this.carregar();
-                this.carregarKpis();
-              },
-              error: (e) => notify.erro(e),
-            });
-          },
-        // ---- KPIs / eventos ----------------------------------------------------------
-        // ---------- mapa por andar + bloqueio ----------
-        /** Conclui a tarefa de limpeza de hoje do quarto, direto no mapa. */
-        marcarLimpa(a: MapaQuarto, ev: Event): void {
-            ev.stopPropagation();
-            if (!a.idtarefa_limpeza) return;
-            operacaoApi.govStatus(a.idtarefa_limpeza, 'concluida').subscribe({
-              next: () => {
-                notify.ok(`Limpeza de ${a.nome} concluída.`);
-                this.carregarMapa();
-              },
-              error: (e) => notify.erro(e),
-            });
-          },
-        carregarMapa(): void {
-            patchState(store, { carregandoMapa: true });
-            reservasApi.mapaQuartos().subscribe({
-              next: (m) => {
-                patchState(store, { mapa: m });
-                patchState(store, { carregandoMapa: false });
-              },
-              error: () => patchState(store, { carregandoMapa: false }),
-            });
-            reservasApi
-              .bloqueios()
-              .subscribe({ next: (b) => patchState(store, { bloqueios: b }), error: () => undefined });
-          },
-        statusQuarto(a: MapaQuarto): string {
-            if (a.bloqueado) return 'qt-bloq';
-            if (a.status_hoje === 'i') return 'qt-ocup';
-            if (a.status_hoje === 'p') return 'qt-pend';
-            return 'qt-livre';
-          },
-        bloqueioDe(idacomodacao: number): Bloqueio | undefined {
-            const hoje = new Date().toISOString().slice(0, 10);
-            return store.bloqueios().find(
-              (b) => b.idacomodacao === idacomodacao && b.inicio <= hoje && b.fim >= hoje,
-            );
-          },
-        // ---------- grupos / eventos ----------
-        carregarGrupos(): void {
-            reservasApi
-              .grupos()
-              .subscribe({ next: (g) => patchState(store, { grupos: g }), error: () => undefined });
-            if (!store.acomodacoes().length) {
-              acomodacoesApi.listarAcomodacoes(1, 200, true).subscribe({
-                next: (p) => patchState(store, { acomodacoes: p.items }),
-                error: () => undefined,
-              });
-            }
-          },
-        toggleUnidade(id: number): void {
-            patchState(store, { gSel: ((s) => {
-              const n = new Set(s);
-              if (n.has(id)) n.delete(id);
-              else n.add(id);
-              return n;
-            })(store.gSel()) });
-          },
-        criarGrupo(): void {
-            const { inicio, fim } = store.gRange.getRawValue();
-            if (!store.gNome.trim() || !inicio || !fim || store.gSel().size === 0) {
-              notify.aviso('Nome, período e ao menos uma unidade são obrigatórios.');
-              return;
-            }
-            patchState(store, { salvandoGrupo: true });
-            reservasApi
-              .criarGrupo({
-                nome: store.gNome.trim(),
-                contato: store.gContato.trim() || null,
-                inicio: this.isoLocal(inicio),
-                fim: this.isoLocal(fim),
-                unidades: [...store.gSel()],
-                bloquear: store.gBloquear,
-              })
-              .subscribe({
-                next: () => {
-                  patchState(store, { salvandoGrupo: false });
-                  store.gNome = '';
-                  store.gContato = '';
-                  patchState(store, { gSel: new Set<number>() });
-                  store.gRange.reset({ inicio: null, fim: null }, { emitEvent: false });
-                  notify.ok('Grupo criado.');
-                  this.carregarGrupos();
-                },
-                error: (e) => {
-                  patchState(store, { salvandoGrupo: false });
-                  notify.erro(e);
-                },
-              });
-          },
-        toggleRooming(id: number): void {
-            if (store.roomingAberto() === id) {
-              patchState(store, { roomingAberto: null });
-              return;
-            }
-            patchState(store, { roomingAberto: id });
-            reservasApi.grupoUnidades(id).subscribe({
-              next: (u) => patchState(store, { rooming: u }),
-              error: () => patchState(store, { rooming: [] }),
-            });
-          },
-        async removerGrupo(g: Grupo): Promise<void> {
-            const ok = await confirm.perguntar(
-              `Remover o grupo '${g.nome}'? Os bloqueios vinculados são liberados; reservas permanecem.`,
-              { titulo: 'Remover grupo', confirmar: 'Remover' },
-            );
-            if (!ok) return;
-            reservasApi.removerGrupo(g.id).subscribe({
-              next: () => {
-                notify.ok('Grupo removido.');
-                this.carregarGrupos();
-              },
-              error: (e) => notify.erro(e),
-            });
-          },
-        abrirBloqueio(a: MapaQuarto): void {
-            store.bRange.reset({ inicio: null, fim: null }, { emitEvent: false });
-            store.bMot = '';
-            patchState(store, { bloqueioAlvo: a });
-          },
-        confirmarBloqueio(): void {
-            const a = store.bloqueioAlvo();
-            const { inicio, fim } = store.bRange.getRawValue();
-            if (!a || !inicio || !fim || store.bMot.trim().length < 3) return;
-            patchState(store, { salvandoBloq: true });
-            reservasApi
-              .bloquear(a.id, this.isoLocal(inicio), this.isoLocal(fim), store.bMot.trim())
-              .subscribe({
-                next: () => {
-                  patchState(store, { salvandoBloq: false });
-                  patchState(store, { bloqueioAlvo: null });
-                  this.carregarMapa();
-                },
-                error: () => patchState(store, { salvandoBloq: false }),
-              });
-          },
-        desbloquear(id: number): void {
-            reservasApi
-              .desbloquear(id)
-              .subscribe({ next: () => this.carregarMapa(), error: () => undefined });
-          },
-        carregarKpis(): void {
-            reservasApi.eventosReserva(store.hojeIso, store.hojeIso).subscribe({
-              next: (ev) => patchState(store, { eventosHoje: ev }),
-              error: () => undefined,
-            });
-            reservasApi.listarReservas({ status: 'p', porPagina: 1 }).subscribe({
-              next: (p) => patchState(store, { pendentesTotal: p.total }),
-              error: () => undefined,
-            });
-          },
-        // ---- mapa de ocupação ---------------------------------------------------------
-        mudarVisao(v: Visao): void {
-            patchState(store, { visao: v });
-            // Cada visão carrega seus dados sob demanda na primeira abertura.
-            if (v === 'mapa' && store.mapa().length === 0) this.carregarMapa();
-            if (v === 'grupos' && store.grupos().length === 0) this.carregarGrupos();
-          },
-        /** Clique em célula vazia do tape chart → nova reserva pré-preenchida (walk-in). */
-        abrirNova(e: { idacomodacao: number; entrada: string; saida: string }): void {
-            patchState(store, { seedNova: e });
-            patchState(store, { modalNova: true });
-          },
-        fecharNova(): void {
-            patchState(store, { modalNova: false });
-            patchState(store, { seedNova: null });
-          },
-        // ---- helpers ----------------------------------------------------------------
-        st(s: StatusReserva): { rotulo: string; bg: string; fg: string } {
-            return STATUS[s];
-          },
-        /** 'YYYY-MM-DD' → Date local (meia-noite) — evita o dia anterior do fuso. */
-        parseDia(s: string): Date {
-            const [y, m, d] = s.slice(0, 10).split('-').map(Number);
-            return new Date(y, m - 1, d);
-          },
-        isoLocal(d: Date): string {
-            const m = String(d.getMonth() + 1).padStart(2, '0');
-            const dd = String(d.getDate()).padStart(2, '0');
-            return `${d.getFullYear()}-${m}-${dd}`;
-          },
-        hoje(): Date {
-            const n = new Date();
-            return new Date(n.getFullYear(), n.getMonth(), n.getDate());
-          },
-        noites(r: ReservaResumo): number {
-            const ms =
-              this.parseDia(r.saidaprevista).getTime() - this.parseDia(r.entradaprevista).getTime();
-            return Math.max(1, Math.round(ms / DIA_MS));
-          },
-        emCurso(r: ReservaResumo): boolean {
-            const ini = r.entradaprevista.slice(0, 10);
-            const fim = r.saidaprevista.slice(0, 10);
-            return r.status === 'i' && ini <= store.hojeIso && fim > store.hojeIso;
-          },
-        chegaHoje(r: ReservaResumo): boolean {
-            return r.status === 'p' && r.entradaprevista.slice(0, 10) === store.hojeIso;
-          },
-        iniciais(nome: string): string {
-            const partes = nome.trim().split(/\s+/);
-            const a = partes[0]?.[0] ?? '?';
-            const b = partes.length > 1 ? partes[partes.length - 1][0] : '';
-            return (a + b).toUpperCase();
-          },
-        primeiroNome(nome: string): string {
-            const p = nome.trim().split(/\s+/)[0] ?? nome;
-            return p ? p[0].toUpperCase() + p.slice(1).toLowerCase() : '';
-          },
-        /** Tour guiado da tela (driver.js). */
-        iniciarTour(): void {
-            tour.iniciar([
-              {
-                popover: {
-                  title: 'Bem-vindo à Central de Reservas!',
-                  description:
-                    'A gestão de reservas da pousada em versão profissional — igual aos ' +
-                    'sistemas dos grandes hotéis. Avance com <b>Próximo</b> e feche no ✕ ou Esc.',
-                },
-              },
-              {
-                element: '#tour-kpis',
-                popover: {
-                  title: 'Visão do dia',
-                  description:
-                    '<b>Chegadas</b> e <b>saídas</b> previstas para hoje, quem está ' +
-                    'hospedado e quantas reservas pendentes existem. Clicar num cartão ' +
-                    'já filtra a lista!',
-                  side: 'bottom',
-                },
-              },
-              {
-                element: '#tour-visao',
-                popover: {
-                  title: 'Quatro visões',
-                  description:
-                    '<b>Lista</b> mostra a tabela detalhada · <b>Calendário</b> abre o ' +
-                    'mapa de ocupação · <b>Mapa</b> mostra os quartos por andar · ' +
-                    '<b>Grupos</b> gerencia eventos e rooming lists.',
-                  side: 'bottom',
-                },
-              },
-              {
-                element: '#tour-busca',
-                popover: {
-                  title: 'Busca instantânea',
-                  description:
-                    'Digite <b>nome do hóspede</b>, <b>acomodação</b> ou <b>nº da ' +
-                    'reserva</b> — a lista filtra sozinha, sem apertar botão.',
-                  side: 'bottom',
-                },
-              },
-              {
-                element: '#tour-status',
-                popover: {
-                  title: 'Filtro por status',
-                  description:
-                    '<b>Pendente</b> = reserva futura · <b>Hospedado</b> = check-in ' +
-                    'feito · <b>Finalizado</b> = check-out concluído · ' +
-                    '<b>Cancelada</b> = reserva desfeita.',
-                  side: 'bottom',
-                },
-              },
-              {
-                element: '.rs-range',
-                popover: {
-                  title: 'Filtro por período',
-                  description:
-                    'Escolha <b>entrada e saída</b> no calendário para ver só reservas ' +
-                    'daquele intervalo — ótimo para fechar o mês.',
-                  side: 'bottom',
-                },
-              },
-              {
-                element: '#tour-nova',
-                popover: {
-                  title: 'Nova reserva',
-                  description:
-                    'Abre o assistente de reserva: escolha o hóspede, as datas e a ' +
-                    'acomodação — o sistema já mostra a <b>disponibilidade</b>.',
-                  side: 'bottom',
-                },
-              },
-              {
-                element: '#tour-tabela',
-                popover: {
-                  title: 'Lista de reservas',
-                  description:
-                    'Cada linha mostra hóspede, acomodação, período com <b>noites</b>, ' +
-                    'diária e status — com selo "em curso" e "chega hoje". Reservas que ' +
-                    'chegam hoje têm <b>check-in em um clique</b> direto na linha.',
-                  side: 'top',
-                },
-              },
-              {
-                element: 'tr.rs-row .rs-ver',
-                skipMissingElement: true,
-                popover: {
-                  title: 'Abrir a reserva',
-                  description:
-                    'O <b>olho teal</b> abre a ficha completa: check-in, consumo do ' +
-                    'frigobar, adicionais e check-out com forma de pagamento.',
-                  side: 'left',
-                },
-              },
-              {
-                popover: {
-                  title: 'Mapa de ocupação',
-                  description:
-                    'No botão <b>Calendário</b> cada barra colorida é uma reserva na ' +
-                    'cor da acomodação. Clique na barra para abrir a reserva e use ' +
-                    '‹ › para navegar pelas semanas.',
-                },
-              },
-              {
-                popover: {
-                  title: 'Pronto!',
-                  description:
-                    'Você já conhece a Central de Reservas. Para rever, clique no ' +
-                    'ícone de <b>tutorial</b> no topo a qualquer momento.',
-                },
-              },
-            ]);
-          },
-      };
-    },
-  ),
-  withHooks({
-    onInit(store,
-        router = inject(Router),
-        route = inject(ActivatedRoute),
-        auth = inject(AuthStore),
-        rt = inject(RealtimeService),
-        acomodacoesApi = inject(AcomodacoesApi)) {
-      
-      // -- AG Grid -----------------------------------------------------------------
-      store.colunas = reservaColunas({
-    iniciais: (n) => store.iniciais(n),
-    noites: (r) => store.noites(r),
-    emCurso: (r) => store.emCurso(r),
-    chegaHoje: (r) => store.chegaHoje(r),
-    st: (s) => store.st(s),
-    acoes: (r) => [
-      ...(store.chegaHoje(r)
-        ? [
-            {
-              icone: 'key',
-              titulo: 'Fazer check-in',
-              classe: 'ok',
-              onClick: (x: ReservaResumo) => store.checkin(x),
-            },
-          ]
-        : []),
-      {
-        icone: 'visibility',
-        titulo: 'Abrir reserva',
-        onClick: (x: ReservaResumo) => void router.navigate(['/reservas', x.id]),
+  ngOnInit(): void {
+    this.carregar();
+    this.carregarKpis();
+    this.acomodacoesApi.listarAcomodacoes(1, 200, true).subscribe({
+      next: (p) => this.acomodacoes.set(p.items),
+      error: () => undefined,
+    });
+    const q = this.route.snapshot.queryParams;
+    if (q['nova'] === '1' && q['acomodacao'] && q['entrada'] && q['saida']) {
+      this.seedNova.set({
+        idacomodacao: Number(q['acomodacao']),
+        entrada: String(q['entrada']),
+        saida: String(q['saida']),
+      });
+      this.modalNova.set(true);
+      void this.router.navigate([], { replaceUrl: true, queryParams: {} });
+    }
+  }
+
+  /** Recarrega a visão ativa + KPIs (botão de refresh do cabeçalho). */
+  atualizar(): void {
+    this.carregar();
+    this.carregarKpis();
+    if (this.visao() === 'mapa') this.carregarMapa();
+    if (this.visao() === 'grupos') this.carregarGrupos();
+  }
+
+  // ---- lista -----------------------------------------------------------------
+
+  carregar(): void {
+    this.carregando.set(true);
+    const { inicio, fim } = this.range.getRawValue();
+    this.reservasApi
+      .listarReservas({
+        busca: this.fBusca.value?.trim() || null,
+        status: this.fStatus() || null,
+        inicio: inicio ? this.isoLocal(inicio) : null,
+        fim: fim ? this.isoLocal(fim) : null,
+        page: this.pagina(),
+        porPagina: 24,
+      })
+      .subscribe({
+        next: (p) => {
+          this.items.set(p.items);
+          this.total.set(p.total);
+          this.carregando.set(false);
+        },
+        error: (e) => {
+          this.carregando.set(false);
+          this.notify.erro(e);
+        },
+      });
+  }
+
+  recarregar(): void {
+    this.pagina.set(1);
+    this.carregar();
+  }
+
+  mudouPagina(e: PageEvent): void {
+    this.pagina.set(e.pageIndex + 1);
+    this.carregar();
+  }
+
+  filtrarStatus(s: StatusReserva | ''): void {
+    this.fStatus.set(s);
+    this.recarregar();
+  }
+
+  limparRange(): void {
+    this.range.reset({ inicio: null, fim: null }, { emitEvent: false });
+    this.recarregar();
+  }
+
+  rangeAtiva(): boolean {
+    const v = this.range.getRawValue();
+    return !!(v.inicio || v.fim);
+  }
+
+  temFiltro(): boolean {
+    return !!this.fBusca.value?.trim() || !!this.fStatus() || this.rangeAtiva();
+  }
+
+  /** Atalhos dos cartões de KPI — aplicam o filtro correspondente na lista. */
+  atalho(k: 'chegadas' | 'saidas' | 'hospedados' | 'pendentes'): void {
+    this.visao.set('lista');
+    this.fBusca.setValue('', { emitEvent: false });
+    const hoje = this.hoje();
+    if (k === 'chegadas') {
+      this.fStatus.set('p');
+      this.range.setValue({ inicio: hoje, fim: hoje }, { emitEvent: false });
+    } else if (k === 'saidas') {
+      this.fStatus.set('i');
+      this.range.setValue({ inicio: hoje, fim: hoje }, { emitEvent: false });
+    } else {
+      this.fStatus.set(k === 'hospedados' ? 'i' : 'p');
+      this.range.reset({ inicio: null, fim: null }, { emitEvent: false });
+    }
+    this.recarregar();
+  }
+
+  novaReserva(): void {
+    this.seedNova.set(null);
+    this.modalNova.set(true);
+  }
+
+  reservaCriada(): void {
+    this.modalNova.set(false);
+    this.seedNova.set(null);
+    this.notify.ok('Reserva criada.');
+    this.carregar();
+    this.carregarKpis();
+  }
+
+  /** Check-in direto da lista — reservas que chegam hoje. */
+  checkin(r: ReservaResumo): void {
+    this.aguardando.set(r.id);
+    this.reservasApi.checkin(r.id, null, null).subscribe({
+      next: () => {
+        this.aguardando.set(null);
+        this.notify.ok(`Check-in de ${r.cliente_nome} realizado.`);
+        this.carregar();
+        this.carregarKpis();
       },
-      ...(auth.isAdmin() && (r.status === 'p' || r.status === 'c')
-        ? [
-            {
-              icone: 'delete',
-              titulo: 'Excluir',
-              classe: 'perigo',
-              onClick: (x: ReservaResumo) => store.excluir(x),
-            },
-          ]
-        : []),
-    ],
-  });
-      store.hojeIso = store.isoLocal(new Date());
-      let ultimo = -1;
-          effect(() => {
-            const v = rt.mudanca(
-              'reserva',
-              'consumo',
-              'item_consumido',
-              'adicional_consumo',
-              'acomodacao',
-              'bloqueio',
-            );
-            if (ultimo < 0) {
-              ultimo = v;
-              return;
-            }
-            if (v !== ultimo) {
-              ultimo = v;
-              store.carregar();
-              store.carregarKpis();
-              if (store.visao() === 'mapa') store.carregarMapa();
-              if (store.visao() === 'grupos') store.carregarGrupos();
-            }
-          });
-          store.fBusca.valueChanges
-            .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed())
-            .subscribe(() => store.recarregar());
-          store.range.valueChanges.pipe(debounceTime(150), takeUntilDestroyed()).subscribe((v) => {
-            if (v.inicio && v.fim) store.recarregar();
-          });
-      store.carregar();
-          store.carregarKpis();
-          acomodacoesApi.listarAcomodacoes(1, 200, true).subscribe({
-            next: (p) => patchState(store, { acomodacoes: p.items }),
-            error: () => undefined,
-          });
-          const q = route.snapshot.queryParams;
-          if (q['nova'] === '1' && q['acomodacao'] && q['entrada'] && q['saida']) {
-            patchState(store, { seedNova: {
-              idacomodacao: Number(q['acomodacao']),
-              entrada: String(q['entrada']),
-              saida: String(q['saida']),
-            } });
-            patchState(store, { modalNova: true });
-            void router.navigate([], { replaceUrl: true, queryParams: {} });
-          }    },
-  }),
-);
-export type ReservasStore = InstanceType<typeof ReservasStore>;
+      error: (e) => {
+        this.aguardando.set(null);
+        this.notify.erro(e);
+      },
+    });
+  }
+
+  async excluir(r: ReservaResumo): Promise<void> {
+    const ok = await this.confirm.perguntar(
+      `Excluir a reserva Nº${r.id} de ${r.cliente_nome}? A conta de consumo vinculada também será removida.`,
+      { titulo: 'Excluir reserva', confirmar: 'Excluir' },
+    );
+    if (!ok) return;
+    this.reservasApi.excluirReserva(r.id).subscribe({
+      next: () => {
+        this.notify.ok('Reserva excluída.');
+        this.carregar();
+        this.carregarKpis();
+      },
+      error: (e) => this.notify.erro(e),
+    });
+  }
+
+  // ---- KPIs / eventos ----------------------------------------------------------
+
+  // ---------- mapa por andar + bloqueio ----------
+
+  /** Conclui a tarefa de limpeza de hoje do quarto, direto no mapa. */
+  marcarLimpa(a: MapaQuarto, ev: Event): void {
+    ev.stopPropagation();
+    if (!a.idtarefa_limpeza) return;
+    this.operacaoApi.govStatus(a.idtarefa_limpeza, 'concluida').subscribe({
+      next: () => {
+        this.notify.ok(`Limpeza de ${a.nome} concluída.`);
+        this.carregarMapa();
+      },
+      error: (e) => this.notify.erro(e),
+    });
+  }
+
+  carregarMapa(): void {
+    this.carregandoMapa.set(true);
+    this.reservasApi.mapaQuartos().subscribe({
+      next: (m) => {
+        this.mapa.set(m);
+        this.carregandoMapa.set(false);
+      },
+      error: () => this.carregandoMapa.set(false),
+    });
+    this.reservasApi
+      .bloqueios()
+      .subscribe({ next: (b) => this.bloqueios.set(b), error: () => undefined });
+  }
+
+  statusQuarto(a: MapaQuarto): string {
+    if (a.bloqueado) return 'qt-bloq';
+    if (a.status_hoje === 'i') return 'qt-ocup';
+    if (a.status_hoje === 'p') return 'qt-pend';
+    return 'qt-livre';
+  }
+
+  bloqueioDe(idacomodacao: number): Bloqueio | undefined {
+    const hoje = new Date().toISOString().slice(0, 10);
+    return this.bloqueios().find(
+      (b) => b.idacomodacao === idacomodacao && b.inicio <= hoje && b.fim >= hoje,
+    );
+  }
+
+  // ---------- grupos / eventos ----------
+  carregarGrupos(): void {
+    this.reservasApi
+      .grupos()
+      .subscribe({ next: (g) => this.grupos.set(g), error: () => undefined });
+    if (!this.acomodacoes().length) {
+      this.acomodacoesApi.listarAcomodacoes(1, 200, true).subscribe({
+        next: (p) => this.acomodacoes.set(p.items),
+        error: () => undefined,
+      });
+    }
+  }
+
+  toggleUnidade(id: number): void {
+    this.gSel.update((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  }
+
+  criarGrupo(): void {
+    const { inicio, fim } = this.gRange.getRawValue();
+    if (!this.gNome.trim() || !inicio || !fim || this.gSel().size === 0) {
+      this.notify.aviso('Nome, período e ao menos uma unidade são obrigatórios.');
+      return;
+    }
+    this.salvandoGrupo.set(true);
+    this.reservasApi
+      .criarGrupo({
+        nome: this.gNome.trim(),
+        contato: this.gContato.trim() || null,
+        inicio: this.isoLocal(inicio),
+        fim: this.isoLocal(fim),
+        unidades: [...this.gSel()],
+        bloquear: this.gBloquear,
+      })
+      .subscribe({
+        next: () => {
+          this.salvandoGrupo.set(false);
+          this.gNome = '';
+          this.gContato = '';
+          this.gSel.set(new Set());
+          this.gRange.reset({ inicio: null, fim: null }, { emitEvent: false });
+          this.notify.ok('Grupo criado.');
+          this.carregarGrupos();
+        },
+        error: (e) => {
+          this.salvandoGrupo.set(false);
+          this.notify.erro(e);
+        },
+      });
+  }
+
+  toggleRooming(id: number): void {
+    if (this.roomingAberto() === id) {
+      this.roomingAberto.set(null);
+      return;
+    }
+    this.roomingAberto.set(id);
+    this.reservasApi.grupoUnidades(id).subscribe({
+      next: (u) => this.rooming.set(u),
+      error: () => this.rooming.set([]),
+    });
+  }
+
+  async removerGrupo(g: Grupo): Promise<void> {
+    const ok = await this.confirm.perguntar(
+      `Remover o grupo '${g.nome}'? Os bloqueios vinculados são liberados; reservas permanecem.`,
+      { titulo: 'Remover grupo', confirmar: 'Remover' },
+    );
+    if (!ok) return;
+    this.reservasApi.removerGrupo(g.id).subscribe({
+      next: () => {
+        this.notify.ok('Grupo removido.');
+        this.carregarGrupos();
+      },
+      error: (e) => this.notify.erro(e),
+    });
+  }
+
+  abrirBloqueio(a: MapaQuarto): void {
+    this.bRange.reset({ inicio: null, fim: null }, { emitEvent: false });
+    this.bMot = '';
+    this.bloqueioAlvo.set(a);
+  }
+
+  confirmarBloqueio(): void {
+    const a = this.bloqueioAlvo();
+    const { inicio, fim } = this.bRange.getRawValue();
+    if (!a || !inicio || !fim || this.bMot.trim().length < 3) return;
+    this.salvandoBloq.set(true);
+    this.reservasApi
+      .bloquear(a.id, this.isoLocal(inicio), this.isoLocal(fim), this.bMot.trim())
+      .subscribe({
+        next: () => {
+          this.salvandoBloq.set(false);
+          this.bloqueioAlvo.set(null);
+          this.carregarMapa();
+        },
+        error: () => this.salvandoBloq.set(false),
+      });
+  }
+
+  desbloquear(id: number): void {
+    this.reservasApi
+      .desbloquear(id)
+      .subscribe({ next: () => this.carregarMapa(), error: () => undefined });
+  }
+
+  carregarKpis(): void {
+    this.reservasApi.eventosReserva(this.hojeIso, this.hojeIso).subscribe({
+      next: (ev) => this.eventosHoje.set(ev),
+      error: () => undefined,
+    });
+    this.reservasApi.listarReservas({ status: 'p', porPagina: 1 }).subscribe({
+      next: (p) => this.pendentesTotal.set(p.total),
+      error: () => undefined,
+    });
+  }
+
+  // ---- mapa de ocupação ---------------------------------------------------------
+
+  mudarVisao(v: Visao): void {
+    this.visao.set(v);
+    // Cada visão carrega seus dados sob demanda na primeira abertura.
+    if (v === 'mapa' && this.mapa().length === 0) this.carregarMapa();
+    if (v === 'grupos' && this.grupos().length === 0) this.carregarGrupos();
+  }
+
+  // ---- nova reserva (walk-in via tape chart) -------------------------------------
+
+  /** Pré-seleção do modal de nova reserva (clique em célula vazia = walk-in). */
+  protected readonly seedNova = signal<{
+    idacomodacao: number;
+    entrada: string;
+    saida: string;
+  } | null>(null);
+
+  /** Clique em célula vazia do tape chart → nova reserva pré-preenchida (walk-in). */
+  abrirNova(e: { idacomodacao: number; entrada: string; saida: string }): void {
+    this.seedNova.set(e);
+    this.modalNova.set(true);
+  }
+
+  fecharNova(): void {
+    this.modalNova.set(false);
+    this.seedNova.set(null);
+  }
+
+  // ---- helpers ----------------------------------------------------------------
+
+  st(s: StatusReserva): { rotulo: string; bg: string; fg: string } {
+    return this.STATUS[s];
+  }
+
+  /** 'YYYY-MM-DD' → Date local (meia-noite) — evita o dia anterior do fuso. */
+  parseDia(s: string): Date {
+    const [y, m, d] = s.slice(0, 10).split('-').map(Number);
+    return new Date(y, m - 1, d);
+  }
+
+  isoLocal(d: Date): string {
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${d.getFullYear()}-${m}-${dd}`;
+  }
+
+  hoje(): Date {
+    const n = new Date();
+    return new Date(n.getFullYear(), n.getMonth(), n.getDate());
+  }
+
+  noites(r: ReservaResumo): number {
+    const ms =
+      this.parseDia(r.saidaprevista).getTime() - this.parseDia(r.entradaprevista).getTime();
+    return Math.max(1, Math.round(ms / DIA_MS));
+  }
+
+  emCurso(r: ReservaResumo): boolean {
+    const ini = r.entradaprevista.slice(0, 10);
+    const fim = r.saidaprevista.slice(0, 10);
+    return r.status === 'i' && ini <= this.hojeIso && fim > this.hojeIso;
+  }
+
+  chegaHoje(r: ReservaResumo): boolean {
+    return r.status === 'p' && r.entradaprevista.slice(0, 10) === this.hojeIso;
+  }
+
+  iniciais(nome: string): string {
+    const partes = nome.trim().split(/\s+/);
+    const a = partes[0]?.[0] ?? '?';
+    const b = partes.length > 1 ? partes[partes.length - 1][0] : '';
+    return (a + b).toUpperCase();
+  }
+
+  primeiroNome(nome: string): string {
+    const p = nome.trim().split(/\s+/)[0] ?? nome;
+    return p ? p[0].toUpperCase() + p.slice(1).toLowerCase() : '';
+  }
+
+  /** Tour guiado da tela (driver.js). */
+  iniciarTour(): void {
+    this.tour.iniciar([
+      {
+        popover: {
+          title: 'Bem-vindo à Central de Reservas!',
+          description:
+            'A gestão de reservas da pousada em versão profissional — igual aos ' +
+            'sistemas dos grandes hotéis. Avance com <b>Próximo</b> e feche no ✕ ou Esc.',
+        },
+      },
+      {
+        element: '#tour-kpis',
+        popover: {
+          title: 'Visão do dia',
+          description:
+            '<b>Chegadas</b> e <b>saídas</b> previstas para hoje, quem está ' +
+            'hospedado e quantas reservas pendentes existem. Clicar num cartão ' +
+            'já filtra a lista!',
+          side: 'bottom',
+        },
+      },
+      {
+        element: '#tour-visao',
+        popover: {
+          title: 'Quatro visões',
+          description:
+            '<b>Lista</b> mostra a tabela detalhada · <b>Calendário</b> abre o ' +
+            'mapa de ocupação · <b>Mapa</b> mostra os quartos por andar · ' +
+            '<b>Grupos</b> gerencia eventos e rooming lists.',
+          side: 'bottom',
+        },
+      },
+      {
+        element: '#tour-busca',
+        popover: {
+          title: 'Busca instantânea',
+          description:
+            'Digite <b>nome do hóspede</b>, <b>acomodação</b> ou <b>nº da ' +
+            'reserva</b> — a lista filtra sozinha, sem apertar botão.',
+          side: 'bottom',
+        },
+      },
+      {
+        element: '#tour-status',
+        popover: {
+          title: 'Filtro por status',
+          description:
+            '<b>Pendente</b> = reserva futura · <b>Hospedado</b> = check-in ' +
+            'feito · <b>Finalizado</b> = check-out concluído · ' +
+            '<b>Cancelada</b> = reserva desfeita.',
+          side: 'bottom',
+        },
+      },
+      {
+        element: '.rs-range',
+        popover: {
+          title: 'Filtro por período',
+          description:
+            'Escolha <b>entrada e saída</b> no calendário para ver só reservas ' +
+            'daquele intervalo — ótimo para fechar o mês.',
+          side: 'bottom',
+        },
+      },
+      {
+        element: '#tour-nova',
+        popover: {
+          title: 'Nova reserva',
+          description:
+            'Abre o assistente de reserva: escolha o hóspede, as datas e a ' +
+            'acomodação — o sistema já mostra a <b>disponibilidade</b>.',
+          side: 'bottom',
+        },
+      },
+      {
+        element: '#tour-tabela',
+        popover: {
+          title: 'Lista de reservas',
+          description:
+            'Cada linha mostra hóspede, acomodação, período com <b>noites</b>, ' +
+            'diária e status — com selo "em curso" e "chega hoje". Reservas que ' +
+            'chegam hoje têm <b>check-in em um clique</b> direto na linha.',
+          side: 'top',
+        },
+      },
+      {
+        element: 'tr.rs-row .rs-ver',
+        skipMissingElement: true,
+        popover: {
+          title: 'Abrir a reserva',
+          description:
+            'O <b>olho teal</b> abre a ficha completa: check-in, consumo do ' +
+            'frigobar, adicionais e check-out com forma de pagamento.',
+          side: 'left',
+        },
+      },
+      {
+        popover: {
+          title: 'Mapa de ocupação',
+          description:
+            'No botão <b>Calendário</b> cada barra colorida é uma reserva na ' +
+            'cor da acomodação. Clique na barra para abrir a reserva e use ' +
+            '‹ › para navegar pelas semanas.',
+        },
+      },
+      {
+        popover: {
+          title: 'Pronto!',
+          description:
+            'Você já conhece a Central de Reservas. Para rever, clique no ' +
+            'ícone de <b>tutorial</b> no topo a qualquer momento.',
+        },
+      },
+    ]);
+  }
+}

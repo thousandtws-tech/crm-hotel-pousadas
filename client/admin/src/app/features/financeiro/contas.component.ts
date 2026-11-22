@@ -1,5 +1,5 @@
 // UI de contas — template, estilos e bindings. A lógica vive em contas.store.ts.
-import { Component, inject } from '@angular/core';
+import { Component } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { DataGridComponent } from '@shared/data-grid/data-grid.component';
 import { ReactiveFormsModule } from '@angular/forms';
@@ -19,9 +19,7 @@ import { FinContasStore } from './contas.store';
     DateInputComponent,
     DataGridComponent,
   ],
-  providers: [FinContasStore],
   templateUrl: './contas.component.html',
   styleUrl: './contas.component.css',
 })
-export class FinContasComponent {
-  protected readonly store = inject(FinContasStore);}
+export class FinContasComponent extends FinContasStore {}

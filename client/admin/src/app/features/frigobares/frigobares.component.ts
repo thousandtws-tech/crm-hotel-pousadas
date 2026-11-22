@@ -1,5 +1,5 @@
 // UI de frigobares — template, estilos e bindings. A lógica vive em frigobares.store.ts.
-import { Component, inject } from '@angular/core';
+import { Component } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { DecimalPipe } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
@@ -12,11 +12,9 @@ import { FrigobaresStore } from './frigobares.store';
 
 @Component({
   selector: 'app-frigobares',
-  host: { '(document:keydown.escape)': 'store.onEsc()' },
+  host: { '(document:keydown.escape)': 'onEsc()' },
   imports: [DecimalPipe, ReactiveFormsModule, MatIconModule, MatSelectModule, MatFormFieldModule, DataGridComponent],
-  providers: [FrigobaresStore],
   templateUrl: './frigobares.component.html',
   styleUrl: './frigobares.component.css',
 })
-export class FrigobaresComponent {
-  protected readonly store = inject(FrigobaresStore);}
+export class FrigobaresComponent extends FrigobaresStore {}

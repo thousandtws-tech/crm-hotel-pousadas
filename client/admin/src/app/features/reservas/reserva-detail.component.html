@@ -4,7 +4,7 @@
     <button
       class="btn-ghost"
       type="button"
-      (click)="store.iniciarTour()"
+      (click)="iniciarTour()"
       title="Ver tutorial da tela"
       aria-label="Ver tutorial da tela"
     >
@@ -13,19 +13,19 @@
   </div>
 
   <!-- alerta "checkin-fake" do legado -->
-  @if (store.checkinFake()) {
+  @if (checkinFake()) {
     <div class="alert-warn">Não é possível realizar check-in antes da data de entrada</div>
   }
 
-  @if (store.carregando()) {
+  @if (carregando()) {
     <div class="center"><mat-spinner diameter="48" /></div>
-  } @else if (store.r(); as res) {
-    @if (store.colegasVendo().length) {
+  } @else if (r(); as res) {
+    @if (colegasVendo().length) {
       <div class="presenca-aviso" role="status">
         <mat-icon aria-hidden="true">visibility</mat-icon>
         <span>
-          {{ store.colegasVendo().join(', ') }}
-          {{ store.colegasVendo().length > 1 ? 'estão' : 'está' }}
+          {{ colegasVendo().join(', ') }}
+          {{ colegasVendo().length > 1 ? 'estão' : 'está' }}
           vendo esta reserva — edições simultâneas podem conflitar.
         </span>
       </div>
@@ -61,31 +61,31 @@
           </div>
           <div class="acoes" id="tour-acoes">
             @if (res.status === 'p') {
-              @if (store.podeCheckin(res)) {
-                <button class="btn-green" type="button" (click)="store.abrirModal('checkin')">
+              @if (podeCheckin(res)) {
+                <button class="btn-green" type="button" (click)="abrirModal('checkin')">
                   Realizar Check-in
                 </button>
               } @else {
-                <button class="btn-gray" type="button" (click)="store.mostrarCheckinFake()">
+                <button class="btn-gray" type="button" (click)="mostrarCheckinFake()">
                   Check-in
                 </button>
               }
             } @else if (res.checkin_em) {
-              <button class="btn-gray" type="button" (click)="store.abrirDados('checkin')">
+              <button class="btn-gray" type="button" (click)="abrirDados('checkin')">
                 Dados do Check-in
               </button>
             }
             @if (res.status === 'i') {
-              <button class="btn-green" type="button" (click)="store.abrirCheckout()">
+              <button class="btn-green" type="button" (click)="abrirCheckout()">
                 Realizar Check-out
               </button>
             } @else if (res.checkout_em) {
-              <button class="btn-gray" type="button" (click)="store.abrirDados('checkout')">
+              <button class="btn-gray" type="button" (click)="abrirDados('checkout')">
                 Dados do Check-out
               </button>
             }
             @if (res.status === 'p' || res.status === 'i') {
-              <button class="btn-danger" type="button" (click)="store.abrirModal('cancelar')">
+              <button class="btn-danger" type="button" (click)="abrirModal('cancelar')">
                 Cancelar reserva
               </button>
             }
@@ -127,7 +127,7 @@
             <label class="lbl2">Valor da Diária</label>
             <div class="ig">
               <span class="ig-icon"><strong>R$</strong></span>
-              <input class="ig-input" readonly [value]="store.num(res.valordiaria) | number: '1.2-2'" />
+              <input class="ig-input" readonly [value]="num(res.valordiaria) | number: '1.2-2'" />
             </div>
           </div>
           <div class="f c4">
@@ -163,7 +163,7 @@
     </div>
 
     <!-- ===== Link de pagamento — enviar ao hóspede ===== -->
-    @if (res.status === 'p' && store.linkPag()) {
+    @if (res.status === 'p' && linkPag()) {
       <div class="inner-card" id="tour-pagamento">
         <div class="inner-card-header spread">
           <h4>Pagamento online</h4>
@@ -172,7 +172,7 @@
               class="btn-ghost"
               type="button"
               title="Abre o WhatsApp do hóspede com a mensagem pronta"
-              (click)="store.whatsappPagamento()"
+              (click)="whatsappPagamento()"
             >
               <mat-icon>chat</mat-icon> Enviar por WhatsApp
             </button>
@@ -180,7 +180,7 @@
               class="btn-ghost"
               type="button"
               title="Copia o link seguro de pagamento (cartão ou Pix)"
-              (click)="store.copiarLinkPagamento()"
+              (click)="copiarLinkPagamento()"
             >
               <mat-icon>content_copy</mat-icon> Copiar link
             </button>
@@ -199,7 +199,7 @@
             <input
               class="ig-input"
               readonly
-              [value]="store.linkPag()"
+              [value]="linkPag()"
               aria-label="Link público de pagamento"
               (click)="$any($event.target).select()"
             />
@@ -216,22 +216,22 @@
           <button
             class="btn-ghost"
             type="button"
-            [disabled]="store.enviando()"
+            [disabled]="enviando()"
             title="Enviar o link da pré-ficha ao hóspede (e-mail e WhatsApp com opt-in)"
-            (click)="store.enviarPreCheckin()"
+            (click)="enviarPreCheckin()"
           >
             <mat-icon>send</mat-icon> Link pré-check-in
           </button>
           <button
             class="btn-ghost"
             type="button"
-            [disabled]="store.enviando()"
+            [disabled]="enviando()"
             title="QR Code da pré-ficha — hóspede aponta a câmera e preenche no próprio celular"
-            (click)="store.abrirQrFnrh()"
+            (click)="abrirQrFnrh()"
           >
             <mat-icon>qr_code_2</mat-icon> QR pré-check-in
           </button>
-          <button class="btn-dark-blue fnrh-btn" type="button" (click)="store.abrirFnrh()">
+          <button class="btn-dark-blue fnrh-btn" type="button" (click)="abrirFnrh()">
             <mat-icon>assignment_ind</mat-icon> Emitir FNRH
           </button>
         </div>
@@ -245,12 +245,12 @@
           <button
             class="btn-ghost sm"
             type="button"
-            (click)="store.alternarVerFicha()"
+            (click)="verFicha.set(!verFicha())"
           >
-            {{ store.verFicha() ? 'Ocultar dados' : 'Ver dados' }}
+            {{ verFicha() ? 'Ocultar dados' : 'Ver dados' }}
           </button>
           @if (res.fnrh_documento_key) {
-            <button class="btn-ghost sm" type="button" (click)="store.verDocumento()">
+            <button class="btn-ghost sm" type="button" (click)="verDocumento()">
               <mat-icon>photo_library</mat-icon> Ver documento
             </button>
           } @else {
@@ -264,9 +264,9 @@
           </span>
         }
       </div>
-      @if (res.fnrh_preenchida_em && store.verFicha() && res.fnrh_hospede; as ficha) {
+      @if (res.fnrh_preenchida_em && verFicha() && res.fnrh_hospede; as ficha) {
         <dl class="preck-dados">
-          @for (c of store.fichaLinhas(ficha); track c[0]) {
+          @for (c of fichaLinhas(ficha); track c[0]) {
             <div class="preck-linha">
               <dt>{{ c[1] }}</dt>
               <dd>{{ ficha[c[0]] }}</dd>
@@ -277,7 +277,7 @@
       <div class="inner-card-body">
         <span class="sec2"><mat-icon>groups</mat-icon> Acompanhantes</span>
         @if (res.status !== 'c' && !res.checkout_em) {
-          <form [formGroup]="store.acompForm" class="consumo-form" autocomplete="off">
+          <form [formGroup]="acompForm" class="consumo-form" autocomplete="off">
             <label class="lbl2 grow">
               Nome completo
               <input class="input-inn" type="text" formControlName="nome" />
@@ -290,7 +290,7 @@
               Parentesco
               <select class="input-inn" formControlName="parentesco">
                 <option value="">—</option>
-                @for (p of store.parentescos; track p) {
+                @for (p of parentescos; track p) {
                   <option [value]="p">{{ p }}</option>
                 }
               </select>
@@ -299,7 +299,7 @@
               Doc.
               <select class="input-inn" formControlName="doc_tipo">
                 <option value="">—</option>
-                @for (t of store.tiposDoc; track t[0]) {
+                @for (t of tiposDoc; track t[0]) {
                   <option [value]="t[0]">{{ t[1] }}</option>
                 }
               </select>
@@ -311,8 +311,8 @@
             <button
               class="btn-green"
               type="button"
-              [disabled]="store.acompForm.invalid"
-              (click)="store.adicionarAcompanhante()"
+              [disabled]="acompForm.invalid"
+              (click)="adicionarAcompanhante()"
             >
               Adicionar
             </button>
@@ -330,14 +330,14 @@
             </tr>
           </thead>
           <tbody>
-            @for (a of store.acompanhantes(); track a.id) {
+            @for (a of acompanhantes(); track a.id) {
               <tr>
                 <td>{{ a.id }}</td>
                 <td>{{ a.nome }}</td>
                 <td>{{ a.data_nascimento | date: 'dd/MM/yyyy' }}</td>
                 <td>{{ a.parentesco ?? '—' }}</td>
                 <td>
-                  {{ a.doc_tipo ? store.rotuloDoc(a.doc_tipo) : '—' }}
+                  {{ a.doc_tipo ? rotuloDoc(a.doc_tipo) : '—' }}
                   {{ a.doc_numero ?? '' }}
                 </td>
                 <td>
@@ -346,7 +346,7 @@
                       class="badge-acao bg-dark-blue"
                       type="button"
                       title="Remover acompanhante"
-                      (click)="store.removerAcompanhante(a)"
+                      (click)="removerAcompanhante(a)"
                     >
                       <mat-icon>delete</mat-icon>
                     </button>
@@ -361,29 +361,29 @@
           </tbody>
         </table>
 
-        @if (store.fichas().length) {
+        @if (fichas().length) {
           <span class="sec2 bt"><mat-icon>description</mat-icon> Fichas FNRH emitidas</span>
           <div class="fnrh-export">
             <span class="fx-lbl">Exportar SNE/CSV (MTur):</span>
             <input
               class="fx-inp"
               type="date"
-              [value]="store.sneIni"
-              (input)="store.sneIni = $any($event.target).value"
+              [value]="sneIni"
+              (input)="sneIni = $any($event.target).value"
               aria-label="Início"
             />
             <input
               class="fx-inp"
               type="date"
-              [value]="store.sneFim"
-              (input)="store.sneFim = $any($event.target).value"
+              [value]="sneFim"
+              (input)="sneFim = $any($event.target).value"
               aria-label="Fim"
             />
             <button
               class="badge-acao bg-dark-blue"
               type="button"
               title="Baixar CSV das fichas do período"
-              (click)="store.exportarSne()"
+              (click)="exportarSne()"
             >
               <mat-icon>download</mat-icon>
             </button>
@@ -399,13 +399,13 @@
               </tr>
             </thead>
             <tbody>
-              @for (f of store.fichas(); track f.id) {
+              @for (f of fichas(); track f.id) {
                 <tr>
                   <td>{{ f.id }}</td>
                   <td>{{ f.emitida_em | date: 'dd/MM/yyyy - HH:mm' }}</td>
                   <td>
                     <span class="ret-badge" title="Guarda obrigatória — Portaria MTur 41/2025"
-                      >até {{ store.retencaoAte(f.emitida_em) }}</span
+                      >até {{ retencaoAte(f.emitida_em) }}</span
                     >
                   </td>
                   <td>{{ f.motivo_viagem ?? '—' }}</td>
@@ -414,7 +414,7 @@
                       class="badge-acao bg-dark-blue"
                       type="button"
                       title="Imprimir ficha"
-                      (click)="store.imprimirFnrh(f)"
+                      (click)="imprimirFnrh(f)"
                     >
                       <mat-icon>print</mat-icon>
                     </button>
@@ -434,7 +434,7 @@
           <h4 id="tour-consumo">Consumo</h4>
           <span class="total-consumo">
             Total consumido
-            <b>R$ {{ store.num(c.valor_itens) + store.num(c.valor_adicional) | number: '1.2-2' }}</b>
+            <b>R$ {{ num(c.valor_itens) + num(c.valor_adicional) | number: '1.2-2' }}</b>
           </span>
         </div>
         <div class="inner-card-body">
@@ -443,12 +443,12 @@
             <div class="col">
               <span class="sec2"><mat-icon>shopping_cart</mat-icon> Itens consumidos</span>
               @if (res.status === 'i') {
-                <form [formGroup]="store.itemForm" class="consumo-form">
+                <form [formGroup]="itemForm" class="consumo-form">
                   <label class="lbl2">
                     Item do frigobar
                     <select class="input-inn" formControlName="iditem_frigobar">
                       <option [ngValue]="0">Selecione um item</option>
-                      @for (i of store.itensFrigobar(); track i.id) {
+                      @for (i of itensFrigobar(); track i.id) {
                         <option [ngValue]="i.id">
                           {{ i.item_nome }} ({{ i.quantidade }} disp.)
                         </option>
@@ -463,13 +463,13 @@
                     <input
                       class="input-inn"
                       readonly
-                      [value]="'R$ ' + (store.valorItem() | number: '1.2-2')"
+                      [value]="'R$ ' + (valorItem() | number: '1.2-2')"
                     />
                     <button
                       class="btn-green"
                       type="button"
-                      [disabled]="store.itemForm.invalid"
-                      (click)="store.registrarItem()"
+                      [disabled]="itemForm.invalid"
+                      (click)="registrarItem()"
                     >
                       Adicionar
                     </button>
@@ -487,13 +487,13 @@
                   </tr>
                 </thead>
                 <tbody>
-                  @for (i of store.itens(); track i.id) {
+                  @for (i of itens(); track i.id) {
                     <tr>
                       <td>{{ i.id }}</td>
                       <td>{{ i.nome }}</td>
                       <td>{{ i.quantidade }}</td>
                       <td>{{ i.criado_em | date: 'dd/MM/yyyy - HH:mm' }}</td>
-                      <td>R$ {{ store.num(i.valor_total) | number: '1.2-2' }}</td>
+                      <td>R$ {{ num(i.valor_total) | number: '1.2-2' }}</td>
                     </tr>
                   } @empty {
                     <tr>
@@ -502,8 +502,8 @@
                   }
                 </tbody>
               </table>
-              @if (store.itens().length) {
-                <button class="btn-dark-blue print" type="button" (click)="store.reimprimirProducao()">
+              @if (itens().length) {
+                <button class="btn-dark-blue print" type="button" (click)="reimprimirProducao()">
                   <mat-icon>print</mat-icon> Reimprimir pedidos (setores)
                 </button>
               }
@@ -513,7 +513,7 @@
             <div class="col">
               <span class="sec2"><mat-icon>add_shopping_cart</mat-icon> Consumo adicional</span>
               @if (res.status === 'i') {
-                <form [formGroup]="store.adicionalForm" class="consumo-form">
+                <form [formGroup]="adicionalForm" class="consumo-form">
                   <label class="lbl2 grow">
                     Descrição
                     <input class="input-inn" type="text" formControlName="motivo" />
@@ -530,8 +530,8 @@
                     <button
                       class="btn-green"
                       type="button"
-                      [disabled]="store.adicionalForm.invalid"
-                      (click)="store.lancarAdicional()"
+                      [disabled]="adicionalForm.invalid"
+                      (click)="lancarAdicional()"
                     >
                       Adicionar
                     </button>
@@ -547,11 +547,11 @@
                   </tr>
                 </thead>
                 <tbody>
-                  @for (a of store.adicionaisList(); track a.id) {
+                  @for (a of adicionaisList(); track a.id) {
                     <tr>
                       <td>{{ a.id }}</td>
                       <td>{{ a.motivo }}</td>
-                      <td>R$ {{ store.num(a.valor) | number: '1.2-2' }}</td>
+                      <td>R$ {{ num(a.valor) | number: '1.2-2' }}</td>
                     </tr>
                   } @empty {
                     <tr>
@@ -572,7 +572,7 @@
         <h4>Comunicações com o hóspede</h4>
       </div>
       <div class="inner-card-body">
-        @if (store.comunicacoes().length === 0) {
+        @if (comunicacoes().length === 0) {
           <p class="muted">Nenhuma mensagem registrada para esta reserva.</p>
         } @else {
           <div class="tbl-wrap">
@@ -588,7 +588,7 @@
                 </tr>
               </thead>
               <tbody>
-                @for (c of store.comunicacoes(); track c.id) {
+                @for (c of comunicacoes(); track c.id) {
                   <tr>
                     <td>
                       <span class="canal">
@@ -597,19 +597,19 @@
                           [class]="'canal-dot canal-' + c.canal"
                           aria-hidden="true"
                         ></span>
-                        {{ store.rotuloCanal(c.canal) }}
+                        {{ rotuloCanal(c.canal) }}
                       </span>
                     </td>
-                    <td class="msg">{{ store.rotuloTemplate(c.template) }}</td>
+                    <td class="msg">{{ rotuloTemplate(c.template) }}</td>
                     <td class="dest" [title]="c.destino">{{ c.destino }}</td>
                     <td>
                       <span class="st" [title]="c.ultimo_erro">
                         <span
                           class="st-dot"
-                          [class]="'st-dot st-' + store.statusTone(c.status)"
+                          [class]="'st-dot st-' + statusTone(c.status)"
                           aria-hidden="true"
                         ></span>
-                        {{ store.rotuloStatus(c.status) }}
+                        {{ rotuloStatus(c.status) }}
                       </span>
                     </td>
                     <td>
@@ -617,7 +617,7 @@
                         <span
                           class="msteps"
                           role="img"
-                          [attr.aria-label]="store.progressoDesc(c)"
+                          [attr.aria-label]="progressoDesc(c)"
                         >
                           <span class="mdot" [class.on]="c.enviado_em"></span>
                           <span class="mlink" [class.on]="c.entregue_em"></span>
@@ -625,7 +625,7 @@
                           <span class="mlink" [class.on]="c.lido_em"></span>
                           <span class="mdot" [class.on]="c.lido_em"></span>
                         </span>
-                        <span class="mtime">{{ store.marcoFinal(c) }}</span>
+                        <span class="mtime">{{ marcoFinal(c) }}</span>
                       </div>
                     </td>
                     <td class="acao">
@@ -633,8 +633,8 @@
                         <button
                           class="btn-reenviar"
                           type="button"
-                          [disabled]="store.enviando()"
-                          (click)="store.reenviarComunicacao(c.id)"
+                          [disabled]="enviando()"
+                          (click)="reenviarComunicacao(c.id)"
                         >
                           Reenviar
                         </button>
@@ -655,17 +655,17 @@
 </div>
 
 <!-- ===== modal Realizar Check-in (mCheck-in.php) ===== -->
-@if (store.modal() === 'checkin') {
-  <div class="overlay" (click.self)="store.fecharModal()">
+@if (modal() === 'checkin') {
+  <div class="overlay" (click.self)="fecharModal()">
     <div class="modal-inn" role="dialog" aria-modal="true" aria-label="Realizar Check-in">
       <div class="modal-head">
         <h5>Realizar Check-in</h5>
-        <button class="close" type="button" (click)="store.fecharModal()" aria-label="Fechar">
+        <button class="close" type="button" (click)="fecharModal()" aria-label="Fechar">
           <mat-icon>close</mat-icon>
         </button>
       </div>
       <div class="modal-body">
-        <form [formGroup]="store.checkinForm">
+        <form [formGroup]="checkinForm">
           <span class="lbl2">Escolha uma opção</span>
           <label class="radio-row">
             <input type="radio" formControlName="modo" value="auto" />
@@ -675,11 +675,11 @@
             <input type="radio" formControlName="modo" value="manual" />
             Check-in Manual (Digite a data e hora manualmente)
           </label>
-          @if (store.checkinForm.value.modo === 'manual') {
+          @if (checkinForm.value.modo === 'manual') {
             <div class="duo mt">
               <label class="lbl2">
                 Data do check-in
-                <app-date formControlName="data" [min]="store.hojeMenosUm()" [max]="store.hoje()" />
+                <app-date formControlName="data" [min]="hojeMenosUm()" [max]="hoje()" />
               </label>
               <label class="lbl2">
                 Hora do check-in
@@ -690,7 +690,7 @@
           <small class="muted note">
             * Apenas é possível realizar check-in manual com no máximo 1 dia de diferença
           </small>
-          @if (store.ecaBloqueio()) {
+          @if (ecaBloqueio()) {
             <div class="alert-eca mt">
               <strong>Menor desacompanhado (ECA art. 82)</strong>
               <p>
@@ -709,12 +709,12 @@
             </div>
           }
           <div class="end mt">
-            @if (store.ecaBloqueio()) {
+            @if (ecaBloqueio()) {
               <button
                 class="btn-green"
                 type="button"
-                [disabled]="store.enviando() || !store.checkinForm.value.autorizacao?.trim()"
-                (click)="store.registrarAutorizacao()"
+                [disabled]="enviando() || !checkinForm.value.autorizacao?.trim()"
+                (click)="registrarAutorizacao()"
               >
                 Registrar autorização e concluir
               </button>
@@ -722,8 +722,8 @@
               <button
                 class="btn-green"
                 type="button"
-                [disabled]="store.enviando() || store.checkinForm.invalid"
-                (click)="store.confirmarCheckin()"
+                [disabled]="enviando() || checkinForm.invalid"
+                (click)="confirmarCheckin()"
               >
                 Concluir Check-in
               </button>
@@ -736,61 +736,61 @@
 }
 
 <!-- ===== modal Realizar Check-out (mCheck-out.php) ===== -->
-@if (store.modal() === 'checkout') {
-  <div class="overlay" (click.self)="store.fecharModal()">
+@if (modal() === 'checkout') {
+  <div class="overlay" (click.self)="fecharModal()">
     <div class="modal-inn" role="dialog" aria-modal="true" aria-label="Realizar Check-out">
       <div class="modal-head">
         <h5>Realizar Check-out</h5>
-        <button class="close" type="button" (click)="store.fecharModal()" aria-label="Fechar">
+        <button class="close" type="button" (click)="fecharModal()" aria-label="Fechar">
           <mat-icon>close</mat-icon>
         </button>
       </div>
       <div class="modal-body">
-        @if (store.r()?.consumo; as c) {
+        @if (r()?.consumo; as c) {
           <div class="fgrid">
             <div class="f c6">
               <label class="lbl2">Total de itens consumidos</label>
-              <input class="input-inn ro" readonly [value]="store.itens().length" />
+              <input class="input-inn ro" readonly [value]="itens().length" />
             </div>
             <div class="f c6">
               <label class="lbl2">Valor total consumido</label>
               <input
                 class="input-inn ro"
                 readonly
-                [value]="'R$ ' + (store.num(c.valor_itens) | number: '1.2-2')"
+                [value]="'R$ ' + (num(c.valor_itens) | number: '1.2-2')"
               />
             </div>
             <div class="f c6">
               <label class="lbl2">Total de diárias</label>
-              <input class="input-inn ro" readonly [value]="store.diarias()" />
+              <input class="input-inn ro" readonly [value]="diarias()" />
             </div>
             <div class="f c6">
               <label class="lbl2">Valor total da diária</label>
               <input
                 class="input-inn ro"
                 readonly
-                [value]="'R$ ' + (store.num(c.valor_estadia) | number: '1.2-2')"
+                [value]="'R$ ' + (num(c.valor_estadia) | number: '1.2-2')"
               />
             </div>
-            @if (store.num(c.valor_adicional) > 0) {
+            @if (num(c.valor_adicional) > 0) {
               <div class="f c12">
                 <label class="lbl2">Adicionais lançados na estadia</label>
                 <input
                   class="input-inn ro"
                   readonly
-                  [value]="'R$ ' + (store.num(c.valor_adicional) | number: '1.2-2')"
+                  [value]="'R$ ' + (num(c.valor_adicional) | number: '1.2-2')"
                 />
               </div>
             }
           </div>
 
           <label class="switch-row bb">
-            <input type="checkbox" [checked]="store.custosAdicionais()" (change)="store.toggleCustos()" />
+            <input type="checkbox" [checked]="custosAdicionais()" (change)="toggleCustos()" />
             Custos Adicionais
           </label>
 
-          @if (store.custosAdicionais()) {
-            @for (ad of store.adicionaisCheckout(); track $index) {
+          @if (custosAdicionais()) {
+            @for (ad of adicionaisCheckout(); track $index) {
               <div class="add-row">
                 <div class="ig-add">
                   <span class="rs">R$</span>
@@ -801,7 +801,7 @@
                     min="0"
                     placeholder="Valor"
                     [value]="ad.valor"
-                    (input)="store.editAdValor($index, $event)"
+                    (input)="editAdValor($index, $event)"
                   />
                 </div>
                 <input
@@ -809,29 +809,29 @@
                   type="text"
                   placeholder="Descrição"
                   [value]="ad.motivo"
-                  (input)="store.editAdMotivo($index, $event)"
+                  (input)="editAdMotivo($index, $event)"
                 />
                 <button
                   class="btn-gray sq"
                   type="button"
                   (click)="
-                    $index === store.adicionaisCheckout().length - 1
-                      ? store.addAdicional()
-                      : store.removerAdicional($index)
+                    $index === adicionaisCheckout().length - 1
+                      ? addAdicional()
+                      : removerAdicional($index)
                   "
                   [attr.aria-label]="
-                    $index === store.adicionaisCheckout().length - 1 ? 'Adicionar linha' : 'Remover linha'
+                    $index === adicionaisCheckout().length - 1 ? 'Adicionar linha' : 'Remover linha'
                   "
                 >
                   <mat-icon>{{
-                    $index === store.adicionaisCheckout().length - 1 ? 'add' : 'delete'
+                    $index === adicionaisCheckout().length - 1 ? 'add' : 'delete'
                   }}</mat-icon>
                 </button>
               </div>
             }
           }
 
-          <form [formGroup]="store.checkoutForm" class="fgrid mt">
+          <form [formGroup]="checkoutForm" class="fgrid mt">
             <div class="f c6">
               <label class="lbl2">Desconto</label>
               <div class="ig-add">
@@ -850,14 +850,14 @@
               <input
                 class="input-inn ro"
                 readonly
-                [value]="'R$ ' + (store.totalFinal() | number: '1.2-2')"
+                [value]="'R$ ' + (totalFinal() | number: '1.2-2')"
               />
             </div>
             <div class="f c12">
               <label class="lbl2">Forma de pagamento</label>
               <select class="input-inn" formControlName="idforma_pagamento">
                 <option [ngValue]="0">Selecione uma forma de pagamento</option>
-                @for (p of store.pagamentos(); track p.id) {
+                @for (p of pagamentos(); track p.id) {
                   <option [ngValue]="p.id">{{ p.nome }}</option>
                 }
               </select>
@@ -868,8 +868,8 @@
             <button
               class="btn-green"
               type="button"
-              [disabled]="store.enviando() || store.checkoutForm.invalid"
-              (click)="store.confirmarCheckout()"
+              [disabled]="enviando() || checkoutForm.invalid"
+              (click)="confirmarCheckout()"
             >
               Confirmar Pagamento
             </button>
@@ -881,12 +881,12 @@
 }
 
 <!-- ===== modal Dados do check-in (mDadosCheckin.php) ===== -->
-@if (store.modal() === 'dados-checkin'; as m) {
-  <div class="overlay" (click.self)="store.fecharModal()">
+@if (modal() === 'dados-checkin'; as m) {
+  <div class="overlay" (click.self)="fecharModal()">
     <div class="modal-inn" role="dialog" aria-modal="true" aria-label="Dados do check-in">
       <div class="modal-head">
         <h5>Dados do check-in</h5>
-        <button class="close" type="button" (click)="store.fecharModal()" aria-label="Fechar">
+        <button class="close" type="button" (click)="fecharModal()" aria-label="Fechar">
           <mat-icon>close</mat-icon>
         </button>
       </div>
@@ -900,13 +900,13 @@
           <tbody>
             <tr>
               <td>Realizado por:</td>
-              <td>{{ store.realizador() || '—' }}</td>
+              <td>{{ realizador() || '—' }}</td>
             </tr>
             <tr>
               <td>Dia e hora:</td>
               <td>
-                {{ store.r()?.checkin_em | date: 'dd/MM/yyyy' }} às
-                {{ store.r()?.checkin_em | date: 'HH:mm' }}
+                {{ r()?.checkin_em | date: 'dd/MM/yyyy' }} às
+                {{ r()?.checkin_em | date: 'HH:mm' }}
               </td>
             </tr>
           </tbody>
@@ -917,12 +917,12 @@
 }
 
 <!-- ===== modal Dados do check-out (mDadosCheckout.php) ===== -->
-@if (store.modal() === 'dados-checkout') {
-  <div class="overlay" (click.self)="store.fecharModal()">
+@if (modal() === 'dados-checkout') {
+  <div class="overlay" (click.self)="fecharModal()">
     <div class="modal-inn" role="dialog" aria-modal="true" aria-label="Dados do check-out">
       <div class="modal-head">
         <h5>Dados do check-out</h5>
-        <button class="close" type="button" (click)="store.fecharModal()" aria-label="Fechar">
+        <button class="close" type="button" (click)="fecharModal()" aria-label="Fechar">
           <mat-icon>close</mat-icon>
         </button>
       </div>
@@ -936,41 +936,41 @@
           <tbody>
             <tr>
               <td>Realizado por:</td>
-              <td>{{ store.realizador() || '—' }}</td>
+              <td>{{ realizador() || '—' }}</td>
             </tr>
             <tr>
               <td>Dia e hora:</td>
               <td>
-                {{ store.r()?.checkout_em | date: 'dd/MM/yyyy' }} às
-                {{ store.r()?.checkout_em | date: 'HH:mm' }}
+                {{ r()?.checkout_em | date: 'dd/MM/yyyy' }} às
+                {{ r()?.checkout_em | date: 'HH:mm' }}
               </td>
             </tr>
-            @if (store.r()?.consumo; as c) {
+            @if (r()?.consumo; as c) {
               <tr>
                 <td>Valor da estadia:</td>
-                <td>R$ {{ store.num(c.valor_estadia) | number: '1.2-2' }}</td>
+                <td>R$ {{ num(c.valor_estadia) | number: '1.2-2' }}</td>
               </tr>
               <tr>
                 <td>Valor de itens consumidos:</td>
-                <td>R$ {{ store.num(c.valor_itens) | number: '1.2-2' }}</td>
+                <td>R$ {{ num(c.valor_itens) | number: '1.2-2' }}</td>
               </tr>
               <tr>
                 <td>Valor adicional:</td>
-                <td>R$ {{ store.num(c.valor_adicional) | number: '1.2-2' }}</td>
+                <td>R$ {{ num(c.valor_adicional) | number: '1.2-2' }}</td>
               </tr>
               <tr>
                 <td>Desconto:</td>
-                <td>R$ {{ store.num(c.total_desconto) | number: '1.2-2' }}</td>
+                <td>R$ {{ num(c.total_desconto) | number: '1.2-2' }}</td>
               </tr>
               <tr>
                 <td>Total:</td>
-                <td>R$ {{ store.num(c.valor_final) | number: '1.2-2' }}</td>
+                <td>R$ {{ num(c.valor_final) | number: '1.2-2' }}</td>
               </tr>
             }
           </tbody>
         </table>
         <div class="end">
-          <button class="btn-dark-blue" type="button" (click)="store.baixarComprovante()">
+          <button class="btn-dark-blue" type="button" (click)="baixarComprovante()">
             <mat-icon>download</mat-icon> Comprovante
           </button>
         </div>
@@ -980,13 +980,13 @@
 }
 
 <!-- ===== modal Cancelar reserva (mCancelarReserva / mCancelarReservaAdministrador) ===== -->
-@if (store.modal() === 'cancelar') {
-  <div class="overlay" (click.self)="store.fecharModal()">
+@if (modal() === 'cancelar') {
+  <div class="overlay" (click.self)="fecharModal()">
     <div class="modal-inn sm" role="dialog" aria-modal="true" aria-label="Cancelar reserva">
       <div class="modal-body">
         <h5 class="cancel-title">Essa reserva será cancelada, deseja mesmo continuar?</h5>
-        @if (store.cancelarAdmin()) {
-          <form [formGroup]="store.adminForm" class="admin-box">
+        @if (cancelarAdmin()) {
+          <form [formGroup]="adminForm" class="admin-box">
             <h6 class="tc">Informe usuário e senha de administrador</h6>
             <label class="lbl2">
               Usuário
@@ -1011,16 +1011,16 @@
             <button
               class="btn-primary"
               type="button"
-              [disabled]="store.enviando() || store.adminForm.invalid"
-              (click)="store.confirmarCancelar()"
+              [disabled]="enviando() || adminForm.invalid"
+              (click)="confirmarCancelar()"
             >
               Continuar
             </button>
           </div>
         } @else {
           <div class="cancel-btns bt">
-            <button class="btn-warning" type="button" (click)="store.fecharModal()">NÃO</button>
-            <button class="btn-primary" type="button" (click)="store.simCancelar()">SIM</button>
+            <button class="btn-warning" type="button" (click)="fecharModal()">NÃO</button>
+            <button class="btn-primary" type="button" (click)="simCancelar()">SIM</button>
           </div>
         }
       </div>
@@ -1029,12 +1029,12 @@
 }
 
 <!-- ===== modal Emitir FNRH ===== -->
-@if (store.modal() === 'fnrh') {
-  <div class="overlay" (click.self)="store.fecharModal()">
+@if (modal() === 'fnrh') {
+  <div class="overlay" (click.self)="fecharModal()">
     <div class="modal-inn sm" role="dialog" aria-modal="true" aria-label="Emitir FNRH">
       <div class="modal-head">
         <h5>Emitir FNRH — ficha de registro</h5>
-        <button class="close" type="button" (click)="store.fecharModal()" aria-label="Fechar">
+        <button class="close" type="button" (click)="fecharModal()" aria-label="Fechar">
           <mat-icon>close</mat-icon>
         </button>
       </div>
@@ -1043,12 +1043,12 @@
           A ficha grava um snapshot do hóspede, da estadia e dos acompanhantes (fica no arquivo
           digital do cliente).
         </small>
-        <form [formGroup]="store.fnrhForm" class="fgrid">
+        <form [formGroup]="fnrhForm" class="fgrid">
           <div class="f c12">
             <label class="lbl2">Motivo da viagem</label>
             <select class="input-inn" formControlName="motivo_viagem">
               <option value="">—</option>
-              @for (m of store.motivosViagem; track m) {
+              @for (m of motivosViagem; track m) {
                 <option [value]="m">{{ m }}</option>
               }
             </select>
@@ -1064,7 +1064,7 @@
           </div>
         </form>
         <div class="end mt">
-          <button class="btn-green" type="button" [disabled]="store.enviando()" (click)="store.emitirFnrh()">
+          <button class="btn-green" type="button" [disabled]="enviando()" (click)="emitirFnrh()">
             <mat-icon>assignment_ind</mat-icon> Emitir e imprimir
           </button>
         </div>
@@ -1074,17 +1074,17 @@
 }
 
 <!-- ===== modal QR pré-check-in ===== -->
-@if (store.modal() === 'qr' && store.qrFnrh(); as qr) {
-  <div class="overlay" (click.self)="store.fecharModal()">
+@if (modal() === 'qr' && qrFnrh(); as qr) {
+  <div class="overlay" (click.self)="fecharModal()">
     <div class="modal-inn sm" role="dialog" aria-modal="true" aria-label="QR Code da pré-ficha">
       <div class="modal-head">
         <h5>Pré-check-in por QR Code</h5>
-        <button class="close" type="button" (click)="store.fecharModal()" aria-label="Fechar">
+        <button class="close" type="button" (click)="fecharModal()" aria-label="Fechar">
           <mat-icon>close</mat-icon>
         </button>
       </div>
       <div class="modal-body qr-body">
-        <img class="qr-img" [src]="store.qrSrc()" alt="QR Code da ficha de pré-check-in" />
+        <img class="qr-img" [src]="qrSrc()" alt="QR Code da ficha de pré-check-in" />
         <small class="muted">
           O hóspede aponta a câmera do celular e preenche a ficha antes de chegar —
           sem fila no balcão. Também funciona impresso na recepção.

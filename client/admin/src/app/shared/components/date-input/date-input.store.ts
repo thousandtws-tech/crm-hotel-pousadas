@@ -1,12 +1,10 @@
-// Campo de data dd/mm/aaaa com calendário Material — NgRx SignalStore.
-// Digitação com máscara; ícone abre o popup. Integra com reactive forms
-// (CVA — o componente delega os 4 métodos) e aceita uso simples via
-// [value]/(alterar). Valor: ISO "yyyy-mm-dd" ou null.
-import { Injectable, computed, effect } from '@angular/core';
-import { FormControl } from '@angular/forms';
+// Lógica e estado de date-input — separada da camada de UI (date-input.component.ts).
+// O componente herda os membros; templates e comportamento não mudam.
+import { Injectable, computed, effect, signal } from '@angular/core';
+import { ControlValueAccessor, FormControl } from '@angular/forms';
 import { MatDateFormats, NativeDateAdapter } from '@angular/material/core';
-import type { InputSignal, OutputEmitterRef } from '@angular/core';
-import { patchState, signalStore, withMethods, withProps, withState } from '@ngrx/signals';
+import type { InputSignal, OutputEmitterRef, Signal } from '@angular/core';
+import { Directive } from '@angular/core';
 
 const pad = (n: number): string => (n < 10 ? `0${n}` : `${n}`);
 
@@ -58,71 +56,64 @@ export const BR_FORMATS: MatDateFormats = {
   },
 };
 
-export interface DateInputRefs {
-  value: InputSignal<string | null>;
-  min: InputSignal<string | null>;
-  max: InputSignal<string | null>;
-  alterar: OutputEmitterRef<string>;
+/**
+ * Campo de data dd/mm/aaaa com o calendário do Angular Material.
+ * Digitação com máscara automática; ícone abre o popup. Integra com reactive
+ * forms (CVA) e aceita uso simples via [value]/(alterar). Valor: ISO ou null.
+ */
+@Directive()
+export abstract class DateInputStore implements ControlValueAccessor {
+  declare protected readonly value: InputSignal<string | null>;
+  declare protected readonly min: InputSignal<string | null>;
+  declare protected readonly max: InputSignal<string | null>;
+  declare protected readonly rotulo: InputSignal<string | null>;
+  declare protected readonly alterar: OutputEmitterRef<string>;
+
+  protected readonly ctrl = new FormControl<Date | null>(null);
+  protected readonly desabilitado = signal(false);
+  protected readonly minDate = computed(() => isoParaDate(this.min()));
+  protected readonly maxDate = computed(() => isoParaDate(this.max()));
+  private onTouched: () => void = () => {};
+
+  constructor() {
+    effect(() => this.writeValue(this.value()));
+    this.ctrl.valueChanges.subscribe((d) => this.alterar.emit(this.iso(d) ?? ''));
+  }
+
+  writeValue(v: string | null): void {
+    if (v !== this.iso(this.ctrl.value)) this.ctrl.setValue(isoParaDate(v), { emitEvent: false });
+  }
+  registerOnChange(fn: (v: string | null) => void): void {
+    this.ctrl.valueChanges.subscribe((d) => fn(this.iso(d)));
+  }
+  registerOnTouched(fn: () => void): void {
+    this.onTouched = fn;
+  }
+  setDisabledState(d: boolean): void {
+    this.desabilitado.set(d);
+    if (d) this.ctrl.disable({ emitEvent: false });
+    else this.ctrl.enable({ emitEvent: false });
+  }
+
+  /** Máscara dd/mm/aaaa durante a digitação; o parse é do BrDateAdapter. */
+  protected mascarar(e: Event): void {
+    const el = e.target as HTMLInputElement;
+    const d = el.value.replace(/\D/g, '').slice(0, 8);
+    const m =
+      d.length > 4
+        ? `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}`
+        : d.length > 2
+          ? `${d.slice(0, 2)}/${d.slice(2)}`
+          : d;
+    if (el.value !== m) el.value = m;
+  }
+
+  protected toque(): void {
+    this.onTouched();
+  }
+
+  /** Datas inválidas (digitação incompleta) viram null para o form. */
+  private iso(d: Date | null): string | null {
+    return d && !isNaN(d.getTime()) ? dateParaIso(d) : null;
+  }
 }
-
-export const DateInputStore = signalStore(
-  withState<{ desabilitado: boolean }>({ desabilitado: false }),
-
-  withProps(() => ({
-    ctrl: new FormControl<Date | null>(null),
-    minDate: computed(() => null as Date | null),
-    maxDate: computed(() => null as Date | null),
-  })),
-
-  withMethods((store) => {
-    let onTouched: () => void = () => {};
-
-    /** Datas inválidas (digitação incompleta) viram null para o form. */
-    const iso = (d: Date | null): string | null =>
-      d && !isNaN(d.getTime()) ? dateParaIso(d) : null;
-
-    return {
-      /** Liga os signals do componente ao store — chamar no construtor. */
-      vincular(r: DateInputRefs): void {
-        // Valor externo (input/CVA) → controle.
-        effect(() => this.writeValue(r.value()));
-        // Controle → output.
-        store.ctrl.valueChanges.subscribe((d) => r.alterar.emit(iso(d) ?? ''));
-        store.minDate = computed(() => isoParaDate(r.min()));
-        store.maxDate = computed(() => isoParaDate(r.max()));
-      },
-
-      writeValue(v: string | null): void {
-        if (v !== iso(store.ctrl.value)) store.ctrl.setValue(isoParaDate(v), { emitEvent: false });
-      },
-      registerOnChange(fn: (v: string | null) => void): void {
-        store.ctrl.valueChanges.subscribe((d) => fn(iso(d)));
-      },
-      registerOnTouched(fn: () => void): void {
-        onTouched = fn;
-      },
-      setDisabledState(d: boolean): void {
-        patchState(store, { desabilitado: d });
-        if (d) store.ctrl.disable({ emitEvent: false });
-        else store.ctrl.enable({ emitEvent: false });
-      },
-
-      /** Máscara dd/mm/aaaa durante a digitação; o parse é do BrDateAdapter. */
-      mascarar(e: Event): void {
-        const el = e.target as HTMLInputElement;
-        const d = el.value.replace(/\D/g, '').slice(0, 8);
-        const m =
-          d.length > 4
-            ? `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}`
-            : d.length > 2
-              ? `${d.slice(0, 2)}/${d.slice(2)}`
-              : d;
-        if (el.value !== m) el.value = m;
-      },
-
-      toque(): void {
-        onTouched();
-      },
-    };
-  }),
-);

@@ -1,20 +1,11 @@
-// Seção "Notas fiscais" do detalhe da reserva — NgRx SignalStore.
-// Emissão NFS-e via Spedy: preparar (prévia) → revisar → confirmar (fila)
-// → acompanhar → cancelar. A emissão é assíncrona; o status final vem do
-// webhook ou de "Atualizar". O input `idreserva` é ligado via `vincular`.
-import { computed, inject } from '@angular/core';
-import type { InputSignal } from '@angular/core';
-import {
-  patchState,
-  signalStore,
-  withComputed,
-  withMethods,
-  withState,
-} from '@ngrx/signals';
+// Lógica e estado de reserva-fiscal — separada da camada de UI (reserva-fiscal.component.ts).
+// O componente herda os membros; templates e comportamento não mudam.
+import { OnInit, computed, inject, signal, Directive } from '@angular/core';
 import { FiscalApi } from '@core/api/fiscal.api';
 import { ConfirmService } from '@core/services/confirm.service';
 import { NotifyService } from '@core/services/notify.service';
 import * as M from '@core/models';
+import type { InputSignal, Signal } from '@angular/core';
 
 const ROTULO_STATUS: Record<M.StatusFiscal, { rotulo: string; pill: string }> = {
   rascunho: { rotulo: 'Rascunho', pill: 'pill-off' },
@@ -27,174 +18,166 @@ const ROTULO_STATUS: Record<M.StatusFiscal, { rotulo: string; pill: string }> = 
   falha: { rotulo: 'Falha', pill: 'pill-erro' },
 };
 
-export interface FiscalRefs {
-  idreserva: InputSignal<number>;
-}
+/**
+ * Seção "Notas fiscais" do detalhe da reserva — emissão NFS-e via Spedy:
+ * preparar (prévia) → revisar → confirmar (fila) → acompanhar → cancelar.
+ * A emissão é assíncrona; o status final vem do webhook ou de "Atualizar".
+ */
+@Directive()
+export abstract class ReservaFiscalStore implements OnInit {
+  declare protected readonly idreserva: InputSignal<number>;
+  /** Id da reserva — obrigatório. */
 
-interface FiscalState {
-  docs: M.FiscalDocumento[];
-  previa: M.PreparaNfse | null;
-  carregando: boolean;
-  preparando: boolean;
-  confirmando: boolean;
-  ocupado: boolean;
+  private readonly api = inject(FiscalApi);
+  private readonly notify = inject(NotifyService);
+  private readonly confirm = inject(ConfirmService);
+
+  protected readonly docs = signal<M.FiscalDocumento[]>([]);
+  protected readonly previa = signal<M.PreparaNfse | null>(null);
+  protected readonly carregando = signal(true);
+  protected readonly preparando = signal(false);
+  protected readonly confirmando = signal(false);
+  protected readonly ocupado = signal(false);
   /** Integração configurada/habilitada — inferida quando a API responde. */
-  integracaoOk: boolean;
+  protected readonly integracaoOk = signal(true);
+
+  /** Emitir só faz sentido com a reserva existente e sem nota em andamento. */
+  protected readonly podeEmitir = computed(() => {
+    const ativos = this.docs().filter((d) => !['cancelada', 'rejeitada'].includes(d.status));
+    return !this.previa() && ativos.length === 0;
+  });
+
+  ngOnInit(): void {
+    this.carregar();
+  }
+
+  protected carregar(): void {
+    this.carregando.set(true);
+    this.api.porReserva(this.idreserva()).subscribe({
+      next: (l) => {
+        this.docs.set(l);
+        this.carregando.set(false);
+      },
+      error: () => {
+        this.carregando.set(false);
+        this.integracaoOk.set(false);
+      },
+    });
+  }
+
+  /** Ambiente de emissão — sandbox em homologação, produção em operação. */
+  private ambiente(): M.AmbienteIntegracao {
+    return 'producao';
+  }
+
+  protected preparar(): void {
+    this.preparando.set(true);
+    this.api.preparar(this.ambiente(), this.idreserva(), {}).subscribe({
+      next: (p) => {
+        this.preparando.set(false);
+        this.previa.set(p);
+      },
+      error: (e) => {
+        this.preparando.set(false);
+        this.notify.erro(e);
+      },
+    });
+  }
+
+  protected confirmar(): void {
+    const p = this.previa();
+    if (!p) return;
+    this.confirmando.set(true);
+    this.api.confirmar(p.iddocumento).subscribe({
+      next: () => {
+        this.confirmando.set(false);
+        this.previa.set(null);
+        this.notify.ok('NFS-e enfileirada — o status chega em instantes.');
+        this.carregar();
+      },
+      error: (e) => {
+        this.confirmando.set(false);
+        this.notify.erro(e);
+      },
+    });
+  }
+
+  protected descartar(): void {
+    this.previa.set(null);
+  }
+
+  protected sincronizar(d: M.FiscalDocumento): void {
+    this.ocupado.set(true);
+    this.api.sincronizar(d.id).subscribe({
+      next: () => {
+        this.ocupado.set(false);
+        this.carregar();
+      },
+      error: (e) => {
+        this.ocupado.set(false);
+        this.notify.erro(e);
+      },
+    });
+  }
+
+  protected reprocessar(d: M.FiscalDocumento): void {
+    this.ocupado.set(true);
+    this.api.reprocessar(d.id).subscribe({
+      next: () => {
+        this.ocupado.set(false);
+        this.notify.ok('Documento reenviado à fila.');
+        this.carregar();
+      },
+      error: (e) => {
+        this.ocupado.set(false);
+        this.notify.erro(e);
+      },
+    });
+  }
+
+  protected async cancelar(d: M.FiscalDocumento): Promise<void> {
+    const ok = await this.confirm.perguntar(
+      'O cancelamento é solicitado à prefeitura e pode ser recusado. ' +
+        'A reserva e os pagamentos não são alterados.',
+      {
+        titulo: `Cancelar NFS-e${d.numero_nota ? ' nº ' + d.numero_nota : ''}?`,
+        confirmar: 'Solicitar cancelamento',
+      },
+    );
+    if (!ok) return;
+    this.ocupado.set(true);
+    this.api.cancelar(d.id, 'Cancelamento solicitado pelo operador').subscribe({
+      next: () => {
+        this.ocupado.set(false);
+        this.notify.ok('Cancelamento solicitado — acompanhe o status.');
+        this.carregar();
+      },
+      error: (e) => {
+        this.ocupado.set(false);
+        this.notify.erro(e);
+      },
+    });
+  }
+
+  protected arquivoUrl(id: number, tipo: 'pdf' | 'xml'): string {
+    return this.api.arquivoUrl(id, tipo);
+  }
+
+  protected rotuloStatus(s: M.StatusFiscal): string {
+    return ROTULO_STATUS[s]?.rotulo ?? s;
+  }
+
+  protected pillStatus(s: M.StatusFiscal): string {
+    return ROTULO_STATUS[s]?.pill ?? 'pill-off';
+  }
+
+  protected tomadorNome(p: M.PreparaNfse): string {
+    return (p.tomador['name'] ?? p.tomador['nome'] ?? '—') as string;
+  }
+
+  protected tomadorDoc(p: M.PreparaNfse): string {
+    const doc = (p.tomador['federalTaxNumber'] ?? p.tomador['documento'] ?? '') as string;
+    const email = (p.tomador['email'] ?? '') as string;
+    return [doc, email].filter(Boolean).join(' · ');
+  }
 }
-
-export const ReservaFiscalStore = signalStore(
-  withState<FiscalState>({
-    docs: [],
-    previa: null,
-    carregando: true,
-    preparando: false,
-    confirmando: false,
-    ocupado: false,
-    integracaoOk: true,
-  }),
-
-  withComputed(({ docs, previa }) => ({
-    /** Emitir só faz sentido com a reserva existente e sem nota em andamento. */
-    podeEmitir: computed(() => {
-      const ativos = docs().filter((d) => !['cancelada', 'rejeitada'].includes(d.status));
-      return !previa() && ativos.length === 0;
-    }),
-  })),
-
-  withMethods(
-    (
-      store,
-      api = inject(FiscalApi),
-      notify = inject(NotifyService),
-      confirm = inject(ConfirmService),
-    ) => {
-      let refs: FiscalRefs | null = null;
-
-      /** Ambiente de emissão — sandbox em homologação, produção em operação. */
-      const ambiente = (): M.AmbienteIntegracao => 'producao';
-
-      return {
-        vincular(r: FiscalRefs): void {
-          refs = r;
-        },
-
-        carregar(): void {
-          if (!refs) return;
-          patchState(store, { carregando: true });
-          api.porReserva(refs.idreserva()).subscribe({
-            next: (l) => patchState(store, { docs: l, carregando: false }),
-            error: () => patchState(store, { carregando: false, integracaoOk: false }),
-          });
-        },
-
-        preparar(): void {
-          if (!refs) return;
-          patchState(store, { preparando: true });
-          api.preparar(ambiente(), refs.idreserva(), {}).subscribe({
-            next: (p) => patchState(store, { preparando: false, previa: p }),
-            error: (e) => {
-              patchState(store, { preparando: false });
-              notify.erro(e);
-            },
-          });
-        },
-
-        confirmar(): void {
-          const p = store.previa();
-          if (!p) return;
-          patchState(store, { confirmando: true });
-          api.confirmar(p.iddocumento).subscribe({
-            next: () => {
-              patchState(store, { confirmando: false, previa: null });
-              notify.ok('NFS-e enfileirada — o status chega em instantes.');
-              this.carregar();
-            },
-            error: (e) => {
-              patchState(store, { confirmando: false });
-              notify.erro(e);
-            },
-          });
-        },
-
-        descartar(): void {
-          patchState(store, { previa: null });
-        },
-
-        sincronizar(d: M.FiscalDocumento): void {
-          patchState(store, { ocupado: true });
-          api.sincronizar(d.id).subscribe({
-            next: () => {
-              patchState(store, { ocupado: false });
-              this.carregar();
-            },
-            error: (e) => {
-              patchState(store, { ocupado: false });
-              notify.erro(e);
-            },
-          });
-        },
-
-        reprocessar(d: M.FiscalDocumento): void {
-          patchState(store, { ocupado: true });
-          api.reprocessar(d.id).subscribe({
-            next: () => {
-              patchState(store, { ocupado: false });
-              notify.ok('Documento reenviado à fila.');
-              this.carregar();
-            },
-            error: (e) => {
-              patchState(store, { ocupado: false });
-              notify.erro(e);
-            },
-          });
-        },
-
-        async cancelar(d: M.FiscalDocumento): Promise<void> {
-          const ok = await confirm.perguntar(
-            'O cancelamento é solicitado à prefeitura e pode ser recusado. ' +
-              'A reserva e os pagamentos não são alterados.',
-            {
-              titulo: `Cancelar NFS-e${d.numero_nota ? ' nº ' + d.numero_nota : ''}?`,
-              confirmar: 'Solicitar cancelamento',
-            },
-          );
-          if (!ok) return;
-          patchState(store, { ocupado: true });
-          api.cancelar(d.id, 'Cancelamento solicitado pelo operador').subscribe({
-            next: () => {
-              patchState(store, { ocupado: false });
-              notify.ok('Cancelamento solicitado — acompanhe o status.');
-              this.carregar();
-            },
-            error: (e) => {
-              patchState(store, { ocupado: false });
-              notify.erro(e);
-            },
-          });
-        },
-
-        arquivoUrl(id: number, tipo: 'pdf' | 'xml'): string {
-          return api.arquivoUrl(id, tipo);
-        },
-
-        rotuloStatus(s: M.StatusFiscal): string {
-          return ROTULO_STATUS[s]?.rotulo ?? s;
-        },
-
-        pillStatus(s: M.StatusFiscal): string {
-          return ROTULO_STATUS[s]?.pill ?? 'pill-off';
-        },
-
-        tomadorNome(p: M.PreparaNfse): string {
-          return (p.tomador['name'] ?? p.tomador['nome'] ?? '—') as string;
-        },
-
-        tomadorDoc(p: M.PreparaNfse): string {
-          const doc = (p.tomador['federalTaxNumber'] ?? p.tomador['documento'] ?? '') as string;
-          const email = (p.tomador['email'] ?? '') as string;
-          return [doc, email].filter(Boolean).join(' · ');
-        },
-      };
-    },
-  ),
-);

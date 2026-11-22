@@ -9,7 +9,7 @@
     <button
       class="btn-ghost"
       type="button"
-      (click)="store.iniciarTour()"
+      (click)="iniciarTour()"
       title="Ver tutorial da tela"
       aria-label="Ver tutorial da tela"
     >
@@ -17,8 +17,8 @@
     </button>
     <label class="lbl gaveta" id="tour-gaveta">
       Gaveta
-      <select class="inp" [formControl]="store.selGaveta" aria-label="Gaveta (conta caixa físico)">
-        @for (c of store.gavetas(); track c.id) {
+      <select class="inp" [formControl]="selGaveta" aria-label="Gaveta (conta caixa físico)">
+        @for (c of gavetas(); track c.id) {
           <option [ngValue]="c.id">{{ c.nome }}</option>
         }
       </select>
@@ -31,14 +31,14 @@
       <h3><mat-icon>event_available</mat-icon> Fechamento do dia</h3>
       <div class="fch-steps">
         @for (s of [1, 2, 3]; track s) {
-          <span class="fch-step" [class.ativa]="store.passo() === s">{{ s }}</span>
+          <span class="fch-step" [class.ativa]="passo() === s">{{ s }}</span>
         }
       </div>
     </header>
 
-    @if (store.passo() === 1) {
+    @if (passo() === 1) {
       <h4 class="fch-t">Pendências do dia</h4>
-      @if (store.fch(); as f) {
+      @if (fch(); as f) {
         <p class="fch-linha">
           Contas abertas: <b>{{ f.contas_abertas }}</b> · total R$
           {{ f.contas_total | number: '1.2-2' }}
@@ -63,7 +63,7 @@
                 >{{ n.acomodacao_nome }} · {{ n.cliente_nome }} · entrada
                 {{ n.entradaprevista | date: 'dd/MM' }} ({{ n.dias_atraso }}d atraso)</span
               >
-              <button class="fch-ns" type="button" (click)="store.definirPinAlvo(n)">No-show</button>
+              <button class="fch-ns" type="button" (click)="pinAlvo.set(n)">No-show</button>
             </div>
           }
         } @else {
@@ -73,25 +73,25 @@
         <p class="fch-linha muted">Carregando…</p>
       }
       <div class="fch-nav">
-        <button class="btn-prim" type="button" (click)="store.definirPasso(2)">Avançar</button>
+        <button class="btn-prim" type="button" (click)="passo.set(2)">Avançar</button>
       </div>
     }
 
-    @if (store.passo() === 2) {
+    @if (passo() === 2) {
       <h4 class="fch-t">Caixa</h4>
       <p class="fch-linha">
         Confira a conferência do turno abaixo na tela (esperado × contado por gaveta) antes de
         confirmar.
       </p>
       <div class="fch-nav">
-        <button class="btn-ghost" type="button" (click)="store.definirPasso(1)">Voltar</button>
-        <button class="btn-prim" type="button" (click)="store.definirPasso(3)">Avançar</button>
+        <button class="btn-ghost" type="button" (click)="passo.set(1)">Voltar</button>
+        <button class="btn-prim" type="button" (click)="passo.set(3)">Avançar</button>
       </div>
     }
 
-    @if (store.passo() === 3) {
+    @if (passo() === 3) {
       <h4 class="fch-t">Confirmação do dia</h4>
-      @if (store.fch(); as f) {
+      @if (fch(); as f) {
         <p class="fch-linha">
           {{ f.contas_abertas }} conta(s) aberta(s) ·
           {{ f.checkouts_pendentes.length }} check-out(s) pendente(s) ·
@@ -100,21 +100,21 @@
       }
       <p class="fch-linha muted">O relatório determinístico será enviado ao e-mail da pousada.</p>
       <div class="fch-nav">
-        <button class="btn-ghost" type="button" (click)="store.definirPasso(1)">Voltar</button>
+        <button class="btn-ghost" type="button" (click)="passo.set(1)">Voltar</button>
         <button
           class="btn-prim"
           type="button"
-          [disabled]="store.enviandoRel()"
-          (click)="store.enviarRelatorio()"
+          [disabled]="enviandoRel()"
+          (click)="enviarRelatorio()"
         >
-          {{ store.enviandoRel() ? 'Enviando…' : 'Enviar relatório por e-mail' }}
+          {{ enviandoRel() ? 'Enviando…' : 'Enviar relatório por e-mail' }}
         </button>
       </div>
     }
   </section>
 
-  @if (store.pinAlvo(); as alvo) {
-    <div class="ovl" (click)="store.definirPinAlvo(null)" (keydown.escape)="store.definirPinAlvo(null)">
+  @if (pinAlvo(); as alvo) {
+    <div class="ovl" (click)="pinAlvo.set(null)" (keydown.escape)="pinAlvo.set(null)">
       <div class="dlg" role="dialog" aria-modal="true" aria-label="Autorizar no-show">
         <h4 class="fch-t">No-show — {{ alvo.cliente_nome }}</h4>
         <p class="fch-linha">Cancela a reserva sem reembolso. Exige o PIN gerencial.</p>
@@ -124,32 +124,32 @@
             class="inp"
             type="password"
             inputmode="numeric"
-            [value]="store.pinVal"
-            (input)="store.pinVal = $any($event.target).value"
+            [value]="pinVal"
+            (input)="pinVal = $any($event.target).value"
         /></label>
         <div class="fch-nav">
-          <button class="btn-ghost" type="button" (click)="store.definirPinAlvo(null)">Cancelar</button>
-          <button class="btn-prim" type="button" (click)="store.confirmarNoShow(alvo)">Autorizar</button>
+          <button class="btn-ghost" type="button" (click)="pinAlvo.set(null)">Cancelar</button>
+          <button class="btn-prim" type="button" (click)="confirmarNoShow(alvo)">Autorizar</button>
         </div>
       </div>
     </div>
   }
 
-  @if (!store.gavetaSel()) {
+  @if (!gavetaSel()) {
     <section class="card">
       <p class="vazio">Nenhuma conta do tipo “Caixa físico” — crie em Contas financeiras.</p>
     </section>
   } @else {
     <!-- ======================= estado do turno ======================= -->
-    @if (store.carregando()) {
+    @if (carregando()) {
       <div class="skel sk-bloco"></div>
-    } @else if (!store.turno()) {
+    } @else if (!turno()) {
       <!-- não há turno aberto -->
       <section class="card">
         <header class="card-head">
           <h3><mat-icon>lock_open</mat-icon> Abertura de turno</h3>
         </header>
-        <form class="ab-form" [formGroup]="store.abrirForm" (ngSubmit)="store.abrir()">
+        <form class="ab-form" [formGroup]="abrirForm" (ngSubmit)="abrir()">
           <label class="lbl"
             >Fundo de troco *
             <input
@@ -165,41 +165,41 @@
             >Observação
             <input class="inp" formControlName="observacao" aria-label="Observação de abertura" />
           </label>
-          <button class="btn-prim" type="submit" [disabled]="store.abrirForm.invalid">
+          <button class="btn-prim" type="submit" [disabled]="abrirForm.invalid">
             <mat-icon>lock_open</mat-icon> Abrir turno
           </button>
         </form>
       </section>
-    } @else if (store.conferencia(); as c) {
+    } @else if (conferencia(); as c) {
       <!-- painel do turno aberto -->
       <section class="turno-info">
         <div class="kpi">
           <div class="kpi-item">
-            <span class="kpi-num">{{ store.fmt(c.fundo) }}</span>
+            <span class="kpi-num">{{ fmt(c.fundo) }}</span>
             <span class="kpi-lbl"><mat-icon>savings</mat-icon> Fundo</span>
           </div>
           <div class="kpi-item">
-            <span class="kpi-num pos">{{ store.fmt(c.suprimentos) }}</span>
+            <span class="kpi-num pos">{{ fmt(c.suprimentos) }}</span>
             <span class="kpi-lbl"><mat-icon>add_circle</mat-icon> Suprimentos</span>
           </div>
           <div class="kpi-item">
-            <span class="kpi-num neg">{{ store.fmt(c.sangrias) }}</span>
+            <span class="kpi-num neg">{{ fmt(c.sangrias) }}</span>
             <span class="kpi-lbl"><mat-icon>remove_circle</mat-icon> Sangrias</span>
           </div>
           <div class="kpi-item">
-            <span class="kpi-num pos">{{ store.fmt(c.recebimentos) }}</span>
+            <span class="kpi-num pos">{{ fmt(c.recebimentos) }}</span>
             <span class="kpi-lbl"><mat-icon>payments</mat-icon> Recebimentos</span>
           </div>
           <div class="kpi-item">
-            <span class="kpi-num neg">{{ store.fmt(c.pagamentos) }}</span>
+            <span class="kpi-num neg">{{ fmt(c.pagamentos) }}</span>
             <span class="kpi-lbl"><mat-icon>money_off</mat-icon> Pagamentos</span>
           </div>
           <div class="kpi-item">
-            <span class="kpi-num pos">{{ store.fmt(c.especie) }}</span>
+            <span class="kpi-num pos">{{ fmt(c.especie) }}</span>
             <span class="kpi-lbl"><mat-icon>point_of_sale</mat-icon> Espécie (checkout)</span>
           </div>
           <div class="kpi-item esperado">
-            <span class="kpi-num">{{ store.fmt(c.esperado) }}</span>
+            <span class="kpi-num">{{ fmt(c.esperado) }}</span>
             <span class="kpi-lbl"><mat-icon>calculate</mat-icon> Esperado em gaveta</span>
           </div>
         </div>
@@ -216,21 +216,21 @@
             <h3><mat-icon>sync_alt</mat-icon> Movimentos</h3>
             <small>sangrias e suprimentos do turno</small>
           </header>
-          <form class="mv-form" [formGroup]="store.movForm" (ngSubmit)="store.movimentar()">
+          <form class="mv-form" [formGroup]="movForm" (ngSubmit)="movimentar()">
             <div class="seg" role="group" aria-label="Tipo de movimento">
               <button
                 type="button"
                 class="seg-btn san"
-                [class.ativo]="store.movForm.controls.tipo.value === 'sangria'"
-                (click)="store.movForm.controls.tipo.setValue('sangria')"
+                [class.ativo]="movForm.controls.tipo.value === 'sangria'"
+                (click)="movForm.controls.tipo.setValue('sangria')"
               >
                 <mat-icon>remove_circle</mat-icon> Sangria
               </button>
               <button
                 type="button"
                 class="seg-btn sup"
-                [class.ativo]="store.movForm.controls.tipo.value === 'suprimento'"
-                (click)="store.movForm.controls.tipo.setValue('suprimento')"
+                [class.ativo]="movForm.controls.tipo.value === 'suprimento'"
+                (click)="movForm.controls.tipo.setValue('suprimento')"
               >
                 <mat-icon>add_circle</mat-icon> Suprimento
               </button>
@@ -250,14 +250,14 @@
               placeholder="Motivo *"
               aria-label="Motivo"
             />
-            <button class="btn-prim" type="submit" [disabled]="store.movForm.invalid">
+            <button class="btn-prim" type="submit" [disabled]="movForm.invalid">
               <mat-icon>send</mat-icon>
             </button>
           </form>
           <div class="tab-wrap">
             <app-data-grid
               [dados]="c.movimentos"
-              [colunas]="store.colMov"
+              [colunas]="colMov"
               vazioIcone="sync_alt"
               vazioTexto="Nenhum movimento ainda."
             />
@@ -273,12 +273,12 @@
           <div class="tab-wrap linhas">
             <app-data-grid
               [dados]="c.linhas"
-              [colunas]="store.colLinhas"
+              [colunas]="colLinhas"
               vazioIcone="fact_check"
               vazioTexto="Nenhum recebimento/pagamento no período."
             />
           </div>
-          <form class="fe-form" [formGroup]="store.feForm" (ngSubmit)="store.fechar()">
+          <form class="fe-form" [formGroup]="feForm" (ngSubmit)="fechar()">
             <label class="lbl"
               >Dinheiro contado na gaveta *
               <input
@@ -298,17 +298,17 @@
                 aria-label="Observação do fechamento"
               />
             </label>
-            @if (store.prevQuebra() !== null) {
+            @if (prevQuebra() !== null) {
               <span
                 class="quebra-prev"
-                [class.neg]="store.prevQuebra()! < 0"
-                [class.pos]="store.prevQuebra()! > 0"
+                [class.neg]="prevQuebra()! < 0"
+                [class.pos]="prevQuebra()! > 0"
               >
-                {{ store.prevQuebra()! < 0 ? 'Quebra' : store.prevQuebra()! > 0 ? 'Sobra' : 'Exato' }}:
-                {{ store.fmt(store.prevQuebra()) }}
+                {{ prevQuebra()! < 0 ? 'Quebra' : prevQuebra()! > 0 ? 'Sobra' : 'Exato' }}:
+                {{ fmt(prevQuebra()) }}
               </span>
             }
-            <button class="btn-prim" type="submit" [disabled]="store.feForm.invalid">
+            <button class="btn-prim" type="submit" [disabled]="feForm.invalid">
               <mat-icon>lock</mat-icon> Fechar turno
             </button>
           </form>
@@ -321,18 +321,18 @@
   <section class="card">
     <header class="card-head">
       <h3><mat-icon>history</mat-icon> Histórico de turnos</h3>
-      <small>{{ store.historico().total }} turno(s)</small>
+      <small>{{ historico().total }} turno(s)</small>
     </header>
     <div class="tab-wrap">
       <app-data-grid
-        [dados]="store.historico().items"
-        [colunas]="store.colTurnos"
+        [dados]="historico().items"
+        [colunas]="colTurnos"
         vazioIcone="history"
         vazioTexto="Nenhum turno registrado."
       />
     </div>
-    @if (store.historico().total > store.historico().items.length) {
-      <button class="btn-ghost" (click)="store.maisHistorico()">
+    @if (historico().total > historico().items.length) {
+      <button class="btn-ghost" (click)="maisHistorico()">
         <mat-icon>expand_more</mat-icon> Carregar mais
       </button>
     }

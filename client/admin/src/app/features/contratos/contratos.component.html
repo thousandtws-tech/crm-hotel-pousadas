@@ -11,29 +11,29 @@
       <button
         class="btn-ghost"
         type="button"
-        (click)="store.iniciarTour()"
+        (click)="iniciarTour()"
         title="Ver tutorial da tela"
         aria-label="Ver tutorial da tela"
       >
         <mat-icon>school</mat-icon>
       </button>
-      <button type="button" class="btn-pri" id="tour-novo" (click)="store.abrirForm(null)">
+      <button type="button" class="btn-pri" id="tour-novo" (click)="abrirForm(null)">
         <mat-icon>add</mat-icon> Novo contrato
       </button>
     </div>
   </div>
 
-  @if (store.carregando()) {
+  @if (carregando()) {
     <p class="vazio">Carregando…</p>
   } @else {
-    @if (store.contratos().length) {
+    @if (contratos().length) {
       <div class="kpis" id="tour-kpis">
         <div class="kpi">
           <div class="kpi-top">
             <span class="kpi-lbl">Cadastrados</span>
             <span class="kpi-ic"><mat-icon>corporate_fare</mat-icon></span>
           </div>
-          <strong class="kpi-num">{{ store.contratos().length }}</strong>
+          <strong class="kpi-num">{{ contratos().length }}</strong>
           <span class="kpi-sub">contratos no total</span>
         </div>
         <div class="kpi">
@@ -41,7 +41,7 @@
             <span class="kpi-lbl">Ativos</span>
             <span class="kpi-ic"><mat-icon>check_circle</mat-icon></span>
           </div>
-          <strong class="kpi-num">{{ store.ativos() }}</strong>
+          <strong class="kpi-num">{{ ativos() }}</strong>
           <span class="kpi-sub">códigos valendo</span>
         </div>
         <div class="kpi">
@@ -49,7 +49,7 @@
             <span class="kpi-lbl">Expirados</span>
             <span class="kpi-ic"><mat-icon>event_busy</mat-icon></span>
           </div>
-          <strong class="kpi-num">{{ store.expirados() }}</strong>
+          <strong class="kpi-num">{{ expirados() }}</strong>
           <span class="kpi-sub">fora da vigência</span>
         </div>
         <div class="kpi">
@@ -57,13 +57,13 @@
             <span class="kpi-lbl">Desconto médio</span>
             <span class="kpi-ic"><mat-icon>percent</mat-icon></span>
           </div>
-          <strong class="kpi-num">{{ store.descontoMedio() }}</strong>
+          <strong class="kpi-num">{{ descontoMedio() }}</strong>
           <span class="kpi-sub">nos contratos ativos</span>
         </div>
       </div>
     }
 
-    @if (store.contratos().length === 0) {
+    @if (contratos().length === 0) {
       <div class="inner-card vazio-card">
         <mat-icon>corporate_fare</mat-icon>
         <p>Nenhum contrato cadastrado. Empresas com código ganham desconto automático no motor.</p>
@@ -71,8 +71,8 @@
     } @else {
       <div class="inner-card">
         <app-data-grid
-          [dados]="store.contratos()"
-          [colunas]="store.colunas"
+          [dados]="contratos()"
+          [colunas]="colunas"
           vazioIcone="handshake"
           vazioTexto="Nenhum contrato corporativo cadastrado."
         />
@@ -113,21 +113,21 @@
     </div>
   }
 
-  @if (store.modalForm()) {
+  @if (modalForm()) {
     <div
       class="modal-fundo"
-      (click)="store.fecharForm()"
-      (keydown.escape)="store.fecharForm()"
+      (click)="modalForm.set(false)"
+      (keydown.escape)="modalForm.set(false)"
       role="presentation"
     ></div>
     <div
       class="modal"
       role="dialog"
       aria-modal="true"
-      [attr.aria-label]="store.editando() ? 'Editar contrato' : 'Novo contrato'"
+      [attr.aria-label]="editando() ? 'Editar contrato' : 'Novo contrato'"
     >
-      <h2>{{ store.editando() ? 'Editar contrato' : 'Novo contrato' }}</h2>
-      <form [formGroup]="store.form" (ngSubmit)="store.salvar()">
+      <h2>{{ editando() ? 'Editar contrato' : 'Novo contrato' }}</h2>
+      <form [formGroup]="form" (ngSubmit)="salvar()">
         <label class="dl">
           <span>Empresa *</span>
           <input
@@ -186,9 +186,9 @@
           <textarea class="input-inn" formControlName="notas" rows="2"></textarea>
         </label>
         <div class="modal-acoes">
-          <button type="button" class="btn-sec" (click)="store.fecharForm()">Cancelar</button>
-          <button type="submit" class="btn-pri" [disabled]="store.salvando()">
-            {{ store.salvando() ? 'Salvando…' : 'Salvar' }}
+          <button type="button" class="btn-sec" (click)="modalForm.set(false)">Cancelar</button>
+          <button type="submit" class="btn-pri" [disabled]="salvando()">
+            {{ salvando() ? 'Salvando…' : 'Salvar' }}
           </button>
         </div>
       </form>

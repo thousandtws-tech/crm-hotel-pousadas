@@ -1,5 +1,5 @@
-@if (store.confirm.atual(); as r) {
-  <div class="overlay overlay-confirm" (click.self)="store.fechar()">
+@if (confirm.atual(); as r) {
+  <div class="overlay overlay-confirm" (click.self)="fechar()">
     <div
       class="modal-inn modal-confirm"
       role="alertdialog"
@@ -9,17 +9,17 @@
     >
       <div class="modal-head">
         <h5 id="confirm-titulo">{{ r.titulo }}</h5>
-        <button type="button" class="close" (click)="store.fechar()" aria-label="Fechar">&times;</button>
+        <button type="button" class="close" (click)="fechar()" aria-label="Fechar">&times;</button>
       </div>
       <div class="modal-body">
         <p id="confirm-msg" class="confirm-msg">{{ r.mensagem }}</p>
         <p class="confirm-dica">{{ r.detalhe ?? 'Essa ação não poderá ser desfeita.' }}</p>
       </div>
       <div class="confirm-foot">
-        <button type="button" class="btn-gray" #cancelar (click)="store.confirm.responder(false)">
+        <button type="button" class="btn-gray" #cancelar (click)="confirm.responder(false)">
           {{ r.cancelar }}
         </button>
-        <button type="button" class="btn-danger" (click)="store.confirm.responder(true)">
+        <button type="button" class="btn-danger" (click)="confirm.responder(true)">
           {{ r.confirmar }}
         </button>
       </div>
