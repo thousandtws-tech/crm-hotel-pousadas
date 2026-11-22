@@ -163,8 +163,18 @@ export class DataGridComponent<T = unknown> {
     this.ajustar();
   }
 
-  /** Distribui as colunas para preencher a largura do grid. */
+  /** Ajusta cada coluna ao conteúdo; se sobrar espaço, distribui para
+      preencher a largura — se faltar, rolagem horizontal em vez de texto cortado. */
   protected ajustar(): void {
-    this.api?.sizeColumnsToFit({ defaultMinWidth: 80 });
+    if (!this.api) return;
+    this.api.autoSizeAllColumns(false);
+    const cols = this.api.getAllDisplayedColumns();
+    const larguraCols = cols.reduce((s, c) => s + c.getActualWidth(), 0);
+    const viewport =
+      (this.el.nativeElement as HTMLElement).querySelector<HTMLElement>('.ag-body-viewport')
+        ?.clientWidth ?? 0;
+    if (viewport > 0 && larguraCols < viewport - 2) {
+      this.api.sizeColumnsToFit({ defaultMinWidth: 80 });
+    }
   }
 }
