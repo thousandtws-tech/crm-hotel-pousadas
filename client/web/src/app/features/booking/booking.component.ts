@@ -12,6 +12,8 @@ import { HOTEL_CONFIG } from '../../core/config/hotel-config';
 import { MotionService } from '../../core/services/motion.service';
 import { SearchBarComponent } from '../../shared/components/search/search-bar.component';
 import { CardSlideshowComponent } from '../../shared/components/card-slideshow/card-slideshow.component';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
+import { QuartoSheetComponent, QuartoSheetData } from './quarto-sheet.component';
 import { SearchStateService } from '../../core/services/search-state.service';
 
 /** Categoria de acomodação — o hóspede escolhe o tipo e o servidor
@@ -223,138 +225,6 @@ interface CategoriaAcomodacao {
                   </button>
                 </div>
               </div>
-
-              <!-- ===== Detalhe do quarto — modal estilo Airbnb ===== -->
-              @if (quartoAberto(); as q) {
-                <div
-                  class="fixed inset-0 z-50 bg-[#032B38]/60 flex items-center justify-center p-3 sm:p-6"
-                  (click)="quartoAberto.set(null)"
-                >
-                  <div
-                    class="bg-white w-full sm:max-w-3xl max-h-[92dvh] rounded-2xl overflow-y-auto overscroll-contain shadow-2xl flex flex-col"
-                    role="dialog"
-                    aria-modal="true"
-                    [attr.aria-label]="'Fotos e detalhes de ' + q.name"
-                    (click)="$event.stopPropagation()"
-                    (keydown.escape)="quartoAberto.set(null)"
-                  >
-                    <!-- galeria -->
-                    <div class="relative bg-[#032B38] aspect-[16/10] shrink-0 group/gal">
-                      @if (q.images.length) {
-                        <img
-                          [src]="q.images[fotoIdx()]"
-                          [alt]="q.name + ' — foto ' + (fotoIdx() + 1)"
-                          class="w-full h-full object-cover"
-                        />
-                      }
-                      <button
-                        type="button"
-                        class="absolute top-3 left-3 w-9 h-9 rounded-full bg-white/95 text-[#054054] flex items-center justify-center shadow hover:bg-white cursor-pointer"
-                        aria-label="Fechar detalhes do quarto"
-                        (click)="quartoAberto.set(null)"
-                      >
-                        <app-icon name="x" [size]="16"></app-icon>
-                      </button>
-                      @if (q.images.length > 1) {
-                        <button
-                          type="button"
-                          class="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/95 text-[#054054] flex items-center justify-center shadow hover:bg-white cursor-pointer"
-                          aria-label="Foto anterior"
-                          (click)="fotoNav(-1)"
-                        >
-                          <app-icon name="chevron-left" [size]="16"></app-icon>
-                        </button>
-                        <button
-                          type="button"
-                          class="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/95 text-[#054054] flex items-center justify-center shadow hover:bg-white cursor-pointer"
-                          aria-label="Próxima foto"
-                          (click)="fotoNav(1)"
-                        >
-                          <app-icon name="chevron-right" [size]="16"></app-icon>
-                        </button>
-                        <span class="absolute bottom-3 right-3 px-2 py-0.5 rounded-full bg-[#032B38]/80 text-white text-[11px] font-medium tabular-nums">
-                          {{ fotoIdx() + 1 }} / {{ q.images.length }}
-                        </span>
-                      }
-                    </div>
-
-                    @if (q.images.length > 1) {
-                      <div class="flex gap-2 px-5 sm:px-7 pt-3 overflow-x-auto shrink-0">
-                        @for (img of q.images; track img; let i = $index) {
-                          <button
-                            type="button"
-                            class="w-16 h-11 shrink-0 rounded-md overflow-hidden border transition-opacity cursor-pointer"
-                            [class]="i === fotoIdx() ? 'border-[#054054] opacity-100 ring-1 ring-[#054054]' : 'border-transparent opacity-60 hover:opacity-100'"
-                            [attr.aria-label]="'Ver foto ' + (i + 1)"
-                            (click)="fotoIdx.set(i)"
-                          >
-                            <img [src]="img" [alt]="q.name + ' miniatura ' + (i + 1)" class="w-full h-full object-cover" />
-                          </button>
-                        }
-                      </div>
-                    }
-
-                    <!-- informações -->
-                    <div class="p-5 sm:p-7 flex-1">
-                      <div class="flex items-start justify-between gap-4 mb-1">
-                        <h3 class="font-serif text-2xl text-[#054054]">{{ q.name }}</h3>
-                        @if (selectedSuiteSlug() === q.slug) {
-                          <span class="shrink-0 px-2.5 py-1 rounded-full bg-[#054054] text-white text-[10px] font-semibold flex items-center gap-1 mt-1">
-                            <app-icon name="check" [size]="11"></app-icon> Selecionado
-                          </span>
-                        }
-                      </div>
-                      <p class="type-caption text-[#536B73] mb-5">
-                        {{ q.view }} · Até {{ q.guests }} hóspedes · {{ q.beds }} · {{ q.bathrooms }}
-                        {{ q.bathrooms === 1 ? 'banheiro' : 'banheiros' }}
-                        @if (q.size) { · {{ q.size }} m² }
-                      </p>
-
-                      @if (q.description) {
-                        <p class="type-body text-sm text-[#054054]/85 leading-relaxed mb-6">{{ q.description }}</p>
-                      }
-
-                      @if (q.amenities?.length) {
-                        <h4 class="font-serif text-base text-[#054054] mb-3">Comodidades</h4>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-y-2 gap-x-6 mb-6">
-                          @for (am of q.amenities; track am.id) {
-                            <span class="flex items-center gap-3 py-1.5 text-sm text-[#054054] border-b border-[#DCE6EA]">
-                              <span class="w-1.5 h-1.5 rounded-full bg-[#DDA554]"></span>
-                              {{ am.name }}
-                            </span>
-                          }
-                        </div>
-                      }
-                    </div>
-
-                    <!-- rodapé de ação -->
-                    <div class="sticky bottom-0 border-t border-[#DCE6EA] bg-white px-5 sm:px-7 py-4 flex items-center justify-between gap-4 shrink-0">
-                      <div class="text-sm">
-                        @if (accTotal(q); as total) {
-                          <strong class="text-[#054054] font-semibold text-base">{{ brl(total) }}</strong>
-                          <span class="type-caption text-[#536B73] block">total da estadia</span>
-                        } @else {
-                          <strong class="text-[#054054] font-semibold text-base">{{ q.priceLabel }}</strong>
-                          <span class="type-caption text-[#536B73] block">a partir de</span>
-                        }
-                      </div>
-                      @if (accDisponivel(q)) {
-                        <button
-                          type="button"
-                          class="btn-primary px-6 py-2.5 text-sm cursor-pointer"
-                          (click)="escolherQuarto(q)"
-                        >
-                          {{ selectedSuiteSlug() === q.slug ? 'Continuar' : 'Escolher e continuar' }}
-                        </button>
-                      } @else {
-                        <span class="px-4 py-2.5 rounded-full bg-[#EEF3F5] text-[#536B73] text-sm font-medium">
-                          Indisponível nestas datas
-                        </span>
-                      }
-                    </div>
-                  </div>
-                </div>
-              }
               }
 
               @if (etapa() === 3) {
@@ -643,9 +513,8 @@ export class BookingComponent implements OnInit {
   public readonly guests = signal<number>(this.bookingService.filter().guests);
   public readonly selectedSuiteSlug = signal<string>('quarto-duplo-standard');
 
-  // ---- detalhe do quarto (modal estilo Airbnb — fotos + informações) ----
-  public readonly quartoAberto = signal<Accommodation | null>(null);
-  public readonly fotoIdx = signal(0);
+  // ---- detalhe do quarto (MatBottomSheet — padrão Airbnb/Material) ----
+  private readonly sheet = inject(MatBottomSheet);
 
   public readonly codigoCorporativo = signal<string>('');
   public readonly descontoCorporativo = signal<number | null>(null);
@@ -864,24 +733,24 @@ export class BookingComponent implements OnInit {
     return this.dispPrecos()[acc.slug] ?? null;
   }
 
-  /** Abre o detalhe do quarto (galeria + informações) — clique no card. */
+  /** Abre o detalhe do quarto no bottom sheet — clique no card. */
   public abrirQuarto(acc: Accommodation): void {
-    this.fotoIdx.set(0);
-    this.quartoAberto.set(acc);
-  }
-
-  /** Navega na galeria do modal — circular, como no Airbnb. */
-  public fotoNav(dir: 1 | -1): void {
-    const n = this.quartoAberto()?.images.length ?? 0;
-    if (n < 2) return;
-    this.fotoIdx.update((i) => (i + dir + n) % n);
-  }
-
-  /** Seleciona o quarto do modal e segue o fluxo (dados do hóspede). */
-  public escolherQuarto(acc: Accommodation): void {
-    this.selectedSuiteSlug.set(acc.slug);
-    this.quartoAberto.set(null);
-    this.avancar();
+    const ref = this.sheet.open(QuartoSheetComponent, {
+      data: {
+        acc,
+        total: this.accTotal(acc),
+        disponivel: this.accDisponivel(acc),
+        selecionado: this.selectedSuiteSlug() === acc.slug,
+      } satisfies QuartoSheetData,
+      panelClass: 'qt-sheet-pane',
+      ariaLabel: `Fotos e detalhes de ${acc.name}`,
+    });
+    ref.afterDismissed().subscribe((r) => {
+      if (r === 'escolher') {
+        this.selectedSuiteSlug.set(acc.slug);
+        this.avancar();
+      }
+    });
   }
 
   public brl(centavos: number): string {

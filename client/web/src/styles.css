@@ -668,3 +668,27 @@ footer a.bg-\[\#DDA554\] {
     animation: none !important;
   }
 }
+
+/* ============ Bottom sheet do quarto (MatBottomSheet) — detalhe Airbnb ============ */
+.qt-sheet-pane {
+  width: 100%;
+}
+.qt-sheet-pane .mat-bottom-sheet-container {
+  padding: 0 0 env(safe-area-inset-bottom, 0);
+  border-radius: 18px 18px 0 0;
+  min-width: unset;
+  max-height: 92dvh;
+  box-shadow: 0 -14px 44px rgba(5, 40, 54, 0.35);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+@media (min-width: 768px) {
+  .qt-sheet-pane {
+    max-width: 780px;
+    margin-inline: auto;
+  }
+  .qt-sheet-pane .mat-bottom-sheet-container {
+    border-radius: 18px 18px 0 0;
+    max-height: 88dvh;
+  }
+}
