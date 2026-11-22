@@ -72,11 +72,10 @@
   border-radius: 8px;
 }
 .tape {
-  min-width: 1468px;
+  position: relative;
 }
 .tape-head {
   display: grid;
-  grid-template-columns: 180px repeat(14, 92px);
   border-bottom: 2px solid #e3eaef;
 }
 .tape-dia {
@@ -417,6 +416,12 @@
   box-shadow: 0 4px 10px rgba(5, 64, 84, 0.3);
   z-index: 3;
 }
+/* Destino inválido no arraste — vermelho com aviso, drop é bloqueado. */
+.tape-bar.conflito {
+  background: #b3261e !important;
+  color: #fff;
+  box-shadow: 0 8px 18px rgba(179, 38, 30, 0.45);
+}
 .tape-bar.can {
   background: repeating-linear-gradient(45deg, #dfa3a3, #dfa3a3 6px, #d18f8f 6px, #d18f8f 12px);
   color: #6d2626;
@@ -445,6 +450,97 @@
 .tape-bar.can .tape-bar-ao {
   text-decoration: line-through;
   color: #8a99a4;
+}
+/* ---- zoom da janela (segmentado) ---- */
+.tc-zoom {
+  display: inline-flex;
+  margin-left: 8px;
+  border: 1px solid #d5e0e6;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fff;
+}
+.tc-zoom-btn {
+  border: 0;
+  border-left: 1px solid #e3eaef;
+  background: transparent;
+  padding: 0 10px;
+  height: 30px;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #5d6d7e;
+  cursor: pointer;
+}
+.tc-zoom-btn:first-child {
+  border-left: 0;
+}
+.tc-zoom-btn:hover {
+  background: #f4f8fa;
+  color: #054054;
+}
+.tc-zoom-btn.on {
+  background: #054054;
+  color: #fff;
+}
+/* ---- linha vertical "agora" ---- */
+.tape-now {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #c9822e;
+  opacity: 0.55;
+  pointer-events: none;
+  z-index: 3;
+}
+.tape-now i {
+  position: absolute;
+  top: 0;
+  left: -4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #c9822e;
+}
+/* ---- rodapé: ocupação % por dia ---- */
+.tape-foot {
+  display: grid;
+  border-top: 2px solid #e3eaef;
+  background: #fafcfd;
+}
+.tape-foot-label {
+  padding: 6px 12px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #40525d;
+  border-right: 1px solid #e3eaef;
+  display: flex;
+  align-items: center;
+  position: sticky;
+  left: 0;
+  background: #fafcfd;
+}
+.tape-ocup {
+  text-align: center;
+  padding: 6px 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #1c7a3f;
+  border-left: 1px solid #eef2f5;
+  font-variant-numeric: tabular-nums;
+}
+.tape-ocup.alta {
+  color: #a06a12;
+  background: #fdf6e8;
+}
+.tape-ocup.lotado {
+  color: #b3261e;
+  background: #fbe7e5;
+}
+.tape-ocup.hj {
+  box-shadow: inset 0 2px 0 #c9822e;
 }
 .tape-legenda {
   display: flex;

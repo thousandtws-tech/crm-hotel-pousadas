@@ -21,9 +21,13 @@ import { NotifyService } from '@core/services/notify.service';
 import { RealtimeService } from '@core/services/realtime.service';
 
 const DIA_MS = 86_400_000;
-const JANELA_DIAS = 14;
+const JANELA_PADRAO = 14;
+export const JANELA_OPCOES = [7, 14, 30] as const;
 const COL_W = 92;
 const ROW_H = 46;
+/** Check-in ~14h / check-out ~11h: a barra ocupa metade da célula nas pontas,
+    permitindo mostrar saída e chegada do mesmo quarto no mesmo dia. */
+const MEIA_CEL = COL_W / 2;
 
 /** Tape chart de ocupação (14 dias × acomodações) com drag-to-move e walk-in. */
 @Directive()
@@ -49,9 +53,15 @@ export abstract class TapeChartStore implements OnInit {
   readonly quartoAcao: OutputEmitterRef<{ q: MapaQuarto; acao: 'bloquear' | 'desbloquear' | 'limpar' | 'manut' }> =
     output<{ q: MapaQuarto; acao: 'bloquear' | 'desbloquear' | 'limpar' | 'manut' }>();
 
+  protected readonly JANELA_OPCOES = JANELA_OPCOES;
+  protected readonly janelaDias = signal<number>(JANELA_PADRAO);
   protected readonly janelaInicio = signal<Date>(this.hoje());
   protected readonly dias = computed(() =>
-    Array.from({ length: JANELA_DIAS }, (_, i) => this.addDias(this.janelaInicio(), i)),
+    Array.from({ length: this.janelaDias() }, (_, i) => this.addDias(this.janelaInicio(), i)),
+  );
+  /** Colunas da grade — cabeçalho e rodapé seguem a janela de zoom atual. */
+  protected readonly colunasCss = computed(
+    () => `180px repeat(${this.janelaDias()}, ${COL_W}px)`,
   );
   protected readonly eventos = signal<ReservaResumo[]>([]);
   protected readonly bloqueios = signal<Bloqueio[]>([]);
@@ -81,15 +91,35 @@ export abstract class TapeChartStore implements OnInit {
   protected readonly arrastando = signal<{ r: ReservaResumo; dx: number; dy: number } | null>(
     null,
   );
-  protected readonly arrastePeriodo = computed(() => {
+  /** Destino do arraste: quarto/datas alvo + se há conflito (preview live). */
+  protected readonly arrasteInfo = computed(() => {
     const a = this.arrastando();
     if (!a) return null;
     const d = Math.round(a.dx / COL_W);
-    return {
-      entrada: this.addDias(this.parseDia(a.r.entradaprevista), d),
-      saida: this.addDias(this.parseDia(a.r.saidaprevista), d),
-    };
+    const rows = Math.round(a.dy / ROW_H);
+    const lista = this.acomodacoes();
+    const idx = lista.findIndex((x) => x.id === a.r.idacomodacao);
+    const alvo = lista[idx + rows] ?? null;
+    const entrada = this.addDias(this.parseDia(a.r.entradaprevista), d);
+    const saida = this.addDias(this.parseDia(a.r.saidaprevista), d);
+    const entIso = this.isoLocal(entrada);
+    const saiIso = this.isoLocal(saida);
+    const conflito =
+      alvo !== null && this.conflita(alvo.id, entIso, saiIso, a.r.id);
+    return { alvo, entrada, saida, entIso, saiIso, conflito };
   });
+
+  /** Há outra reserva/bloqueio ocupando [ent, sai) no quarto? */
+  private conflita(idacom: number, ent: string, sai: string, ignorarReserva: number): boolean {
+    for (const e of this.eventosDe(idacom)) {
+      if (e.id === ignorarReserva || e.status === 'c' || e.status === 'f') continue;
+      if (e.entradaprevista < sai && ent < e.saidaprevista) return true;
+    }
+    for (const b of this.bloqueiosDe(idacom)) {
+      if (b.inicio < sai && ent < b.fim) return true;
+    }
+    return false;
+  }
 
   private drag: { r: ReservaResumo; x0: number; y0: number } | null = null;
   private suprimirClique = false;
@@ -127,10 +157,17 @@ export abstract class TapeChartStore implements OnInit {
     this.carregarEventos();
   }
 
+  /** Zoom da janela (7 / 14 / 30 dias) — recarrega a grade no novo alcance. */
+  zoom(n: number): void {
+    if (this.janelaDias() === n) return;
+    this.janelaDias.set(n);
+    this.carregarEventos();
+  }
+
   carregarEventos(): void {
     this.carregando.set(true);
     const ini = this.isoLocal(this.dias()[0]);
-    const fim = this.isoLocal(this.addDias(this.dias()[0], JANELA_DIAS));
+    const fim = this.isoLocal(this.addDias(this.dias()[0], this.janelaDias()));
     this.reservasApi.eventosReserva(ini, fim).subscribe({
       next: (ev) => {
         this.eventos.set(ev);
@@ -167,8 +204,8 @@ export abstract class TapeChartStore implements OnInit {
     });
   }
 
-  /** Quantas acomodações seguem livres no dia (sem reserva nem bloqueio). */
-  livresEm(d: Date): number {
+  /** Quartos ocupados no dia (reserva ativa ou bloqueio). */
+  private ocupadasEm(d: Date): number {
     const iso = this.isoLocal(d);
     const ocupadas = new Set<number>();
     for (const e of this.eventos()) {
@@ -178,8 +215,30 @@ export abstract class TapeChartStore implements OnInit {
     for (const b of this.bloqueios()) {
       if (b.inicio <= iso && iso < b.fim) ocupadas.add(b.idacomodacao);
     }
-    return Math.max(0, this.acomodacoes().length - ocupadas.size);
+    return ocupadas.size;
   }
+
+  /** Quantas acomodações seguem livres no dia (sem reserva nem bloqueio). */
+  livresEm(d: Date): number {
+    return Math.max(0, this.acomodacoes().length - this.ocupadasEm(d));
+  }
+
+  /** Ocupação % do dia — rodapé estilo PMS (100 = lotado). */
+  ocupacaoPct(d: Date): number {
+    const total = this.acomodacoes().length;
+    if (total === 0) return 0;
+    return Math.round((this.ocupadasEm(d) / total) * 100);
+  }
+
+  /** Posição X da linha "agora" — só quando hoje está dentro da janela. */
+  protected readonly agoraL = computed(() => {
+    const jIni = this.dias()[0];
+    const jFim = this.addDias(jIni, this.janelaDias());
+    const agora = new Date();
+    if (agora < jIni || agora >= jFim) return null;
+    const frac = (agora.getTime() - jIni.getTime()) / DIA_MS;
+    return Math.round(180 + frac * COL_W);
+  });
 
   // ---- mapa de quartos unificado ---------------------------------------------
 
@@ -214,9 +273,9 @@ export abstract class TapeChartStore implements OnInit {
     return this.bloqueios().filter((b) => b.idacomodacao === idacomodacao);
   }
 
-  /** Geometria do overlay de bloqueio — mesma régua das barras de reserva. */
+  /** Geometria do overlay de bloqueio — célula inteira (bloqueio é diária cheia). */
   bloqGeo(b: Bloqueio): { l: number; w: number } | null {
-    return this.geoIntervalo(b.inicio, b.fim);
+    return this.geoIntervalo(b.inicio, b.fim, false);
   }
 
   acaoNoQuarto(q: MapaQuarto, acao: 'bloquear' | 'desbloquear' | 'limpar' | 'manut'): void {
@@ -242,17 +301,28 @@ export abstract class TapeChartStore implements OnInit {
     return this.geoIntervalo(r.entradaprevista, r.saidaprevista);
   }
 
-  /** Posição de qualquer intervalo [ini, fim) sobre a janela de dias. */
-  protected geoIntervalo(inicio: string, fimIso: string): { l: number; w: number } | null {
+  /** Posição de qualquer intervalo [ini, fim) sobre a janela de dias.
+      Padrão tape chart de PMS: a barra entra ao meio da célula no dia de
+      check-in e sai ao meio no dia de check-out — saída + chegada do mesmo
+      quarto no mesmo dia dividem a célula sem sobrepor. */
+  protected geoIntervalo(
+    inicio: string,
+    fimIso: string,
+    meiaCel = true,
+  ): { l: number; w: number } | null {
     const ini = this.parseDia(inicio);
     const fim = this.parseDia(fimIso);
     const jIni = this.dias()[0];
-    const jFim = this.addDias(jIni, JANELA_DIAS);
-    const s = ini < jIni ? jIni : ini;
-    const e = fim > jFim ? jFim : fim;
+    const jFim = this.addDias(jIni, this.janelaDias());
+    const clipIni = ini < jIni;
+    const clipFim = fim > jFim;
+    const s = clipIni ? jIni : ini;
+    const e = clipFim ? jFim : fim;
     if (e <= s) return null;
-    const l = ((s.getTime() - jIni.getTime()) / DIA_MS) * COL_W;
-    const w = ((e.getTime() - s.getTime()) / DIA_MS) * COL_W - 3;
+    const recuo = meiaCel ? MEIA_CEL : 0;
+    const l = ((s.getTime() - jIni.getTime()) / DIA_MS) * COL_W + (clipIni ? 0 : recuo);
+    const dir = ((e.getTime() - jIni.getTime()) / DIA_MS) * COL_W - (clipFim ? 0 : recuo);
+    const w = dir - l - 3;
     return { l, w: Math.max(w, 18) };
   }
 
@@ -271,25 +341,26 @@ export abstract class TapeChartStore implements OnInit {
       window.removeEventListener('mouseup', soltar);
       const dx = e.clientX - this.drag!.x0;
       const dy = e.clientY - this.drag!.y0;
+      const info = this.arrasteInfo();
       this.drag = null;
       this.arrastando.set(null);
-      const dDias = Math.round(dx / COL_W);
-      const dRows = Math.round(dy / ROW_H);
       if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
       this.suprimirClique = true;
       setTimeout(() => (this.suprimirClique = false), 0);
-      if (dDias === 0 && dRows === 0) return;
-      const lista = this.acomodacoes();
-      const idx = lista.findIndex((a) => a.id === r.idacomodacao);
-      const alvo = lista[idx + dRows];
-      if (!alvo) return;
-      const novaEnt = this.isoLocal(this.addDias(this.parseDia(r.entradaprevista), dDias));
-      const novaSai = this.isoLocal(this.addDias(this.parseDia(r.saidaprevista), dDias));
+      const alvo = info?.alvo;
+      if (!alvo || !info) return;
+      if (alvo.id === r.idacomodacao && info.entIso === r.entradaprevista) return;
+      if (info.conflito) {
+        this.notify.aviso(
+          `${alvo.nome} já está ocupada nesse período — escolha outra data ou quarto.`,
+        );
+        return;
+      }
       this.reservasApi
         .remanejar(r.id, {
           idacomodacao: alvo.id,
-          entradaprevista: novaEnt,
-          saidaprevista: novaSai,
+          entradaprevista: info.entIso,
+          saidaprevista: info.saiIso,
         })
         .subscribe({
         next: () => {

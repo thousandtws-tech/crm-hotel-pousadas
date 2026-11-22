@@ -14,12 +14,25 @@
     <button type="button" class="tc-btn" (click)="nav(7)" title="Próxima semana" aria-label="Próxima semana">
       <mat-icon>chevron_right</mat-icon>
     </button>
+    <div class="tc-zoom" role="group" aria-label="Período exibido">
+      @for (n of JANELA_OPCOES; track n) {
+        <button
+          type="button"
+          class="tc-zoom-btn"
+          [class.on]="janelaDias() === n"
+          [attr.aria-pressed]="janelaDias() === n"
+          (click)="zoom(n)"
+        >
+          {{ n }}d
+        </button>
+      }
+    </div>
   </div>
 </div>
 
 <div class="tape-wrap">
-  <div class="tape">
-    <div class="tape-head">
+  <div class="tape" [style.min-width.px]="180 + janelaDias() * 92">
+    <div class="tape-head" [style.grid-template-columns]="colunasCss()">
       <div class="tape-room tape-room-head">Acomodação</div>
       @for (d of dias(); track d.getTime()) {
         <div
@@ -168,6 +181,9 @@
                   [class.st-f]="r.status === 'f'"
                   [class.can]="r.status === 'c'"
                   [class.drag]="arrastando()?.r.id === r.id"
+                  [class.conflito]="
+                    arrastando()?.r.id === r.id && arrasteInfo()?.conflito
+                  "
                   [class.movel]="r.status === 'p'"
                   [style.left.px]="g.l"
                   [style.width.px]="g.w"
@@ -190,9 +206,16 @@
                   (mousedown)="iniciarArraste(r, $event)"
                   (click)="cliqueReserva(r)"
                 >
-                  @if (arrastando()?.r.id === r.id && arrastePeriodo(); as p) {
+                  @if (arrastando()?.r.id === r.id && arrasteInfo(); as p) {
                     <span class="tape-bar-txt">
-                      {{ p.entrada | date: 'dd/MM' }} → {{ p.saida | date: 'dd/MM' }}
+                      @if (p.conflito && p.alvo) {
+                        ✕ {{ p.alvo.nome }} ocupada
+                      } @else {
+                        {{ p.entrada | date: 'dd/MM' }} → {{ p.saida | date: 'dd/MM' }}
+                        @if (p.alvo && p.alvo.id !== r.idacomodacao) {
+                          · {{ p.alvo.nome }}
+                        }
+                      }
                     </span>
                   } @else if (g.w >= 120) {
                     <span class="tape-bar-txt">{{ nomeCompleto(r.cliente_nome) }}</span>
@@ -210,6 +233,27 @@
           <p>Nenhuma acomodação ativa cadastrada.</p>
         </div>
       }
+    }
+
+    @if (!carregando() && acomodacoes().length > 0) {
+      <div class="tape-foot" [style.grid-template-columns]="colunasCss()">
+        <div class="tape-foot-label">Ocupação</div>
+        @for (d of dias(); track d.getTime()) {
+          <div
+            class="tape-ocup"
+            [class.alta]="ocupacaoPct(d) >= 80"
+            [class.lotado]="ocupacaoPct(d) === 100"
+            [class.hj]="isoLocal(d) === hojeIso"
+            [title]="ocupacaoPct(d) + '% ocupado em ' + (d | date: 'dd/MM')"
+          >
+            {{ ocupacaoPct(d) }}%
+          </div>
+        }
+      </div>
+    }
+
+    @if (agoraL(); as l) {
+      <div class="tape-now" [style.left.px]="l"><i></i></div>
     }
   </div>
 
