@@ -11,6 +11,9 @@ import { IconComponent } from '../../shared/components/icons/icon.component';
 import { HOTEL_CONFIG } from '../../core/config/hotel-config';
 import { MotionService } from '../../core/services/motion.service';
 import { DateRangePickerComponent } from '../../shared/components/search/date-range-picker.component';
+import { DateToleranceSelectorComponent } from '../../shared/components/search/date-tolerance-selector.component';
+import { FlexibleStayPickerComponent } from '../../shared/components/search/flexible-stay-picker.component';
+import { GuestSelectorComponent } from '../../shared/components/search/guest-selector.component';
 import { CardSlideshowComponent } from '../../shared/components/card-slideshow/card-slideshow.component';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { QuartoSheetComponent, QuartoSheetData } from './quarto-sheet.component';
@@ -32,7 +35,16 @@ interface CategoriaAcomodacao {
 
 @Component({
   selector: 'app-booking',
-  imports: [RouterLink, FormsModule, IconComponent, DateRangePickerComponent, CardSlideshowComponent],
+  imports: [
+    RouterLink,
+    FormsModule,
+    IconComponent,
+    DateRangePickerComponent,
+    DateToleranceSelectorComponent,
+    FlexibleStayPickerComponent,
+    GuestSelectorComponent,
+    CardSlideshowComponent,
+  ],
   template: `
     <header class="booking-page-header relative pt-28 pb-12 sm:pt-32 sm:pb-14 lg:pt-36 lg:pb-16 bg-[#032B38] text-white overflow-hidden">
       <div class="absolute inset-0 z-0">
@@ -61,11 +73,10 @@ interface CategoriaAcomodacao {
         @if (!isSuccess()) {
           <div class="booking-workflow-grid grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
             
-            <!-- Workflow Steps — passo 2 (galeria) usa a largura toda;
-                 os demais passos ficam centralizados -->
+            <!-- Workflow Steps — passos 1 e 2 usam largura ampla; passo 3 fica centralizado -->
             <div
               [class]="'flex flex-col gap-6 sm:gap-8 ' +
-                (etapa() === 2 ? 'lg:col-span-12' : 'lg:col-span-8 lg:col-start-3')"
+                (etapa() <= 2 ? 'lg:col-span-12' : 'lg:col-span-8 lg:col-start-3')"
             >
 
               <!-- Stepper estilo pílula Airbnb — centralizado, clicável e com resumo vivo -->
@@ -120,110 +131,114 @@ interface CategoriaAcomodacao {
               </nav>
 
               @if (etapa() === 1) {
-              <!-- Step 1: Dates & Guests — calendário aberto direto + hóspedes rápidos -->
+              <!-- Step 1: Quando (Datas ou Flexível) + Quem (Adultos, Crianças, Bebês, Pets) abertos direto -->
               <div class="bg-white p-5 sm:p-7 border border-[#DCE6EA] shadow-sm rounded-2xl">
-                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-5">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6 pb-4 border-b border-[#EEF3F5]">
                   <div>
-                    <span class="type-eyebrow text-[#8A5A1E] block mb-1">01 · Período</span>
-                    <h2 class="font-serif text-2xl text-[#054054]">Quando você vem e com quantas pessoas?</h2>
-                  </div>
-                  @if (datesValid()) {
-                    <span class="inline-flex items-center gap-1.5 self-start sm:self-auto px-3 py-1 rounded-full bg-[#EEF4F6] text-[#054054] text-xs font-semibold">
-                      <app-icon name="calendar" [size]="13"></app-icon>
-                      {{ calculatedNights() }} {{ calculatedNights() === 1 ? 'diária' : 'diárias' }}
-                    </span>
-                  }
-                </div>
-
-                <!-- Resumo interativo: Check-in | Check-out | Hóspedes (com - e + direto) -->
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
-                  <!-- Check-in -->
-                  <div
-                    class="rounded-xl border px-4 py-3 transition-colors"
-                    [class]="checkIn() ? 'border-[#054054] bg-[#F8FAFB]' : 'border-[#DCE6EA] bg-white'"
-                  >
-                    <span class="block text-[11px] font-semibold uppercase tracking-wider text-[#536B73]">Check-in</span>
-                    <span class="block text-sm sm:text-base font-semibold text-[#054054] mt-0.5">
-                      {{ checkIn() ? formatDateBr(checkIn()) : 'Toque no calendário' }}
-                    </span>
+                    <span class="type-eyebrow text-[#8A5A1E] block mb-1">01 · Período e Hóspedes</span>
+                    <h2 class="font-serif text-2xl text-[#054054]">Datas da viagem e quem vai com você</h2>
                   </div>
 
-                  <!-- Check-out -->
-                  <div
-                    class="rounded-xl border px-4 py-3 transition-colors"
-                    [class]="checkOut() ? 'border-[#054054] bg-[#F8FAFB]' : 'border-[#DCE6EA] bg-white'"
-                  >
-                    <span class="block text-[11px] font-semibold uppercase tracking-wider text-[#536B73]">Check-out</span>
-                    <span class="block text-sm sm:text-base font-semibold text-[#054054] mt-0.5">
-                      {{ checkOut() ? formatDateBr(checkOut()) : 'Escolha a saída' }}
-                    </span>
-                  </div>
-
-                  <!-- Hóspedes com botões - / + diretos -->
-                  <div class="rounded-xl border border-[#DCE6EA] bg-white px-4 py-2.5 flex items-center justify-between gap-2">
-                    <div>
-                      <span class="block text-[11px] font-semibold uppercase tracking-wider text-[#536B73]">Hóspedes</span>
-                      <span class="block text-sm sm:text-base font-semibold text-[#054054] mt-0.5">
-                        {{ guests() }} {{ guests() === 1 ? 'hóspede' : 'hóspedes' }}
-                      </span>
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        class="w-9 h-9 rounded-full border border-[#DCE6EA] text-[#054054] inline-flex items-center justify-center text-lg font-medium leading-none hover:bg-[#EEF4F6] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
-                        aria-label="Diminuir hóspedes"
-                        [disabled]="guests() <= 1"
-                        (click)="ajustarHospedes(-1)"
-                      >−</button>
-                      <button
-                        type="button"
-                        class="w-9 h-9 rounded-full border border-[#DCE6EA] text-[#054054] inline-flex items-center justify-center text-lg font-medium leading-none hover:bg-[#EEF4F6] disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
-                        aria-label="Aumentar hóspedes"
-                        [disabled]="guests() >= 10"
-                        (click)="ajustarHospedes(1)"
-                      >+</button>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Atalhos rápidos de estadia -->
-                <div class="flex flex-wrap items-center justify-between gap-2 mb-5 pb-4 border-b border-[#EEF3F5]">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <span class="text-xs text-[#536B73] mr-1">Sugestões:</span>
+                  <!-- Toggle Datas / Flexível (Um fim de semana · Uma semana · Um mês) -->
+                  <div class="inline-flex self-start sm:self-auto bg-[#EEF3F5] rounded-xl p-1" role="tablist" aria-label="Modo de datas">
                     <button
                       type="button"
-                      class="px-3 py-1.5 rounded-full border border-[#DCE6EA] text-xs font-medium text-[#054054] hover:bg-[#EEF4F6] transition-colors cursor-pointer"
-                      (click)="atalhoFimDeSemana()"
-                    >Próximo fim de semana</button>
-                    @for (n of [2, 3, 5, 7]; track n) {
-                      <button
-                        type="button"
-                        class="px-3 py-1.5 rounded-full border text-xs font-medium transition-colors cursor-pointer"
-                        [class]="calculatedNights() === n ? 'border-[#054054] bg-[#054054] text-white' : 'border-[#DCE6EA] text-[#054054] hover:bg-[#EEF4F6]'"
-                        (click)="atalhoNoites(n)"
-                      >{{ n }} diárias</button>
+                      role="tab"
+                      [attr.aria-selected]="searchState.mode() === 'dates'"
+                      class="px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                      [class]="searchState.mode() === 'dates' ? 'bg-white text-[#054054] shadow-sm' : 'text-[#536B73] hover:text-[#054054]'"
+                      (click)="searchState.mode.set('dates')"
+                    >Datas</button>
+                    <button
+                      type="button"
+                      role="tab"
+                      [attr.aria-selected]="searchState.mode() === 'flexible'"
+                      class="px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                      [class]="searchState.mode() === 'flexible' ? 'bg-white text-[#054054] shadow-sm' : 'text-[#536B73] hover:text-[#054054]'"
+                      (click)="searchState.mode.set('flexible')"
+                    >Flexível</button>
+                  </div>
+                </div>
+
+                <!-- Grid responsiva: Quando (esquerda, 7 col) + Quem (direita, 5 col) -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+                  <!-- Coluna Quando -->
+                  <div class="lg:col-span-7 bg-[#FBFDFF] border border-[#DCE6EA] rounded-2xl p-4 sm:p-6">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-[#EEF3F5]">
+                      <div>
+                        <span class="block text-xs font-semibold uppercase tracking-wider text-[#536B73]">Quando</span>
+                        <span class="block text-sm sm:text-base font-semibold text-[#054054] mt-0.5">
+                          @if (searchState.mode() === 'dates') {
+                            @if (checkIn() && checkOut()) {
+                              {{ formatDateBr(checkIn()) }} → {{ formatDateBr(checkOut()) }}
+                              ({{ calculatedNights() }} {{ calculatedNights() === 1 ? 'diária' : 'diárias' }})
+                            } @else if (checkIn()) {
+                              Entrada {{ formatDateBr(checkIn()) }} — escolha a saída
+                            } @else {
+                              Selecione a entrada e a saída no calendário
+                            }
+                          } @else {
+                            Estadia flexível — escolha a duração e os meses
+                          }
+                        </span>
+                      </div>
+                      @if (checkIn() || checkOut() || searchState.months().length) {
+                        <button
+                          type="button"
+                          class="text-xs font-medium text-[#536B73] underline underline-offset-2 hover:text-[#054054] cursor-pointer"
+                          (click)="limparDatas()"
+                        >Limpar</button>
+                      }
+                    </div>
+
+                    @if (searchState.mode() === 'dates') {
+                      <app-date-range-picker
+                        [(checkIn)]="checkIn"
+                        [(checkOut)]="checkOut"
+                        [hoje]="searchState.hoje()"
+                        [horizonte]="searchState.horizonte()"
+                      />
+                      <div class="mt-5 pt-4 border-t border-[#EEF3F5]">
+                        <app-tolerance-selector
+                          [(tolerance)]="searchState.tolerance"
+                          [noites]="calculatedNights() || null"
+                        />
+                      </div>
+                    } @else {
+                      <app-flexible-stay-picker
+                        [(stayPreset)]="searchState.stayPreset"
+                        [(months)]="searchState.months"
+                        [hoje]="searchState.hoje()"
+                        [horizonte]="searchState.horizonte()"
+                      />
                     }
                   </div>
-                  @if (checkIn() || checkOut()) {
-                    <button
-                      type="button"
-                      class="text-xs font-medium text-[#536B73] underline underline-offset-2 hover:text-[#054054] cursor-pointer"
-                      (click)="limparDatas()"
-                    >Limpar datas</button>
-                  }
+
+                  <!-- Coluna Quem: Adultos, Crianças, Bebês e Animais de estimação -->
+                  <div class="lg:col-span-5 bg-[#FBFDFF] border border-[#DCE6EA] rounded-2xl p-4 sm:p-6">
+                    <div class="flex items-center justify-between gap-2 mb-2 pb-3 border-b border-[#EEF3F5]">
+                      <div>
+                        <span class="block text-xs font-semibold uppercase tracking-wider text-[#536B73]">Quem</span>
+                        <span class="block text-sm sm:text-base font-semibold text-[#054054] mt-0.5">
+                          {{ resumoQuemDetalhado() }}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        class="text-xs font-medium text-[#536B73] underline underline-offset-2 hover:text-[#054054] cursor-pointer"
+                        (click)="limparHospedes()"
+                      >Limpar</button>
+                    </div>
+
+                    <app-guest-selector [(guests)]="searchState.guests" />
+                  </div>
                 </div>
 
-                <!-- Calendário aberto direto na página (2 meses no desktop, 1 no celular) -->
-                <div class="py-1">
-                  <app-date-range-picker
-                    [(checkIn)]="checkIn"
-                    [(checkOut)]="checkOut"
-                    [hoje]="searchState.hoje()"
-                    [horizonte]="searchState.horizonte()"
-                  />
-                </div>
-
-                @if (dateError() && (checkIn() || checkOut())) {
+                @if (errorMessage()) {
+                  <p class="mt-4 p-3 rounded-lg bg-[#FFF8F6] border border-[#C65D47] text-xs text-[#9E3B26]" role="alert">
+                    {{ errorMessage() }}
+                  </p>
+                } @else if (searchState.mode() === 'dates' && dateError() && (checkIn() || checkOut())) {
                   <p class="mt-4 p-3 rounded-lg bg-[#FFF8F6] border border-[#C65D47] text-xs text-[#9E3B26]" role="alert">
                     {{ dateError() }}
                   </p>
@@ -237,7 +252,7 @@ interface CategoriaAcomodacao {
                       @if (diariaMin(); as d) {
                         a partir de {{ brl(d) }}
                       } @else {
-                        selecione check-in e check-out
+                        selecione as datas para ver as tarifas
                       }
                     </strong>
                   </div>
@@ -245,9 +260,9 @@ interface CategoriaAcomodacao {
                     type="button"
                     class="btn-primary px-6 py-2.5 text-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     (click)="avancar()"
-                    [disabled]="!datesValid()"
+                    [disabled]="!passo1Pronto() || searchState.loading()"
                   >
-                    Continuar
+                    {{ searchState.loading() ? 'Consultando…' : 'Continuar' }}
                   </button>
                 </div>
               </div>
@@ -711,6 +726,16 @@ export class BookingComponent implements OnInit {
       this.initAnimations();
     });
 
+    // Mantém `guests` (total de pessoas na reserva) sincronizado quando o
+    // usuário altera Adultos/Crianças/Bebês/Pets em `app-guest-selector`.
+    effect(() => {
+      const g = this.searchState.guests();
+      const totalPessoas = Math.max(1, g.adults + g.children);
+      if (this.guests() !== totalPessoas) {
+        this.guests.set(totalPessoas);
+      }
+    });
+
     // Preço real da estadia: datas+hóspedes válidos disparam a busca
     // pública (rate-limitada) e o total exato substitui a estimativa —
     // resposta fora de ordem é descartada pelo contador de requisição.
@@ -890,52 +915,37 @@ export class BookingComponent implements OnInit {
     return reais.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   }
 
-  /** Ajusta o número de hóspedes direto nos botões - / + do passo 1. */
-  public ajustarHospedes(delta: 1 | -1): void {
-    const proximo = Math.min(10, Math.max(1, this.guests() + delta));
-    this.guests.set(proximo);
-    this.searchState.guests.set({ adults: proximo, children: 0, infants: 0, pets: 0 });
-  }
-
-  /** Define estadia de N diárias a partir do check-in atual (ou de hoje). */
-  public atalhoNoites(noites: number): void {
-    const baseIso = this.checkIn() || this.todayIso;
-    const base = new Date(`${baseIso}T00:00:00`);
-    const hoje = new Date(`${this.todayIso}T00:00:00`);
-    const inicio = base < hoje ? hoje : base;
-    const fim = new Date(inicio);
-    fim.setDate(fim.getDate() + noites);
-    const ci = this.toIsoDate(inicio);
-    const co = this.toIsoDate(fim);
-    this.checkIn.set(ci);
-    this.checkOut.set(co);
-    this.searchState.checkIn.set(ci);
-    this.searchState.checkOut.set(co);
-  }
-
-  /** Seleciona sexta → domingo do próximo fim de semana. */
-  public atalhoFimDeSemana(): void {
-    const base = new Date(`${this.todayIso}T00:00:00`);
-    const dow = base.getDay(); // 0=dom .. 5=sex .. 6=sab
-    const diasAteSexta = dow <= 5 ? 5 - dow : 6;
-    const sexta = new Date(base);
-    sexta.setDate(base.getDate() + diasAteSexta);
-    const domingo = new Date(sexta);
-    domingo.setDate(sexta.getDate() + 2);
-    const ci = this.toIsoDate(sexta);
-    const co = this.toIsoDate(domingo);
-    this.checkIn.set(ci);
-    this.checkOut.set(co);
-    this.searchState.checkIn.set(ci);
-    this.searchState.checkOut.set(co);
-  }
-
   public limparDatas(): void {
     this.checkIn.set('');
     this.checkOut.set('');
     this.searchState.checkIn.set('');
     this.searchState.checkOut.set('');
+    this.searchState.tolerance.set(0);
+    this.searchState.months.set([]);
+    this.searchState.stayPreset.set('weekend');
   }
+
+  public limparHospedes(): void {
+    this.searchState.guests.set({ adults: 2, children: 0, infants: 0, pets: 0 });
+    this.guests.set(2);
+  }
+
+  public readonly resumoQuemDetalhado = computed(() => {
+    const g = this.searchState.guests();
+    const pessoas = g.adults + g.children;
+    const partes: string[] = [];
+    if (pessoas > 0) partes.push(`${pessoas} ${pessoas === 1 ? 'hóspede' : 'hóspedes'}`);
+    if (g.infants > 0) partes.push(`${g.infants} ${g.infants === 1 ? 'bebê' : 'bebês'}`);
+    if (g.pets > 0) partes.push(`${g.pets} ${g.pets === 1 ? 'animal' : 'animais'}`);
+    return partes.length ? partes.join(' · ') : 'Selecione os hóspedes';
+  });
+
+  public readonly passo1Pronto = computed(() => {
+    const g = this.searchState.guests();
+    if (g.adults + g.children <= 0) return false;
+    if (this.searchState.mode() === 'dates') return this.datesValid();
+    return this.searchState.months().length > 0;
+  });
 
   /** Navegação direta na pílula do topo (estilo Airbnb) — clicar em Período
    *  ou Acomodação leva direto para editar a etapa sem precisar de Voltar. */
@@ -950,8 +960,7 @@ export class BookingComponent implements OnInit {
   public resumoEtapa(n: 1 | 2 | 3): string {
     if (n === 1) {
       if (!this.datesValid()) return 'Escolha as datas';
-      const g = this.guests();
-      return `${this.formatDateBr(this.checkIn()).slice(0, 5)} → ${this.formatDateBr(this.checkOut()).slice(0, 5)} · ${g} ${g === 1 ? 'hóspede' : 'hóspedes'}`;
+      return `${this.formatDateBr(this.checkIn()).slice(0, 5)} → ${this.formatDateBr(this.checkOut()).slice(0, 5)} · ${this.resumoQuemDetalhado()}`;
     }
     if (n === 2) {
       return this.selectedAccommodation()?.name ?? 'Escolha o quarto';
@@ -959,11 +968,15 @@ export class BookingComponent implements OnInit {
     return this.guestName().trim() || 'Confirmar reserva';
   }
 
-  /** Avança no wizard — o passo 1 exige datas válidas (botão já vem
-   * desabilitado; o guard cobre Enter/teclado). */
-  public avancar(): void {
+  /** Avança no wizard — no modo Flexível resolve primeiro uma janela disponível. */
+  public async avancar(): Promise<void> {
     const e = this.etapa();
-    if (e === 1 && !this.datesValid()) return;
+    if (e === 1) {
+      if (this.searchState.mode() === 'flexible') {
+        await this.aplicarBusca();
+      }
+      if (!this.datesValid()) return;
+    }
     if (e < 3) {
       this.etapa.set((e + 1) as 1 | 2 | 3);
       this.rolarAoFluxo();
