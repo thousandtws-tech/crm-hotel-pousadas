@@ -60,6 +60,7 @@ pub struct ReservaPublicaInput {
     pub email: String,
     pub telefone: String,
     pub cpf: Option<String>,
+    pub data_nascimento: Option<NaiveDate>,
     pub observacoes: Option<String>,
     pub early_checkin: Option<bool>,
     pub late_checkout: Option<bool>,

@@ -1136,6 +1136,7 @@ impl ReservaService {
                 nome: nome.clone(),
                 cpf,
                 cpf_busca: cpf_limpo,
+                data_nascimento: input.data_nascimento,
                 email: email.clone(),
                 // Telefone gravado normalizado (dígitos + DDI) — WhatsApp
                 // transacional depende do formato internacional.

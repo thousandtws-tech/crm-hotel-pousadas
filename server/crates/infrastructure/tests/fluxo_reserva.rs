@@ -192,6 +192,7 @@ async fn reserva_publica_site(pool: PgPool) {
         email: "visitante@exemplo.com".into(),
         telefone: "(48) 99999-0000".into(),
         cpf: None,
+        data_nascimento: None,
         observacoes: None,
         early_checkin: None,
         late_checkout: None,

@@ -717,28 +717,41 @@ impl ClienteRepository for PgClienteRepository {
 
         if let Some(id) = existente {
             sqlx::query(
-                "UPDATE cliente SET nome = $2, telefone = $3, atualizado_em = now() WHERE id = $1",
+                "UPDATE cliente
+                    SET nome = $2,
+                        telefone = $3,
+                        cpf = CASE
+                            WHEN $4::text IS NOT NULL
+                             AND NOT EXISTS (SELECT 1 FROM cliente c2 WHERE c2.cpf = $4 AND c2.id <> $1)
+                            THEN $4
+                            ELSE cpf
+                        END,
+                        data_nascimento = COALESCE($5, data_nascimento),
+                        atualizado_em = now()
+                  WHERE id = $1",
             )
             .bind(id)
             .bind(&dados.nome)
             .bind(&dados.telefone)
+            .bind(&dados.cpf_busca)
+            .bind(dados.data_nascimento)
             .execute(&self.pool)
             .await
             .map_err(map_db_err)?;
             return Ok(id);
         }
 
-        // Cadastro mínimo do site — `data_nascimento` é NOT NULL no schema e
-        // recebe placeholder até o check-in completar a ficha (FNRH).
+        // Cadastro do site — usa a data de nascimento informada (fallback 1990-01-01 se ausente).
         sqlx::query_scalar::<_, i64>(
             "INSERT INTO cliente (nome, cpf, data_nascimento, email, telefone, ativo)
-             VALUES ($1, $2, DATE '1990-01-01', $3, $4, TRUE)
+             VALUES ($1, $2, COALESCE($5, DATE '1990-01-01'), $3, $4, TRUE)
              RETURNING id",
         )
         .bind(&dados.nome)
         .bind(&dados.cpf)
         .bind(&dados.email)
         .bind(&dados.telefone)
+        .bind(dados.data_nascimento)
         .fetch_one(&self.pool)
         .await
         .map_err(map_db_err)

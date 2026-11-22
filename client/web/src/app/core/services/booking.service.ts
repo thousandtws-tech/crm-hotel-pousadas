@@ -135,6 +135,8 @@ export class BookingService {
           check_out: submission.checkOut,
           hospedes: Number(submission.guests) || 2,
           nome: submission.guestName,
+          cpf: submission.guestCpf || null,
+          data_nascimento: submission.guestBirthDate || null,
           email: submission.guestEmail,
           telefone: submission.guestPhone,
           telefone_ddi: submission.guestPhoneDdi || null,

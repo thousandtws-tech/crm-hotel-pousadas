@@ -252,6 +252,7 @@ impl PreReservaService {
                     email: format!("wa{tel}@whatsapp.local"),
                     telefone: tel.to_string(),
                     cpf: None,
+                    data_nascimento: None,
                     observacoes: Some("Pré-reserva via WhatsApp (Maria)".into()),
                     early_checkin: None,
                     late_checkout: None,

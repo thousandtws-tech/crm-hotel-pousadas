@@ -12,6 +12,8 @@ export interface BookingSubmission {
   accommodationSlug: string;
   accommodationName: string;
   guestName: string;
+  guestCpf?: string;
+  guestBirthDate?: string;
   guestEmail: string;
   guestPhone: string;
   guestPhoneDdi?: string;

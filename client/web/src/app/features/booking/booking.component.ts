@@ -17,6 +17,7 @@ import { GuestSelectorComponent } from '../../shared/components/search/guest-sel
 import { CardSlideshowComponent } from '../../shared/components/card-slideshow/card-slideshow.component';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { QuartoSheetComponent, QuartoSheetData } from './quarto-sheet.component';
+import { LegalSheetComponent, TipoLegal } from './legal-sheet.component';
 import { SearchStateService } from '../../core/services/search-state.service';
 
 /** Categoria de acomodação — o hóspede escolhe o tipo e o servidor
@@ -390,6 +391,7 @@ interface CategoriaAcomodacao {
                         [ngModel]="guestName()"
                         (ngModelChange)="guestName.set($event)"
                         name="guestName"
+                        placeholder="Como consta no documento"
                         required
                         class="w-full bg-white border border-[#DCE6EA] p-3 text-sm text-[#054054] focus:outline-none focus:border-[#054054]"
                       />
@@ -403,6 +405,39 @@ interface CategoriaAcomodacao {
                         [ngModel]="guestEmail()"
                         (ngModelChange)="guestEmail.set($event)"
                         name="guestEmail"
+                        placeholder="seu@email.com"
+                        required
+                        class="w-full bg-white border border-[#DCE6EA] p-3 text-sm text-[#054054] focus:outline-none focus:border-[#054054]"
+                      />
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label for="book-cpf" class="type-eyebrow block mb-1 text-xs">CPF</label>
+                      <input
+                        id="book-cpf"
+                        type="text"
+                        inputmode="numeric"
+                        maxlength="14"
+                        [ngModel]="guestCpf()"
+                        (ngModelChange)="onCpfChange($event)"
+                        name="guestCpf"
+                        placeholder="000.000.000-00"
+                        required
+                        class="w-full bg-white border border-[#DCE6EA] p-3 text-sm text-[#054054] focus:outline-none focus:border-[#054054]"
+                      />
+                    </div>
+
+                    <div>
+                      <label for="book-birth" class="type-eyebrow block mb-1 text-xs">Data de Nascimento</label>
+                      <input
+                        id="book-birth"
+                        type="date"
+                        [max]="todayIso"
+                        [ngModel]="guestBirthDate()"
+                        (ngModelChange)="guestBirthDate.set($event)"
+                        name="guestBirthDate"
                         required
                         class="w-full bg-white border border-[#DCE6EA] p-3 text-sm text-[#054054] focus:outline-none focus:border-[#054054]"
                       />
@@ -436,19 +471,6 @@ interface CategoriaAcomodacao {
                       />
                     </div>
                   </div>
-
-                  @if (!extrasBloqueados()) {
-                    <div class="flex flex-col gap-2">
-                      <label class="flex items-center gap-2 text-sm text-[#054054] cursor-pointer">
-                        <input type="checkbox" [ngModel]="earlyCheckin()" (ngModelChange)="earlyCheckin.set($event)" name="earlyCheckin" class="accent-[#054054]" />
-                        Early check-in (entrada antecipada — sujeito à disponibilidade{{ taxaEarly() > 0 ? '; + ' + fmtTaxa(taxaEarly()) : '; taxa adicional, se aplicável' }})
-                      </label>
-                      <label class="flex items-center gap-2 text-sm text-[#054054] cursor-pointer">
-                        <input type="checkbox" [ngModel]="lateCheckout()" (ngModelChange)="lateCheckout.set($event)" name="lateCheckout" class="accent-[#054054]" />
-                        Late checkout (saída estendida — sujeito à disponibilidade{{ taxaLate() > 0 ? '; + ' + fmtTaxa(taxaLate()) : '; taxa adicional, se aplicável' }})
-                      </label>
-                    </div>
-                  }
 
                   <div>
                     <label for="book-corporate" class="type-eyebrow block mb-1 text-xs">Código corporativo (opcional)</label>
@@ -486,8 +508,18 @@ interface CategoriaAcomodacao {
                     <label class="flex items-start gap-2 cursor-pointer text-xs text-[#536B73]">
                       <input type="checkbox" [ngModel]="aceiteTermos()" (ngModelChange)="aceiteTermos.set($event)" name="aceiteTermos" required class="accent-[#054054] mt-0.5" />
                       <span>
-                        Li e aceito a <a routerLink="/privacidade" target="_blank" class="underline text-[#054054]">Política de Privacidade</a>
-                        e os <a routerLink="/termos-de-reserva" target="_blank" class="underline text-[#054054]">Termos de Reserva</a>,
+                        Li e aceito a
+                        <button
+                          type="button"
+                          class="underline text-[#054054] font-medium hover:text-[#8A5A1E] cursor-pointer"
+                          (click)="abrirLegal('privacidade', $event)"
+                        >Política de Privacidade</button>
+                        e os
+                        <button
+                          type="button"
+                          class="underline text-[#054054] font-medium hover:text-[#8A5A1E] cursor-pointer"
+                          (click)="abrirLegal('termos', $event)"
+                        >Termos de Reserva</button>,
                         incluindo a política de cancelamento. Autorizo o tratamento dos meus dados
                         para a execução da hospedagem (LGPD 13.709/18).
                       </span>
@@ -660,6 +692,8 @@ export class BookingComponent implements OnInit {
   private codigoTimer: ReturnType<typeof setTimeout> | null = null;
 
   public readonly guestName = signal<string>('');
+  public readonly guestCpf = signal<string>('');
+  public readonly guestBirthDate = signal<string>('');
   public readonly guestEmail = signal<string>('');
   public readonly guestPhone = signal<string>('');
   public readonly guestPhoneDdi = signal<string>('55');
@@ -906,6 +940,33 @@ export class BookingComponent implements OnInit {
       });
   }
 
+  /** Abre Política de Privacidade ou Termos de Reserva em sheet/modal
+   *  para o hóspede ler sem sair do formulário de reserva. */
+  public abrirLegal(tipo: TipoLegal, ev: Event): void {
+    ev.preventDefault();
+    ev.stopPropagation();
+    this.sheet.open(LegalSheetComponent, {
+      data: tipo,
+      panelClass: 'qt-sheet-pane',
+      disableClose: false,
+      ariaLabel: tipo === 'privacidade' ? 'Política de Privacidade' : 'Termos de Reserva',
+    });
+  }
+
+  /** Aplica máscara 000.000.000-00 enquanto o usuário digita o CPF. */
+  public onCpfChange(valor: string): void {
+    const digitos = (valor ?? '').replace(/\D/g, '').slice(0, 11);
+    let fmt = digitos;
+    if (digitos.length > 9) {
+      fmt = `${digitos.slice(0, 3)}.${digitos.slice(3, 6)}.${digitos.slice(6, 9)}-${digitos.slice(9, 11)}`;
+    } else if (digitos.length > 6) {
+      fmt = `${digitos.slice(0, 3)}.${digitos.slice(3, 6)}.${digitos.slice(6)}`;
+    } else if (digitos.length > 3) {
+      fmt = `${digitos.slice(0, 3)}.${digitos.slice(3)}`;
+    }
+    this.guestCpf.set(fmt);
+  }
+
   public brl(centavos: number): string {
     return (centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
   }
@@ -1081,7 +1142,15 @@ export class BookingComponent implements OnInit {
       this.errorMessage.set(this.dateError());
       return;
     }
-    if (!this.guestName() || !this.guestEmail() || !this.guestPhone()) return;
+    if (!this.guestName() || !this.guestEmail() || !this.guestPhone() || !this.guestCpf() || !this.guestBirthDate()) {
+      this.errorMessage.set('Preencha nome completo, CPF, data de nascimento, e-mail e telefone.');
+      return;
+    }
+    const cpfDigitos = this.guestCpf().replace(/\D/g, '');
+    if (cpfDigitos.length !== 11) {
+      this.errorMessage.set('Informe um CPF válido com 11 dígitos.');
+      return;
+    }
 
     const acc = this.selectedAccommodation();
     if (!acc) {
@@ -1099,6 +1168,8 @@ export class BookingComponent implements OnInit {
       accommodationSlug: acc.slug,
       accommodationName: this.selectedCategory()?.nome ?? acc.name,
       guestName: this.guestName(),
+      guestCpf: cpfDigitos,
+      guestBirthDate: this.guestBirthDate(),
       guestEmail: this.guestEmail(),
       guestPhone: this.guestPhone(),
       guestPhoneDdi: this.guestPhoneDdi(),

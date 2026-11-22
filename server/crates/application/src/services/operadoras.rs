@@ -317,6 +317,7 @@ impl OperadoraService {
                 nome: nome.clone(),
                 cpf,
                 cpf_busca: None,
+                data_nascimento: None,
                 email: email.clone(),
                 telefone: telefone.clone(),
             })

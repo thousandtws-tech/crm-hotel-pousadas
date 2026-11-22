@@ -1110,6 +1110,7 @@ impl ChannexService {
                 },
                 cpf,
                 cpf_busca: None,
+                data_nascimento: None,
                 email,
                 telefone,
             })

@@ -188,6 +188,7 @@ pub struct NovoClienteSite {
     pub cpf: String,
     /// CPF limpo usado só para localizar cadastro existente (≥ 11 dígitos).
     pub cpf_busca: Option<String>,
+    pub data_nascimento: Option<NaiveDate>,
     pub email: String,
     pub telefone: String,
 }
