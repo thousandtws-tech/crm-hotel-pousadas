@@ -12,12 +12,12 @@
       <button
         class="btn-tour"
         type="button"
-        (click)="iniciarTour()"
+        (click)="store.iniciarTour()"
         aria-label="Ver tutorial da tela"
       >
         <mat-icon>school</mat-icon> Tutorial
       </button>
-      <button id="tour-formas" class="btn-dark-blue" type="button" (click)="abrirFormas()">
+      <button id="tour-formas" class="btn-dark-blue" type="button" (click)="store.abrirFormas()">
         <mat-icon>credit_card</mat-icon> Formas de pagamento
       </button>
     </div>
@@ -60,15 +60,15 @@
   <!-- ================= Barra de números ================= -->
   <div class="pg-resumo">
     <div class="pg-est">
-      <span class="pg-est-num">{{ comprovantes().length }}</span>
+      <span class="pg-est-num">{{ store.comprovantes().length }}</span>
       <span class="pg-est-lbl"><mat-icon>receipt</mat-icon> Comprovantes</span>
     </div>
     <div class="pg-est">
-      <span class="pg-est-num">{{ ativas() }}</span>
+      <span class="pg-est-num">{{ store.ativas() }}</span>
       <span class="pg-est-lbl"><mat-icon>check_circle</mat-icon> Formas ativas</span>
     </div>
     <div class="pg-est">
-      <span class="pg-est-num">{{ formas().length }}</span>
+      <span class="pg-est-num">{{ store.formas().length }}</span>
       <span class="pg-est-lbl"><mat-icon>credit_card</mat-icon> Formas cadastradas</span>
     </div>
   </div>
@@ -76,26 +76,26 @@
   <!-- ================= Tabela de comprovantes ================= -->
   <div class="inner-card pg-card" id="tour-tabela">
     <div class="pg-toolbar">
-      <div class="pg-busca" [class.foco]="buscaFoco()">
+      <div class="pg-busca" [class.foco]="store.buscaFoco()">
         <mat-icon class="pg-busca-icone">search</mat-icon>
         <input
           class="pg-busca-input"
           type="search"
-          [value]="termo()"
-          (input)="termo.set(valorDe($event))"
+          [value]="store.termo()"
+          (input)="store.definirTermo(store.valorDe($event))"
           placeholder="Buscar por cliente, nº da reserva ou acomodação…"
           aria-label="Buscar comprovante"
           autocomplete="off"
-          (focus)="buscaFoco.set(true)"
-          (blur)="buscaFoco.set(false)"
+          (focus)="store.definirBuscaFoco(true)"
+          (blur)="store.definirBuscaFoco(false)"
         />
-        @if (termo()) {
-          <button type="button" class="pg-limpar" aria-label="Limpar busca" (click)="termo.set('')">
+        @if (store.termo()) {
+          <button type="button" class="pg-limpar" aria-label="Limpar busca" (click)="store.definirTermo('')">
             <mat-icon>close</mat-icon>
           </button>
         }
       </div>
-      <span class="pg-contagem">{{ filtrados().length }} de {{ comprovantes().length }}</span>
+      <span class="pg-contagem">{{ store.filtrados().length }} de {{ store.comprovantes().length }}</span>
     </div>
 
     <div class="pg-tabela-wrap">
@@ -110,8 +110,8 @@
           </tr>
         </thead>
         <tbody>
-          @if (carregando()) {
-            @for (s of skel; track s) {
+          @if (store.carregando()) {
+            @for (s of store.skel; track s) {
               <tr class="skel-row">
                 <td><span class="skel sk-cod"></span></td>
                 <td>
@@ -125,12 +125,12 @@
               </tr>
             }
           } @else {
-            @for (c of filtrados(); track c.idreserva) {
+            @for (c of store.filtrados(); track c.idreserva) {
               <tr>
-                <td class="td-cod"><mat-icon>receipt</mat-icon> {{ codigo(c) }}</td>
+                <td class="td-cod"><mat-icon>receipt</mat-icon> {{ store.codigo(c) }}</td>
                 <td>
                   <div class="pg-cell">
-                    <span class="pg-avatar">{{ iniciais(c.cliente) }}</span>
+                    <span class="pg-avatar">{{ store.iniciais(c.cliente) }}</span>
                     <span class="pg-cell-nome">{{ c.cliente }}</span>
                   </div>
                 </td>
@@ -144,7 +144,7 @@
                       class="acao-btn"
                       type="button"
                       title="Visualizar comprovante"
-                      (click)="visualizar(c)"
+                      (click)="store.visualizar(c)"
                     >
                       <mat-icon>visibility</mat-icon>
                     </button>
@@ -152,7 +152,7 @@
                       class="acao-btn"
                       type="button"
                       title="Baixar arquivo"
-                      (click)="baixar(c)"
+                      (click)="store.baixar(c)"
                     >
                       <mat-icon>download</mat-icon>
                     </button>
@@ -160,11 +160,11 @@
                       class="acao-btn"
                       type="button"
                       title="Imprimir na térmica"
-                      [disabled]="imprimindo() === c.idreserva"
-                      (click)="imprimir(c)"
+                      [disabled]="store.imprimindo() === c.idreserva"
+                      (click)="store.imprimir(c)"
                     >
                       <mat-icon>{{
-                        imprimindo() === c.idreserva ? 'hourglass_top' : 'print'
+                        store.imprimindo() === c.idreserva ? 'hourglass_top' : 'print'
                       }}</mat-icon>
                     </button>
                   </div>
@@ -175,7 +175,7 @@
                 <td colspan="5" class="pg-vazio">
                   <mat-icon>receipt_long</mat-icon>
                   {{
-                    termo()
+                    store.termo()
                       ? 'Nenhum comprovante encontrado para a busca.'
                       : 'Nenhum comprovante emitido ainda — eles aparecem aqui após o check-out.'
                   }}
@@ -190,12 +190,12 @@
 </div>
 
 <!-- ================= Modal: Formas de pagamento ================= -->
-@if (modalFormas()) {
-  <div class="overlay" (click.self)="modalFormas.set(false)">
+@if (store.modalFormas()) {
+  <div class="overlay" (click.self)="store.definirModalFormas(false)">
     <div class="modal-inn" role="dialog" aria-modal="true" aria-label="Formas de pagamento">
       <div class="modal-head">
         <h5><mat-icon>credit_card</mat-icon> Formas de pagamento</h5>
-        <button class="close" type="button" (click)="modalFormas.set(false)" aria-label="Fechar">
+        <button class="close" type="button" (click)="store.definirModalFormas(false)" aria-label="Fechar">
           <mat-icon>close</mat-icon>
         </button>
       </div>
@@ -210,12 +210,12 @@
             class="input-inn pg-novo-input"
             type="text"
             placeholder="Nome da forma"
-            [value]="nova()"
-            (input)="nova.set(valorDe($event))"
-            (keyup.enter)="criar()"
+            [value]="store.nova()"
+            (input)="store.definirNova(store.valorDe($event))"
+            (keyup.enter)="store.criar()"
             aria-label="Nome da forma de pagamento"
           />
-          <button class="btn-dark-blue" type="button" (click)="criar()">
+          <button class="btn-dark-blue" type="button" (click)="store.criar()">
             <mat-icon>add</mat-icon> Cadastrar
           </button>
         </div>
@@ -231,17 +231,17 @@
               </tr>
             </thead>
             <tbody>
-              @for (p of formas(); track p.id) {
+              @for (p of store.formas(); track p.id) {
                 <tr>
                   <td class="td-id">{{ p.id }}</td>
                   <td>
-                    @if (editando() === p.id) {
+                    @if (store.editando() === p.id) {
                       <input
                         class="input-inn pg-edit"
                         type="text"
                         [value]="p.nome"
-                        (keyup.enter)="salvarNome(p, $event)"
-                        (blur)="salvarNome(p, $event)"
+                        (keyup.enter)="store.salvarNome(p, $event)"
+                        (blur)="store.salvarNome(p, $event)"
                         aria-label="Nome"
                       />
                     } @else {
@@ -254,7 +254,7 @@
                       type="button"
                       [class.off]="!p.ativo"
                       title="Clique para alternar"
-                      (click)="alternar(p)"
+                      (click)="store.alternar(p)"
                     >
                       {{ p.ativo ? 'Ativa' : 'Inativa' }}
                     </button>
@@ -265,7 +265,7 @@
                         class="acao-btn"
                         type="button"
                         title="Renomear"
-                        (click)="editando.set(p.id)"
+                        (click)="store.definirEditando(p.id)"
                       >
                         <mat-icon>edit</mat-icon>
                       </button>
@@ -275,7 +275,7 @@
                           type="button"
                           title="Excluir"
                           aria-label="Excluir forma de pagamento"
-                          (click)="excluir(p)"
+                          (click)="store.excluir(p)"
                         >
                           <mat-icon>delete</mat-icon>
                         </button>

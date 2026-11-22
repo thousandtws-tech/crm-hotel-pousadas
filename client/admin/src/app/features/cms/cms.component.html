@@ -10,12 +10,12 @@
       <button
         class="btn-ghost"
         type="button"
-        (click)="iniciarTour()"
+        (click)="store.iniciarTour()"
         aria-label="Ver tutorial da tela"
       >
         Tutorial
       </button>
-      <button id="tour-novo" class="btn-primary" type="button" (click)="abrirNovo()">
+      <button id="tour-novo" class="btn-primary" type="button" (click)="store.abrirNovo()">
         <mat-icon>add</mat-icon>
         Novo quarto
       </button>
@@ -27,79 +27,79 @@
       type="button"
       role="tab"
       class="cms-tab"
-      [class.ativo]="aba() === 'quartos'"
-      [attr.aria-selected]="aba() === 'quartos'"
-      (click)="aba.set('quartos')"
+      [class.ativo]="store.aba() === 'quartos'"
+      [attr.aria-selected]="store.aba() === 'quartos'"
+      (click)="store.definirAba('quartos')"
     >
       Acomodações
-      <span class="tab-count">{{ items().length }}</span>
+      <span class="tab-count">{{ store.items().length }}</span>
     </button>
     <button
       type="button"
       role="tab"
       class="cms-tab"
-      [class.ativo]="aba() === 'site'"
-      [attr.aria-selected]="aba() === 'site'"
-      (click)="aba.set('site')"
+      [class.ativo]="store.aba() === 'site'"
+      [attr.aria-selected]="store.aba() === 'site'"
+      (click)="store.definirAba('site')"
     >
       Página inicial e SEO
     </button>
-    @if (widget()) {
+    @if (store.widget()) {
       <button
         type="button"
         role="tab"
         class="cms-tab"
-        [class.ativo]="aba() === 'widget'"
-        [attr.aria-selected]="aba() === 'widget'"
-        (click)="aba.set('widget')"
+        [class.ativo]="store.aba() === 'widget'"
+        [attr.aria-selected]="store.aba() === 'widget'"
+        (click)="store.definirAba('widget')"
       >
         Motor e integração
       </button>
     }
   </nav>
 
-  @if (aba() === 'quartos') {
+  @if (store.aba() === 'quartos') {
     <section class="cms-section" aria-label="Gestão de acomodações no site">
       <div class="cms-resumo" id="tour-resumo">
         <div class="cms-est">
           <span class="cms-est-lbl">Total de quartos</span>
-          <span class="cms-est-num">{{ items().length }}</span>
+          <span class="cms-est-num">{{ store.items().length }}</span>
         </div>
         <div class="cms-est">
           <span class="cms-est-lbl">Publicados no site</span>
-          <span class="cms-est-num">{{ totalPublicados() }}</span>
+          <span class="cms-est-num">{{ store.totalPublicados() }}</span>
         </div>
         <div class="cms-est">
           <span class="cms-est-lbl">Rascunhos ou ocultos</span>
-          <span class="cms-est-num">{{ totalRascunhos() }}</span>
+          <span class="cms-est-num">{{ store.totalRascunhos() }}</span>
         </div>
         <div class="cms-est">
           <span class="cms-est-lbl">Sem fotos</span>
-          <span class="cms-est-num">{{ semFotos() }}</span>
+          <span class="cms-est-num">{{ store.semFotos() }}</span>
         </div>
       </div>
 
       <div class="cms-panel" id="tour-tabela">
         <div class="cms-toolbar">
-          <div class="cms-busca" [class.foco]="buscaFoco()">
+          <div class="cms-busca" [class.foco]="store.buscaFoco()">
             <mat-icon class="cms-busca-icone">search</mat-icon>
             <input
               class="cms-busca-input"
               type="search"
-              [value]="termo()"
-              (input)="termo.set(valorDe($event))"
+              [value]="store.termo()"
+              (input)="store.definirTermo(store.valorDe($event))"
               placeholder="Buscar por nome, número ou slug…"
               aria-label="Buscar quarto"
               autocomplete="off"
-              (focus)="buscaFoco.set(true)"
-              (blur)="buscaFoco.set(false)"
+              (focus)="store.definirBuscaFoco(true)"
+              (blur)="store.definirBuscaFoco(false)"
             />
-            @if (termo()) {
+            @if (store.termo()) {
               <button
                 type="button"
                 class="cms-limpar"
                 aria-label="Limpar busca"
-                (click)="termo.set('')"
+                (click)="store.definirTermo('')"
               >
                 <mat-icon>close</mat-icon>
               </button>
@@ -110,27 +110,27 @@
             <button
               type="button"
               class="seg-btn"
-              [class.ativo]="filtro() === 'todos'"
-              [attr.aria-pressed]="filtro() === 'todos'"
-              (click)="filtro.set('todos')"
+              [class.ativo]="store.filtro() === 'todos'"
+              [attr.aria-pressed]="store.filtro() === 'todos'"
+              (click)="store.definirFiltro('todos')"
             >
               Todos
             </button>
             <button
               type="button"
               class="seg-btn"
-              [class.ativo]="filtro() === 'pub'"
-              [attr.aria-pressed]="filtro() === 'pub'"
-              (click)="filtro.set('pub')"
+              [class.ativo]="store.filtro() === 'pub'"
+              [attr.aria-pressed]="store.filtro() === 'pub'"
+              (click)="store.definirFiltro('pub')"
             >
               No ar
             </button>
             <button
               type="button"
               class="seg-btn"
-              [class.ativo]="filtro() === 'rasc'"
-              [attr.aria-pressed]="filtro() === 'rasc'"
-              (click)="filtro.set('rasc')"
+              [class.ativo]="store.filtro() === 'rasc'"
+              [attr.aria-pressed]="store.filtro() === 'rasc'"
+              (click)="store.definirFiltro('rasc')"
             >
               Rascunhos
             </button>
@@ -139,12 +139,12 @@
 
         <div class="cms-tabela-wrap">
           <app-data-grid
-            [dados]="filtrados()"
-            [colunas]="colunas"
-            [carregando]="carregando()"
+            [dados]="store.filtrados()"
+            [colunas]="store.colunas"
+            [carregando]="store.carregando()"
             vazioIcone="bed"
             [vazioTexto]="
-              termo() || filtro() !== 'todos'
+              store.termo() || store.filtro() !== 'todos'
                 ? 'Nenhuma acomodação encontrada para os filtros aplicados.'
                 : 'Nenhuma acomodação cadastrada.'
             "
@@ -154,30 +154,30 @@
     </section>
   }
 
-  @if (aba() === 'site') {
+  @if (store.aba() === 'site') {
     <section class="cms-section" aria-label="Conteúdo institucional e SEO">
       <div class="site-topbar">
         <p class="settings-desc">
           As alterações publicadas abaixo atualizam a página inicial do site em tempo real.
         </p>
         <div class="aside-actions">
-          @if (siteUrl()) {
-            <a class="btn-ghost btn-sm" [href]="siteUrl()" target="_blank" rel="noopener">
+          @if (store.siteUrl()) {
+            <a class="btn-ghost btn-sm" [href]="store.siteUrl()" target="_blank" rel="noopener">
               Ver site
             </a>
           }
           <button
             type="button"
             class="btn-primary btn-sm"
-            [disabled]="salvandoSite()"
-            (click)="salvarTudoSite()"
+            [disabled]="store.salvandoSite()"
+            (click)="store.salvarTudoSite()"
           >
-            {{ salvandoSite() ? 'Salvando…' : 'Salvar todas as alterações' }}
+            {{ store.salvandoSite() ? 'Salvando…' : 'Salvar todas as alterações' }}
           </button>
         </div>
       </div>
 
-      <form class="settings-stack" [formGroup]="siteForm" (ngSubmit)="salvarTudoSite()">
+      <form class="settings-stack" [formGroup]="store.siteForm" (ngSubmit)="store.salvarTudoSite()">
         <div class="settings-row">
           <div class="settings-aside">
             <h2 class="settings-tit">Primeira dobra (Hero)</h2>
@@ -188,8 +188,8 @@
             <button
               type="button"
               class="btn-ghost btn-sm"
-              [disabled]="salvandoSite()"
-              (click)="salvarSite('hero')"
+              [disabled]="store.salvandoSite()"
+              (click)="store.salvarSite('hero')"
             >
               Salvar Hero
             </button>
@@ -225,8 +225,8 @@
             <button
               type="button"
               class="btn-ghost btn-sm"
-              [disabled]="salvandoSite()"
-              (click)="salvarSite('seo')"
+              [disabled]="store.salvandoSite()"
+              (click)="store.salvarSite('seo')"
             >
               Salvar SEO
             </button>
@@ -235,7 +235,7 @@
             <label class="field">
               <span class="field-lbl">
                 Título da página
-                <span class="field-hint">{{ siteForm.controls.seo_titulo.value.length }}/60</span>
+                <span class="field-hint">{{ store.siteForm.controls.seo_titulo.value.length }}/60</span>
               </span>
               <input
                 class="cms-input"
@@ -248,7 +248,7 @@
               <span class="field-lbl">
                 Descrição (meta description)
                 <span class="field-hint"
-                  >{{ siteForm.controls.seo_descricao.value.length }}/160</span
+                  >{{ store.siteForm.controls.seo_descricao.value.length }}/160</span
                 >
               </span>
               <textarea
@@ -279,28 +279,28 @@
             buscadores.
           </p>
           <div class="aside-actions">
-            <button type="button" class="btn-ghost btn-sm" (click)="addFaq()">
+            <button type="button" class="btn-ghost btn-sm" (click)="store.addFaq()">
               <mat-icon>add</mat-icon>
               Adicionar pergunta
             </button>
             <button
               type="button"
               class="btn-primary btn-sm"
-              [disabled]="salvandoSite()"
-              (click)="salvarSite('faq')"
+              [disabled]="store.salvandoSite()"
+              (click)="store.salvarSite('faq')"
             >
               Salvar FAQ
             </button>
           </div>
         </div>
         <div class="settings-card">
-          @if (faq().length === 0) {
+          @if (store.faq().length === 0) {
             <div class="empty-inline">
               Nenhuma pergunta cadastrada. Quando vazia, a seção de FAQ fica oculta no site.
             </div>
           } @else {
             <div class="faq-list">
-              @for (f of faq(); track $index) {
+              @for (f of store.faq(); track $index) {
                 <div class="faq-item">
                   <div class="faq-item-head">
                     <span class="faq-num">Pergunta {{ $index + 1 }}</span>
@@ -308,7 +308,7 @@
                       type="button"
                       class="btn-icon-row"
                       [attr.aria-label]="'Remover pergunta ' + ($index + 1)"
-                      (click)="delFaq($index)"
+                      (click)="store.delFaq($index)"
                     >
                       <mat-icon>close</mat-icon>
                     </button>
@@ -318,7 +318,7 @@
                     [value]="f.pergunta"
                     placeholder="Digite a pergunta…"
                     [attr.aria-label]="'Pergunta ' + ($index + 1)"
-                    (input)="setFaq($index, 'pergunta', $event)"
+                    (input)="store.setFaq($index, 'pergunta', $event)"
                   />
                   <textarea
                     class="cms-input"
@@ -326,7 +326,7 @@
                     rows="2"
                     placeholder="Digite a resposta…"
                     [attr.aria-label]="'Resposta ' + ($index + 1)"
-                    (input)="setFaq($index, 'resposta', $event)"
+                    (input)="store.setFaq($index, 'resposta', $event)"
                   ></textarea>
                 </div>
               }
@@ -337,7 +337,7 @@
     </section>
   }
 
-  @if (aba() === 'widget' && widget(); as w) {
+  @if (store.aba() === 'widget' && store.widget(); as w) {
     <section class="cms-section" aria-label="Integração do motor de reservas">
       <div class="settings-row">
         <div class="settings-aside">
@@ -356,7 +356,7 @@
             decoding="async"
             class="wg-qr"
             alt="QR code para o motor de reservas"
-            [src]="qrSrc()"
+            [src]="store.qrSrc()"
           />
           <div class="wg-url-box">
             <label class="field">
@@ -368,7 +368,7 @@
                   [value]="w.url"
                   aria-label="Link do motor de reservas"
                 />
-                <button type="button" class="btn-ghost" (click)="copiarWidget(w.url)">
+                <button type="button" class="btn-ghost" (click)="store.copiarWidget(w.url)">
                   Copiar link
                 </button>
               </div>
@@ -388,7 +388,7 @@
             Cole este trecho em qualquer página externa para exibir um seletor de datas conectado
             direto ao motor.
           </p>
-          <button type="button" class="btn-primary btn-sm" (click)="copiarWidget(w.snippet)">
+          <button type="button" class="btn-primary btn-sm" (click)="store.copiarWidget(w.snippet)">
             Copiar código HTML
           </button>
         </div>
@@ -408,19 +408,19 @@
     </section>
   }
 
-  @if (modalAberto()) {
-    <div class="overlay" (click.self)="fecharEditor()">
+  @if (store.modalAberto()) {
+    <div class="overlay" (click.self)="store.fecharEditor()">
       <div class="modal-cms" role="dialog" aria-modal="true" aria-labelledby="tit-cms">
         <div class="modal-head">
           <div>
             <h2 id="tit-cms" class="modal-tit">
-              {{ modoNovo() ? 'Nova acomodação' : 'Editar acomodação' }}
+              {{ store.modoNovo() ? 'Nova acomodação' : 'Editar acomodação' }}
             </h2>
             <p class="modal-sub">
               {{
-                modoNovo()
+                store.modoNovo()
                   ? 'Cadastro operacional e conteúdo exibido no site'
-                  : form.controls.nome.value
+                  : store.form.controls.nome.value
               }}
             </p>
           </div>
@@ -428,14 +428,14 @@
             class="btn-icon-row"
             type="button"
             aria-label="Fechar janela"
-            (click)="fecharEditor()"
+            (click)="store.fecharEditor()"
           >
             <mat-icon>close</mat-icon>
           </button>
         </div>
 
         <div class="modal-body">
-          <form [formGroup]="form" (ngSubmit)="salvar(false)">
+          <form [formGroup]="store.form" (ngSubmit)="store.salvar(false)">
             <div class="sec-block">
               <div class="sec-header">
                 <span class="sec-step">01</span>
@@ -465,7 +465,7 @@
                   <span class="field-lbl">Categoria</span>
                   <select class="cms-input" formControlName="idtipo_acomodacao">
                     <option [ngValue]="null">Sem categoria</option>
-                    @for (t of tipos(); track t.id) {
+                    @for (t of store.tipos(); track t.id) {
                       <option [ngValue]="t.id">{{ t.nome }}</option>
                     }
                   </select>
@@ -608,42 +608,42 @@
                   </p>
                 </div>
               </div>
-              <button class="btn-ghost btn-sm" type="button" (click)="addComodidade()">
+              <button class="btn-ghost btn-sm" type="button" (click)="store.addComodidade()">
                 <mat-icon>add</mat-icon>
                 Item personalizado
               </button>
             </div>
 
             <div class="presets-bar">
-              @for (p of presets; track p.name) {
+              @for (p of store.presets; track p.name) {
                 <button
                   type="button"
                   class="preset-chip"
-                  [class.ativo]="temComodidade(p.name)"
-                  (click)="togglePreset(p)"
+                  [class.ativo]="store.temComodidade(p.name)"
+                  (click)="store.togglePreset(p)"
                 >
-                  {{ temComodidade(p.name) ? '✓ ' : '+ ' }}{{ p.name }}
+                  {{ store.temComodidade(p.name) ? '✓ ' : '+ ' }}{{ p.name }}
                 </button>
               }
             </div>
 
-            @if (comodidades().length > 0) {
+            @if (store.comodidades().length > 0) {
               <div class="como-list">
-                @for (c of comodidades(); track $index; let i = $index) {
+                @for (c of store.comodidades(); track $index; let i = $index) {
                   <div class="como-row">
                     <input
                       class="cms-input como-nome"
                       [value]="c.name"
                       [attr.aria-label]="'Nome da comodidade ' + (i + 1)"
-                      (input)="atualizarComodidadeNome(i, $event)"
+                      (input)="store.atualizarComodidadeNome(i, $event)"
                       placeholder="Nome da comodidade"
                     />
                     <select
                       class="cms-input ic-sel"
                       [attr.aria-label]="'Ícone da comodidade ' + (i + 1)"
-                      (change)="atualizarComodidadeIcone(i, valorDe($event))"
+                      (change)="store.atualizarComodidadeIcone(i, store.valorDe($event))"
                     >
-                      @for (ic of iconesSite; track ic.id) {
+                      @for (ic of store.iconesSite; track ic.id) {
                         <option [value]="ic.id" [selected]="ic.id === c.icon">
                           {{ ic.label }}
                         </option>
@@ -653,7 +653,7 @@
                       <input
                         type="checkbox"
                         [checked]="c.highlight"
-                        (change)="atualizarComodidadeDestaque(i, $event)"
+                        (change)="store.atualizarComodidadeDestaque(i, $event)"
                       />
                       <span>Destaque</span>
                     </label>
@@ -662,7 +662,7 @@
                       type="button"
                       title="Remover comodidade"
                       [attr.aria-label]="'Remover comodidade ' + (i + 1)"
-                      (click)="delComodidade(i)"
+                      (click)="store.delComodidade(i)"
                     >
                       <mat-icon>close</mat-icon>
                     </button>
@@ -689,42 +689,42 @@
                   hidden
                   multiple
                   accept="image/*,video/mp4,video/webm"
-                  (change)="upload($event)"
+                  (change)="store.upload($event)"
                 />
               </label>
             </div>
 
-            @if (enviando()) {
+            @if (store.enviando()) {
               <div class="loading-bar">
                 <mat-spinner diameter="18" />
                 <span>Enviando arquivos para o armazenamento…</span>
               </div>
             }
 
-            @if (editandoMidias().length === 0 && !enviando()) {
+            @if (store.editandoMidias().length === 0 && !store.enviando()) {
               <div class="midia-empty">
                 Nenhum arquivo enviado. Formatos aceitos: JPG, PNG, WebP, MP4 e WebM.
               </div>
             } @else {
               <div class="midia-grid">
-                @for (m of editandoMidias(); track m.id; let i = $index) {
+                @for (m of store.editandoMidias(); track m.id; let i = $index) {
                   <div class="midia-card" [class.capa]="m.capa">
                     @if (m.tipo === 'foto') {
                       <img
-                        [src]="midiaUrl(m.id)"
+                        [src]="store.midiaUrl(m.id)"
                         loading="lazy"
                         decoding="async"
                         [alt]="m.capa ? 'Foto de capa' : 'Foto ' + (i + 1)"
                         title="Clique para ampliar"
-                        (click)="abrirPreview(i)"
+                        (click)="store.abrirPreview(i)"
                       />
                     } @else {
                       <video
-                        [src]="midiaUrl(m.id)"
+                        [src]="store.midiaUrl(m.id)"
                         muted
                         preload="metadata"
                         title="Clique para ampliar"
-                        (click)="abrirPreview(i)"
+                        (click)="store.abrirPreview(i)"
                       ></video>
                       <span class="media-badge right">Vídeo</span>
                     }
@@ -736,7 +736,7 @@
                         type="button"
                         title="Mover para trás"
                         aria-label="Mover mídia para trás"
-                        (click)="mover(i, -1)"
+                        (click)="store.mover(i, -1)"
                       >
                         <mat-icon>arrow_back</mat-icon>
                       </button>
@@ -744,7 +744,7 @@
                         type="button"
                         title="Mover para frente"
                         aria-label="Mover mídia para frente"
-                        (click)="mover(i, 1)"
+                        (click)="store.mover(i, 1)"
                       >
                         <mat-icon>arrow_forward</mat-icon>
                       </button>
@@ -753,7 +753,7 @@
                           type="button"
                           title="Definir como capa"
                           aria-label="Definir como foto de capa"
-                          (click)="capa(m.id)"
+                          (click)="store.capa(m.id)"
                         >
                           <mat-icon>star_outline</mat-icon>
                         </button>
@@ -762,7 +762,7 @@
                         type="button"
                         title="Remover mídia"
                         aria-label="Remover mídia"
-                        (click)="removerMidia(m)"
+                        (click)="store.removerMidia(m)"
                       >
                         <mat-icon>delete_outline</mat-icon>
                       </button>
@@ -775,19 +775,19 @@
         </div>
 
         <div class="modal-foot">
-          <button class="btn-ghost" type="button" (click)="fecharEditor()">Cancelar</button>
+          <button class="btn-ghost" type="button" (click)="store.fecharEditor()">Cancelar</button>
           <div class="foot-right">
-            <button class="btn-ghost" type="button" [disabled]="salvando()" (click)="salvar(false)">
+            <button class="btn-ghost" type="button" [disabled]="store.salvando()" (click)="store.salvar(false)">
               Salvar rascunho
             </button>
             <button
               class="btn-primary"
               type="button"
-              [disabled]="salvando()"
-              (click)="salvar(true)"
+              [disabled]="store.salvando()"
+              (click)="store.salvar(true)"
             >
               {{
-                editando()?.cms?.status === 'publicado' ? 'Salvar e atualizar' : 'Salvar e publicar'
+                store.editando()?.cms?.status === 'publicado' ? 'Salvar e atualizar' : 'Salvar e publicar'
               }}
             </button>
           </div>
@@ -796,7 +796,7 @@
     </div>
   }
 
-  @if (preview(); as p) {
+  @if (store.preview(); as p) {
     <div
       class="lightbox"
       role="dialog"
@@ -804,22 +804,22 @@
       aria-label="Pré-visualização de mídia"
       tabindex="-1"
       #lightbox
-      (click)="fecharPreview()"
+      (click)="store.fecharPreview()"
     >
       <button
         type="button"
         class="lb-btn lb-close"
         aria-label="Fechar visualização"
-        (click)="fecharPreview()"
+        (click)="store.fecharPreview()"
       >
         <mat-icon>close</mat-icon>
       </button>
-      @if (editandoMidias().length > 1) {
+      @if (store.editandoMidias().length > 1) {
         <button
           type="button"
           class="lb-btn lb-nav prev"
           aria-label="Mídia anterior"
-          (click)="navPreview(-1); $event.stopPropagation()"
+          (click)="store.navPreview(-1); $event.stopPropagation()"
         >
           <mat-icon>chevron_left</mat-icon>
         </button>
@@ -827,7 +827,7 @@
           type="button"
           class="lb-btn lb-nav next"
           aria-label="Próxima mídia"
-          (click)="navPreview(1); $event.stopPropagation()"
+          (click)="store.navPreview(1); $event.stopPropagation()"
         >
           <mat-icon>chevron_right</mat-icon>
         </button>
@@ -837,17 +837,17 @@
           <img
             loading="lazy"
             decoding="async"
-            [src]="midiaUrl(p.id)"
+            [src]="store.midiaUrl(p.id)"
             [alt]="p.capa ? 'Foto de capa do quarto' : 'Foto da galeria'"
           />
         } @else {
-          <video [src]="midiaUrl(p.id)" controls autoplay></video>
+          <video [src]="store.midiaUrl(p.id)" controls autoplay></video>
         }
         <figcaption>
           @if (p.capa) {
             <span>Capa · </span>
           }
-          {{ (previewIdx() ?? 0) + 1 }} / {{ editandoMidias().length }}
+          {{ (store.previewIdx() ?? 0) + 1 }} / {{ store.editandoMidias().length }}
         </figcaption>
       </figure>
     </div>

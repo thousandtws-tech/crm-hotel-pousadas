@@ -5,11 +5,11 @@
       <div class="est-titulo-linha">
         <h2 class="est-titulo">Estoque</h2>
         <span class="est-contador" title="Total de itens cadastrados">
-          {{ itens().length }} {{ itens().length === 1 ? 'item' : 'itens' }}
+          {{ store.itens().length }} {{ store.itens().length === 1 ? 'item' : 'itens' }}
         </span>
-        @if (semEstoque() > 0) {
+        @if (store.semEstoque() > 0) {
           <span class="est-alerta" title="Itens ativos sem saldo em estoque">
-            {{ semEstoque() }} sem estoque
+            {{ store.semEstoque() }} sem estoque
           </span>
         }
       </div>
@@ -18,7 +18,7 @@
       <button
         class="btn-tour"
         type="button"
-        (click)="iniciarTour()"
+        (click)="store.iniciarTour()"
         aria-label="Ver tutorial da tela"
       >
         <mat-icon>school</mat-icon> Tutorial
@@ -26,10 +26,10 @@
       <a class="btn-gray" routerLink="/insumos" aria-label="Insumos, fichas técnicas e NF-e">
         <mat-icon>restaurant_menu</mat-icon> Insumos
       </a>
-      <button id="tour-categorias" class="btn-gray" type="button" (click)="abrirCategorias()">
+      <button id="tour-categorias" class="btn-gray" type="button" (click)="store.abrirCategorias()">
         <mat-icon>category</mat-icon> Categorias
       </button>
-      <button id="tour-novo" class="btn-dark-blue" type="button" (click)="abrirItem()">
+      <button id="tour-novo" class="btn-dark-blue" type="button" (click)="store.abrirItem()">
         <mat-icon>add_shopping_cart</mat-icon> Novo item
       </button>
     </div>
@@ -70,24 +70,24 @@
 
   <div class="inner-card est-card">
     <div class="est-toolbar">
-      <div id="tour-busca" class="est-busca" [class.foco]="buscaFoco()">
+      <div id="tour-busca" class="est-busca" [class.foco]="store.buscaFoco()">
         <mat-icon class="est-busca-icone">search</mat-icon>
         <input
           class="est-busca-input"
           type="search"
-          [formControl]="busca"
+          [formControl]="store.busca"
           placeholder="Buscar por item ou categoria…"
           aria-label="Buscar item"
           autocomplete="off"
-          (focus)="buscaFoco.set(true)"
-          (blur)="buscaFoco.set(false)"
+          (focus)="store.definirBuscaFoco(true)"
+          (blur)="store.definirBuscaFoco(false)"
         />
-        @if (termo()) {
+        @if (store.termo()) {
           <button
             type="button"
             class="est-limpar"
             aria-label="Limpar busca"
-            (click)="busca.setValue('')"
+            (click)="store.busca.setValue('')"
           >
             <mat-icon>close</mat-icon>
           </button>
@@ -97,10 +97,10 @@
         id="tour-ativos"
         type="button"
         class="est-toggle"
-        [class.on]="apenasAtivos()"
+        [class.on]="store.apenasAtivos()"
         role="switch"
-        [attr.aria-checked]="apenasAtivos()"
-        (click)="apenasAtivos.set(!apenasAtivos())"
+        [attr.aria-checked]="store.apenasAtivos()"
+        (click)="store.alternarApenasAtivos()"
       >
         <span class="est-trilho"><span class="est-bolinha"></span></span>
         Somente ativos
@@ -113,12 +113,12 @@
         <mat-tab label="Itens">
           <div class="est-tabela-wrap" id="tour-tabela">
             <app-data-grid
-              [dados]="filtrados()"
-              [colunas]="colunasItens"
-              [carregando]="carregando()"
+              [dados]="store.filtrados()"
+              [colunas]="store.colunasItens"
+              [carregando]="store.carregando()"
               vazioIcone="inventory_2"
               [vazioTexto]="
-                termo() || apenasAtivos()
+                store.termo() || store.apenasAtivos()
                   ? 'Nenhum item encontrado para esses filtros.'
                   : 'Nenhum item cadastrado ainda.'
               "
@@ -128,7 +128,7 @@
 
         <!-- ========================= ADICIONAR ENTRADA ======================= -->
         <mat-tab label="Entrada">
-          <form (submit)="$event.preventDefault(); salvarEntrada()">
+          <form (submit)="$event.preventDefault(); store.salvarEntrada()">
             <p class="aba-dica">
               <mat-icon>add_circle</mat-icon>
               Digite quanto vai <b>entrar</b> de cada item — a coluna “Futuro” mostra como o estoque
@@ -146,13 +146,13 @@
                   </tr>
                 </thead>
                 <tbody>
-                  @for (i of filtradosAtivos(); track i.id) {
-                    <tr class="est-row" [class.marcada]="(entradaAdd()[i.id] ?? 0) > 0">
+                  @for (i of store.filtradosAtivos(); track i.id) {
+                    <tr class="est-row" [class.marcada]="(store.entradaAdd()[i.id] ?? 0) > 0">
                       <td>
                         <strong class="est-item-nome">{{ i.nome }}</strong>
                       </td>
                       <td>
-                        <span class="est-tipo">{{ categoriaNome(i.idcategoria) }}</span>
+                        <span class="est-tipo">{{ store.categoriaNome(i.idcategoria) }}</span>
                       </td>
                       <td class="tr">
                         <span class="est-qtd">{{ i.quantidade }}</span>
@@ -162,15 +162,15 @@
                           class="input-inn num"
                           type="number"
                           min="1"
-                          [value]="entradaAdd()[i.id] ?? ''"
-                          (input)="setEntrada(i.id, $event)"
+                          [value]="store.entradaAdd()[i.id] ?? ''"
+                          (input)="store.setEntrada(i.id, $event)"
                           aria-label="Adicionar quantidade"
                           placeholder="0"
                         />
                       </td>
                       <td class="tr">
-                        <span class="est-futuro" [class.sobe]="(entradaAdd()[i.id] ?? 0) > 0">
-                          {{ i.quantidade + (entradaAdd()[i.id] ?? 0) }}
+                        <span class="est-futuro" [class.sobe]="(store.entradaAdd()[i.id] ?? 0) > 0">
+                          {{ i.quantidade + (store.entradaAdd()[i.id] ?? 0) }}
                         </span>
                       </td>
                     </tr>
@@ -178,7 +178,7 @@
                     <tr>
                       <td colspan="5" class="est-vazio">
                         <mat-icon>inventory_2</mat-icon>
-                        <p>Nenhum item ativo{{ termo() ? ' para essa busca' : '' }}.</p>
+                        <p>Nenhum item ativo{{ store.termo() ? ' para essa busca' : '' }}.</p>
                       </td>
                     </tr>
                   }
@@ -188,15 +188,15 @@
             <div class="mov-resumo">
               <div class="mov-resumo-txt">
                 <mat-icon>add_circle</mat-icon>
-                @if (entradasPendentes().itens === 0) {
+                @if (store.entradasPendentes().itens === 0) {
                   <span>Digite a quantidade nos itens acima para dar entrada.</span>
                 } @else {
                   <span>
-                    <b>{{ entradasPendentes().itens }}</b>
-                    {{ entradasPendentes().itens === 1 ? ' item' : ' itens' }}
+                    <b>{{ store.entradasPendentes().itens }}</b>
+                    {{ store.entradasPendentes().itens === 1 ? ' item' : ' itens' }}
                     — total de
-                    <b>{{ entradasPendentes().total }}</b>
-                    {{ entradasPendentes().total === 1 ? ' unidade' : ' unidades' }}
+                    <b>{{ store.entradasPendentes().total }}</b>
+                    {{ store.entradasPendentes().total === 1 ? ' unidade' : ' unidades' }}
                     para entrar
                   </span>
                 }
@@ -204,7 +204,7 @@
               <button
                 class="btn-dark-blue mov-btn"
                 type="submit"
-                [disabled]="entradasPendentes().itens === 0"
+                [disabled]="store.entradasPendentes().itens === 0"
               >
                 <mat-icon>add_circle</mat-icon> Registrar entrada
               </button>
@@ -214,7 +214,7 @@
 
         <!-- ========================== ADICIONAR SAÍDA ======================== -->
         <mat-tab label="Saída">
-          <form (submit)="$event.preventDefault(); salvarSaida()">
+          <form (submit)="$event.preventDefault(); store.salvarSaida()">
             <p class="aba-dica">
               <mat-icon>remove_circle</mat-icon>
               Digite quanto vai <b>sair</b> de cada item e o motivo (consumo, perda, limpeza…).
@@ -232,13 +232,13 @@
                   </tr>
                 </thead>
                 <tbody>
-                  @for (i of filtradosComSaldo(); track i.id) {
-                    <tr class="est-row" [class.marcada]="(saidaAdd()[i.id] ?? 0) > 0">
+                  @for (i of store.filtradosComSaldo(); track i.id) {
+                    <tr class="est-row" [class.marcada]="(store.saidaAdd()[i.id] ?? 0) > 0">
                       <td>
                         <strong class="est-item-nome">{{ i.nome }}</strong>
                       </td>
                       <td>
-                        <span class="est-tipo">{{ categoriaNome(i.idcategoria) }}</span>
+                        <span class="est-tipo">{{ store.categoriaNome(i.idcategoria) }}</span>
                       </td>
                       <td class="tr">
                         <span class="est-qtd">{{ i.quantidade }}</span>
@@ -249,23 +249,23 @@
                           type="number"
                           min="1"
                           [max]="i.quantidade"
-                          [value]="saidaAdd()[i.id] ?? ''"
-                          (input)="setSaida(i.id, $event)"
+                          [value]="store.saidaAdd()[i.id] ?? ''"
+                          (input)="store.setSaida(i.id, $event)"
                           aria-label="Retirar quantidade"
                           placeholder="0"
                         />
                       </td>
                       <td class="tr">
-                        <span class="est-futuro" [class.desce]="(saidaAdd()[i.id] ?? 0) > 0">
-                          {{ i.quantidade - (saidaAdd()[i.id] ?? 0) }}
+                        <span class="est-futuro" [class.desce]="(store.saidaAdd()[i.id] ?? 0) > 0">
+                          {{ i.quantidade - (store.saidaAdd()[i.id] ?? 0) }}
                         </span>
                       </td>
                       <td>
                         <input
                           class="input-inn motivo"
                           type="text"
-                          [value]="saidaMotivo()[i.id] ?? ''"
-                          (input)="setMotivo(i.id, $event)"
+                          [value]="store.saidaMotivo()[i.id] ?? ''"
+                          (input)="store.setMotivo(i.id, $event)"
                           aria-label="Motivo da saída"
                           placeholder="Ex.: consumo do bar"
                         />
@@ -275,7 +275,7 @@
                     <tr>
                       <td colspan="6" class="est-vazio">
                         <mat-icon>inventory_2</mat-icon>
-                        <p>Nenhum item com saldo{{ termo() ? ' para essa busca' : '' }}.</p>
+                        <p>Nenhum item com saldo{{ store.termo() ? ' para essa busca' : '' }}.</p>
                       </td>
                     </tr>
                   }
@@ -285,15 +285,15 @@
             <div class="mov-resumo">
               <div class="mov-resumo-txt">
                 <mat-icon>remove_circle</mat-icon>
-                @if (saidasPendentes().itens === 0) {
+                @if (store.saidasPendentes().itens === 0) {
                   <span>Digite a quantidade nos itens acima para dar saída.</span>
                 } @else {
                   <span>
-                    <b>{{ saidasPendentes().itens }}</b>
-                    {{ saidasPendentes().itens === 1 ? ' item' : ' itens' }}
+                    <b>{{ store.saidasPendentes().itens }}</b>
+                    {{ store.saidasPendentes().itens === 1 ? ' item' : ' itens' }}
                     — total de
-                    <b>{{ saidasPendentes().total }}</b>
-                    {{ saidasPendentes().total === 1 ? ' unidade' : ' unidades' }}
+                    <b>{{ store.saidasPendentes().total }}</b>
+                    {{ store.saidasPendentes().total === 1 ? ' unidade' : ' unidades' }}
                     para sair
                   </span>
                 }
@@ -301,7 +301,7 @@
               <button
                 class="btn-dark-blue mov-btn"
                 type="submit"
-                [disabled]="saidasPendentes().itens === 0"
+                [disabled]="store.saidasPendentes().itens === 0"
               >
                 <mat-icon>remove_circle</mat-icon> Registrar saída
               </button>
@@ -313,8 +313,8 @@
         <mat-tab label="Movimentações">
           <div class="est-tabela-wrap">
             <app-data-grid
-              [dados]="movimentos()"
-              [colunas]="colunasMov"
+              [dados]="store.movimentos()"
+              [colunas]="store.colunasMov"
               vazioIcone="history"
               vazioTexto="Nenhuma movimentação registrada ainda."
             />
@@ -326,27 +326,27 @@
 </div>
 
 <!-- ============ Drawer Item (cadastrar/editar) ============ -->
-@if (drawerAberto()) {
-  <div class="drawer-backdrop" (click.self)="fecharDrawer()">
+@if (store.drawerAberto()) {
+  <div class="drawer-backdrop" (click.self)="store.fecharDrawer()">
     <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="titulo-drawer">
       <header class="drawer-head">
         <div class="drawer-head-txt">
-          <h5 id="titulo-drawer">{{ editandoItem() ? 'Editar item' : 'Novo item' }}</h5>
+          <h5 id="titulo-drawer">{{ store.editandoItem() ? 'Editar item' : 'Novo item' }}</h5>
           <p>
-            {{ editandoItem() ? 'Atualize os dados do item' : 'Cadastre um produto do estoque' }}
+            {{ store.editandoItem() ? 'Atualize os dados do item' : 'Cadastre um produto do estoque' }}
           </p>
         </div>
         <button
           type="button"
           class="drawer-fechar"
-          (click)="fecharDrawer()"
+          (click)="store.fecharDrawer()"
           aria-label="Fechar painel"
         >
           <mat-icon>close</mat-icon>
         </button>
       </header>
 
-      <form [formGroup]="formItem" (ngSubmit)="salvarItem()" autocomplete="off" class="drawer-form">
+      <form [formGroup]="store.formItem" (ngSubmit)="store.salvarItem()" autocomplete="off" class="drawer-form">
         <div class="drawer-body">
           <section class="dsec">
             <div class="dsec-tit"><mat-icon>inventory_2</mat-icon> Dados do item</div>
@@ -359,9 +359,9 @@
                   type="text"
                   formControlName="nome"
                   placeholder="Ex.: Água mineral 500ml"
-                  [class.inval]="invalido('nome')"
+                  [class.inval]="store.invalido('nome')"
                 />
-                @if (invalido('nome')) {
+                @if (store.invalido('nome')) {
                   <small class="erro-campo">Informe o nome do item.</small>
                 }
               </div>
@@ -370,8 +370,8 @@
                 <mat-form-field appearance="outline" subscriptSizing="dynamic" class="campo-mat">
                   <mat-select id="it-cat" formControlName="idcategoria" placeholder="Sem categoria">
                     <mat-option [value]="null">Sem categoria</mat-option>
-                    @for (c of categorias(); track c.id) {
-                      @if (c.ativo || c.id === editandoItem()?.idcategoria) {
+                    @for (c of store.categorias(); track c.id) {
+                      @if (c.ativo || c.id === store.editandoItem()?.idcategoria) {
                         <mat-option [value]="c.id">{{ c.nome }}</mat-option>
                       }
                     }
@@ -393,7 +393,7 @@
                   />
                 </div>
               </div>
-              @if (!editandoItem()) {
+              @if (!store.editandoItem()) {
                 <div class="campo">
                   <label class="lbl" for="it-qtd">Quantidade inicial</label>
                   <input
@@ -410,7 +410,7 @@
                 <label class="lbl" for="it-un">Unidade</label>
                 <mat-form-field appearance="outline" subscriptSizing="dynamic" class="campo-mat">
                   <mat-select id="it-un" formControlName="unidade">
-                    @for (u of UNIDADES; track u) {
+                    @for (u of store.UNIDADES; track u) {
                       <mat-option [value]="u">{{ u }}</mat-option>
                     }
                   </mat-select>
@@ -434,7 +434,7 @@
                 </label>
               </div>
             </div>
-            @if (editandoItem()) {
+            @if (store.editandoItem()) {
               <p class="dsec-dica" style="margin-top: 10px">
                 Para alterar a quantidade, use as abas <b>Entrada</b> e <b>Saída</b> — assim a
                 movimentação fica registrada.
@@ -446,10 +446,10 @@
         <footer class="drawer-foot">
           <span class="drawer-req"><small class="req">*</small> Campos obrigatórios</span>
           <div class="drawer-foot-acoes">
-            <button class="btn-gray" type="button" (click)="fecharDrawer()">Cancelar</button>
+            <button class="btn-gray" type="button" (click)="store.fecharDrawer()">Cancelar</button>
             <button class="btn-dark-blue" type="submit">
               <mat-icon>save</mat-icon>
-              {{ editandoItem() ? 'Salvar alterações' : 'Cadastrar item' }}
+              {{ store.editandoItem() ? 'Salvar alterações' : 'Cadastrar item' }}
             </button>
           </div>
         </footer>
@@ -459,12 +459,12 @@
 }
 
 <!-- ============ Modal Categorias ============ -->
-@if (modal() === 'categorias') {
-  <div class="overlay" (click.self)="fecharModal()">
+@if (store.modal() === 'categorias') {
+  <div class="overlay" (click.self)="store.fecharModal()">
     <div class="modal-inn modal-md" role="dialog" aria-modal="true" aria-labelledby="titulo-cat">
       <div class="modal-head">
         <h5 id="titulo-cat">Categorias do estoque</h5>
-        <button type="button" class="close" (click)="fecharModal()" aria-label="Fechar">
+        <button type="button" class="close" (click)="store.fecharModal()" aria-label="Fechar">
           &times;
         </button>
       </div>
@@ -476,16 +476,16 @@
         <form
           class="input-group-inn"
           style="margin-bottom: 12px"
-          (submit)="$event.preventDefault(); criarCategoriaModal()"
+          (submit)="$event.preventDefault(); store.criarCategoriaModal()"
         >
           <input
             class="input-inn"
             type="text"
-            [formControl]="novaCategoria"
+            [formControl]="store.novaCategoria"
             placeholder="Nova categoria"
             aria-label="Nome da categoria"
           />
-          <button class="btn-dark-blue" type="submit" [disabled]="novaCategoria.invalid">
+          <button class="btn-dark-blue" type="submit" [disabled]="store.novaCategoria.invalid">
             Adicionar
           </button>
         </form>
@@ -500,7 +500,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (c of categorias(); track c.id) {
+            @for (c of store.categorias(); track c.id) {
               <tr>
                 <td>{{ c.id }}</td>
                 <td>{{ c.nome }}</td>
@@ -508,12 +508,12 @@
                   <mat-select
                     class="mat-sel mat-sel-sm"
                     [value]="c.impressora_id"
-                    (selectionChange)="rotearCategoria(c, $event.value)"
+                    (selectionChange)="store.rotearCategoria(c, $event.value)"
                     aria-label="Impressora do setor"
                     placeholder="— sem ticket —"
                   >
                     <mat-option [value]="null">— sem ticket —</mat-option>
-                    @for (p of impressoras(); track p.id) {
+                    @for (p of store.impressoras(); track p.id) {
                       <mat-option [value]="p.id">{{ p.nome }} ({{ p.setor }})</mat-option>
                     }
                   </mat-select>
@@ -524,7 +524,7 @@
                     class="st-chip"
                     [class.off]="!c.ativo"
                     [title]="c.ativo ? 'Clique para desativar' : 'Clique para ativar'"
-                    (click)="statusCategoria(c, !c.ativo)"
+                    (click)="store.statusCategoria(c, !c.ativo)"
                   >
                     {{ c.ativo ? 'Ativo' : 'Inativo' }}
                   </button>
@@ -535,7 +535,7 @@
                     class="acao-btn perigo"
                     title="Excluir"
                     aria-label="Excluir categoria"
-                    (click)="excluirCategoria(c)"
+                    (click)="store.excluirCategoria(c)"
                   >
                     <mat-icon>delete</mat-icon>
                   </button>

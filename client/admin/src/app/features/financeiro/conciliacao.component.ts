@@ -1,5 +1,5 @@
 // UI de conciliacao — template, estilos e bindings. A lógica vive em conciliacao.store.ts.
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { DataGridComponent } from '@shared/data-grid/data-grid.component';
 import { ReactiveFormsModule } from '@angular/forms';
@@ -17,7 +17,9 @@ import { FinConciliacaoStore } from './conciliacao.store';
     MatIconModule,
     DataGridComponent,
   ],
+  providers: [FinConciliacaoStore],
   templateUrl: './conciliacao.component.html',
   styleUrl: './conciliacao.component.css',
 })
-export class FinConciliacaoComponent extends FinConciliacaoStore {}
+export class FinConciliacaoComponent {
+  protected readonly store = inject(FinConciliacaoStore);}

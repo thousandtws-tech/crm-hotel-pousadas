@@ -1,5 +1,5 @@
 // UI de split — template, estilos e bindings. A lógica vive em split.store.ts.
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -19,7 +19,9 @@ import { DataGridComponent } from '@shared/data-grid/data-grid.component';
     DateInputComponent,
     DataGridComponent,
   ],
+  providers: [FinSplitStore],
   templateUrl: './split.component.html',
   styleUrl: './split.component.css',
 })
-export class FinSplitComponent extends FinSplitStore {}
+export class FinSplitComponent {
+  protected readonly store = inject(FinSplitStore);}

@@ -1,8 +1,9 @@
 // Integração Didit (KYC) — NgRx SignalStore (padrão do projeto).
 // O input de rota `ambiente` fica no componente e é ligado via `vincular`.
 import { computed, effect, inject, signal } from '@angular/core';
+import { FormBuilder } from '@angular/forms';
 import type { Signal } from '@angular/core';
-import { FormControl, FormBuilder } from '@angular/forms';
+import { FormControl } from '@angular/forms';
 import {
   patchState,
   signalStore,
@@ -52,7 +53,7 @@ export const IntegracaoDiditStore = signalStore(
   }),
 
   withProps(() => {
-    const fb = inject(FormBuilder);
+      const fb = inject(FormBuilder);
     return {
       campos: CAMPOS_POR_PROVEDOR['didit'] as CampoCredencial[],
       estadoDe,

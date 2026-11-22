@@ -9,47 +9,47 @@
       <button
         class="btn-ghost"
         type="button"
-        (click)="iniciarTour()"
+        (click)="store.iniciarTour()"
         title="Ver tutorial da tela"
         aria-label="Ver tutorial da tela"
       >
         <mat-icon>school</mat-icon>
       </button>
-      <button id="tour-push" class="btn-mini" (click)="ativarPush()" [disabled]="pushAtivo()">
-        {{ pushAtivo() ? 'Notificações ativas' : 'Ativar notificações neste navegador' }}
+      <button id="tour-push" class="btn-mini" (click)="store.ativarPush()" [disabled]="store.pushAtivo()">
+        {{ store.pushAtivo() ? 'Notificações ativas' : 'Ativar notificações neste navegador' }}
       </button>
     </div>
   </header>
 
   <nav class="abas" id="tour-abas" aria-label="Seções de comunicação">
-    @for (a of abas; track a.id) {
-      <button class="aba" [class.ativa]="aba() === a.id" (click)="aba.set(a.id)">
+    @for (a of store.abas; track a.id) {
+      <button class="aba" [class.ativa]="store.aba() === a.id" (click)="store.definirAba(a.id)">
         {{ a.rotulo }}
       </button>
     }
   </nav>
 
-  @if (aba() === 'avaliacoes') {
-    @if (dash(); as d) {
+  @if (store.aba() === 'avaliacoes') {
+    @if (store.dash(); as d) {
       <div class="cards" id="tour-nps">
         <div class="card">
           <span>NPS</span><strong>{{ d.nps !== null ? d.nps.toFixed(0) : '—' }}</strong>
         </div>
         <div class="card">
-          <span>Média geral</span><strong>{{ nota(d.media_geral) }}</strong
+          <span>Média geral</span><strong>{{ store.nota(d.media_geral) }}</strong
           ><small>de 5</small>
         </div>
         <div class="card">
-          <span>Limpeza</span><strong>{{ nota(d.media_limpeza) }}</strong>
+          <span>Limpeza</span><strong>{{ store.nota(d.media_limpeza) }}</strong>
         </div>
         <div class="card">
-          <span>Atendimento</span><strong>{{ nota(d.media_atendimento) }}</strong>
+          <span>Atendimento</span><strong>{{ store.nota(d.media_atendimento) }}</strong>
         </div>
         <div class="card">
-          <span>Custo-benefício</span><strong>{{ nota(d.media_custo) }}</strong>
+          <span>Custo-benefício</span><strong>{{ store.nota(d.media_custo) }}</strong>
         </div>
         <div class="card">
-          <span>Localização</span><strong>{{ nota(d.media_localizacao) }}</strong>
+          <span>Localização</span><strong>{{ store.nota(d.media_localizacao) }}</strong>
         </div>
         <div class="card">
           <span>Taxa de resposta</span><strong>{{ (d.taxa_resposta * 100).toFixed(0) }}%</strong>
@@ -60,54 +60,54 @@
     <div class="bloco">
       <h3>Avaliações recebidas</h3>
       <app-data-grid
-        [dados]="avaliacoes()"
-        [colunas]="colAvaliacoes"
+        [dados]="store.avaliacoes()"
+        [colunas]="store.colAvaliacoes"
         vazioIcone="star_border"
         vazioTexto="Nenhuma avaliação ainda — elas são enviadas 3 dias após o check-out."
       />
     </div>
   }
 
-  @if (aba() === 'fila') {
+  @if (store.aba() === 'fila') {
     <div class="bloco">
-      <h3>Fila de envio <button class="btn-mini" (click)="carregar()">Atualizar</button></h3>
+      <h3>Fila de envio <button class="btn-mini" (click)="store.carregar()">Atualizar</button></h3>
       <app-data-grid
-        [dados]="fila()"
-        [colunas]="colFila"
+        [dados]="store.fila()"
+        [colunas]="store.colFila"
         vazioIcone="outbox"
         vazioTexto="Fila vazia."
       />
     </div>
   }
 
-  @if (aba() === 'matriz') {
+  @if (store.aba() === 'matriz') {
     <div class="bloco">
       <h3>Quem recebe cada alerta — evento × canal × papel</h3>
       <table>
         <thead>
           <tr>
             <th>Evento</th>
-            @for (c of canais; track c) {
+            @for (c of store.canais; track c) {
               <th>{{ c }}</th>
             }
           </tr>
         </thead>
         <tbody>
-          @for (ev of eventos(); track ev) {
+          @for (ev of store.eventos(); track ev) {
             <tr>
               <td>
                 <code>{{ ev }}</code>
               </td>
-              @for (c of canais; track c) {
+              @for (c of store.canais; track c) {
                 <td>
-                  @for (p of papeis; track p) {
-                    <label class="chk" [title]="papelRotulo[p]">
+                  @for (p of store.papeis; track p) {
+                    <label class="chk" [title]="store.papelRotulo[p]">
                       <input
                         type="checkbox"
-                        [checked]="regra(ev, c, p)?.ativo ?? false"
-                        (change)="toggle(ev, c, p)"
+                        [checked]="store.regra(ev, c, p)?.ativo ?? false"
+                        (change)="store.toggle(ev, c, p)"
                       />
-                      <small>{{ papelRotulo[p] }}</small>
+                      <small>{{ store.papelRotulo[p] }}</small>
                     </label>
                   }
                 </td>
@@ -119,23 +119,23 @@
     </div>
   }
 
-  @if (aba() === 'lgpd') {
+  @if (store.aba() === 'lgpd') {
     <div class="bloco">
       <h3>
         Solicitações do titular (LGPD art. 18) — responder em até 15 dias
-        <button class="btn-mini" (click)="carregarLgpd()">Atualizar</button>
+        <button class="btn-mini" (click)="store.carregarLgpd()">Atualizar</button>
       </h3>
       <app-data-grid
-        [dados]="lgpd()"
-        [colunas]="colLgpd"
+        [dados]="store.lgpd()"
+        [colunas]="store.colLgpd"
         vazioIcone="privacy_tip"
         vazioTexto="Nenhuma solicitação — o hóspede abre pelo portal da reserva."
       />
     </div>
   }
 
-  @if (aba() === 'atend') {
-    @if (relatorio(); as rel) {
+  @if (store.aba() === 'atend') {
+    @if (store.relatorio(); as rel) {
       <div class="bloco">
         <h3>
           Relatório de atendimento
@@ -143,15 +143,15 @@
             type="date"
             class="sel"
             aria-label="Início do período"
-            [ngModel]="relInicio"
-            (ngModelChange)="relInicio = $event; carregarRelatorio()"
+            [ngModel]="store.relInicio"
+            (ngModelChange)="store.relInicio = $event; store.carregarRelatorio()"
           />
           <input
             type="date"
             class="sel"
             aria-label="Fim do período"
-            [ngModel]="relFim"
-            (ngModelChange)="relFim = $event; carregarRelatorio()"
+            [ngModel]="store.relFim"
+            (ngModelChange)="store.relFim = $event; store.carregarRelatorio()"
           />
         </h3>
         <div class="cards">
@@ -160,15 +160,15 @@
             <small>{{ rel.escalados }} escalados</small>
           </div>
           <div class="card">
-            <span>Tempo de resposta</span><strong>{{ minFmt(rel.tempo_aceite_min) }}</strong>
+            <span>Tempo de resposta</span><strong>{{ store.minFmt(rel.tempo_aceite_min) }}</strong>
             <small>até alguém assumir</small>
           </div>
           <div class="card">
-            <span>Tempo de resolução</span><strong>{{ minFmt(rel.tempo_resolucao_min) }}</strong>
+            <span>Tempo de resolução</span><strong>{{ store.minFmt(rel.tempo_resolucao_min) }}</strong>
             <small>criação → resolvido</small>
           </div>
           <div class="card">
-            <span>SLA de aceite</span><strong>{{ pctSla() }}</strong>
+            <span>SLA de aceite</span><strong>{{ store.pctSla() }}</strong>
             <small>{{ rel.dentro_sla }}/{{ rel.atribuidos }} no prazo</small>
           </div>
         </div>
@@ -193,26 +193,26 @@
         Fila de atendimento — protocolos por setor
         <select
           class="sel"
-          [ngModel]="atendFiltro()"
-          (ngModelChange)="atendFiltro.set($event); carregarAtend()"
+          [ngModel]="store.atendFiltro()"
+          (ngModelChange)="store.definirAtendFiltro($event); store.carregarAtend()"
         >
           <option value="aberto">Abertos</option>
           <option value="em_atendimento">Em atendimento</option>
           <option value="escalado">Escalados</option>
           <option value="resolvido">Resolvidos</option>
         </select>
-        <button class="btn-mini" (click)="carregarAtend()">Atualizar</button>
+        <button class="btn-mini" (click)="store.carregarAtend()">Atualizar</button>
       </h3>
       <app-data-grid
-        [dados]="atends()"
-        [colunas]="colAtend"
+        [dados]="store.atends()"
+        [colunas]="store.colAtend"
         vazioIcone="support_agent"
         vazioTexto="Fila vazia — escaladas da Maria e urgências caem aqui."
       />
     </div>
   }
 
-  @if (aba() === 'fnrh') {
+  @if (store.aba() === 'fnrh') {
     <div class="bloco">
       <h3>
         Transmissões FNRH ao SERPRO — enviada sozinha após a emissão
@@ -220,57 +220,57 @@
           type="date"
           class="sel"
           aria-label="Início"
-          [ngModel]="txInicio"
-          (ngModelChange)="txInicio = $event; carregarTransmissoes()"
+          [ngModel]="store.txInicio"
+          (ngModelChange)="store.txInicio = $event; store.carregarTransmissoes()"
         />
         <input
           type="date"
           class="sel"
           aria-label="Fim"
-          [ngModel]="txFim"
-          (ngModelChange)="txFim = $event; carregarTransmissoes()"
+          [ngModel]="store.txFim"
+          (ngModelChange)="store.txFim = $event; store.carregarTransmissoes()"
         />
         <select
           class="sel"
           aria-label="Status"
-          [ngModel]="txFiltro()"
-          (ngModelChange)="txFiltro.set($event); carregarTransmissoes()"
+          [ngModel]="store.txFiltro()"
+          (ngModelChange)="store.definirTxFiltro($event); store.carregarTransmissoes()"
         >
           <option value="">Todos</option>
           <option value="transmitida">Transmitidas</option>
           <option value="pendente">Pendentes</option>
           <option value="erro">Com erro</option>
         </select>
-        <button class="btn-mini" (click)="carregarTransmissoes()">Atualizar</button>
+        <button class="btn-mini" (click)="store.carregarTransmissoes()">Atualizar</button>
       </h3>
       <app-data-grid
-        [dados]="transmissoes()"
-        [colunas]="colFnrh"
+        [dados]="store.transmissoes()"
+        [colunas]="store.colFnrh"
         vazioIcone="send"
         vazioTexto="Nenhuma transmissão — as fichas emitidas aparecem aqui com o status de cada envio ao SERPRO."
       />
     </div>
   }
 
-  @if (aba() === 'respostas') {
+  @if (store.aba() === 'respostas') {
     <div class="bloco">
       <h3>
         Respostas rápidas — digite <code>/</code> num campo de resposta para expandir
-        @if (gerencial()) {
-          <button class="btn-mini" (click)="novaResposta()">+ Nova resposta</button>
+        @if (store.gerencial()) {
+          <button class="btn-mini" (click)="store.novaResposta()">+ Nova resposta</button>
         }
       </h3>
       <app-data-grid
-        [dados]="respostas()"
-        [colunas]="colRespostas"
+        [dados]="store.respostas()"
+        [colunas]="store.colRespostas"
         vazioIcone="quickreply"
         vazioTexto="Nenhuma resposta cadastrada."
       />
     </div>
   }
 
-  @if (modalRr()) {
-    <div class="overlay" (click)="modalRr.set(null)" (keydown.escape)="modalRr.set(null)">
+  @if (store.modalRr()) {
+    <div class="overlay" (click)="store.definirModalRr(null)" (keydown.escape)="store.definirModalRr(null)">
       <div
         class="modal"
         role="dialog"
@@ -279,37 +279,37 @@
         (click)="$event.stopPropagation()"
         (keydown)="$event.stopPropagation()"
       >
-        <h3>{{ rrForm.id ? 'Editar' : 'Nova' }} resposta rápida</h3>
+        <h3>{{ store.rrForm.id ? 'Editar' : 'Nova' }} resposta rápida</h3>
         <label
           >Atalho — o que o atendente digita após '/'
           <div class="at-wrap">
             <span>/</span>
-            <input [(ngModel)]="rrForm.atalho" placeholder="wifi" />
+            <input [(ngModel)]="store.rrForm.atalho" placeholder="wifi" />
           </div>
         </label>
         <label
           >Título — aparece no menu de sugestões
-          <input [(ngModel)]="rrForm.titulo" placeholder="Senha do Wi-Fi" />
+          <input [(ngModel)]="store.rrForm.titulo" placeholder="Senha do Wi-Fi" />
         </label>
         <label
           >Texto — substitui o atalho no campo de resposta
-          <textarea [(ngModel)]="rrForm.texto" rows="4"></textarea>
+          <textarea [(ngModel)]="store.rrForm.texto" rows="4"></textarea>
         </label>
         <div class="linha2">
           <label
             >Ordem no menu
-            <input type="number" [(ngModel)]="rrForm.ordem" min="0" />
+            <input type="number" [(ngModel)]="store.rrForm.ordem" min="0" />
           </label>
           <label class="chk chk-rr">
-            <input type="checkbox" [(ngModel)]="rrForm.ativo" /> Ativa
+            <input type="checkbox" [(ngModel)]="store.rrForm.ativo" /> Ativa
           </label>
         </div>
         <div class="acoes">
-          <button class="btn-sec" (click)="modalRr.set(null)">Cancelar</button>
+          <button class="btn-sec" (click)="store.definirModalRr(null)">Cancelar</button>
           <button
             class="btn"
-            [disabled]="!rrForm.atalho.trim() || !rrForm.titulo.trim() || !rrForm.texto.trim()"
-            (click)="salvarResposta()"
+            [disabled]="!store.rrForm.atalho.trim() || !store.rrForm.titulo.trim() || !store.rrForm.texto.trim()"
+            (click)="store.salvarResposta()"
           >
             Salvar
           </button>
@@ -318,8 +318,8 @@
     </div>
   }
 
-  @if (atendSel(); as a) {
-    <div class="overlay" (click)="fecharAtend()" (keydown.escape)="fecharAtend()">
+  @if (store.atendSel(); as a) {
+    <div class="overlay" (click)="store.fecharAtend()" (keydown.escape)="store.fecharAtend()">
       <div
         class="modal modal-atend"
         role="dialog"
@@ -344,12 +344,12 @@
 
         <div class="atend-sec">
           <span class="atend-lbl">Setor</span>
-          @for (s of setores; track s) {
+          @for (s of store.setores; track s) {
             <button
               class="tag"
               [class.tag-on]="a.setor === s"
               [disabled]="a.setor === s || a.status === 'resolvido' || a.status === 'encerrado'"
-              (click)="transferirAtend(s)"
+              (click)="store.transferirAtend(s)"
             >
               {{ s }}
             </button>
@@ -358,12 +358,12 @@
 
         <div class="atend-sec">
           <span class="atend-lbl">Etiquetas</span>
-          @for (t of tagsSugeridas; track t) {
+          @for (t of store.tagsSugeridas; track t) {
             <button
               class="tag"
               [class.tag-on]="a.tags.includes(t)"
               [attr.aria-pressed]="a.tags.includes(t)"
-              (click)="toggleTag(t)"
+              (click)="store.toggleTag(t)"
             >
               {{ t }}
             </button>
@@ -372,7 +372,7 @@
 
         <div class="atend-sec">
           <span class="atend-lbl">Notas internas — visíveis só pra equipe</span>
-          @for (n of notas(); track n.id) {
+          @for (n of store.notas(); track n.id) {
             <div class="nota">
               <p>{{ n.texto }}</p>
               <small
@@ -386,13 +386,13 @@
           <label
             >Nova nota
             <app-rr-textarea
-              [(texto)]="notaTexto"
-              [respostas]="respostas()"
+              [(texto)]="store.notaTexto"
+              [respostas]="store.respostas()"
               [rows]="2"
               placeholder="Ex.: hóspede pediu berço — governança levou ao 203 às 15h…"
             />
           </label>
-          <button class="btn-sec" [disabled]="!notaTexto.trim()" (click)="anotarAtend()">
+          <button class="btn-sec" [disabled]="!store.notaTexto.trim()" (click)="store.anotarAtend()">
             Salvar nota
           </button>
         </div>
@@ -403,8 +403,8 @@
             <label
               >Texto
               <app-rr-textarea
-                [(texto)]="agendarTexto"
-                [respostas]="respostas()"
+                [(texto)]="store.agendarTexto"
+                [respostas]="store.respostas()"
                 [rows]="2"
                 placeholder="Ex.: lembrete checkout amanhã às 10h…"
               />
@@ -414,14 +414,14 @@
               <input
                 type="datetime-local"
                 class="sel"
-                [ngModel]="agendarQuando"
-                (ngModelChange)="agendarQuando = $event"
+                [ngModel]="store.agendarQuando"
+                (ngModelChange)="store.agendarQuando = $event"
               />
             </label>
             <button
               class="btn-sec"
-              [disabled]="!agendarTexto.trim() || !agendarQuando"
-              (click)="agendarMsg()"
+              [disabled]="!store.agendarTexto.trim() || !store.agendarQuando"
+              (click)="store.agendarMsg()"
             >
               Agendar envio
             </button>
@@ -429,14 +429,14 @@
         }
 
         <div class="acoes">
-          <button class="btn-sec" (click)="fecharAtend()">Fechar</button>
+          <button class="btn-sec" (click)="store.fecharAtend()">Fechar</button>
         </div>
       </div>
     </div>
   }
 
-  @if (modalLgpd(); as sol) {
-    <div class="overlay" (click)="modalLgpd.set(null)" (keydown.escape)="modalLgpd.set(null)">
+  @if (store.modalLgpd(); as sol) {
+    <div class="overlay" (click)="store.definirModalLgpd(null)" (keydown.escape)="store.definirModalLgpd(null)">
       <div
         class="modal"
         role="dialog"
@@ -445,20 +445,20 @@
         (click)="$event.stopPropagation()"
         (keydown)="$event.stopPropagation()"
       >
-        <h3>Solicitação #{{ sol.id }} — {{ tipoLgpd(sol.tipo) }}</h3>
+        <h3>Solicitação #{{ sol.id }} — {{ store.tipoLgpd(sol.tipo) }}</h3>
         <p>{{ sol.detalhe ?? 'Sem detalhe informado pelo titular.' }}</p>
         <label
           >Resposta ao titular
           <app-rr-textarea
-            [(texto)]="textoLgpd"
-            [respostas]="respostas()"
+            [(texto)]="store.textoLgpd"
+            [respostas]="store.respostas()"
             [rows]="4"
             placeholder="Descreva como a solicitação foi atendida… (/ para respostas rápidas)"
           />
         </label>
         <div class="acoes">
-          <button class="btn-sec" (click)="modalLgpd.set(null)">Cancelar</button>
-          <button class="btn" [disabled]="!textoLgpd.trim()" (click)="enviarRespostaLgpd()">
+          <button class="btn-sec" (click)="store.definirModalLgpd(null)">Cancelar</button>
+          <button class="btn" [disabled]="!store.textoLgpd.trim()" (click)="store.enviarRespostaLgpd()">
             Registrar resposta
           </button>
         </div>
@@ -466,8 +466,8 @@
     </div>
   }
 
-  @if (modalAv(); as av) {
-    <div class="overlay" (click)="modalAv.set(null)" (keydown.escape)="modalAv.set(null)">
+  @if (store.modalAv(); as av) {
+    <div class="overlay" (click)="store.definirModalAv(null)" (keydown.escape)="store.definirModalAv(null)">
       <div
         class="modal"
         role="dialog"
@@ -481,18 +481,18 @@
         <label
           >Resposta pública
           <app-rr-textarea
-            [(texto)]="textoResposta"
-            [respostas]="respostas()"
+            [(texto)]="store.textoResposta"
+            [respostas]="store.respostas()"
             [rows]="4"
             placeholder="Digite / para expandir uma resposta rápida…"
           />
         </label>
         <div class="acoes">
-          <button class="btn-sec" (click)="sugerirIa()" [disabled]="gerandoIa()">
-            {{ gerandoIa() ? 'Maria escrevendo…' : '✨ Sugerir com Maria' }}
+          <button class="btn-sec" (click)="store.sugerirIa()" [disabled]="store.gerandoIa()">
+            {{ store.gerandoIa() ? 'Maria escrevendo…' : '✨ Sugerir com Maria' }}
           </button>
-          <button class="btn-sec" (click)="modalAv.set(null)">Cancelar</button>
-          <button class="btn" [disabled]="!textoResposta.trim()" (click)="enviarResposta()">
+          <button class="btn-sec" (click)="store.definirModalAv(null)">Cancelar</button>
+          <button class="btn" [disabled]="!store.textoResposta.trim()" (click)="store.enviarResposta()">
             Publicar
           </button>
         </div>

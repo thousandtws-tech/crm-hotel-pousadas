@@ -1,19 +1,19 @@
-<header class="header" [class.header-open]="aberta()">
+<header class="header" [class.header-open]="store.aberta()">
   <div class="header-left">
     <button
       class="header_toggle"
       type="button"
-      (click)="alternar()"
+      (click)="store.alternar()"
       aria-label="Alternar menu"
-      [attr.aria-expanded]="aberta()"
+      [attr.aria-expanded]="store.aberta()"
     >
-      <mat-icon>{{ aberta() ? 'menu_open' : 'menu' }}</mat-icon>
+      <mat-icon>{{ store.aberta() ? 'menu_open' : 'menu' }}</mat-icon>
     </button>
     <div class="pagina">
-      @if (pagina().grupo; as g) {
+      @if (store.pagina().grupo; as g) {
         <span class="pagina-grupo">{{ g }}</span>
       }
-      <h1 class="pagina-titulo">{{ pagina().titulo }}</h1>
+      <h1 class="pagina-titulo">{{ store.pagina().titulo }}</h1>
     </div>
   </div>
 
@@ -23,18 +23,18 @@
         class="equipe-online"
         role="status"
         [attr.aria-label]="rt.presentes().length + ' pessoa(s) online na equipe'"
-        [title]="onlineNomes()"
+        [title]="store.onlineNomes()"
       >
         <span class="eq-dot" aria-hidden="true"></span>
         <span class="eq-avatares">
-          @for (p of onlineVisiveis(); track p.id) {
-            <span class="eq-av">{{ iniciais(p.nome) }}</span>
+          @for (p of store.onlineVisiveis(); track p.id) {
+            <span class="eq-av">{{ store.iniciais(p.nome) }}</span>
           }
         </span>
         <span class="eq-count">{{ rt.presentes().length }}</span>
       </div>
     }
-    <span class="hoje"> <mat-icon>event</mat-icon> {{ hoje }} </span>
+    <span class="hoje"> <mat-icon>event</mat-icon> {{ store.hoje }} </span>
 
     <!-- ===== sino de notificações ===== -->
     <div class="sino-wrap">
@@ -76,7 +76,7 @@
             } @else {
               @for (n of notifs.inbox(); track n.id) {
                 <div class="sino-item" [class.sino-nova]="!n.lida">
-                  <button type="button" class="sino-item-btn" (click)="abrirNotificacao(n)">
+                  <button type="button" class="sino-item-btn" (click)="store.abrirNotificacao(n)">
                     <span class="sino-dot" [class.sino-dot-alerta]="n.tipo === 'alerta'"></span>
                     <span class="sino-txt">
                       <span>{{ n.titulo }}</span>
@@ -112,34 +112,34 @@
       <button
         type="button"
         class="user-btn"
-        (click)="menuUser.set(!menuUser())"
+        (click)="store.alternarMenuUser()"
         aria-haspopup="menu"
-        [attr.aria-expanded]="menuUser()"
+        [attr.aria-expanded]="store.menuUser()"
         aria-label="Menu do usuário"
       >
-        <span class="avatar" aria-hidden="true">{{ usuario().iniciais }}</span>
+        <span class="avatar" aria-hidden="true">{{ store.usuario().iniciais }}</span>
         <span class="user-txt">
-          <span class="user-nome">{{ usuario().nome }}</span>
-          <span class="user-papel">{{ usuario().papel }}</span>
+          <span class="user-nome">{{ store.usuario().nome }}</span>
+          <span class="user-papel">{{ store.usuario().papel }}</span>
         </span>
-        <mat-icon class="user-seta" [class.user-seta-aberta]="menuUser()">expand_more</mat-icon>
+        <mat-icon class="user-seta" [class.user-seta-aberta]="store.menuUser()">expand_more</mat-icon>
       </button>
 
-      @if (menuUser()) {
+      @if (store.menuUser()) {
         <div
           class="user-fechar"
-          (click)="menuUser.set(false)"
-          (keydown)="menuUser.set(false)"
+          (click)="store.definirMenuUser(false)"
+          (keydown)="store.definirMenuUser(false)"
           role="button"
           tabindex="-1"
           aria-label="Fechar menu"
         ></div>
         <div class="user-menu" role="menu">
           <div class="user-card">
-            <span class="avatar avatar-lg" aria-hidden="true">{{ usuario().iniciais }}</span>
+            <span class="avatar avatar-lg" aria-hidden="true">{{ store.usuario().iniciais }}</span>
             <span class="user-card-txt">
-              <strong>{{ usuario().nome }}</strong>
-              <span>{{ usuario().login }} · {{ usuario().papel }}</span>
+              <strong>{{ store.usuario().nome }}</strong>
+              <span>{{ store.usuario().login }} · {{ store.usuario().papel }}</span>
             </span>
           </div>
           @if (auth.isAdmin()) {
@@ -147,7 +147,7 @@
               class="user-item"
               role="menuitem"
               routerLink="/estabelecimento"
-              (click)="menuUser.set(false)"
+              (click)="store.definirMenuUser(false)"
             >
               <mat-icon>home</mat-icon> Dados da pousada
             </a>
@@ -155,7 +155,7 @@
               class="user-item"
               role="menuitem"
               routerLink="/funcionarios"
-              (click)="menuUser.set(false)"
+              (click)="store.definirMenuUser(false)"
             >
               <mat-icon>group</mat-icon> Equipe e acessos
             </a>
@@ -172,30 +172,30 @@
 <!-- backdrop mobile — toque fora fecha o menu -->
 <div
   class="scrim"
-  [class.scrim-visivel]="aberta()"
-  (click)="aberta.set(false)"
-  (keydown)="aberta.set(false)"
+  [class.scrim-visivel]="store.aberta()"
+  (click)="store.definirAberta(false)"
+  (keydown)="store.definirAberta(false)"
   role="button"
   tabindex="-1"
   aria-label="Fechar menu"
 ></div>
 
-<aside class="l-navbar" [class.expanded]="aberta()" aria-label="Navegação principal">
+<aside class="l-navbar" [class.expanded]="store.aberta()" aria-label="Navegação principal">
   <a class="nav_logo" routerLink="/dashboard" aria-label="Início">
     <img src="logo.svg" alt="INNJOY" />
   </a>
 
   <nav class="nav">
-    @for (item of nav(); track item.rotulo) {
+    @for (item of store.nav(); track item.rotulo) {
       @if (item.filhos) {
-        <div class="nav_group" [class.aberto]="grupoAberto() === item.rotulo">
+        <div class="nav_group" [class.aberto]="store.grupoAberto() === item.rotulo">
           <button
             type="button"
             class="nav_link nav_group-btn"
-            [class.active]="grupoAtivo(item)"
+            [class.active]="store.grupoAtivo(item)"
             [title]="item.rotulo"
-            [attr.aria-expanded]="grupoAberto() === item.rotulo"
-            (click)="alternarGrupo(item, $event)"
+            [attr.aria-expanded]="store.grupoAberto() === item.rotulo"
+            (click)="store.alternarGrupo(item, $event)"
           >
             <mat-icon class="nav_icon">{{ item.icone }}</mat-icon>
             <span class="nav_name">{{ item.rotulo }}</span>
@@ -208,9 +208,9 @@
                   class="nav_link nav_sub"
                   [routerLink]="f.rota"
                   routerLinkActive="active"
-                  [routerLinkActiveOptions]="opcoesAtivo(item, f)"
+                  [routerLinkActiveOptions]="store.opcoesAtivo(item, f)"
                   [title]="f.rotulo"
-                  (click)="clicouNav()"
+                  (click)="store.clicouNav()"
                 >
                   <span class="nav_bullet" aria-hidden="true"></span>
                   <span class="nav_name">{{ f.rotulo }}</span>
@@ -225,7 +225,7 @@
           [routerLink]="item.rota"
           routerLinkActive="active"
           [title]="item.rotulo"
-          (click)="clicouNav()"
+          (click)="store.clicouNav()"
         >
           <mat-icon class="nav_icon">{{ item.icone }}</mat-icon>
           <span class="nav_name">{{ item.rotulo }}</span>
@@ -235,7 +235,7 @@
   </nav>
 </aside>
 
-<main class="content" [class.content-open]="aberta()">
+<main class="content" [class.content-open]="store.aberta()">
   <router-outlet />
 </main>
 

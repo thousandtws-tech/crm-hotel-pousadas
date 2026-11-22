@@ -9,32 +9,32 @@
       <button
         type="button"
         class="btn-ghost kds-tour"
-        (click)="iniciarTour()"
+        (click)="store.iniciarTour()"
         title="Ver tutorial da tela"
         aria-label="Ver tutorial da tela"
       >
         <mat-icon>school</mat-icon>
       </button>
       <div class="stat">
-        <strong>{{ colunaDe('pendente').tickets.length }}</strong> <span>A fazer</span>
+        <strong>{{ store.colunaDe('pendente').tickets.length }}</strong> <span>A fazer</span>
       </div>
       <div class="stat">
-        <strong>{{ colunaDe('em_preparo').tickets.length }}</strong> <span>Em preparo</span>
+        <strong>{{ store.colunaDe('em_preparo').tickets.length }}</strong> <span>Em preparo</span>
       </div>
       <div class="stat prontos">
-        <strong>{{ colunaDe('pronto').tickets.length }}</strong> <span>Prontos</span>
+        <strong>{{ store.colunaDe('pronto').tickets.length }}</strong> <span>Prontos</span>
       </div>
     </div>
   </header>
 
-  @if (ticketsTotal() === 0 && !carregando()) {
+  @if (store.ticketsTotal() === 0 && !store.carregando()) {
     <div class="banner">
       <mat-icon>info</mat-icon>
       <div>
         <strong>Fila vazia</strong>
         <p>
           Acompanhe os novos pedidos por aqui. O som está
-          {{ somAtivo() ? 'ativado' : 'desativado' }}.
+          {{ store.somAtivo() ? 'ativado' : 'desativado' }}.
         </p>
       </div>
     </div>
@@ -42,12 +42,12 @@
 
   <div class="controles">
     <div class="seg" role="group" aria-label="Filtrar por etapa">
-      @for (f of filtrosStatus; track f.v) {
+      @for (f of store.filtrosStatus; track f.v) {
         <button
           type="button"
           class="seg-btn"
-          [class.ativo]="filtroStatus() === f.v"
-          (click)="filtroStatus.set(f.v)"
+          [class.ativo]="store.filtroStatus() === f.v"
+          (click)="store.definirFiltroStatus(f.v)"
         >
           {{ f.rotulo }}
         </button>
@@ -56,41 +56,41 @@
     <div class="controles-d">
       <select
         class="sel"
-        [value]="filtroCategoria()"
-        (change)="filtroCategoria.set($any($event.target).value)"
+        [value]="store.filtroCategoria()"
+        (change)="store.definirFiltroCategoria($any($event.target).value)"
         aria-label="Filtrar por categoria"
       >
         <option value="todas">Todas as categorias</option>
-        @for (c of categorias(); track c) {
+        @for (c of store.categorias(); track c) {
           <option [value]="c">{{ c }}</option>
         }
       </select>
       <button
         type="button"
         class="btn-som"
-        [class.on]="somAtivo()"
-        (click)="alternarSom()"
-        [attr.aria-pressed]="somAtivo()"
+        [class.on]="store.somAtivo()"
+        (click)="store.alternarSom()"
+        [attr.aria-pressed]="store.somAtivo()"
       >
-        <mat-icon>{{ somAtivo() ? 'volume_up' : 'volume_off' }}</mat-icon>
-        Som {{ somAtivo() ? 'ativado' : 'desativado' }}
+        <mat-icon>{{ store.somAtivo() ? 'volume_up' : 'volume_off' }}</mat-icon>
+        Som {{ store.somAtivo() ? 'ativado' : 'desativado' }}
       </button>
     </div>
   </div>
 
   <div class="resumo">
     <span
-      >{{ ticketsTotal() }} {{ ticketsTotal() === 1 ? 'pedido' : 'pedidos' }} · {{ itensTotal() }}
-      {{ itensTotal() === 1 ? 'item' : 'itens' }}</span
+      >{{ store.ticketsTotal() }} {{ store.ticketsTotal() === 1 ? 'pedido' : 'pedidos' }} · {{ store.itensTotal() }}
+      {{ store.itensTotal() === 1 ? 'item' : 'itens' }}</span
     >
   </div>
 
-  @if (carregando() && ticketsTotal() === 0) {
+  @if (store.carregando() && store.ticketsTotal() === 0) {
     <div class="quadro-vazio">
       <mat-icon>hourglass_top</mat-icon>
       <p>Carregando pedidos…</p>
     </div>
-  } @else if (ticketsTotal() === 0) {
+  } @else if (store.ticketsTotal() === 0) {
     <div class="quadro-vazio">
       <span class="qv-ico"><mat-icon>done_all</mat-icon></span>
       <div class="qv-card">
@@ -101,10 +101,10 @@
         </p>
       </div>
       <p class="qv-nota">
-        <mat-icon>{{ somAtivo() ? 'volume_up' : 'volume_off' }}</mat-icon>
+        <mat-icon>{{ store.somAtivo() ? 'volume_up' : 'volume_off' }}</mat-icon>
         Som
         {{
-          somAtivo()
+          store.somAtivo()
             ? 'ativado — novos pedidos tocarão um aviso'
             : 'desativado. Ative no controle acima para ouvir novos pedidos'
         }}.
@@ -112,7 +112,7 @@
     </div>
   } @else {
     <div class="board" id="tour-board">
-      @for (col of colunasVisiveis(); track col.status) {
+      @for (col of store.colunasVisiveis(); track col.status) {
         <section class="coluna" [class]="'col-' + col.status">
           <header class="col-head">
             <div class="col-id">
@@ -164,8 +164,8 @@
                         <button
                           type="button"
                           class="t-undo"
-                          [disabled]="ocupando().has(i.id)"
-                          (click)="retornar(i)"
+                          [disabled]="store.ocupando().has(i.id)"
+                          (click)="store.retornar(i)"
                           [attr.aria-label]="'Devolver ' + i.item_nome"
                           title="Devolver à etapa anterior"
                         >
@@ -192,8 +192,8 @@
                     <button
                       type="button"
                       class="t-acao prim"
-                      [disabled]="ocupandoTicket(t)"
-                      (click)="acaoTicket(t, 'preparar')"
+                      [disabled]="store.ocupandoTicket(t)"
+                      (click)="store.acaoTicket(t, 'preparar')"
                     >
                       Iniciar preparo
                     </button>
@@ -202,8 +202,8 @@
                     <button
                       type="button"
                       class="t-acao prim"
-                      [disabled]="ocupandoTicket(t)"
-                      (click)="acaoTicket(t, 'pronto')"
+                      [disabled]="store.ocupandoTicket(t)"
+                      (click)="store.acaoTicket(t, 'pronto')"
                     >
                       Marcar como pronto
                     </button>
@@ -215,8 +215,8 @@
                     <button
                       type="button"
                       class="t-acao ghost"
-                      [disabled]="ocupandoTicket(t)"
-                      (click)="acaoTicket(t, 'entregar')"
+                      [disabled]="store.ocupandoTicket(t)"
+                      (click)="store.acaoTicket(t, 'entregar')"
                     >
                       Confirmar retirada
                     </button>

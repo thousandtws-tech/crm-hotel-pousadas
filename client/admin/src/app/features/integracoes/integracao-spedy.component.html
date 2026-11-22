@@ -3,7 +3,7 @@
   <button
     class="btn-ghost volta-tour"
     type="button"
-    (click)="iniciarTour()"
+    (click)="store.iniciarTour()"
     title="Ver tutorial da tela"
     aria-label="Ver tutorial da tela"
   >
@@ -11,21 +11,21 @@
   </button>
 
 
-  @if (carregando()) {
+  @if (store.carregando()) {
     <div class="inner-card" aria-hidden="true">
       <span class="skel sk-t"></span>
       <span class="skel sk-p"></span>
       <span class="skel sk-m"></span>
       <span class="skel sk-m"></span>
     </div>
-  } @else if (falhou() || !i()) {
+  } @else if (store.falhou() || !store.i()) {
     <div class="inner-card vazio-card">
       <mat-icon>cloud_off</mat-icon>
       <p>Não foi possível carregar esta integração.</p>
-      <button type="button" class="btn-sec" (click)="carregar()">Tentar novamente</button>
+      <button type="button" class="btn-sec" (click)="store.carregar()">Tentar novamente</button>
     </div>
   } @else {
-    @if (i(); as int) {
+    @if (store.i(); as int) {
       <div class="cab" id="tour-cab">
         <div>
           <p class="eyebrow">Configurações · Integrações · Fiscal</p>
@@ -40,13 +40,13 @@
           </p>
         </div>
         <div class="cab-pills">
-          <span [class]="'pill ' + estadoDe(int.estado).pill">
-            {{ estadoDe(int.estado).rotulo }}
+          <span [class]="'pill ' + store.estadoDe(int.estado).pill">
+            {{ store.estadoDe(int.estado).rotulo }}
           </span>
         </div>
       </div>
 
-      @if (ambiente() === 'teste' && cfgDe(int).fiscal_ambiente === 'producao') {
+      @if (ambiente() === 'teste' && store.cfgDe(int).fiscal_ambiente === 'producao') {
         <div class="aviso aviso-perigo" role="alert">
           <mat-icon>warning</mat-icon>
           <span>
@@ -57,14 +57,14 @@
         </div>
       }
 
-      @if (conflito()) {
+      @if (store.conflito()) {
         <div class="aviso" role="alert">
           <mat-icon>warning</mat-icon>
           <span>
             Outro administrador alterou esta integração. Recarregue para ver a versão atual antes de
             salvar.
           </span>
-          <button type="button" class="mini-btn" (click)="carregar()">Recarregar</button>
+          <button type="button" class="mini-btn" (click)="store.carregar()">Recarregar</button>
         </div>
       }
 
@@ -75,11 +75,11 @@
           Campos em branco mantêm o valor atual; “Limpar” remove o credencial ao salvar.
         </p>
 
-        @for (c of campos; track c.nome) {
+        @for (c of store.campos; track c.nome) {
           <div class="dl">
             <span class="dl-rotulo">
               {{ c.rotulo }}{{ c.obrigatorio ? ' *' : '' }}
-              @if (configurado(c)) {
+              @if (store.configurado(c)) {
                 <span class="conf">•••••• configurado</span>
               }
             </span>
@@ -87,26 +87,26 @@
               <input
                 class="input-inn"
                 [type]="c.segredo ? 'password' : 'text'"
-                [formControl]="controle(c.nome)"
+                [formControl]="store.controle(c.nome)"
                 [placeholder]="
-                  limpar()[c.nome]
+                  store.limpar()[c.nome]
                     ? 'Será removido ao salvar'
-                    : configurado(c)
+                    : store.configurado(c)
                       ? 'Deixe em branco para manter'
                       : (c.placeholder ?? '')
                 "
-                [disabled]="!!limpar()[c.nome]"
+                [disabled]="!!store.limpar()[c.nome]"
                 [attr.autocomplete]="c.segredo ? 'new-password' : null"
                 [attr.aria-label]="c.rotulo"
               />
-              @if (configurado(c)) {
+              @if (store.configurado(c)) {
                 <button
                   type="button"
                   class="mini-btn"
-                  [class.perigo]="limpar()[c.nome]"
-                  (click)="alternarLimpar(c.nome)"
+                  [class.perigo]="store.limpar()[c.nome]"
+                  (click)="store.alternarLimpar(c.nome)"
                 >
-                  {{ limpar()[c.nome] ? 'Desfazer' : 'Limpar' }}
+                  {{ store.limpar()[c.nome] ? 'Desfazer' : 'Limpar' }}
                 </button>
               }
             </span>
@@ -118,12 +118,12 @@
 
         <label class="dl">
           <span class="dl-rotulo">Nome da conta</span>
-          <input class="input-inn" [formControl]="fNomeConta" placeholder="Ex.: Spedy da pousada" />
+          <input class="input-inn" [formControl]="store.fNomeConta" placeholder="Ex.: Spedy da pousada" />
         </label>
 
         <div class="acoes">
-          <button type="button" class="btn-pri" (click)="salvar()" [disabled]="salvando()">
-            {{ salvando() ? 'Salvando…' : 'Salvar credenciais' }}
+          <button type="button" class="btn-pri" (click)="store.salvar()" [disabled]="store.salvando()">
+            {{ store.salvando() ? 'Salvando…' : 'Salvar credenciais' }}
           </button>
         </div>
       </div>
@@ -136,15 +136,15 @@
           antes de emitir.
         </p>
 
-        @if (cfgDe(int).empresa_id; as empId) {
+        @if (store.cfgDe(int).empresa_id; as empId) {
           <div class="dl">
             <span class="dl-rotulo">Empresa vinculada</span>
             <span class="dl-valor">
-              <strong>{{ cfgDe(int).empresa_razao || empId }}</strong>
-              @if (cfgDe(int).empresa_cnpj) {
-                <span class="mini">CNPJ {{ cfgDe(int).empresa_cnpj }}</span>
+              <strong>{{ store.cfgDe(int).empresa_razao || empId }}</strong>
+              @if (store.cfgDe(int).empresa_cnpj) {
+                <span class="mini">CNPJ {{ store.cfgDe(int).empresa_cnpj }}</span>
               }
-              @if (cfgDe(int).empresa_cnpj_divergente) {
+              @if (store.cfgDe(int).empresa_cnpj_divergente) {
                 <span class="mini erro">
                   CNPJ divergente do estabelecimento — eventos fiscais de outras empresas são
                   ignorados.
@@ -160,11 +160,11 @@
           <button
             type="button"
             class="btn-sec"
-            (click)="vincularEmpresa()"
-            [disabled]="vinculando() || int.estado === 'nao_configurada'"
+            (click)="store.vincularEmpresa()"
+            [disabled]="store.vinculando() || int.estado === 'nao_configurada'"
           >
             <mat-icon>business</mat-icon>
-            {{ vinculando() ? 'Consultando…' : 'Consultar empresa na Spedy' }}
+            {{ store.vinculando() ? 'Consultando…' : 'Consultar empresa na Spedy' }}
           </button>
         </div>
       </div>
@@ -177,11 +177,11 @@
           pelo código IBGE.
         </p>
 
-        @if (cfgDe(int).municipio_codigo; as mun) {
+        @if (store.cfgDe(int).municipio_codigo; as mun) {
           <div class="dl">
             <span class="dl-rotulo">Município configurado</span>
             <span class="dl-valor">
-              <strong>{{ cfgDe(int).municipio_nome || mun }}</strong>
+              <strong>{{ store.cfgDe(int).municipio_nome || mun }}</strong>
               <span class="mini">IBGE {{ mun }}</span>
             </span>
           </div>
@@ -192,7 +192,7 @@
           <input
             id="ibge"
             class="input-inn w140"
-            [formControl]="fIbge"
+            [formControl]="store.fIbge"
             placeholder="Ex.: 3550308"
             maxlength="7"
             inputmode="numeric"
@@ -200,14 +200,14 @@
           <button
             type="button"
             class="btn-sec"
-            (click)="consultarMunicipio()"
-            [disabled]="consultandoMun() || !fIbge.value.trim()"
+            (click)="store.consultarMunicipio()"
+            [disabled]="store.consultandoMun() || !store.fIbge.value.trim()"
           >
-            {{ consultandoMun() ? 'Consultando…' : 'Consultar' }}
+            {{ store.consultandoMun() ? 'Consultando…' : 'Consultar' }}
           </button>
         </div>
 
-        @if (municipio(); as m) {
+        @if (store.municipio(); as m) {
           <div class="res res-ok" role="status">
             <mat-icon>location_city</mat-icon>
             <span class="mono wrap">{{ m | json }}</span>
@@ -215,8 +215,8 @@
           <button
             type="button"
             class="btn-sec"
-            (click)="usarMunicipio()"
-            [disabled]="salvandoCfg()"
+            (click)="store.usarMunicipio()"
+            [disabled]="store.salvandoCfg()"
           >
             <mat-icon>check</mat-icon> Usar este município na emissão
           </button>
@@ -233,40 +233,40 @@
         <div class="grid2">
           <label class="dl">
             <span class="dl-rotulo">Código de serviço federal (LC 116)</span>
-            <input class="input-inn" [formControl]="fServiceCode" placeholder="Ex.: 9.01" />
+            <input class="input-inn" [formControl]="store.fServiceCode" placeholder="Ex.: 9.01" />
           </label>
           <label class="dl">
             <span class="dl-rotulo">Código de serviço municipal</span>
-            <input class="input-inn" [formControl]="fCityServiceCode" />
+            <input class="input-inn" [formControl]="store.fCityServiceCode" />
           </label>
           <label class="dl">
             <span class="dl-rotulo">CNAE</span>
-            <input class="input-inn" [formControl]="fCnae" placeholder="Ex.: 5510-8/01" />
+            <input class="input-inn" [formControl]="store.fCnae" placeholder="Ex.: 5510-8/01" />
           </label>
           <label class="dl">
             <span class="dl-rotulo">NBS</span>
-            <input class="input-inn" [formControl]="fNbs" />
+            <input class="input-inn" [formControl]="store.fNbs" />
           </label>
           <label class="dl">
             <span class="dl-rotulo">Tributação nacional</span>
-            <input class="input-inn" [formControl]="fNatTax" />
+            <input class="input-inn" [formControl]="store.fNatTax" />
           </label>
           <label class="dl">
             <span class="dl-rotulo">Tipo de tributação</span>
-            <input class="input-inn" [formControl]="fTaxType" />
+            <input class="input-inn" [formControl]="store.fTaxType" />
           </label>
           <label class="dl">
             <span class="dl-rotulo">Alíquota ISS (%)</span>
             <input
               class="input-inn"
-              [formControl]="fIssRate"
+              [formControl]="store.fIssRate"
               placeholder="Ex.: 5"
               inputmode="decimal"
             />
           </label>
           <label class="dl">
             <span class="dl-rotulo">Ambiente do modelo fiscal</span>
-            <select class="input-inn" [formControl]="fFiscalAmbiente">
+            <select class="input-inn" [formControl]="store.fFiscalAmbiente">
               <option value="">— usar padrão do provedor —</option>
               <option value="teste">Teste (homologação)</option>
               <option value="producao">Produção (documento real)</option>
@@ -278,12 +278,12 @@
           <span class="dl-rotulo">Descrição do serviço na nota</span>
           <input
             class="input-inn"
-            [formControl]="fDescricao"
+            [formControl]="store.fDescricao"
             placeholder="Ex.: Serviço de hospedagem"
           />
         </label>
 
-        @if (fFiscalAmbiente.value === 'producao') {
+        @if (store.fFiscalAmbiente.value === 'producao') {
           <div class="aviso aviso-perigo" role="alert">
             <mat-icon>warning</mat-icon>
             <span>
@@ -294,8 +294,8 @@
         }
 
         <div class="acoes">
-          <button type="button" class="btn-pri" (click)="salvarConfig()" [disabled]="salvandoCfg()">
-            {{ salvandoCfg() ? 'Salvando…' : 'Salvar parametrização' }}
+          <button type="button" class="btn-pri" (click)="store.salvarConfig()" [disabled]="store.salvandoCfg()">
+            {{ store.salvandoCfg() ? 'Salvando…' : 'Salvar parametrização' }}
           </button>
         </div>
       </div>
@@ -315,7 +315,7 @@
               [value]="int.webhook_url"
               aria-label="URL do webhook"
             />
-            <button type="button" class="mini-btn" (click)="copiar(int.webhook_url!)">
+            <button type="button" class="mini-btn" (click)="store.copiar(int.webhook_url!)">
               <mat-icon>content_copy</mat-icon> Copiar
             </button>
           </span>
@@ -325,13 +325,13 @@
           <button
             type="button"
             class="btn-sec"
-            (click)="registrarWebhook()"
-            [disabled]="registrandoHook() || !int.webhook_url"
+            (click)="store.registrarWebhook()"
+            [disabled]="store.registrandoHook() || !int.webhook_url"
           >
             <mat-icon>webhook</mat-icon>
-            {{ registrandoHook() ? 'Registrando…' : 'Registrar webhook na Spedy' }}
+            {{ store.registrandoHook() ? 'Registrando…' : 'Registrar webhook na Spedy' }}
           </button>
-          @if (cfgDe(int).webhook_registrado) {
+          @if (store.cfgDe(int).webhook_registrado) {
             <span class="pill pill-ok"><mat-icon>check</mat-icon> Registrado</span>
           }
         </div>
@@ -350,13 +350,13 @@
             <span class="mini">Nunca verificada.</span>
           }
 
-          <button type="button" class="btn-sec" (click)="testar()" [disabled]="testando()">
+          <button type="button" class="btn-sec" (click)="store.testar()" [disabled]="store.testando()">
             <mat-icon>network_check</mat-icon>
-            {{ testando() ? 'Testando…' : 'Testar conexão' }}
+            {{ store.testando() ? 'Testando…' : 'Testar conexão' }}
           </button>
         </div>
 
-        @if (teste(); as t) {
+        @if (store.teste(); as t) {
           <div
             class="res"
             [class.res-ok]="t.verificacao_status === 'ok'"
@@ -393,8 +393,8 @@
             role="switch"
             [attr.aria-checked]="int.habilitado"
             aria-label="Integração habilitada"
-            (click)="alternarHabilitado(int)"
-            [disabled]="alternando()"
+            (click)="store.alternarHabilitado(int)"
+            [disabled]="store.alternando()"
           >
             <span class="sw-dot"></span>
           </button>
@@ -406,17 +406,17 @@
         <h3 class="card-h">Eventos de webhook</h3>
         <p class="card-sub">Últimos eventos fiscais recebidos (assinatura verificada).</p>
 
-        @if (carregandoEventos()) {
+        @if (store.carregandoEventos()) {
           <p class="vazio">Carregando…</p>
-        } @else if (eventos().length === 0) {
+        } @else if (store.eventos().length === 0) {
           <p class="vazio">
             Nenhum evento recebido ainda — quando a Spedy chamar a URL acima, os eventos aparecem
             aqui.
           </p>
         } @else {
           <app-data-grid
-            [dados]="eventos()"
-            [colunas]="colsEventos"
+            [dados]="store.eventos()"
+            [colunas]="store.colsEventos"
             campoId="event_id"
             vazioIcone="webhook"
             vazioTexto="Nenhum evento recebido ainda."

@@ -1,6 +1,6 @@
 // Lógica e estado de dashboard — separada da camada de UI (dashboard.component.ts).
 // O componente herda os membros; templates e comportamento não mudam.
-import { computed, inject, signal, OnInit, effect, Directive } from '@angular/core';
+import { computed, inject, effect } from '@angular/core';
 import { RelatoriosApi } from '@core/api/relatorios.api';
 import type { StatusReserva } from '@core/models/comum.models';
 import { DashboardResponse, PontoSerie, ResumoFinanceiro } from '@core/models/relatorios.models';
@@ -80,124 +80,58 @@ const TOOLTIP_BRL = {
 function ttItem(fmtExtra: (p: { name: string; value: number }) => string) {
   return (p: unknown) => fmtExtra(p as { name: string; value: number });
 }
+import { patchState, signalStore, withComputed, withHooks, withMethods, withProps, withState } from '@ngrx/signals';
 
-@Directive()
-export abstract class DashboardStore implements OnInit {
-  private readonly rt = inject(RealtimeService);
-  private readonly relatoriosApi = inject(RelatoriosApi);
-  private readonly notify = inject(NotifyService);
-  private readonly tour = inject(TourService);
+interface DashboardState {
+  carregandoOps: boolean;
+  carregandoFin: boolean;
+  dados: DashboardResponse | null;
+  resumo: ResumoFinanceiro | null;
+  serieRecebido: PontoSerie[];
+  serieReservas: PontoSerie[];
+  seriePagamento: PontoSerie[];
+  serieAcomodacao: PontoSerie[];
+  preset: Preset;
+  ini: Date;
+  fim: Date;
+}
 
-  protected readonly hoje = new Date();
-  protected readonly carregandoOps = signal(true);
-  protected readonly carregandoFin = signal(true);
-  protected readonly dados = signal<DashboardResponse | null>(null);
-  protected readonly resumo = signal<ResumoFinanceiro | null>(null);
-  protected readonly serieRecebido = signal<PontoSerie[]>([]);
-  protected readonly serieReservas = signal<PontoSerie[]>([]);
-  protected readonly seriePagamento = signal<PontoSerie[]>([]);
-  protected readonly serieAcomodacao = signal<PontoSerie[]>([]);
-  protected readonly preset = signal<Preset>('d30');
-  protected readonly ini = signal<Date>(new Date());
-  protected readonly fim = signal<Date>(new Date());
-
-  protected readonly ocupacao = computed(() => {
-    const c = this.dados()?.cards;
+export const DashboardStore = signalStore(
+  withState<DashboardState>({
+    carregandoOps: true,
+    carregandoFin: true,
+    dados: null,
+    resumo: null,
+    serieRecebido: [],
+    serieReservas: [],
+    seriePagamento: [],
+    serieAcomodacao: [],
+    preset: 'd30',
+    ini: new Date(),
+    fim: new Date(),
+  }),
+  withProps(() => ({
+    hoje: new Date(),
+  })),
+  withComputed((store) => ({
+    ocupacao: computed(() => {
+    const c = store.dados()?.cards;
     if (!c || !c.total_acomodacoes) return 0;
     return Math.round((c.acomodacoes_ocupadas / c.total_acomodacoes) * 100);
-  });
-
-  protected readonly totalRecebido = computed(() =>
-    this.serieRecebido().reduce((acc, p) => acc + num(p.valor), 0),
-  );
-
-  constructor() {
-    let ultimo = -1;
-    effect(() => {
-      const v = this.rt.mudanca(
-        'reserva',
-        'consumo',
-        'item_consumido',
-        'adicional_consumo',
-        'pagamento',
-        'acomodacao',
-        'bloqueio',
-        'governanca_tarefa',
-        'manutencao_ordem',
-        'caixa_turno',
-        'caixa_movimento',
-        'lancamento',
-        'baixa_lancamento',
-        'avaliacao',
-      );
-      if (ultimo < 0) {
-        ultimo = v;
-        return;
-      }
-      if (v !== ultimo) {
-        ultimo = v;
-        this.carregarOps();
-        this.carregarFin();
-      }
-    });
-  }
-
-  ngOnInit(): void {
-    this.aplicar('d30');
-    this.carregarOps();
-  }
-
-  aplicar(p: Preset): void {
-    this.preset.set(p);
-    const [i, f] = rangeDe(p);
-    this.ini.set(i);
-    this.fim.set(f);
-    this.carregarFin();
-  }
-
-  carregarOps(): void {
-    this.carregandoOps.set(true);
-    this.relatoriosApi.dashboard().subscribe({
-      next: (d) => {
-        this.dados.set(d);
-        this.carregandoOps.set(false);
-      },
-      error: (e) => {
-        this.carregandoOps.set(false);
-        this.notify.erro(e);
-      },
-    });
-  }
-
-  carregarFin(): void {
-    this.carregandoFin.set(true);
-    const i = isoLocal(this.ini());
-    const f = isoLocal(this.fim());
-    // 1 request consolidada — o backend resolve as 5 leituras em paralelo.
-    this.relatoriosApi.painelFinanceiro(i, f).subscribe({
-      next: (p) => {
-        this.resumo.set(p.resumo);
-        this.serieRecebido.set(p.serie_recebido);
-        this.serieReservas.set(p.serie_reservas);
-        this.seriePagamento.set(p.serie_por_pagamento);
-        this.serieAcomodacao.set(p.serie_por_acomodacao);
-        this.carregandoFin.set(false);
-      },
-      error: (e) => {
-        this.notify.erro(e);
-        this.carregandoFin.set(false);
-      },
-    });
-  }
-
-  /* ================= gráficos ================= */
-
-  protected readonly optFluxo = computed<EChartOption>(() => ({
+  }),
+  })),
+  withComputed((store) => ({
+    totalRecebido: computed(() =>
+    store.serieRecebido().reduce((acc, p) => acc + num(p.valor), 0),
+  ),
+  })),
+  withComputed((store) => ({
+    optFluxo: computed<EChartOption>(() => ({
     tooltip: TOOLTIP_BRL,
     grid: { left: 6, right: 14, top: 18, bottom: 4, containLabel: true },
     xAxis: {
       ...axisCategoria(),
-      data: this.serieRecebido().map((p) => p.rotulo),
+      data: store.serieRecebido().map((p) => p.rotulo),
     },
     yAxis: axisValor(),
     series: [
@@ -207,7 +141,7 @@ export abstract class DashboardStore implements OnInit {
         smooth: true,
         symbol: 'circle',
         symbolSize: 5,
-        data: this.serieRecebido().map((p) => num(p.valor)),
+        data: store.serieRecebido().map((p) => num(p.valor)),
         lineStyle: { color: '#1a6f8a', width: 2.5 },
         itemStyle: { color: '#1a6f8a' },
         areaStyle: {
@@ -225,9 +159,10 @@ export abstract class DashboardStore implements OnInit {
         },
       },
     ],
-  }));
-
-  protected readonly optOcupacao = computed<EChartOption>(() => ({
+  })),
+  })),
+  withComputed((store) => ({
+    optOcupacao: computed<EChartOption>(() => ({
     series: [
       {
         type: 'gauge',
@@ -266,12 +201,13 @@ export abstract class DashboardStore implements OnInit {
           offsetCenter: [0, '-4%'],
           formatter: '{value}%',
         },
-        data: [{ value: this.ocupacao(), name: 'ACOMODAÇÕES OCUPADAS' }],
+        data: [{ value: store.ocupacao(), name: 'ACOMODAÇÕES OCUPADAS' }],
       },
     ],
-  }));
-
-  protected readonly optReservas = computed<EChartOption>(() => ({
+  })),
+  })),
+  withComputed((store) => ({
+    optReservas: computed<EChartOption>(() => ({
     tooltip: {
       trigger: 'axis',
       formatter: ttItem((p) => `${p.name}<br/><b>${p.value}</b> reserva(s)`),
@@ -280,7 +216,7 @@ export abstract class DashboardStore implements OnInit {
     xAxis: {
       ...axisCategoria(),
       boundaryGap: true,
-      data: this.serieReservas().map((p) => p.rotulo),
+      data: store.serieReservas().map((p) => p.rotulo),
     },
     yAxis: {
       type: 'value',
@@ -293,14 +229,15 @@ export abstract class DashboardStore implements OnInit {
         name: 'Reservas',
         type: 'bar',
         barMaxWidth: 18,
-        data: this.serieReservas().map((p) => p.quantidade),
+        data: store.serieReservas().map((p) => p.quantidade),
         itemStyle: { color: '#054054', borderRadius: [3, 3, 0, 0] },
       },
     ],
-  }));
-
-  protected readonly optAcomodacao = computed<EChartOption>(() => {
-    const pts = [...this.serieAcomodacao()].reverse();
+  })),
+  })),
+  withComputed((store) => ({
+    optAcomodacao: computed<EChartOption>(() => {
+    const pts = [...store.serieAcomodacao()].reverse();
     return {
       tooltip: {
         trigger: 'item',
@@ -337,9 +274,10 @@ export abstract class DashboardStore implements OnInit {
         },
       ],
     };
-  });
-
-  protected readonly optPagamento = computed<EChartOption>(() => ({
+  }),
+  })),
+  withComputed((store) => ({
+    optPagamento: computed<EChartOption>(() => ({
     tooltip: {
       trigger: 'item',
       formatter: ttItem((p) => `${p.name}<br/><b>${BRL.format(p.value)}</b>`),
@@ -365,7 +303,7 @@ export abstract class DashboardStore implements OnInit {
           color: '#40525d',
           fontWeight: 600,
         },
-        data: this.seriePagamento().map((p, i) => ({
+        data: store.seriePagamento().map((p, i) => ({
           name: p.rotulo,
           value: num(p.valor),
           itemStyle: {
@@ -374,105 +312,188 @@ export abstract class DashboardStore implements OnInit {
         })),
       },
     ],
-  }));
-
-  /* ================= helpers ================= */
-
-  fmt(v: number): string {
-    return BRL.format(v);
-  }
-  num(v: string | null | undefined): number {
-    return num(v);
-  }
-
-  /** Status na paleta da pousada (o STATUS_RESERVA global é do legado). */
-  private readonly STATUS: Record<StatusReserva, { rotulo: string; bg: string; fg: string }> = {
+  })),
+  })),
+  withMethods(
+    (store,
+      rt = inject(RealtimeService),
+      relatoriosApi = inject(RelatoriosApi),
+      notify = inject(NotifyService),
+      tour = inject(TourService),
+    ) => {
+      let STATUS: Record<StatusReserva, { rotulo: string; bg: string; fg: string }> = {
     p: { rotulo: 'Pendente', bg: '#eef2f5', fg: '#8a6200' },
     i: { rotulo: 'Hospedado', bg: '#eef2f5', fg: '#1a6f8a' },
     f: { rotulo: 'Finalizado', bg: '#eef2f5', fg: '#40525d' },
     c: { rotulo: 'Cancelada', bg: '#eef2f5', fg: '#7d97a1' },
   };
 
-  statusRotulo(s: string): string {
-    return this.STATUS[s as StatusReserva]?.rotulo ?? s;
-  }
-  statusCor(s: string): string {
-    return this.STATUS[s as StatusReserva]?.bg ?? '#eef2f5';
-  }
-  statusTexto(s: string): string {
-    return this.STATUS[s as StatusReserva]?.fg ?? '#40525d';
-  }
-
-  iniciarTour(): void {
-    this.tour.iniciar([
-      {
-        popover: {
-          title: 'Bem-vindo ao Dashboard!',
-          description:
-            'A visão de raio-x da pousada — operação de <b>hoje</b> e resultado ' +
-            'financeiro do <b>período</b> escolhido. Avance com <b>Próximo</b>.',
-        },
-      },
-      {
-        element: '#tour-slicer',
-        popover: {
-          title: 'Slicer de período',
-          description:
-            'Como no Power BI: este filtro controla <b>todos</b> os gráficos e ' +
-            'os valores de Recebido/Previsto. Os números de chegadas, saídas e ' +
-            'ocupação são sempre de <b>agora</b>.',
-          side: 'bottom',
-        },
-      },
-      {
-        element: '#tour-kpis',
-        popover: {
-          title: 'Os tiles de indicadores',
-          description:
-            'Hóspedes na casa, <b>ocupação</b> com barra de progresso, ' +
-            '<b>chegadas e saídas pendentes</b> (em dourado quando há ' +
-            'pendência) e os valores financeiros do período.',
-          side: 'bottom',
-        },
-      },
-      {
-        element: '#tour-receita',
-        popover: {
-          title: 'Receita e ocupação',
-          description:
-            'A área teal mostra o caixa por dia; o <b>medidor</b> ao lado ' +
-            'mostra quantos quartos estão ocupados neste momento.',
-          side: 'top',
-        },
-      },
-      {
-        element: '#tour-movimento',
-        popover: {
-          title: 'Movimento de hoje',
-          description:
-            'A lista de trabalho da recepção: <b>quem chega</b> e <b>quem sai</b>. ' +
-            'Clique numa linha para abrir a reserva e fazer o check-in/check-out.',
-          side: 'top',
-        },
-      },
-      {
-        element: '#tour-reservas',
-        popover: {
-          title: 'Últimas reservas',
-          description:
-            'As reservas mais recentes com situação e período. ' +
-            '<b>Ver todas</b> leva ao módulo completo de Reservas.',
-          side: 'top',
-        },
-      },
-      {
-        popover: {
-          title: 'Pronto!',
-          description:
-            'Tudo atualiza <b>em tempo real</b>: um check-in feito em outra aba ' +
-            'reflete aqui automaticamente. Bom turno!',
-        },
-      },
-    ]);
-  }
-}
+      return {
+        aplicar(p: Preset): void {
+            patchState(store, { preset: p });
+            const [i, f] = rangeDe(p);
+            patchState(store, { ini: i });
+            patchState(store, { fim: f });
+            this.carregarFin();
+          },
+        carregarOps(): void {
+            patchState(store, { carregandoOps: true });
+            relatoriosApi.dashboard().subscribe({
+              next: (d) => {
+                patchState(store, { dados: d });
+                patchState(store, { carregandoOps: false });
+              },
+              error: (e) => {
+                patchState(store, { carregandoOps: false });
+                notify.erro(e);
+              },
+            });
+          },
+        carregarFin(): void {
+            patchState(store, { carregandoFin: true });
+            const i = isoLocal(store.ini());
+            const f = isoLocal(store.fim());
+            // 1 request consolidada — o backend resolve as 5 leituras em paralelo.
+            relatoriosApi.painelFinanceiro(i, f).subscribe({
+              next: (p) => {
+                patchState(store, { resumo: p.resumo });
+                patchState(store, { serieRecebido: p.serie_recebido });
+                patchState(store, { serieReservas: p.serie_reservas });
+                patchState(store, { seriePagamento: p.serie_por_pagamento });
+                patchState(store, { serieAcomodacao: p.serie_por_acomodacao });
+                patchState(store, { carregandoFin: false });
+              },
+              error: (e) => {
+                notify.erro(e);
+                patchState(store, { carregandoFin: false });
+              },
+            });
+          },
+        /* ================= helpers ================= */
+        fmt(v: number): string {
+            return BRL.format(v);
+          },
+        num(v: string | null | undefined): number {
+            return num(v);
+          },
+        statusRotulo(s: string): string {
+            return STATUS[s as StatusReserva]?.rotulo ?? s;
+          },
+        statusCor(s: string): string {
+            return STATUS[s as StatusReserva]?.bg ?? '#eef2f5';
+          },
+        statusTexto(s: string): string {
+            return STATUS[s as StatusReserva]?.fg ?? '#40525d';
+          },
+        iniciarTour(): void {
+            tour.iniciar([
+              {
+                popover: {
+                  title: 'Bem-vindo ao Dashboard!',
+                  description:
+                    'A visão de raio-x da pousada — operação de <b>hoje</b> e resultado ' +
+                    'financeiro do <b>período</b> escolhido. Avance com <b>Próximo</b>.',
+                },
+              },
+              {
+                element: '#tour-slicer',
+                popover: {
+                  title: 'Slicer de período',
+                  description:
+                    'Como no Power BI: este filtro controla <b>todos</b> os gráficos e ' +
+                    'os valores de Recebido/Previsto. Os números de chegadas, saídas e ' +
+                    'ocupação são sempre de <b>agora</b>.',
+                  side: 'bottom',
+                },
+              },
+              {
+                element: '#tour-kpis',
+                popover: {
+                  title: 'Os tiles de indicadores',
+                  description:
+                    'Hóspedes na casa, <b>ocupação</b> com barra de progresso, ' +
+                    '<b>chegadas e saídas pendentes</b> (em dourado quando há ' +
+                    'pendência) e os valores financeiros do período.',
+                  side: 'bottom',
+                },
+              },
+              {
+                element: '#tour-receita',
+                popover: {
+                  title: 'Receita e ocupação',
+                  description:
+                    'A área teal mostra o caixa por dia; o <b>medidor</b> ao lado ' +
+                    'mostra quantos quartos estão ocupados neste momento.',
+                  side: 'top',
+                },
+              },
+              {
+                element: '#tour-movimento',
+                popover: {
+                  title: 'Movimento de hoje',
+                  description:
+                    'A lista de trabalho da recepção: <b>quem chega</b> e <b>quem sai</b>. ' +
+                    'Clique numa linha para abrir a reserva e fazer o check-in/check-out.',
+                  side: 'top',
+                },
+              },
+              {
+                element: '#tour-reservas',
+                popover: {
+                  title: 'Últimas reservas',
+                  description:
+                    'As reservas mais recentes com situação e período. ' +
+                    '<b>Ver todas</b> leva ao módulo completo de Reservas.',
+                  side: 'top',
+                },
+              },
+              {
+                popover: {
+                  title: 'Pronto!',
+                  description:
+                    'Tudo atualiza <b>em tempo real</b>: um check-in feito em outra aba ' +
+                    'reflete aqui automaticamente. Bom turno!',
+                },
+              },
+            ]);
+          },
+      };
+    },
+  ),
+  withHooks({
+    onInit(store,
+        rt = inject(RealtimeService)) {
+      
+      let ultimo = -1;
+          effect(() => {
+            const v = rt.mudanca(
+              'reserva',
+              'consumo',
+              'item_consumido',
+              'adicional_consumo',
+              'pagamento',
+              'acomodacao',
+              'bloqueio',
+              'governanca_tarefa',
+              'manutencao_ordem',
+              'caixa_turno',
+              'caixa_movimento',
+              'lancamento',
+              'baixa_lancamento',
+              'avaliacao',
+            );
+            if (ultimo < 0) {
+              ultimo = v;
+              return;
+            }
+            if (v !== ultimo) {
+              ultimo = v;
+              store.carregarOps();
+              store.carregarFin();
+            }
+          });
+      store.aplicar('d30');
+          store.carregarOps();    },
+  }),
+);
+export type DashboardStore = InstanceType<typeof DashboardStore>;

@@ -1,5 +1,5 @@
 // UI de reserva-detail — template, estilos e bindings. A lógica vive em reserva-detail.store.ts.
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ReactiveFormsModule } from '@angular/forms';
@@ -23,7 +23,9 @@ import { ReservaDetailStore } from './reserva-detail.store';
     DateInputComponent,
     ReservaFiscalComponent,
   ],
+  providers: [ReservaDetailStore],
   templateUrl: './reserva-detail.component.html',
   styleUrl: './reserva-detail.component.css',
 })
-export class ReservaDetailComponent extends ReservaDetailStore {}
+export class ReservaDetailComponent {
+  protected readonly store = inject(ReservaDetailStore);}

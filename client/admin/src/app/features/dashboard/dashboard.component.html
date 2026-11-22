@@ -3,12 +3,12 @@
   <div class="d-head">
     <div>
       <h2 class="d-titulo">Dashboard</h2>
-      <p class="d-sub">{{ hoje | date: "EEEE, d 'de' MMMM 'de' yyyy" }}</p>
+      <p class="d-sub">{{ store.hoje | date: "EEEE, d 'de' MMMM 'de' yyyy" }}</p>
     </div>
     <button
       class="btn-tour"
       type="button"
-      (click)="iniciarTour()"
+      (click)="store.iniciarTour()"
       aria-label="Ver tutorial da tela"
     >
       <mat-icon>school</mat-icon> Tutorial
@@ -22,49 +22,49 @@
       <button
         type="button"
         class="pre-btn"
-        [class.ativo]="preset() === 'd7'"
-        (click)="aplicar('d7')"
+        [class.ativo]="store.preset() === 'd7'"
+        (click)="store.aplicar('d7')"
       >
         7 dias
       </button>
       <button
         type="button"
         class="pre-btn"
-        [class.ativo]="preset() === 'd30'"
-        (click)="aplicar('d30')"
+        [class.ativo]="store.preset() === 'd30'"
+        (click)="store.aplicar('d30')"
       >
         30 dias
       </button>
       <button
         type="button"
         class="pre-btn"
-        [class.ativo]="preset() === 'mes'"
-        (click)="aplicar('mes')"
+        [class.ativo]="store.preset() === 'mes'"
+        (click)="store.aplicar('mes')"
       >
         Este mês
       </button>
       <button
         type="button"
         class="pre-btn"
-        [class.ativo]="preset() === 'mesAnt'"
-        (click)="aplicar('mesAnt')"
+        [class.ativo]="store.preset() === 'mesAnt'"
+        (click)="store.aplicar('mesAnt')"
       >
         Mês passado
       </button>
     </div>
     <span class="d-slicer-per">
-      {{ ini() | date: 'dd/MM/yy' }} — {{ fim() | date: 'dd/MM/yy' }}
+      {{ store.ini() | date: 'dd/MM/yy' }} — {{ store.fim() | date: 'dd/MM/yy' }}
     </span>
   </div>
 
   <!-- ================= Tiles de KPI ================= -->
-  @if (carregandoOps()) {
+  @if (store.carregandoOps()) {
     <div class="kpi-grid">
       @for (s of [1, 2, 3, 4, 5, 6]; track s) {
         <div class="skel kpi-skel"></div>
       }
     </div>
-  } @else if (dados(); as d) {
+  } @else if (store.dados(); as d) {
     <div class="kpi-grid" id="tour-kpis">
       <div class="kpi">
         <div class="kpi-top">
@@ -80,9 +80,9 @@
           <span class="kpi-lbl">Ocupação</span>
           <mat-icon class="kpi-ic">hotel</mat-icon>
         </div>
-        <span class="kpi-num">{{ ocupacao() }}%</span>
-        <div class="kpi-bar" role="img" [attr.aria-label]="'Ocupação de ' + ocupacao() + '%'">
-          <i [style.width.%]="ocupacao()"></i>
+        <span class="kpi-num">{{ store.ocupacao() }}%</span>
+        <div class="kpi-bar" role="img" [attr.aria-label]="'Ocupação de ' + store.ocupacao() + '%'">
+          <i [style.width.%]="store.ocupacao()"></i>
         </div>
         <span class="kpi-sub">
           {{ d.cards.acomodacoes_ocupadas }} de {{ d.cards.total_acomodacoes }} acomodações
@@ -116,13 +116,13 @@
           <span class="kpi-lbl">Recebido</span>
           <mat-icon class="kpi-ic">payments</mat-icon>
         </div>
-        <span class="kpi-num kpi-din">{{ fmt(num(resumo()?.recebido)) }}</span>
+        <span class="kpi-num kpi-din">{{ store.fmt(store.num(store.resumo()?.recebido)) }}</span>
         <span class="kpi-sub">
           faturado no período
-          @if (num(resumo()?.recebido_online) > 0) {
+          @if (store.num(store.resumo()?.recebido_online) > 0) {
             ·
             <strong class="kpi-online"
-              >{{ fmt(num(resumo()?.recebido_online)) }} já caído online</strong
+              >{{ store.fmt(store.num(store.resumo()?.recebido_online)) }} já caído online</strong
             >
           }
         </span>
@@ -133,7 +133,7 @@
           <span class="kpi-lbl">Previsto</span>
           <mat-icon class="kpi-ic">event_available</mat-icon>
         </div>
-        <span class="kpi-num kpi-din kpi-prev">{{ fmt(num(resumo()?.previsto)) }}</span>
+        <span class="kpi-num kpi-din kpi-prev">{{ store.fmt(store.num(store.resumo()?.previsto)) }}</span>
         <span class="kpi-sub">a receber no período</span>
       </div>
     </div>
@@ -147,13 +147,13 @@
           <h3>Receita recebida</h3>
           <small>Dinheiro que entrou no caixa por dia</small>
         </div>
-        <strong class="d-card-total">{{ fmt(totalRecebido()) }}</strong>
+        <strong class="d-card-total">{{ store.fmt(store.totalRecebido()) }}</strong>
       </header>
-      @if (carregandoFin()) {
+      @if (store.carregandoFin()) {
         <div class="skel sk-chart"></div>
-      } @else if (serieRecebido().length) {
+      } @else if (store.serieRecebido().length) {
         @defer (on viewport) {
-          <app-echart [option]="optFluxo()" rotulo="Receita recebida por dia" />
+          <app-echart [option]="store.optFluxo()" rotulo="Receita recebida por dia" />
         } @placeholder {
           <div class="skel sk-chart"></div>
         }
@@ -169,11 +169,11 @@
           <small>Quartos ocupados agora</small>
         </div>
       </header>
-      @if (carregandoOps()) {
+      @if (store.carregandoOps()) {
         <div class="skel sk-chart"></div>
       } @else {
         @defer (on viewport) {
-          <app-echart [option]="optOcupacao()" rotulo="Taxa de ocupação" />
+          <app-echart [option]="store.optOcupacao()" rotulo="Taxa de ocupação" />
         } @placeholder {
           <div class="skel sk-chart"></div>
         }
@@ -190,11 +190,11 @@
           <small>Criadas por dia no período</small>
         </div>
       </header>
-      @if (carregandoFin()) {
+      @if (store.carregandoFin()) {
         <div class="skel sk-chart"></div>
-      } @else if (serieReservas().length) {
+      } @else if (store.serieReservas().length) {
         @defer (on viewport) {
-          <app-echart [option]="optReservas()" rotulo="Reservas criadas por dia" />
+          <app-echart [option]="store.optReservas()" rotulo="Reservas criadas por dia" />
         } @placeholder {
           <div class="skel sk-chart"></div>
         }
@@ -210,11 +210,11 @@
           <small>Ranking do período</small>
         </div>
       </header>
-      @if (carregandoFin()) {
+      @if (store.carregandoFin()) {
         <div class="skel sk-chart"></div>
-      } @else if (serieAcomodacao().length) {
+      } @else if (store.serieAcomodacao().length) {
         @defer (on viewport) {
-          <app-echart [option]="optAcomodacao()" rotulo="Receita por acomodação" />
+          <app-echart [option]="store.optAcomodacao()" rotulo="Receita por acomodação" />
         } @placeholder {
           <div class="skel sk-chart"></div>
         }
@@ -230,11 +230,11 @@
           <small>Participação no recebido</small>
         </div>
       </header>
-      @if (carregandoFin()) {
+      @if (store.carregandoFin()) {
         <div class="skel sk-chart"></div>
-      } @else if (seriePagamento().length) {
+      } @else if (store.seriePagamento().length) {
         @defer (on viewport) {
-          <app-echart [option]="optPagamento()" rotulo="Recebido por forma de pagamento" />
+          <app-echart [option]="store.optPagamento()" rotulo="Recebido por forma de pagamento" />
         } @placeholder {
           <div class="skel sk-chart"></div>
         }
@@ -245,7 +245,7 @@
   </div>
 
   <!-- ================= Operação do dia + últimas reservas ================= -->
-  @if (!carregandoOps() && dados(); as d) {
+  @if (!store.carregandoOps() && store.dados(); as d) {
     <div class="d-grid d-grid-c">
       <section class="d-card" id="tour-movimento">
         <header class="d-card-head">
@@ -336,10 +336,10 @@
                   <td class="tc">
                     <span
                       class="status-chip"
-                      [style.background]="statusCor(r.status)"
-                      [style.color]="statusTexto(r.status)"
+                      [style.background]="store.statusCor(r.status)"
+                      [style.color]="store.statusTexto(r.status)"
                     >
-                      {{ statusRotulo(r.status) }}
+                      {{ store.statusRotulo(r.status) }}
                     </span>
                   </td>
                   <td class="tc">

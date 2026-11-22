@@ -3,7 +3,7 @@
   <button
     class="btn-ghost volta-tour"
     type="button"
-    (click)="iniciarTour()"
+    (click)="store.iniciarTour()"
     title="Ver tutorial da tela"
     aria-label="Ver tutorial da tela"
   >
@@ -11,20 +11,20 @@
   </button>
 
 
-  @if (i(); as int) {
+  @if (store.i(); as int) {
     <div class="cab" id="tour-cab">
       <div>
         <p class="eyebrow">Configurações · Integrações</p>
         <h2 class="titulo">
-          Channex <span class="env">{{ rotuloAmbiente(int.ambiente) }}</span>
+          Channex <span class="env">{{ store.rotuloAmbiente(int.ambiente) }}</span>
         </h2>
         <p class="sub">
           Distribuição de inventário e tarifas para OTAs — reservas entram por feed + webhook.
         </p>
       </div>
       <div class="cab-pills">
-        <span [class]="'pill ' + estadoDe(int.estado).pill">{{ estadoDe(int.estado).rotulo }}</span>
-        @if (opcoes()?.publicacao_pausada) {
+        <span [class]="'pill ' + store.estadoDe(int.estado).pill">{{ store.estadoDe(int.estado).rotulo }}</span>
+        @if (store.opcoes()?.publicacao_pausada) {
           <span class="pill pill-warn"><mat-icon>pause</mat-icon> Publicação pausada</span>
         }
       </div>
@@ -43,7 +43,7 @@
         <input
           class="input"
           type="password"
-          [formControl]="fApiKey"
+          [formControl]="store.fApiKey"
           autocomplete="new-password"
           [placeholder]="
             int.segredos.campos['api_key']
@@ -63,7 +63,7 @@
         <input
           class="input"
           type="password"
-          [formControl]="fSecret"
+          [formControl]="store.fSecret"
           autocomplete="new-password"
           [placeholder]="
             int.segredos.campos['webhook_secret']
@@ -73,10 +73,10 @@
         />
       </div>
       <div class="acoes">
-        <button type="button" class="btn-sec" (click)="testar()" [disabled]="ocupado()">
+        <button type="button" class="btn-sec" (click)="store.testar()" [disabled]="store.ocupado()">
           <mat-icon>network_check</mat-icon> Testar conexão
         </button>
-        <button type="button" class="btn-pri" (click)="salvar()" [disabled]="ocupado()">
+        <button type="button" class="btn-pri" (click)="store.salvar()" [disabled]="store.ocupado()">
           Salvar credenciais
         </button>
       </div>
@@ -94,8 +94,8 @@
           role="switch"
           [attr.aria-checked]="int.habilitado"
           aria-label="Integração habilitada"
-          (click)="habilitar(int)"
-          [disabled]="ocupado()"
+          (click)="store.habilitar(int)"
+          [disabled]="store.ocupado()"
         >
           <span class="sw-dot"></span>
         </button>
@@ -105,36 +105,36 @@
     <!-- Propriedade + webhook -->
     <div class="card">
       <h3 class="card-h">Propriedade</h3>
-      @if (opcoes()?.property_id) {
+      @if (store.opcoes()?.property_id) {
         <p class="mini">
-          Vinculada: <strong class="mono">{{ opcoes()!.property_id }}</strong>
+          Vinculada: <strong class="mono">{{ store.opcoes()!.property_id }}</strong>
         </p>
       }
       <div class="linha">
         <button
           type="button"
           class="btn-sec"
-          (click)="carregarPropriedades()"
-          [disabled]="ocupado()"
+          (click)="store.carregarPropriedades()"
+          [disabled]="store.ocupado()"
         >
           <mat-icon>hotel</mat-icon> Listar propriedades da conta
         </button>
         <button
           type="button"
           class="btn-sec"
-          (click)="registrarWebhook()"
-          [disabled]="ocupado() || !opcoes()?.property_id"
+          (click)="store.registrarWebhook()"
+          [disabled]="store.ocupado() || !store.opcoes()?.property_id"
         >
           <mat-icon>webhook</mat-icon> Registrar webhook assinado
         </button>
       </div>
-      @for (p of propriedades(); track p.id) {
+      @for (p of store.propriedades(); track p.id) {
         <div class="op-linha">
           <div>
             <strong>{{ p.title }}</strong>
             <p class="mini mono">{{ p.id }}</p>
           </div>
-          <button type="button" class="mini-btn" (click)="vincular(p.id)" [disabled]="ocupado()">
+          <button type="button" class="mini-btn" (click)="store.vincular(p.id)" [disabled]="store.ocupado()">
             Vincular
           </button>
         </div>
@@ -147,7 +147,7 @@
             [value]="int.webhook_url"
             aria-label="URL do webhook"
           />
-          <button type="button" class="mini-btn" (click)="copiar(int.webhook_url!)">
+          <button type="button" class="mini-btn" (click)="store.copiar(int.webhook_url!)">
             <mat-icon>content_copy</mat-icon>
           </button>
         </span>
@@ -155,7 +155,7 @@
     </div>
 
     <!-- Mapeamento -->
-    @if (opcoes()?.property_id) {
+    @if (store.opcoes()?.property_id) {
       <div class="card">
         <h3 class="card-h">Mapeamento de acomodações</h3>
         <p class="card-sub">
@@ -171,20 +171,20 @@
             </tr>
           </thead>
           <tbody>
-            @for (a of opcoes()!.acomodacoes; track a.id) {
+            @for (a of store.opcoes()!.acomodacoes; track a.id) {
               <tr>
                 <td>
                   <strong>Nº{{ a.numero }} {{ a.nome }}</strong>
                 </td>
-                @if (mapaDe(a.id); as m) {
-                  <td class="mono">{{ tituloRt(m.room_type_id) }}</td>
-                  <td class="mono">{{ tituloRp(m.rate_plan_id) }}</td>
+                @if (store.mapaDe(a.id); as m) {
+                  <td class="mono">{{ store.tituloRt(m.room_type_id) }}</td>
+                  <td class="mono">{{ store.tituloRp(m.rate_plan_id) }}</td>
                   <td>
                     <button
                       type="button"
                       class="mini-btn perigo"
-                      (click)="desmapear(m.id)"
-                      [disabled]="ocupado()"
+                      (click)="store.desmapear(m.id)"
+                      [disabled]="store.ocupado()"
                     >
                       Desmapear
                     </button>
@@ -193,23 +193,23 @@
                   <td colspan="2">
                     <select
                       class="input"
-                      [value]="selRt()[a.id] ?? ''"
-                      (change)="selRtMuda(a.id, $any($event.target).value)"
+                      [value]="store.selRt()[a.id] ?? ''"
+                      (change)="store.selRtMuda(a.id, $any($event.target).value)"
                       aria-label="Room type"
                     >
                       <option value="">Room type…</option>
-                      @for (rt of opcoes()!.room_types; track rt.id) {
+                      @for (rt of store.opcoes()!.room_types; track rt.id) {
                         <option [value]="rt.id">{{ rt.title }}</option>
                       }
                     </select>
                     <select
                       class="input"
-                      [value]="selRp()[a.id] ?? ''"
-                      (change)="selRpMuda(a.id, $any($event.target).value)"
+                      [value]="store.selRp()[a.id] ?? ''"
+                      (change)="store.selRpMuda(a.id, $any($event.target).value)"
                       aria-label="Rate plan"
                     >
                       <option value="">Rate plan…</option>
-                      @for (rp of ratePlansDe(selRt()[a.id] ?? ''); track rp.id) {
+                      @for (rp of store.ratePlansDe(store.selRt()[a.id] ?? ''); track rp.id) {
                         <option [value]="rp.id">{{ rp.title }}</option>
                       }
                     </select>
@@ -218,8 +218,8 @@
                     <button
                       type="button"
                       class="mini-btn"
-                      (click)="mapear(a.id)"
-                      [disabled]="ocupado() || !selRt()[a.id] || !selRp()[a.id]"
+                      (click)="store.mapear(a.id)"
+                      [disabled]="store.ocupado() || !store.selRt()[a.id] || !store.selRp()[a.id]"
                     >
                       Mapear
                     </button>
@@ -233,10 +233,10 @@
     }
 
     <!-- Sincronização -->
-    @if (opcoes()?.property_id) {
+    @if (store.opcoes()?.property_id) {
       <div class="card">
         <h3 class="card-h">Sincronização</h3>
-        @if (resumo(); as r) {
+        @if (store.resumo(); as r) {
           <div class="stats">
             <span class="stat"
               ><strong>{{ r.mapeadas }}</strong> mapeadas</span
@@ -253,15 +253,15 @@
           </div>
         }
         <div class="linha">
-          <button type="button" class="btn-sec" (click)="sincronizar()" [disabled]="ocupado()">
+          <button type="button" class="btn-sec" (click)="store.sincronizar()" [disabled]="store.ocupado()">
             <mat-icon>sync</mat-icon> Sincronizar 90 dias
           </button>
-          <button type="button" class="btn-sec" (click)="reconciliar()" [disabled]="ocupado()">
+          <button type="button" class="btn-sec" (click)="store.reconciliar()" [disabled]="store.ocupado()">
             <mat-icon>restart_alt</mat-icon> Reconciliar (janela cheia + feed)
           </button>
-          <button type="button" class="btn-sec" (click)="pausar()" [disabled]="ocupado()">
-            <mat-icon>{{ opcoes()?.publicacao_pausada ? 'play_arrow' : 'pause' }}</mat-icon>
-            {{ opcoes()?.publicacao_pausada ? 'Retomar publicação' : 'Pausar publicação' }}
+          <button type="button" class="btn-sec" (click)="store.pausar()" [disabled]="store.ocupado()">
+            <mat-icon>{{ store.opcoes()?.publicacao_pausada ? 'play_arrow' : 'pause' }}</mat-icon>
+            {{ store.opcoes()?.publicacao_pausada ? 'Retomar publicação' : 'Pausar publicação' }}
           </button>
         </div>
         <p class="mini">
@@ -272,7 +272,7 @@
     }
 
     <!-- Revisões -->
-    @if (revisoes().length) {
+    @if (store.revisoes().length) {
       <div class="card">
         <h3 class="card-h">Revisões recebidas</h3>
         <table class="tab">
@@ -286,7 +286,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (r of revisoes(); track r.id) {
+            @for (r of store.revisoes(); track r.id) {
               <tr>
                 <td>
                   <strong>{{ r.ota_name ?? 'OTA' }}</strong>
@@ -315,8 +315,8 @@
                     <button
                       type="button"
                       class="mini-btn"
-                      (click)="reprocessar(r.revision_id)"
-                      [disabled]="ocupado()"
+                      (click)="store.reprocessar(r.revision_id)"
+                      [disabled]="store.ocupado()"
                     >
                       Reprocessar
                     </button>
@@ -330,20 +330,20 @@
     }
 
     <!-- Pendências -->
-    @if (pendencias().length) {
+    @if (store.pendencias().length) {
       <div class="card">
         <h3 class="card-h">Pendências operacionais</h3>
-        @for (p of pendencias(); track p.id) {
+        @for (p of store.pendencias(); track p.id) {
           <div class="op-linha">
             <div>
-              <strong>{{ rotuloPendencia(p.tipo) }}</strong>
+              <strong>{{ store.rotuloPendencia(p.tipo) }}</strong>
               <p class="mini">{{ p.descricao }}</p>
             </div>
             <button
               type="button"
               class="mini-btn"
-              (click)="resolverPendencia(p.id)"
-              [disabled]="ocupado()"
+              (click)="store.resolverPendencia(p.id)"
+              [disabled]="store.ocupado()"
             >
               Resolver
             </button>

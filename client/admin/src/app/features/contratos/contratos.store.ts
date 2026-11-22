@@ -2,7 +2,8 @@
 // Empresa com código público e desconto negociado, aplicado quando o
 // hóspede digita o código no motor.
 import { computed, inject } from '@angular/core';
-import { FormBuilder, Validators } from '@angular/forms';
+import { FormBuilder } from '@angular/forms';
+import { Validators } from '@angular/forms';
 import {
   patchState,
   signalStore,
@@ -50,7 +51,7 @@ export const ContratosStore = signalStore(
   }),
 
   withProps(() => {
-    const fb = inject(FormBuilder);
+      const fb = inject(FormBuilder);
     return {
       dataBr,
       expirado,

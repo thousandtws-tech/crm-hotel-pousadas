@@ -23,7 +23,7 @@ const TOKEN: TokenResponse = {
 };
 
 describe('AuthStore', () => {
-  let store: AuthStore;
+  let store: InstanceType<typeof AuthStore>;
   let http: HttpTestingController;
   const navigateByUrl = vi.fn().mockResolvedValue(true);
 

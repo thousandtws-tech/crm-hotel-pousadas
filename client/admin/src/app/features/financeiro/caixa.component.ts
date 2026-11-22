@@ -1,5 +1,5 @@
 // UI de caixa — template, estilos e bindings. A lógica vive em caixa.store.ts.
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { DataGridComponent } from '@shared/data-grid/data-grid.component';
 import { ReactiveFormsModule } from '@angular/forms';
@@ -21,7 +21,9 @@ import { FinCaixaStore } from './caixa.store';
     RouterLink,
     DataGridComponent,
   ],
+  providers: [FinCaixaStore],
   templateUrl: './caixa.component.html',
   styleUrl: './caixa.component.css',
 })
-export class FinCaixaComponent extends FinCaixaStore {}
+export class FinCaixaComponent {
+  protected readonly store = inject(FinCaixaStore);}

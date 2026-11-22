@@ -36,7 +36,7 @@ export const AuditoriaStore = signalStore(
   }),
 
   withProps(() => {
-    const fb = inject(FormBuilder);
+      const fb = inject(FormBuilder);
     return {
       skel: [0, 1, 2, 3, 4, 5],
       fTabela: fb.control<string | null>(null),

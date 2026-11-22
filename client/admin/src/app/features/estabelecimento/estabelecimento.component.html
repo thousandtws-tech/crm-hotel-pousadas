@@ -12,12 +12,12 @@
       <button
         class="btn-tour"
         type="button"
-        (click)="iniciarTour()"
+        (click)="store.iniciarTour()"
         aria-label="Ver tutorial da tela"
       >
         <mat-icon>school</mat-icon> Tutorial
       </button>
-      <button id="tour-logo" class="btn-dark-blue" type="button" (click)="abrirLogo()">
+      <button id="tour-logo" class="btn-dark-blue" type="button" (click)="store.abrirLogo()">
         <mat-icon>image</mat-icon> Alterar logo
       </button>
     </div>
@@ -26,34 +26,34 @@
   <!-- ================= Checklist de configuração ================= -->
   <div class="est-check" id="tour-check">
     <span class="est-check-tit"><mat-icon>task_alt</mat-icon> Configuração da pousada</span>
-    <div class="est-check-item" [class.ok]="dadosOk()">
-      <mat-icon>{{ dadosOk() ? 'check_circle' : 'error' }}</mat-icon>
+    <div class="est-check-item" [class.ok]="store.dadosOk()">
+      <mat-icon>{{ store.dadosOk() ? 'check_circle' : 'error' }}</mat-icon>
       <span>
         <b>Dados fiscais</b>
         <small>{{
-          dadosOk() ? 'razão social e CNPJ preenchidos' : 'informe razão social e CNPJ'
+          store.dadosOk() ? 'razão social e CNPJ preenchidos' : 'informe razão social e CNPJ'
         }}</small>
       </span>
     </div>
-    <div class="est-check-item" [class.ok]="endOk()">
-      <mat-icon>{{ endOk() ? 'check_circle' : 'error' }}</mat-icon>
+    <div class="est-check-item" [class.ok]="store.endOk()">
+      <mat-icon>{{ store.endOk() ? 'check_circle' : 'error' }}</mat-icon>
       <span>
         <b>Endereço</b>
-        <small>{{ endOk() ? 'logradouro, cidade e CEP' : 'complete o endereço' }}</small>
+        <small>{{ store.endOk() ? 'logradouro, cidade e CEP' : 'complete o endereço' }}</small>
       </span>
     </div>
-    <div class="est-check-item" [class.ok]="logoOk()">
-      <mat-icon>{{ logoOk() ? 'check_circle' : 'error' }}</mat-icon>
+    <div class="est-check-item" [class.ok]="store.logoOk()">
+      <mat-icon>{{ store.logoOk() ? 'check_circle' : 'error' }}</mat-icon>
       <span>
         <b>Logo</b>
-        <small>{{ logoOk() ? 'enviada — aparece nos comprovantes' : 'não enviada ainda' }}</small>
+        <small>{{ store.logoOk() ? 'enviada — aparece nos comprovantes' : 'não enviada ainda' }}</small>
       </span>
     </div>
-    <div class="est-check-item" [class.ok]="impOk()">
-      <mat-icon>{{ impOk() ? 'check_circle' : 'error' }}</mat-icon>
+    <div class="est-check-item" [class.ok]="store.impOk()">
+      <mat-icon>{{ store.impOk() ? 'check_circle' : 'error' }}</mat-icon>
       <span>
         <b>Impressora padrão</b>
-        <small>{{ impOk() ? 'comprovantes configurados' : 'nenhuma marcada como padrão' }}</small>
+        <small>{{ store.impOk() ? 'comprovantes configurados' : 'nenhuma marcada como padrão' }}</small>
       </span>
     </div>
   </div>
@@ -68,7 +68,7 @@
           <small>Saem no cabeçalho de comprovantes e documentos</small>
         </div>
       </div>
-      <form [formGroup]="dados" class="form">
+      <form [formGroup]="store.dados" class="form">
         <div class="grid-3">
           <label class="lbl">
             CNPJ
@@ -77,13 +77,13 @@
               type="text"
               formControlName="cnpj"
               placeholder="00.000.000/0000-00"
-              (input)="mascaraCnpj($event)"
+              (input)="store.mascaraCnpj($event)"
             />
-            @if (cnpjBuscando()) {
+            @if (store.cnpjBuscando()) {
               <small class="hint">Consultando CNPJ…</small>
-            } @else if (cnpjMsg(); as msg) {
+            } @else if (store.cnpjMsg(); as msg) {
               <small class="hint erro">{{ msg }}</small>
-            } @else if (cnpjSituacao(); as sit) {
+            } @else if (store.cnpjSituacao(); as sit) {
               <small class="hint erro">CNPJ consta como {{ sit }} na Receita.</small>
             }
           </label>
@@ -165,7 +165,7 @@
             Estadias que encostarem nessas janelas não ofertam entrada antecipada nem saída
             estendida — nem no site, nem no portal do hóspede.
           </p>
-          @for (j of janelasTemporada(); track $index) {
+          @for (j of store.janelasTemporada(); track $index) {
             <div class="grid-3" style="align-items: end">
               <label class="lbl">
                 Início
@@ -173,7 +173,7 @@
                   class="input-inn"
                   type="date"
                   [value]="j.inicio"
-                  (input)="setJanela($index, 'inicio', $event)"
+                  (input)="store.setJanela($index, 'inicio', $event)"
                 />
               </label>
               <label class="lbl">
@@ -182,7 +182,7 @@
                   class="input-inn"
                   type="date"
                   [value]="j.fim"
-                  (input)="setJanela($index, 'fim', $event)"
+                  (input)="store.setJanela($index, 'fim', $event)"
                 />
               </label>
               <div style="display: flex; gap: 8px; align-items: end">
@@ -193,14 +193,14 @@
                     type="text"
                     maxlength="60"
                     [value]="j.rotulo"
-                    (input)="setJanela($index, 'rotulo', $event)"
+                    (input)="store.setJanela($index, 'rotulo', $event)"
                     placeholder="Réveillon, Carnaval, julho…"
                   />
                 </label>
                 <button
                   class="btn-gray mini"
                   type="button"
-                  (click)="removerJanela($index)"
+                  (click)="store.removerJanela($index)"
                   aria-label="Remover período"
                 >
                   ✕
@@ -208,7 +208,7 @@
               </div>
             </div>
           }
-          <button class="btn-dark-blue mini" type="button" (click)="addJanela()">
+          <button class="btn-dark-blue mini" type="button" (click)="store.addJanela()">
             + Adicionar período
           </button>
         </fieldset>
@@ -348,10 +348,10 @@
           <button
             class="btn-dark-blue"
             type="button"
-            (click)="salvarDados()"
-            [disabled]="salvando()"
+            (click)="store.salvarDados()"
+            [disabled]="store.salvando()"
           >
-            <mat-icon>save</mat-icon> {{ salvando() ? 'Salvando…' : 'Gravar dados' }}
+            <mat-icon>save</mat-icon> {{ store.salvando() ? 'Salvando…' : 'Gravar dados' }}
           </button>
         </div>
       </form>
@@ -365,7 +365,7 @@
           <small>Usado em documentos fiscais e na ficha do hóspede</small>
         </div>
       </div>
-      <form [formGroup]="endereco" class="form">
+      <form [formGroup]="store.endereco" class="form">
         <div class="grid-end">
           <label class="lbl">
             CEP
@@ -408,10 +408,10 @@
           <button
             class="btn-dark-blue"
             type="button"
-            (click)="salvarEndereco()"
-            [disabled]="salvando()"
+            (click)="store.salvarEndereco()"
+            [disabled]="store.salvando()"
           >
-            <mat-icon>save</mat-icon> {{ salvando() ? 'Salvando…' : 'Gravar endereço' }}
+            <mat-icon>save</mat-icon> {{ store.salvando() ? 'Salvando…' : 'Gravar endereço' }}
           </button>
         </div>
       </form>
@@ -431,18 +431,18 @@
           >
         </div>
       </div>
-      <button class="btn-dark-blue" type="button" (click)="abrirImpressora()">
+      <button class="btn-dark-blue" type="button" (click)="store.abrirImpressora()">
         <mat-icon>add</mat-icon> Nova impressora
       </button>
     </div>
-    @if (descobertas().length) {
+    @if (store.descobertas().length) {
       <div class="desc-box">
         <div class="desc-head">
           <mat-icon>travel_explore</mat-icon>
-          <b>{{ descobertas().length }} dispositivo(s) detectado(s) na rede</b>
+          <b>{{ store.descobertas().length }} dispositivo(s) detectado(s) na rede</b>
           <span>— confirme para registrar ou ignore</span>
         </div>
-        @for (d of descobertas(); track d.id) {
+        @for (d of store.descobertas(); track d.id) {
           <div class="desc-linha">
             <mat-icon [class]="d.tipo === 'usb' ? 'desc-ic usb' : 'desc-ic'">
               {{ d.tipo === 'usb' ? 'usb' : 'print' }}
@@ -456,18 +456,18 @@
                 · detectada por {{ d.origem }}
               </span>
             </div>
-            <button class="btn-dark-blue mini" type="button" (click)="abrirRegistro(d)">
+            <button class="btn-dark-blue mini" type="button" (click)="store.abrirRegistro(d)">
               Registrar
             </button>
-            <button class="btn-gray mini" type="button" (click)="ignorar(d)">Ignorar</button>
+            <button class="btn-gray mini" type="button" (click)="store.ignorar(d)">Ignorar</button>
           </div>
         }
       </div>
     }
     <div class="est-tabela-wrap">
       <app-data-grid
-        [dados]="impressoras()"
-        [colunas]="colunasImpressoras"
+        [dados]="store.impressoras()"
+        [colunas]="store.colunasImpressoras"
         vazioIcone="print_disabled"
         vazioTexto="Nenhuma impressora cadastrada — adicione a primeira para imprimir comprovantes e pedidos."
       />
@@ -476,20 +476,20 @@
 </div>
 
 <!-- ================= Modal: Nova/Editar impressora ================= -->
-@if (modalImp()) {
-  <div class="overlay" (click.self)="modalImp.set(false)">
+@if (store.modalImp()) {
+  <div class="overlay" (click.self)="store.definirModalImp(false)">
     <div class="modal-inn" role="dialog" aria-modal="true" aria-label="Impressora">
       <div class="modal-head">
         <h5>
           <mat-icon>print</mat-icon>
-          {{ impEditando() ? 'Editar impressora' : 'Nova impressora' }}
+          {{ store.impEditando() ? 'Editar impressora' : 'Nova impressora' }}
         </h5>
-        <button class="close" type="button" (click)="modalImp.set(false)" aria-label="Fechar">
+        <button class="close" type="button" (click)="store.definirModalImp(false)" aria-label="Fechar">
           <mat-icon>close</mat-icon>
         </button>
       </div>
       <div class="modal-body">
-        <form [formGroup]="impForm" class="form">
+        <form [formGroup]="store.impForm" class="form">
           <label class="lbl">
             Nome <small class="req">*</small>
             <input
@@ -503,7 +503,7 @@
             <span class="f-lbl">Setor <small class="req">*</small></span>
             <mat-form-field appearance="outline" subscriptSizing="dynamic" class="campo-mat f-mat">
               <mat-select formControlName="setor" placeholder="Escolha o setor…">
-                @for (s of setoresOpcoes(); track s) {
+                @for (s of store.setoresOpcoes(); track s) {
                   <mat-option [value]="s">{{ s }}</mat-option>
                 }
               </mat-select>
@@ -540,14 +540,14 @@
         </form>
       </div>
       <div class="modal-foot">
-        <button class="btn-gray" type="button" (click)="modalImp.set(false)">Cancelar</button>
+        <button class="btn-gray" type="button" (click)="store.definirModalImp(false)">Cancelar</button>
         <button
           class="btn-dark-blue"
           type="button"
-          [disabled]="salvando() || impForm.invalid"
-          (click)="salvarImpressora()"
+          [disabled]="store.salvando() || store.impForm.invalid"
+          (click)="store.salvarImpressora()"
         >
-          <mat-icon>save</mat-icon> {{ impEditando() ? 'Salvar alterações' : 'Cadastrar' }}
+          <mat-icon>save</mat-icon> {{ store.impEditando() ? 'Salvar alterações' : 'Cadastrar' }}
         </button>
       </div>
     </div>
@@ -555,12 +555,12 @@
 }
 
 <!-- ================= Modal: Registrar descoberta ================= -->
-@if (modalReg(); as d) {
-  <div class="overlay" (click.self)="modalReg.set(null)">
+@if (store.modalReg(); as d) {
+  <div class="overlay" (click.self)="store.definirModalReg(null)">
     <div class="modal-inn" role="dialog" aria-modal="true" aria-label="Registrar impressora">
       <div class="modal-head">
         <h5><mat-icon>travel_explore</mat-icon> Registrar impressora detectada</h5>
-        <button class="close" type="button" (click)="modalReg.set(null)" aria-label="Fechar">
+        <button class="close" type="button" (click)="store.definirModalReg(null)" aria-label="Fechar">
           <mat-icon>close</mat-icon>
         </button>
       </div>
@@ -571,7 +571,7 @@
             — {{ d.modelo }}
           }
         </p>
-        <form [formGroup]="regForm" class="form">
+        <form [formGroup]="store.regForm" class="form">
           <label class="lbl">
             Nome <small class="req">*</small>
             <input
@@ -585,7 +585,7 @@
             <span class="f-lbl">Setor <small class="req">*</small></span>
             <mat-form-field appearance="outline" subscriptSizing="dynamic" class="campo-mat f-mat">
               <mat-select formControlName="setor" placeholder="Escolha o setor…">
-                @for (s of setoresOpcoes(); track s) {
+                @for (s of store.setoresOpcoes(); track s) {
                   <mat-option [value]="s">{{ s }}</mat-option>
                 }
               </mat-select>
@@ -602,12 +602,12 @@
         </form>
       </div>
       <div class="modal-foot">
-        <button class="btn-gray" type="button" (click)="modalReg.set(null)">Cancelar</button>
+        <button class="btn-gray" type="button" (click)="store.definirModalReg(null)">Cancelar</button>
         <button
           class="btn-dark-blue"
           type="button"
-          [disabled]="salvando() || regForm.invalid"
-          (click)="registrar()"
+          [disabled]="store.salvando() || store.regForm.invalid"
+          (click)="store.registrar()"
         >
           <mat-icon>save</mat-icon> Registrar
         </button>
@@ -617,23 +617,23 @@
 }
 
 <!-- ================= Modal: Alterar logo ================= -->
-@if (modalLogo()) {
-  <div class="overlay" (click.self)="modalLogo.set(false)">
+@if (store.modalLogo()) {
+  <div class="overlay" (click.self)="store.definirModalLogo(false)">
     <div class="modal-inn" role="dialog" aria-modal="true" aria-label="Alterar logo">
       <div class="modal-head">
         <h5><mat-icon>image</mat-icon> Logo do estabelecimento</h5>
-        <button class="close" type="button" (click)="modalLogo.set(false)" aria-label="Fechar">
+        <button class="close" type="button" (click)="store.definirModalLogo(false)" aria-label="Fechar">
           <mat-icon>close</mat-icon>
         </button>
       </div>
       <div class="modal-body">
-        <div class="logo-box" [class.vazia]="!logoPreview()">
-          @if (logoPreview()) {
+        <div class="logo-box" [class.vazia]="!store.logoPreview()">
+          @if (store.logoPreview()) {
             <img
               loading="lazy"
               decoding="async"
               class="logo-img"
-              [src]="logoPreview()"
+              [src]="store.logoPreview()"
               alt="Logo do estabelecimento"
             />
           } @else {
@@ -645,12 +645,12 @@
         </div>
         <label class="est-upload">
           <mat-icon>cloud_upload</mat-icon>
-          {{ logoArquivo() ? logoArquivo()!.name : 'Escolher arquivo de imagem' }}
+          {{ store.logoArquivo() ? store.logoArquivo()!.name : 'Escolher arquivo de imagem' }}
           <input
             type="file"
             hidden
             accept="image/png,image/jpeg,image/webp,image/svg+xml"
-            (change)="selecionarLogo($event)"
+            (change)="store.selecionarLogo($event)"
             aria-label="Arquivo da logo"
           />
         </label>
@@ -660,15 +660,15 @@
         >
       </div>
       <div class="modal-foot">
-        <button class="btn-gray" type="button" (click)="modalLogo.set(false)">Cancelar</button>
+        <button class="btn-gray" type="button" (click)="store.definirModalLogo(false)">Cancelar</button>
         <button
           class="btn-dark-blue"
           type="button"
-          [disabled]="!logoArquivo() || enviando()"
-          (click)="enviarLogo()"
+          [disabled]="!store.logoArquivo() || store.enviando()"
+          (click)="store.enviarLogo()"
         >
-          <mat-icon>{{ enviando() ? 'hourglass_top' : 'save' }}</mat-icon>
-          {{ enviando() ? 'Enviando…' : 'Salvar logo' }}
+          <mat-icon>{{ store.enviando() ? 'hourglass_top' : 'save' }}</mat-icon>
+          {{ store.enviando() ? 'Enviando…' : 'Salvar logo' }}
         </button>
       </div>
     </div>

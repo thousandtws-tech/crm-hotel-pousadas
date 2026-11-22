@@ -3,7 +3,7 @@
   <button
     class="btn-ghost volta-tour"
     type="button"
-    (click)="iniciarTour()"
+    (click)="store.iniciarTour()"
     title="Ver tutorial da tela"
     aria-label="Ver tutorial da tela"
   >
@@ -11,21 +11,21 @@
   </button>
 
 
-  @if (carregando()) {
+  @if (store.carregando()) {
     <div class="inner-card" aria-hidden="true">
       <span class="skel sk-t"></span>
       <span class="skel sk-p"></span>
       <span class="skel sk-m"></span>
       <span class="skel sk-m"></span>
     </div>
-  } @else if (falhou() || !i()) {
+  } @else if (store.falhou() || !store.i()) {
     <div class="inner-card vazio-card">
       <mat-icon>cloud_off</mat-icon>
       <p>Não foi possível carregar esta integração.</p>
-      <button type="button" class="btn-sec" (click)="carregar()">Tentar novamente</button>
+      <button type="button" class="btn-sec" (click)="store.carregar()">Tentar novamente</button>
     </div>
   } @else {
-    @if (i(); as int) {
+    @if (store.i(); as int) {
       <div class="cab" id="tour-cab">
         <div>
           <p class="eyebrow">Configurações · Integrações · Comunicação</p>
@@ -39,8 +39,8 @@
           </p>
         </div>
         <div class="cab-pills">
-          <span [class]="'pill ' + estadoDe(int.estado).pill">
-            {{ estadoDe(int.estado).rotulo }}
+          <span [class]="'pill ' + store.estadoDe(int.estado).pill">
+            {{ store.estadoDe(int.estado).rotulo }}
           </span>
           @if (int.padrao_site) {
             <span class="pill pill-gold"> <mat-icon>star</mat-icon> Padrão SMS </span>
@@ -48,14 +48,14 @@
         </div>
       </div>
 
-      @if (conflito()) {
+      @if (store.conflito()) {
         <div class="aviso" role="alert">
           <mat-icon>warning</mat-icon>
           <span>
             Outro administrador alterou esta integração. Recarregue para ver a versão atual antes de
             salvar.
           </span>
-          <button type="button" class="mini-btn" (click)="carregar()">Recarregar</button>
+          <button type="button" class="mini-btn" (click)="store.carregar()">Recarregar</button>
         </div>
       }
 
@@ -71,17 +71,17 @@
           <span class="dl-rotulo">Nome da conexão</span>
           <input
             class="input-inn"
-            [formControl]="fNomeConta"
+            [formControl]="store.fNomeConta"
             placeholder="Ex.: SMS da pousada"
           />
         </label>
 
-        @for (c of campos; track c.nome) {
+        @for (c of store.campos; track c.nome) {
           @if (c.nome !== 'webhook_secret') {
             <div class="dl">
               <span class="dl-rotulo">
                 {{ c.rotulo }}{{ c.obrigatorio ? ' *' : '' }}
-                @if (configurado(c)) {
+                @if (store.configurado(c)) {
                   <span class="conf">•••••• configurado</span>
                 }
               </span>
@@ -89,29 +89,29 @@
                 <input
                   class="input-inn"
                   [type]="c.segredo ? 'password' : 'text'"
-                  [formControl]="controle(c.nome)"
+                  [formControl]="store.controle(c.nome)"
                   [placeholder]="
-                    limpar()[c.nome]
+                    store.limpar()[c.nome]
                       ? 'Será removido ao salvar'
-                      : configurado(c)
+                      : store.configurado(c)
                         ? 'Deixe em branco para manter'
                         : (c.placeholder ?? '')
                   "
-                  [disabled]="!!limpar()[c.nome]"
+                  [disabled]="!!store.limpar()[c.nome]"
                   [attr.autocomplete]="c.segredo ? 'new-password' : null"
                   [attr.aria-label]="c.rotulo"
                 />
-                @if (configurado(c)) {
+                @if (store.configurado(c)) {
                   <button
                     type="button"
                     class="mini-btn"
-                    [class.perigo]="limpar()[c.nome]"
+                    [class.perigo]="store.limpar()[c.nome]"
                     [attr.aria-label]="
-                      (limpar()[c.nome] ? 'Desfazer remoção de ' : 'Remover ') + c.rotulo
+                      (store.limpar()[c.nome] ? 'Desfazer remoção de ' : 'Remover ') + c.rotulo
                     "
-                    (click)="alternarLimpar(c.nome)"
+                    (click)="store.alternarLimpar(c.nome)"
                   >
-                    {{ limpar()[c.nome] ? 'Desfazer' : 'Limpar' }}
+                    {{ store.limpar()[c.nome] ? 'Desfazer' : 'Limpar' }}
                   </button>
                 }
               </span>
@@ -125,7 +125,7 @@
         <div class="dl">
           <span class="dl-rotulo">
             Segredo do webhook
-            @if (i()?.segredos.campos['webhook_secret']) {
+            @if (store.i()?.segredos.campos['webhook_secret']) {
               <span class="conf">•••••• configurado</span>
             }
           </span>
@@ -133,7 +133,7 @@
             class="input-inn"
             readonly
             [value]="
-              i()?.segredos.campos['webhook_secret']
+              store.i()?.segredos.campos['webhook_secret']
                 ? 'Gerado automaticamente pelo servidor'
                 : 'Será gerado automaticamente ao salvar'
             "
@@ -157,7 +157,7 @@
           <span class="dl-rotulo">Base URL *</span>
           <input
             class="input-inn mono"
-            [formControl]="fBaseUrl"
+            [formControl]="store.fBaseUrl"
             placeholder="https://xxxxxx.api.infobip.com"
             autocomplete="off"
           />
@@ -169,7 +169,7 @@
             <span class="dl-rotulo">Remetente *</span>
             <input
               class="input-inn"
-              [formControl]="fRemetente"
+              [formControl]="store.fRemetente"
               placeholder="EspiritoMar ou +55…"
               autocomplete="off"
             />
@@ -179,7 +179,7 @@
             <span class="dl-rotulo">Limite de segmentos</span>
             <input
               class="input-inn"
-              [formControl]="fLimiteSegmentos"
+              [formControl]="store.fLimiteSegmentos"
               inputmode="numeric"
               placeholder="3"
             />
@@ -191,7 +191,7 @@
           <span class="dl-rotulo">Destinatários de teste <span class="mut">(opcional)</span></span>
           <input
             class="input-inn"
-            [formControl]="fDestinatarios"
+            [formControl]="store.fDestinatarios"
             placeholder="+55 44 99999-0000, +55 44 98888-1111"
           />
           <span class="mini">
@@ -202,7 +202,7 @@
         <div class="dl">
           <span class="dl-rotulo">Eventos com SMS</span>
           <div class="op-lista">
-            @for (e of eventosSms; track e.chave) {
+            @for (e of store.eventosSms; track e.chave) {
               <div class="op-linha op-mini">
                 <div>
                   <strong>{{ e.rotulo }}</strong>
@@ -210,11 +210,11 @@
                 <button
                   type="button"
                   class="sw"
-                  [class.on]="fEventos[e.chave].value"
+                  [class.on]="store.fEventos[e.chave].value"
                   role="switch"
-                  [attr.aria-checked]="fEventos[e.chave].value"
+                  [attr.aria-checked]="store.fEventos[e.chave].value"
                   [attr.aria-label]="'SMS em ' + e.rotulo"
-                  (click)="fEventos[e.chave].setValue(!fEventos[e.chave].value)"
+                  (click)="store.fEventos[e.chave].setValue(!store.fEventos[e.chave].value)"
                 >
                   <span class="sw-dot"></span>
                 </button>
@@ -235,19 +235,19 @@
           <button
             type="button"
             class="sw"
-            [class.on]="fEnvioPausado.value"
+            [class.on]="store.fEnvioPausado.value"
             role="switch"
-            [attr.aria-checked]="fEnvioPausado.value"
+            [attr.aria-checked]="store.fEnvioPausado.value"
             aria-label="Pausar envios SMS"
-            (click)="fEnvioPausado.setValue(!fEnvioPausado.value)"
+            (click)="store.fEnvioPausado.setValue(!store.fEnvioPausado.value)"
           >
             <span class="sw-dot"></span>
           </button>
         </div>
 
         <div class="acoes">
-          <button type="button" class="btn-pri" (click)="salvar()" [disabled]="salvando()">
-            {{ salvando() ? 'Salvando…' : 'Salvar configuração' }}
+          <button type="button" class="btn-pri" (click)="store.salvar()" [disabled]="store.salvando()">
+            {{ store.salvando() ? 'Salvando…' : 'Salvar configuração' }}
           </button>
         </div>
 
@@ -265,13 +265,13 @@
             <span class="mini">Nunca verificada.</span>
           }
 
-          <button type="button" class="btn-sec" (click)="testar()" [disabled]="testando()">
+          <button type="button" class="btn-sec" (click)="store.testar()" [disabled]="store.testando()">
             <mat-icon>network_check</mat-icon>
-            {{ testando() ? 'Testando…' : 'Testar conexão' }}
+            {{ store.testando() ? 'Testando…' : 'Testar conexão' }}
           </button>
         </div>
 
-        @if (teste(); as t) {
+        @if (store.teste(); as t) {
           <div
             class="res"
             [class.res-ok]="t.verificacao_status === 'ok'"
@@ -300,10 +300,10 @@
           confirmação de entrega fechar o ciclo na fila de envio.
         </p>
 
-        @if (callbackUrl(); as url) {
+        @if (store.callbackUrl(); as url) {
           <span class="segredo-linha">
             <input class="input-inn mono" readonly [value]="url" aria-label="URL do DLR" />
-            <button type="button" class="mini-btn" (click)="copiar(url)">
+            <button type="button" class="mini-btn" (click)="store.copiar(url)">
               <mat-icon>content_copy</mat-icon> Copiar
             </button>
           </span>
@@ -327,7 +327,7 @@
             <span class="dl-rotulo">Telefone</span>
             <input
               class="input-inn"
-              [formControl]="fTelefone"
+              [formControl]="store.fTelefone"
               placeholder="+55 44 99999-0000"
               inputmode="tel"
               autocomplete="tel"
@@ -336,28 +336,28 @@
           </label>
           <label class="dl msg-txt">
             <span class="dl-rotulo">Mensagem <span class="mut">(opcional)</span></span>
-            <input class="input-inn" [formControl]="fTextoMsg" placeholder="Usa o texto padrão se vazio" />
+            <input class="input-inn" [formControl]="store.fTextoMsg" placeholder="Usa o texto padrão se vazio" />
           </label>
           <div class="msg-acao">
             <button
               type="button"
               class="btn-pri"
-              (click)="enviarTeste()"
-              [disabled]="enviandoMsg() || fTelefone.value.trim().length === 0"
+              (click)="store.enviarTeste()"
+              [disabled]="store.enviandoMsg() || store.fTelefone.value.trim().length === 0"
             >
               <mat-icon>send</mat-icon>
-              {{ enviandoMsg() ? 'Enviando…' : 'Enviar SMS' }}
+              {{ store.enviandoMsg() ? 'Enviando…' : 'Enviar SMS' }}
             </button>
           </div>
         </div>
 
-        @if (msgErro()) {
-          <p class="mini erro" role="alert">{{ msgErro() }}</p>
+        @if (store.msgErro()) {
+          <p class="mini erro" role="alert">{{ store.msgErro() }}</p>
         }
-        @if (msgResultado(); as r) {
+        @if (store.msgResultado(); as r) {
           <div class="res res-ok" role="status">
             <mat-icon>check_circle</mat-icon>
-            <span> SMS aceito{{ r.id_provedor ? ' — id ' + r.id_provedor : '' }}. </span>
+            <span> SMS aceito{{ r.id_provedor ? ' — store.id ' + r.id_provedor : '' }}. </span>
           </div>
         }
       </div>
@@ -379,8 +379,8 @@
             role="switch"
             [attr.aria-checked]="int.habilitado"
             aria-label="Integração habilitada"
-            (click)="alternarHabilitado(int)"
-            [disabled]="alternando()"
+            (click)="store.alternarHabilitado(int)"
+            [disabled]="store.alternando()"
           >
             <span class="sw-dot"></span>
           </button>
@@ -394,8 +394,8 @@
           <button
             type="button"
             class="btn-sec"
-            (click)="definirPadrao()"
-            [disabled]="definindo() || int.padrao_site || int.estado !== 'ativa'"
+            (click)="store.definirPadrao()"
+            [disabled]="store.definindo() || int.padrao_site || int.estado !== 'ativa'"
             [title]="
               int.padrao_site
                 ? 'Já é o padrão do canal SMS'
@@ -406,7 +406,7 @@
           >
             <mat-icon>star</mat-icon>
             {{
-              int.padrao_site ? 'Já é o padrão' : definindo() ? 'Definindo…' : 'Definir como padrão'
+              int.padrao_site ? 'Já é o padrão' : store.definindo() ? 'Definindo…' : 'Definir como padrão'
             }}
           </button>
         </div>
@@ -416,17 +416,17 @@
         <h3 class="card-h">Eventos de webhook</h3>
         <p class="card-sub">Últimos relatórios de entrega recebidos.</p>
 
-        @if (carregandoEventos()) {
+        @if (store.carregandoEventos()) {
           <p class="vazio">Carregando…</p>
-        } @else if (eventos().length === 0) {
+        } @else if (store.eventos().length === 0) {
           <p class="vazio">
             Nenhum DLR recebido ainda — depois de configurar a URL no painel Infobip, os relatórios
             aparecem aqui.
           </p>
         } @else {
           <app-data-grid
-            [dados]="eventos()"
-            [colunas]="colsEventos"
+            [dados]="store.eventos()"
+            [colunas]="store.colsEventos"
             campoId="event_id"
             vazioIcone="webhook"
             vazioTexto="Nenhum evento recebido ainda."

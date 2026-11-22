@@ -1,6 +1,7 @@
 // Lógica e estado de estacionamento — NgRx SignalStore (padrão do projeto).
 // O componente provê e injeta `EstacionamentoStore`; bindings usam `store.<membro>`.
 import { computed, effect, inject } from '@angular/core';
+import { AuthStore } from '@core/services/auth.store';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, Validators } from '@angular/forms';
 import {
@@ -18,7 +19,6 @@ import { VagaEstacionamento } from '@core/models/estacionamento.models';
 import { ConfirmService } from '@core/services/confirm.service';
 import { NotifyService } from '@core/services/notify.service';
 import { RealtimeService } from '@core/services/realtime.service';
-import { AuthStore } from '@core/services/auth.store';
 import { TourService } from '@core/services/tour.service';
 import type { ColDef } from 'ag-grid-community';
 import {
@@ -258,7 +258,7 @@ export const EstacionamentoStore = signalStore(
 
   // Colunas AG Grid — por último: precisam do estado e dos métodos já definidos.
   withProps((store) => {
-    const auth = inject(AuthStore);
+      const auth = inject(AuthStore);
     return {
       colunas: [
         {

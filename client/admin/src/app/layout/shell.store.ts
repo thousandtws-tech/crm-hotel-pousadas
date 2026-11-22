@@ -1,13 +1,12 @@
 // Lógica e estado de shell — separada da camada de UI (shell.component.ts).
 // O componente herda os membros; templates e comportamento não mudam.
-import { computed, inject, signal, OnInit, OnDestroy } from '@angular/core';
+import { computed, inject } from '@angular/core';
+import { RealtimeService } from '@core/services/realtime.service';
 import { IsActiveMatchOptions, NavigationEnd, Router } from '@angular/router';
 import { AuthStore } from '@core/services/auth.store';
-import { RealtimeService } from '@core/services/realtime.service';
 import { NotificacoesService } from '@core/services/notificacoes.service';
 import { Notificacao } from '@core/models/notificacoes.models';
 import { filter } from 'rxjs';
-import { Directive } from '@angular/core';
 
 interface NavItem {
   rota: string;
@@ -116,27 +115,37 @@ const NAV: NavItem[] = [
     ],
   },
 ];
+import { patchState, signalStore, withComputed, withHooks, withMethods, withProps, withState } from '@ngrx/signals';
 
-@Directive()
-export abstract class ShellStore implements OnInit, OnDestroy {
-  protected readonly auth = inject(AuthStore);
-  protected readonly rt = inject(RealtimeService);
-  protected readonly notifs = inject(NotificacoesService);
-  private readonly router = inject(Router);
-  protected readonly aberta = signal(window.innerWidth > 768);
+interface ShellState {
+  aberta: boolean;
+  grupoAberto: string | null;
+  url: string;
+  menuUser: boolean;
+}
 
-  /** Itens visíveis — filtra por permissão. */
-  protected readonly nav = computed(() => NAV.filter((i) => !i.admin || this.auth.isAdmin()));
-
-  /** Rótulo do grupo aberto no dropdown — null = todos fechados. */
-  protected readonly grupoAberto = signal<string | null>(null);
-
-  /** Caminho atual (sem query/fragment) — fonte do título e do grupo ativo. */
-  private readonly url = signal(caminho(this.router.url));
-
-  /** Título do header: item do menu com a rota mais específica que casa. */
-  protected readonly pagina = computed<{ titulo: string; grupo: string | null }>(() => {
-    const url = this.url();
+export const ShellStore = signalStore(
+  withState<ShellState>({
+    aberta: window.innerWidth > 768,
+    grupoAberto: null,
+    url: '',
+    menuUser: false,
+  }),
+  withProps(() => {
+    return {
+      hoje: new Intl.DateTimeFormat('pt-BR', {
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short',
+  }).format(new Date()),
+    };
+  }),
+  withComputed((store, auth = inject(AuthStore)) => ({
+    nav: computed(() => NAV.filter((i) => !i.admin || auth.isAdmin())),
+  })),
+  withComputed((store) => ({
+    pagina: computed<{ titulo: string; grupo: string | null }>(() => {
+    const url = store.url();
     let melhor: { titulo: string; grupo: string | null; peso: number } | null = null;
     for (const item of NAV) {
       for (const folha of item.filhos ?? [item]) {
@@ -151,22 +160,18 @@ export abstract class ShellStore implements OnInit, OnDestroy {
       }
     }
     return melhor ?? { titulo: 'Painel', grupo: null };
-  });
-
-  protected readonly menuUser = signal(false);
-  protected readonly onlineVisiveis = computed(() => this.rt.presentes().slice(0, 4));
-  protected readonly onlineNomes = computed(() =>
-    this.rt.presentes().map((p) => p.nome).join(', '),
-  );
-  protected iniciais(nome: string): string {
-    const partes = nome.trim().split(/\s+/).filter(Boolean);
-    const i = (
-      (partes[0]?.[0] ?? '') + (partes.length > 1 ? partes[partes.length - 1][0] : '')
-    ).toUpperCase();
-    return i || '?';
-  }
-  protected readonly usuario = computed(() => {
-    const u = this.auth.user();
+  }),
+  })),
+  withComputed((store, rt = inject(RealtimeService)) => ({
+    onlineVisiveis: computed(() => rt.presentes().slice(0, 4)),
+    onlineNomes: computed(() =>
+      rt.presentes().map((p) => p.nome).join(', '),
+    ),
+  })),
+  withComputed((store) => ({
+    usuario: computed(() => {
+      const auth = inject(AuthStore);
+    const u = auth.user();
     const partes = (u?.nome ?? '').trim().split(/\s+/).filter(Boolean);
     const iniciais = (
       (partes[0]?.[0] ?? '') + (partes.length > 1 ? partes[partes.length - 1][0] : '')
@@ -177,89 +182,107 @@ export abstract class ShellStore implements OnInit, OnDestroy {
       papel: u?.nivel_nome ?? '',
       iniciais: iniciais || '?',
     };
-  });
+  }),
+  })),
+  withMethods(
+    (store,
+      auth = inject(AuthStore),
+      rt = inject(RealtimeService),
+      notifs = inject(NotificacoesService),
+      router = inject(Router),
+    ) => {
+      return {
+        alternarMenuUser(): void {
+                patchState(store, { menuUser: !store.menuUser() });
+              },
+        definirMenuUser(v: boolean): void {
+                patchState(store, { menuUser: v });
+              },
+        definirAberta(v: boolean): void {
+                patchState(store, { aberta: v });
+              },
 
-  protected readonly hoje = new Intl.DateTimeFormat('pt-BR', {
-    weekday: 'short',
-    day: '2-digit',
-    month: 'short',
-  }).format(new Date());
-
-  constructor() {
-    // abre o grupo da rota atual ao carregar e a cada navegação
-    this.sincronizarGrupoComRota();
-    this.router.events
-      .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
-      .subscribe((e) => {
-        this.url.set(caminho(e.urlAfterRedirects));
-        this.menuUser.set(false);
-        this.sincronizarGrupoComRota();
-      });
-  }
-
-  /** Rota atual dentro de um grupo → mantém ele aberto. */
-  private sincronizarGrupoComRota(): void {
-    const grupo = NAV.find((i) => this.grupoAtivo(i));
-    if (grupo) this.grupoAberto.set(grupo.rotulo);
-  }
-
-  protected grupoAtivo(item: NavItem): boolean {
-    const url = this.url();
-    return !!item.filhos?.some((f) => casaRota(url, f.rota));
-  }
-
-  /**
-   * Filho cuja rota é prefixo de um irmão (ex.: /financeiro × /financeiro/dre)
-   * só acende com match exato — senão dois subitens ficam ativos juntos.
-   */
-  protected opcoesAtivo(pai: NavItem, filho: NavItem): IsActiveMatchOptions {
-    const prefixoDeIrmao = !!pai.filhos?.some(
-      (f) => f !== filho && f.rota.startsWith(filho.rota + '/'),
-    );
-    return prefixoDeIrmao ? ATIVO_EXATO : ATIVO_PREFIXO;
-  }
-
-  /** Hamburger: desktop alterna rail↔full; mobile abre/fecha overlay. */
-  protected alternar(): void {
-    this.aberta.update((v) => !v);
-  }
-
-  protected alternarGrupo(item: NavItem, ev: Event): void {
-    // sidebar recolhida (desktop): expande e já abre o grupo
-    if (window.innerWidth > 768 && !this.aberta()) this.aberta.set(true);
-    const abrindo = this.grupoAberto() !== item.rotulo;
-    this.grupoAberto.set(abrindo ? item.rotulo : null);
-    // após a animação, garante o grupo inteiro visível dentro da lista
-    const grupo = (ev.currentTarget as HTMLElement).parentElement;
-    if (abrindo && grupo) {
-      setTimeout(
-        () => grupo.scrollIntoView({ block: 'nearest', behavior: 'smooth' }),
-        ANIMACAO_GRUPO_MS,
-      );
-    }
-  }
-
-  /** Fecha a overlay após navegar — só em viewport mobile. */
-  protected clicouNav(): void {
-    if (window.innerWidth <= 768) this.aberta.set(false);
-  }
-
-  ngOnInit(): void {
-    this.rt.iniciar();
-    this.notifs.iniciar();
-  }
-
-  ngOnDestroy(): void {
-    this.rt.parar();
-  }
-
-  /** Clica numa notificação: marca como lida e navega ao contexto. */
-  abrirNotificacao(n: Notificacao): void {
-    this.notifs.ler(n);
-    const idreserva = n.dados?.idreserva;
-    if (idreserva) {
-      this.notifs.fecharPainel();
-      void this.router.navigate(['/reservas', idreserva]);
-    }
-  }
-}
+        iniciais(nome: string): string {
+            const partes = nome.trim().split(/\s+/).filter(Boolean);
+            const i = (
+              (partes[0]?.[0] ?? '') + (partes.length > 1 ? partes[partes.length - 1][0] : '')
+            ).toUpperCase();
+            return i || '?';
+          },
+        /** Rota atual dentro de um grupo → mantém ele aberto. */
+        sincronizarGrupoComRota(): void {
+            const grupo = NAV.find((i) => this.grupoAtivo(i));
+            if (grupo) patchState(store, { grupoAberto: grupo.rotulo });
+          },
+        grupoAtivo(item: NavItem): boolean {
+            const url = store.url();
+            return !!item.filhos?.some((f) => casaRota(url, f.rota));
+          },
+        /**
+           * Filho cuja rota é prefixo de um irmão (ex.: /financeiro × /financeiro/dre)
+           * só acende com match exato — senão dois subitens ficam ativos juntos.
+           */
+        opcoesAtivo(pai: NavItem, filho: NavItem): IsActiveMatchOptions {
+            const prefixoDeIrmao = !!pai.filhos?.some(
+              (f) => f !== filho && f.rota.startsWith(filho.rota + '/'),
+            );
+            return prefixoDeIrmao ? ATIVO_EXATO : ATIVO_PREFIXO;
+          },
+        /** Hamburger: desktop alterna rail↔full; mobile abre/fecha overlay. */
+        alternar(): void {
+            patchState(store, { aberta: ((v) => !v)(store.aberta()) });
+          },
+        alternarGrupo(item: NavItem, ev: Event): void {
+            // sidebar recolhida (desktop): expande e já abre o grupo
+            if (window.innerWidth > 768 && !store.aberta()) patchState(store, { aberta: true });
+            const abrindo = store.grupoAberto() !== item.rotulo;
+            patchState(store, { grupoAberto: abrindo ? item.rotulo : null });
+            // após a animação, garante o grupo inteiro visível dentro da lista
+            const grupo = (ev.currentTarget as HTMLElement).parentElement;
+            if (abrindo && grupo) {
+              setTimeout(
+                () => grupo.scrollIntoView({ block: 'nearest', behavior: 'smooth' }),
+                ANIMACAO_GRUPO_MS,
+              );
+            }
+          },
+        /** Fecha a overlay após navegar — só em viewport mobile. */
+        clicouNav(): void {
+            if (window.innerWidth <= 768) patchState(store, { aberta: false });
+          },
+        /** Clica numa notificação: marca como lida e navega ao contexto. */
+        abrirNotificacao(n: Notificacao): void {
+            notifs.ler(n);
+            const idreserva = n.dados?.idreserva;
+            if (idreserva) {
+              notifs.fecharPainel();
+              void router.navigate(['/reservas', idreserva]);
+            }
+          },
+      };
+    },
+  ),
+  withHooks({
+    onInit(store,
+        router = inject(Router),
+        rt = inject(RealtimeService),
+        notifs = inject(NotificacoesService)) {
+      
+      // abre o grupo da rota atual ao carregar e a cada navegação
+          store.sincronizarGrupoComRota();
+          router.events
+            .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
+            .subscribe((e) => {
+              patchState(store, { url: caminho(e.urlAfterRedirects) });
+              patchState(store, { menuUser: false });
+              store.sincronizarGrupoComRota();
+            });
+      rt.iniciar();
+          notifs.iniciar();    },
+    onDestroy(store,
+        rt = inject(RealtimeService)) {
+      
+      rt.parar();    },
+  }),
+);
+export type ShellStore = InstanceType<typeof ShellStore>;
