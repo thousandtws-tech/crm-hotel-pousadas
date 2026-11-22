@@ -71,13 +71,15 @@
 }
 .status-chip.bg-warn-t {
   background: #b5811f;
-  color: #33424c;
+  color: #fff;
 }
 .status-chip.bg-blue {
   background: #1a6f8a;
+  color: #fff;
 }
 .status-chip.bg-danger {
   background: #7d97a1;
+  color: #fff;
 }
 .acoes {
   display: flex;
