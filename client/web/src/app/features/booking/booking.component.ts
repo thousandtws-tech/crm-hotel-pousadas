@@ -565,88 +565,279 @@ interface CategoriaAcomodacao {
 
           </div>
         } @else {
-          <!-- Confirmation Screen -->
-          <div class="max-w-xl mx-auto bg-white p-8 sm:p-12 border border-[#DCE6EA] text-center shadow-sm">
-            <span class="w-12 h-12 rounded-full bg-[#054054] text-white flex items-center justify-center mx-auto mb-6">
-              <app-icon name="check" [size]="22"></app-icon>
-            </span>
-            <span class="type-eyebrow text-[#8A5A1E] block mb-2">Reserva &amp; Consulta Registrada</span>
-            <h2 class="font-serif text-3xl text-[#054054] mb-4">Agradecemos o seu contato</h2>
-            <p class="type-body text-sm max-w-md mx-auto mb-8">
-              {{ serverMessage() || ('Registramos seu interesse na categoria ' + (selectedCategory()?.nome || 'selecionada') + '.') }}
-            </p>
-
-            @if (reservaToken()) {
-              <!-- Pagamento online — integral ou sinal (30%) -->
-              <div class="mb-8 p-5 bg-[#EEF3F5] border border-[#DCE6EA] text-left">
-                <span class="type-eyebrow text-[#8A5A1E] block mb-2">Garanta sua reserva</span>
-                <p class="text-xs text-[#536B73] mb-4 leading-relaxed">
-                  Sua acomodação fica reservada por <strong>30 minutos</strong>.
-                  Confirme agora com cartão ou Pix e tenha a reserva garantida na hora.
-                </p>
-
-                @if (estimatedTotal() > 0) {
-                  <div class="space-y-2 mb-4">
-                    <label class="flex items-start gap-3 p-3 border cursor-pointer"
-                      [class]="tipoPagamento() === 'integral' ? 'border-[#054054] bg-white' : 'border-[#DCE6EA]'">
-                      <input type="radio" name="tipoPagamento" value="integral"
-                        [checked]="tipoPagamento() === 'integral'"
-                        (change)="tipoPagamento.set('integral')" class="mt-0.5" />
-                      <span class="flex-1">
-                        <span class="block text-sm font-medium text-[#054054]">Pagamento integral</span>
-                        <span class="block text-xs text-[#536B73]">{{ paymentService.formatCentavos(estimatedTotal()) }}</span>
-                      </span>
-                    </label>
-                    <label class="flex items-start gap-3 p-3 border cursor-pointer"
-                      [class]="tipoPagamento() === 'sinal' ? 'border-[#054054] bg-white' : 'border-[#DCE6EA]'">
-                      <input type="radio" name="tipoPagamento" value="sinal"
-                        [checked]="tipoPagamento() === 'sinal'"
-                        (change)="tipoPagamento.set('sinal')" class="mt-0.5" />
-                      <span class="flex-1">
-                        <span class="block text-sm font-medium text-[#054054]">Sinal de 30% agora</span>
-                        <span class="block text-xs text-[#536B73]">{{ paymentService.formatCentavos(estimatedTotal() * 0.3) }} — restante no check-in</span>
-                      </span>
-                    </label>
-                  </div>
-                }
-
-                @if (paymentError()) {
-                  <div class="p-3 bg-red-50 border border-red-200 text-red-700 text-xs mb-3">
-                    {{ paymentError() }}
-                  </div>
-                }
-
-                <button
-                  type="button"
-                  (click)="pagarAgora()"
-                  [disabled]="isPaying()"
-                  class="btn-primary w-full cursor-pointer"
-                >
-                  @if (isPaying()) {
-                    <span>Redirecionando ao pagamento seguro…</span>
-                  } @else {
-                    <span>Pagar agora — cartão ou Pix</span>
-                  }
-                </button>
-                <p class="type-caption text-center text-[#536B73] mt-2">
-                  Ambiente seguro Stripe · Ou pague na recepção no check-in
-                </p>
+          <!-- Confirmation & Checkout Screen — estilo Airbnb "Confirmar e pagar" (2 colunas) -->
+          <div class="max-w-5xl mx-auto">
+            <!-- Cabeçalho de confirmação -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 mb-8 border-b border-[#DCE6EA]">
+              <div class="flex items-start sm:items-center gap-4">
+                <span class="w-12 h-12 rounded-full bg-[#054054] text-white shrink-0 inline-flex items-center justify-center shadow-sm">
+                  <app-icon name="check" [size]="22"></app-icon>
+                </span>
+                <div>
+                  <span class="type-eyebrow text-[#8A5A1E] block mb-0.5">
+                    Reserva &amp; Consulta Registrada
+                    @if (reservaId()) { · #{{ reservaId() }} }
+                  </span>
+                  <h2 class="font-serif text-2xl sm:text-3xl text-[#054054]">Confirmar e garantir estadia</h2>
+                  <p class="text-xs sm:text-sm text-[#536B73] mt-0.5">
+                    {{ serverMessage() || ('Registramos sua solicitação para ' + (selectedAccommodation()?.name || 'a acomodação selecionada') + '.') }}
+                  </p>
+                </div>
               </div>
-            }
+              <span class="inline-flex items-center gap-2 self-start sm:self-auto px-3.5 py-1.5 rounded-full bg-[#FAF3E6] border border-[#E5C98B] text-[#8A5A1E] text-xs font-semibold">
+                <span class="w-2 h-2 rounded-full bg-[#DDA554]"></span>
+                Pré-reserva ativa por 30 min
+              </span>
+            </div>
 
-            <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
-              <a
-                routerLink="/"
-                class="btn-primary"
-              >
-                Voltar ao Início
-              </a>
-              <a
-                [href]="'tel:' + hotelConfig.phoneHref"
-                class="btn-secondary"
-              >
-                Ligar: {{ hotelConfig.phone }}
-              </a>
+            <!-- Grid 2 colunas estilo Airbnb: Esquerda (viagem + pagamento + ações) / Direita (card do quarto + resumo de valores) -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+              <!-- Coluna Esquerda (7 cols) -->
+              <div class="lg:col-span-7 space-y-6">
+                <!-- Sua viagem -->
+                <div class="bg-white border border-[#DCE6EA] rounded-2xl p-5 sm:p-6 shadow-sm">
+                  <h3 class="font-serif text-xl text-[#054054] mb-4">Sua viagem</h3>
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
+                    <div class="p-3.5 rounded-xl bg-[#F8FAFB] border border-[#EEF3F5]">
+                      <span class="block text-[11px] font-semibold uppercase tracking-wider text-[#536B73]">Datas</span>
+                      <strong class="block text-[#054054] font-semibold mt-0.5">
+                        {{ formatDateBr(checkIn()) }} → {{ formatDateBr(checkOut()) }}
+                      </strong>
+                      <span class="block text-xs text-[#536B73] mt-0.5">
+                        {{ calculatedNights() }} {{ calculatedNights() === 1 ? 'diária' : 'diárias' }}
+                      </span>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-[#F8FAFB] border border-[#EEF3F5]">
+                      <span class="block text-[11px] font-semibold uppercase tracking-wider text-[#536B73]">Hóspedes</span>
+                      <strong class="block text-[#054054] font-semibold mt-0.5">
+                        {{ resumoQuemDetalhado() }}
+                      </strong>
+                      <span class="block text-xs text-[#536B73] mt-0.5">Titular: {{ guestName() }}</span>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-[#F8FAFB] border border-[#EEF3F5]">
+                      <span class="block text-[11px] font-semibold uppercase tracking-wider text-[#536B73]">Contato</span>
+                      <strong class="block text-[#054054] font-semibold truncate mt-0.5">{{ guestEmail() }}</strong>
+                      <span class="block text-xs text-[#536B73] mt-0.5">+{{ guestPhoneDdi() }} {{ guestPhone() }}</span>
+                    </div>
+                  </div>
+                </div>
+
+                @if (reservaToken(); as tok) {
+                  <!-- Escolha como pagar (padrão Airbnb) -->
+                  <div class="bg-white border border-[#DCE6EA] rounded-2xl p-5 sm:p-6 shadow-sm">
+                    <div class="mb-4">
+                      <span class="type-eyebrow text-[#8A5A1E] block mb-1">Pagamento Online Seguro</span>
+                      <h3 class="font-serif text-xl text-[#054054]">Escolha como você prefere pagar</h3>
+                      <p class="text-xs text-[#536B73] mt-1">
+                        Pague agora com <strong>Pix ou Cartão de Crédito</strong> e confirme sua reserva imediatamente.
+                      </p>
+                    </div>
+
+                    @if (estimatedTotal() > 0) {
+                      <div class="space-y-3 mb-5" role="radiogroup" aria-label="Modalidade de pagamento">
+                        <!-- Opção 1: Pagamento integral -->
+                        <label
+                          class="flex items-start justify-between gap-4 p-4 rounded-xl border transition-all cursor-pointer"
+                          [class]="tipoPagamento() === 'integral'
+                            ? 'border-2 border-[#054054] bg-[#F4F8FA] shadow-sm'
+                            : 'border-[#DCE6EA] bg-white hover:border-[#054054]/50'"
+                        >
+                          <div class="flex items-start gap-3">
+                            <input
+                              type="radio"
+                              name="tipoPagamento"
+                              value="integral"
+                              [checked]="tipoPagamento() === 'integral'"
+                              (change)="tipoPagamento.set('integral')"
+                              class="mt-1 accent-[#054054]"
+                            />
+                            <div>
+                              <span class="block text-sm font-semibold text-[#054054]">Pagar o valor total agora</span>
+                              <span class="block text-xs text-[#536B73] mt-0.5">
+                                Quite o valor integral da estadia agora e faça o check-in sem pendências.
+                              </span>
+                            </div>
+                          </div>
+                          <strong class="text-sm sm:text-base font-semibold text-[#054054] shrink-0 tabular-nums">
+                            {{ paymentService.formatCentavos(estimatedTotal()) }}
+                          </strong>
+                        </label>
+
+                        <!-- Opção 2: Sinal de 30% -->
+                        <label
+                          class="flex items-start justify-between gap-4 p-4 rounded-xl border transition-all cursor-pointer"
+                          [class]="tipoPagamento() === 'sinal'
+                            ? 'border-2 border-[#054054] bg-[#F4F8FA] shadow-sm'
+                            : 'border-[#DCE6EA] bg-white hover:border-[#054054]/50'"
+                        >
+                          <div class="flex items-start gap-3">
+                            <input
+                              type="radio"
+                              name="tipoPagamento"
+                              value="sinal"
+                              [checked]="tipoPagamento() === 'sinal'"
+                              (change)="tipoPagamento.set('sinal')"
+                              class="mt-1 accent-[#054054]"
+                            />
+                            <div>
+                              <span class="block text-sm font-semibold text-[#054054]">
+                                Pagar parte agora e o restante no check-in (Sinal 30%)
+                              </span>
+                              <span class="block text-xs text-[#536B73] mt-0.5">
+                                Pague {{ paymentService.formatCentavos(estimatedTotal() * 0.3) }} hoje para garantir o quarto e
+                                {{ paymentService.formatCentavos(estimatedTotal() * 0.7) }} na recepção.
+                              </span>
+                            </div>
+                          </div>
+                          <strong class="text-sm sm:text-base font-semibold text-[#054054] shrink-0 tabular-nums">
+                            {{ paymentService.formatCentavos(estimatedTotal() * 0.3) }}
+                          </strong>
+                        </label>
+                      </div>
+                    }
+
+                    @if (paymentError()) {
+                      <div class="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs mb-4" role="alert">
+                        {{ paymentError() }}
+                      </div>
+                    }
+
+                    <button
+                      type="button"
+                      (click)="pagarAgora()"
+                      [disabled]="isPaying()"
+                      class="btn-primary w-full py-3.5 text-sm sm:text-base font-semibold rounded-xl cursor-pointer shadow-sm"
+                    >
+                      @if (isPaying()) {
+                        <span>Redirecionando ao ambiente seguro Stripe…</span>
+                      } @else if (estimatedTotal() > 0) {
+                        <span>
+                          Confirmar e pagar
+                          {{ paymentService.formatCentavos(tipoPagamento() === 'sinal' ? estimatedTotal() * 0.3 : estimatedTotal()) }}
+                          — Cartão ou Pix
+                        </span>
+                      } @else {
+                        <span>Pagar agora — Cartão ou Pix</span>
+                      }
+                    </button>
+
+                    <p class="text-[11px] text-center text-[#536B73] mt-2.5">
+                      Processamento criptografado via Stripe · Confirmação automática em tempo real
+                    </p>
+                  </div>
+
+                  <!-- Documentos e Autoatendimento da Reserva -->
+                  <div class="bg-white border border-[#DCE6EA] rounded-2xl p-5 sm:p-6 shadow-sm">
+                    <h3 class="font-serif text-lg text-[#054054] mb-1">Acesso rápido da sua reserva</h3>
+                    <p class="text-xs text-[#536B73] mb-4">
+                      Você já pode visualizar seu voucher ou adiantar a ficha de check-in:
+                    </p>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <a
+                        [routerLink]="['/voucher', tok]"
+                        target="_blank"
+                        class="p-3.5 rounded-xl border border-[#DCE6EA] hover:border-[#054054] hover:bg-[#F8FAFB] transition-colors flex flex-col gap-1"
+                      >
+                        <span class="text-xs font-semibold text-[#054054]">Voucher da Reserva</span>
+                        <span class="text-[11px] text-[#536B73]">Visualizar ou imprimir comprovante</span>
+                      </a>
+                      <a
+                        [routerLink]="['/fnrh', tok]"
+                        class="p-3.5 rounded-xl border border-[#DCE6EA] hover:border-[#054054] hover:bg-[#F8FAFB] transition-colors flex flex-col gap-1"
+                      >
+                        <span class="text-xs font-semibold text-[#054054]">Pré-check-in (FNRH)</span>
+                        <span class="text-[11px] text-[#536B73]">Adiantar ficha para entrada rápida</span>
+                      </a>
+                      <a
+                        [routerLink]="['/portal', tok]"
+                        class="p-3.5 rounded-xl border border-[#DCE6EA] hover:border-[#054054] hover:bg-[#F8FAFB] transition-colors flex flex-col gap-1"
+                      >
+                        <span class="text-xs font-semibold text-[#054054]">Portal do Hóspede</span>
+                        <span class="text-[11px] text-[#536B73]">Acompanhar status e serviços</span>
+                      </a>
+                    </div>
+                  </div>
+                }
+
+                <div class="flex flex-wrap items-center gap-3 pt-1">
+                  <a routerLink="/" class="btn-secondary px-5 py-2.5 text-xs sm:text-sm rounded-xl">
+                    Voltar ao Início
+                  </a>
+                  <a [href]="'tel:' + hotelConfig.phoneHref" class="px-5 py-2.5 text-xs sm:text-sm font-semibold text-[#054054] border border-[#DCE6EA] rounded-xl hover:bg-[#F8FAFB]">
+                    Ligar para a recepção: {{ hotelConfig.phone }}
+                  </a>
+                </div>
+              </div>
+
+              <!-- Coluna Direita (5 cols, sticky): Card da Acomodação + Resumo de Preço estilo Airbnb -->
+              <aside class="lg:col-span-5 lg:sticky lg:top-28 bg-white border border-[#DCE6EA] rounded-2xl p-5 sm:p-6 shadow-sm">
+                @if (selectedAccommodation(); as acc) {
+                  <div class="flex items-center gap-4 pb-5 border-b border-[#DCE6EA]">
+                    <img
+                      [src]="acc.coverImage"
+                      [alt]="acc.name"
+                      class="w-24 h-20 rounded-xl object-cover shrink-0 bg-[#032B38]"
+                    />
+                    <div class="min-w-0">
+                      <span class="text-[11px] font-semibold uppercase tracking-wider text-[#8A5A1E] block">
+                        {{ hotelConfig.businessName }}
+                      </span>
+                      <h3 class="font-serif text-xl text-[#054054] truncate">{{ acc.name }}</h3>
+                      <p class="text-xs text-[#536B73] truncate mt-0.5">
+                        {{ acc.view }} · Até {{ acc.guests }} hóspedes
+                      </p>
+                    </div>
+                  </div>
+                }
+
+                <div class="py-5 border-b border-[#DCE6EA] space-y-2.5 text-sm">
+                  <h4 class="font-serif text-lg text-[#054054] mb-2">Detalhamento do preço</h4>
+                  @if (estimatedTotal() > 0) {
+                    <div class="flex items-center justify-between text-[#536B73]">
+                      <span>
+                        {{ calculatedNights() }} {{ calculatedNights() === 1 ? 'diária' : 'diárias' }}
+                        × {{ paymentService.formatCentavos(estimatedTotal() / (calculatedNights() || 1)) }}
+                      </span>
+                      <span class="text-[#054054] font-medium tabular-nums">
+                        {{ paymentService.formatCentavos(estimatedTotal()) }}
+                      </span>
+                    </div>
+                    @if (descontoCorporativo(); as desc) {
+                      <div class="flex items-center justify-between text-[#1a6f4a] text-xs">
+                        <span>Desconto corporativo ({{ desc }}%)</span>
+                        <span>Aplicado</span>
+                      </div>
+                    }
+                    <div class="pt-3 border-t border-[#EEF3F5] flex items-center justify-between font-semibold text-base text-[#054054]">
+                      <span>Total da estadia (BRL)</span>
+                      <span class="tabular-nums">{{ paymentService.formatCentavos(estimatedTotal()) }}</span>
+                    </div>
+
+                    @if (tipoPagamento() === 'sinal') {
+                      <div class="mt-3 p-3 rounded-xl bg-[#F4F8FA] border border-[#DCE6EA] space-y-1 text-xs">
+                        <div class="flex items-center justify-between font-semibold text-[#054054]">
+                          <span>Pagar agora (Sinal 30%)</span>
+                          <span class="tabular-nums">{{ paymentService.formatCentavos(estimatedTotal() * 0.3) }}</span>
+                        </div>
+                        <div class="flex items-center justify-between text-[#536B73]">
+                          <span>Restante no check-in (70%)</span>
+                          <span class="tabular-nums">{{ paymentService.formatCentavos(estimatedTotal() * 0.7) }}</span>
+                        </div>
+                      </div>
+                    }
+                  } @else {
+                    <p class="text-xs text-[#536B73]">
+                      Tarifa sob confirmação direta com a recepção.
+                    </p>
+                  }
+                </div>
+
+                <div class="pt-4 text-xs text-[#536B73] space-y-1.5 leading-relaxed">
+                  <p class="font-semibold text-[#054054]">Informações importantes</p>
+                  <p>• Check-in a partir das 14h · Check-out até as 12h.</p>
+                  <p>• Café da manhã e Wi-Fi cortesia inclusos na diária.</p>
+                </div>
+              </aside>
             </div>
           </div>
         }
@@ -743,6 +934,7 @@ export class BookingComponent implements OnInit {
   public readonly errorMessage = signal<string>('');
 
   // Pagamento online — token opaco da reserva criada + escolha do tipo.
+  public readonly reservaId = signal<number | null>(null);
   public readonly reservaToken = signal<string | null>(null);
   public readonly tipoPagamento = signal<TipoPagamento>('integral');
   public readonly isPaying = signal<boolean>(false);
@@ -1189,6 +1381,7 @@ export class BookingComponent implements OnInit {
     this.isLoading.set(false);
     if (resp.success) {
       this.serverMessage.set(resp.message);
+      this.reservaId.set(resp.idreserva ?? null);
       this.reservaToken.set(resp.token ?? null);
       this.isSuccess.set(true);
     } else {
