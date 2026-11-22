@@ -1236,16 +1236,27 @@ impl EstabelecimentoRepository for PgEstabelecimentoRepository {
         log: NovoLog,
     ) -> Result<Estabelecimento, DomainError> {
         let mut tx = self.pool.begin().await.map_err(map_db_err)?;
+        // Singleton: atualiza a linha única primeiro — INSERT só roda quando a
+        // tabela está vazia (primeiro save). Depender de `ON CONFLICT (id)` não
+        // funciona: `id` é GENERATED ALWAYS AS IDENTITY, cada INSERT geraria um
+        // id novo, o conflito nunca dispararia e a tabela acumularia cópias —
+        // enquanto obter() lê `ORDER BY id LIMIT 1` = a mais antiga.
         let e = sqlx::query_as::<_, Estabelecimento>(
-            "INSERT INTO estabelecimento
-                (cnpj, razao_social, site, email, telefone, celular,
-                 impressora_ip, impressora_porta, impressora_ativa, taxa_early, taxa_late,
-                 wifi_nome, wifi_senha, horario_checkin, horario_checkout, horario_cafe, info_servicos,
-                 cadastur, politica_cancelamento, retencao_dados_anos, dpo_email, google_review_url,
-                 fnrh_assinatura, pin_fechamento, temporada_alta)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
-                     $18, $19, $20, $21, $22, $23, $24, $25)
-             ON CONFLICT (id) DO NOTHING
+            "UPDATE estabelecimento SET
+                cnpj = $1, razao_social = $2, site = $3, email = $4,
+                telefone = $5, celular = $6,
+                impressora_ip = $7, impressora_porta = $8, impressora_ativa = $9,
+                taxa_early = $10, taxa_late = $11,
+                wifi_nome = $13, wifi_senha = $14, horario_checkin = $15,
+                horario_checkout = $16, horario_cafe = $17, info_servicos = $18,
+                cadastur = $19, politica_cancelamento = $20,
+                retencao_dados_anos = $21, dpo_email = $22, google_review_url = $25,
+                fnrh_assinatura = $23, pin_fechamento = $24,
+                temporada_alta = $26,
+                version = version + 1,
+                atualizado_em = now()
+             WHERE id = (SELECT id FROM estabelecimento ORDER BY id LIMIT 1)
+               AND ($12::bigint IS NULL OR version = $12)
              RETURNING id, cnpj, razao_social, site, email, telefone, celular,
                        impressora_ip, impressora_porta, impressora_ativa, taxa_early, taxa_late,
                        wifi_nome, wifi_senha, horario_checkin, horario_checkout, horario_cafe, info_servicos,
@@ -1264,6 +1275,7 @@ impl EstabelecimentoRepository for PgEstabelecimentoRepository {
         .bind(d.impressora_ativa)
         .bind(d.taxa_early)
         .bind(d.taxa_late)
+        .bind(d.version)
         .bind(&d.wifi_nome)
         .bind(&d.wifi_senha)
         .bind(&d.horario_checkin)
@@ -1274,9 +1286,9 @@ impl EstabelecimentoRepository for PgEstabelecimentoRepository {
         .bind(&d.politica_cancelamento)
         .bind(d.retencao_dados_anos)
         .bind(&d.dpo_email)
-        .bind(&d.google_review_url)
         .bind(d.fnrh_assinatura)
         .bind(&d.pin_fechamento)
+        .bind(&d.google_review_url)
         .bind(&d.temporada_alta)
         .fetch_optional(&mut *tx)
         .await
@@ -1285,22 +1297,28 @@ impl EstabelecimentoRepository for PgEstabelecimentoRepository {
         let e = match e {
             Some(e) => e,
             None => {
+                // Nada atualizado: ou a tabela está vazia (primeiro save) ou a
+                // versão divergiu — distingue antes de decidir pelo INSERT.
+                let existe =
+                    sqlx::query_scalar::<_, bool>("SELECT EXISTS (SELECT 1 FROM estabelecimento)")
+                        .fetch_one(&mut *tx)
+                        .await
+                        .map_err(map_db_err)?;
+                if existe {
+                    return Err(DomainError::conflito(
+                        "Dados do estabelecimento alterados por outro usuário. Recarregue e tente novamente.",
+                    ));
+                }
                 sqlx::query_as::<_, Estabelecimento>(
-                    "UPDATE estabelecimento SET
-                        cnpj = $1, razao_social = $2, site = $3, email = $4,
-                        telefone = $5, celular = $6,
-                        impressora_ip = $7, impressora_porta = $8, impressora_ativa = $9,
-                        taxa_early = $10, taxa_late = $11,
-                        wifi_nome = $13, wifi_senha = $14, horario_checkin = $15,
-                        horario_checkout = $16, horario_cafe = $17, info_servicos = $18,
-                        cadastur = $19, politica_cancelamento = $20,
-                        retencao_dados_anos = $21, dpo_email = $22, google_review_url = $25,
-                        fnrh_assinatura = $23, pin_fechamento = $24,
-                        temporada_alta = $26,
-                        version = version + 1,
-                        atualizado_em = now()
-                     WHERE id = (SELECT id FROM estabelecimento ORDER BY id LIMIT 1)
-                       AND ($12::bigint IS NULL OR version = $12)
+                    "INSERT INTO estabelecimento
+                        (cnpj, razao_social, site, email, telefone, celular,
+                         impressora_ip, impressora_porta, impressora_ativa, taxa_early, taxa_late,
+                         wifi_nome, wifi_senha, horario_checkin, horario_checkout, horario_cafe, info_servicos,
+                         cadastur, politica_cancelamento, retencao_dados_anos, dpo_email,
+                         fnrh_assinatura, pin_fechamento, google_review_url, temporada_alta)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
+                             $12, $13, $14, $15, $16, $17,
+                             $18, $19, $20, $21, $22, $23, $24, $25)
                      RETURNING id, cnpj, razao_social, site, email, telefone, celular,
                                impressora_ip, impressora_porta, impressora_ativa, taxa_early, taxa_late,
                                wifi_nome, wifi_senha, horario_checkin, horario_checkout, horario_cafe, info_servicos,
@@ -1319,7 +1337,6 @@ impl EstabelecimentoRepository for PgEstabelecimentoRepository {
                 .bind(d.impressora_ativa)
                 .bind(d.taxa_early)
                 .bind(d.taxa_late)
-                .bind(d.version)
                 .bind(&d.wifi_nome)
                 .bind(&d.wifi_senha)
                 .bind(&d.horario_checkin)
@@ -1334,14 +1351,9 @@ impl EstabelecimentoRepository for PgEstabelecimentoRepository {
                 .bind(&d.pin_fechamento)
                 .bind(&d.google_review_url)
                 .bind(&d.temporada_alta)
-                .fetch_optional(&mut *tx)
+                .fetch_one(&mut *tx)
                 .await
                 .map_err(map_db_err)?
-                .ok_or_else(|| {
-                    DomainError::conflito(
-                        "Dados do estabelecimento alterados por outro usuário. Recarregue e tente novamente.",
-                    )
-                })?
             }
         };
 
@@ -1368,10 +1380,22 @@ impl EstabelecimentoRepository for PgEstabelecimentoRepository {
                     DomainError::regra("Cadastre os dados do estabelecimento antes do endereço.")
                 })?;
 
+        // Upsert por vínculo (UNIQUE idestabelecimento — migration 0078): o
+        // INSERT puro anterior acumulava uma linha por save e ignorava a
+        // concorrência otimista do `version` enviado pelo cliente.
         let e = sqlx::query_as::<_, EnderecoEstabelecimento>(
             "INSERT INTO endereco_estabelecimento
                 (idestabelecimento, logradouro, numero, complemento, bairro, cidade, cep)
              VALUES ($1, $2, $3, $4, $5, $6, $7)
+             ON CONFLICT (idestabelecimento) DO UPDATE SET
+                logradouro = EXCLUDED.logradouro,
+                numero = EXCLUDED.numero,
+                complemento = EXCLUDED.complemento,
+                bairro = EXCLUDED.bairro,
+                cidade = EXCLUDED.cidade,
+                cep = EXCLUDED.cep,
+                version = endereco_estabelecimento.version + 1
+             WHERE $8::bigint IS NULL OR endereco_estabelecimento.version = $8
              RETURNING id, idestabelecimento, logradouro, numero, complemento, bairro, cidade, cep, version, criado_em",
         )
         .bind(idest)
@@ -1381,9 +1405,15 @@ impl EstabelecimentoRepository for PgEstabelecimentoRepository {
         .bind(&d.bairro)
         .bind(&d.cidade)
         .bind(&d.cep)
-        .fetch_one(&mut *tx)
+        .bind(d.version)
+        .fetch_optional(&mut *tx)
         .await
-        .map_err(map_db_err)?;
+        .map_err(map_db_err)?
+        .ok_or_else(|| {
+            DomainError::conflito(
+                "Endereço do estabelecimento alterado por outro usuário. Recarregue e tente novamente.",
+            )
+        })?;
 
         let mut log = log;
         log.idtabela = e.id;

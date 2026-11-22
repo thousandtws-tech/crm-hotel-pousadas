@@ -392,7 +392,8 @@ export abstract class EstabelecimentoStore implements OnInit {
         version: this.dadosVersion(),
       })
       .subscribe({
-        next: () => {
+        next: (nova) => {
+          this.dadosVersion.set(nova.version);
           this.salvando.set(false);
           this.notify.ok('Dados salvos.');
         },
@@ -431,7 +432,8 @@ export abstract class EstabelecimentoStore implements OnInit {
         version: this.endVersion(),
       })
       .subscribe({
-        next: () => {
+        next: (nova) => {
+          this.endVersion.set(nova.version);
           this.salvando.set(false);
           this.notify.ok('Endereço salvo.');
         },
