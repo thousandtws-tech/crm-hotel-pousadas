@@ -3,7 +3,11 @@
     <mat-icon>view_timeline</mat-icon>
     <h3>Calendário de reservas</h3>
     <span class="tc-periodo">
-      {{ dias()[0] | date: 'dd MMM' }} — {{ dias()[dias().length - 1] | date: 'dd MMM yyyy' }}
+      @if (modo() === 'mes') {
+        {{ mesTitulo() }}
+      } @else {
+        {{ dias()[0] | date: 'dd MMM' }} — {{ dias()[dias().length - 1] | date: 'dd MMM yyyy' }}
+      }
     </span>
   </div>
   <div class="tc-tools">
@@ -30,23 +34,42 @@
       <button type="button" class="tc-btn" (click)="nav(7)" title="Próxima semana" aria-label="Próxima semana">
         <mat-icon>chevron_right</mat-icon>
       </button>
-      <input
-        type="date"
-        class="tc-date"
-        [value]="inicioIso()"
-        (change)="irPara($any($event.target).value)"
-        aria-label="Ir para data"
-      />
-      <div class="tc-zoom" role="group" aria-label="Período exibido">
-        @for (n of JANELA_OPCOES; track n) {
+      @if (modo() === 'tape') {
+        <input
+          type="date"
+          class="tc-date"
+          [value]="inicioIso()"
+          (change)="irPara($any($event.target).value)"
+          aria-label="Ir para data"
+        />
+        <div class="tc-zoom" role="group" aria-label="Período exibido">
+          @for (n of JANELA_OPCOES; track n) {
+            <button
+              type="button"
+              class="tc-zoom-btn"
+              [class.on]="janelaDias() === n"
+              [attr.aria-pressed]="janelaDias() === n"
+              (click)="zoom(n)"
+            >
+              {{ n }}d
+            </button>
+          }
+        </div>
+      }
+      <div class="tc-zoom" role="group" aria-label="Modo de exibição">
+        @for (m of [
+          { k: 'tape', r: 'Mapa' },
+          { k: 'mes', r: 'Mês' },
+          { k: 'agenda', r: 'Agenda' },
+        ]; track m.k) {
           <button
             type="button"
             class="tc-zoom-btn"
-            [class.on]="janelaDias() === n"
-            [attr.aria-pressed]="janelaDias() === n"
-            (click)="zoom(n)"
+            [class.on]="modo() === m.k"
+            [attr.aria-pressed]="modo() === m.k"
+            (click)="ver($any(m.k))"
           >
-            {{ n }}d
+            {{ m.r }}
           </button>
         }
       </div>
@@ -96,6 +119,7 @@
 </div>
 
 <div class="tape-wrap" [class.com-drawer]="selecionada() !== null">
+  @if (modo() === 'tape') {
   <div class="tape-scroll">
     <div class="tape" [style.min-width.px]="180 + janelaDias() * 92">
       <div class="tape-head" [style.grid-template-columns]="colunasCss()">
@@ -351,6 +375,83 @@
       }
     </div>
   </div>
+  } @else if (modo() === 'mes') {
+    <!-- ==================== visão mensal (ocupação por dia) ==================== -->
+    <div class="mes">
+      <div class="mes-dows">
+        @for (dow of ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']; track dow) {
+          <span>{{ dow }}</span>
+        }
+      </div>
+      @for (sem of mesSemanas(); track sem[0].getTime()) {
+        <div class="mes-sem">
+          @for (d of sem; track d.getTime()) {
+            <button
+              type="button"
+              class="mes-dia"
+              [class.fora]="d.getMonth() !== janelaInicio().getMonth()"
+              [class.fds]="d.getDay() === 0 || d.getDay() === 6"
+              [class.hj]="isoLocal(d) === hojeIso"
+              [attr.aria-label]="
+                'Abrir ' + (d | date: 'dd/MM/yyyy') + ' no mapa de reservas'
+              "
+              (click)="abrirDia(d)"
+            >
+              <span class="mes-num">{{ d | date: 'd' }}</span>
+              <span class="mes-evs">
+                @if (chegadasEm(d) > 0) {
+                  <i class="mes-ev in" [title]="chegadasEm(d) + ' chegadas'">
+                    {{ chegadasEm(d) }} ▼
+                  </i>
+                }
+                @if (saidasEm(d) > 0) {
+                  <i class="mes-ev out" [title]="saidasEm(d) + ' saídas'">
+                    {{ saidasEm(d) }} ▲
+                  </i>
+                }
+              </span>
+              <span
+                class="mes-ocup"
+                [class.alta]="ocupacaoPct(d) >= 80"
+                [class.lotado]="ocupacaoPct(d) === 100"
+                [title]="ocupacaoPct(d) + '% ocupado'"
+              >
+                <i [style.width.%]="ocupacaoPct(d)"></i>
+              </span>
+            </button>
+          }
+        </div>
+      }
+    </div>
+  } @else {
+    <!-- ==================== visão agenda (lista do período) ==================== -->
+    <div class="agenda">
+      @for (r of agendaItens(); track r.id) {
+        <button
+          type="button"
+          class="ag-row"
+          [class.sel]="selecionada()?.id === r.id"
+          (click)="cliqueReserva(r)"
+        >
+          <span class="ag-datas">
+            <b>{{ parseDia(r.entradaprevista) | date: 'dd/MM' }}</b>
+            <i>→</i>
+            <b>{{ parseDia(r.saidaprevista) | date: 'dd/MM' }}</b>
+            <small>{{ noites(r) }}n</small>
+          </span>
+          <span class="ag-nome">{{ nomeCompleto(r.cliente_nome) }}</span>
+          <span class="ag-quarto">{{ r.acomodacao_nome }} Nº{{ r.acomodacao_numero }}</span>
+          <span class="ag-valor">{{ fmtValor(r.valor_estadia) }}</span>
+          <span [class]="'ag-st st-' + r.status">{{ stRotulo(r.status) }}</span>
+        </button>
+      } @empty {
+        <div class="vazio">
+          <mat-icon>event_note</mat-icon>
+          <p>Nenhuma reserva no período.</p>
+        </div>
+      }
+    </div>
+  }
 
   <!-- Painel lateral de detalhes -->
   @if (selecionada(); as r) {

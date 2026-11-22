@@ -84,6 +84,53 @@ export abstract class TapeChartStore implements OnInit {
   readonly legendaAberta = signal(false);
   readonly checkinEmAndamento = signal(false);
 
+  // ---- modos de visualização (estilo Google Agenda) ----------------------------
+
+  /** 'tape' = grade acomodação×dia · 'mes' = mês com ocupação · 'agenda' = lista. */
+  readonly modo = signal<'tape' | 'mes' | 'agenda'>('tape');
+
+  /** Semanas (domingo→sábado) do mês onde a janela começa — visão mensal. */
+  protected readonly mesSemanas = computed(() => {
+    const ref = this.janelaInicio();
+    const pri = new Date(ref.getFullYear(), ref.getMonth(), 1);
+    const ini = new Date(pri);
+    ini.setDate(ini.getDate() - ini.getDay());
+    const semanas: Date[][] = [];
+    for (let s = 0; s < 6; s++) {
+      const sem: Date[] = [];
+      for (let i = 0; i < 7; i++) sem.push(this.addDias(ini, s * 7 + i));
+      semanas.push(sem);
+      if (sem[6].getMonth() !== ref.getMonth() || (sem[6].getMonth() === ref.getMonth() && this.addDias(sem[6], 1).getMonth() !== ref.getMonth())) {
+        if (s >= 3) break;
+      }
+    }
+    return semanas;
+  });
+
+  /** Título do mês exibido ("novembro de 2026"). */
+  protected readonly mesTitulo = computed(() =>
+    this.janelaInicio().toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }),
+  );
+
+  /** Chegadas/saídas do dia — badges da visão mensal. */
+  chegadasEm(d: Date): number {
+    const iso = this.isoLocal(d);
+    return this.eventos().filter((e) => e.status !== 'c' && e.entradaprevista === iso).length;
+  }
+
+  saidasEm(d: Date): number {
+    const iso = this.isoLocal(d);
+    return this.eventos().filter((e) => e.status !== 'c' && e.saidaprevista === iso).length;
+  }
+
+  /** Reservas da janela ordenadas por entrada — visão Agenda. */
+  protected readonly agendaItens = computed(() =>
+    this.eventos()
+      .filter((e) => this.filtroStatus().has(e.status))
+      .slice()
+      .sort((a, b) => a.entradaprevista.localeCompare(b.entradaprevista)),
+  );
+
   /** Tipo/categoria por acomodação — vem do mapa da recepção quando presente. */
   private readonly tipoPorAcom = computed(() => {
     const m = new Map<number, string>();
@@ -233,7 +280,44 @@ export abstract class TapeChartStore implements OnInit {
   }
 
   nav(d: number): void {
-    this.janelaInicio.update((x) => this.addDias(x, d));
+    this.janelaInicio.update((x) => {
+      // No modo mês, ‹ › navegam mês a mês em vez de semanas.
+      if (this.modo() === 'mes') {
+        return new Date(x.getFullYear(), x.getMonth() + Math.sign(d), 1);
+      }
+      return this.addDias(x, d);
+    });
+    this.carregarEventos();
+  }
+
+  /** Muda o modo de exibição; agenda/mês reaproveitam a janela carregada. */
+  ver(m: 'tape' | 'mes' | 'agenda'): void {
+    this.modo.set(m);
+    if (m === 'mes') this.carregarMes();
+  }
+
+  /** O mês inteiro precisa estar carregado — busca a grade do período. */
+  private carregarMes(): void {
+    this.carregando.set(true);
+    const ref = this.janelaInicio();
+    const ini = this.isoLocal(new Date(ref.getFullYear(), ref.getMonth(), 1));
+    const fim = this.isoLocal(new Date(ref.getFullYear(), ref.getMonth() + 1, 1));
+    this.reservasApi.eventosReserva(ini, fim).subscribe({
+      next: (ev) => {
+        this.eventos.set(ev);
+        this.carregando.set(false);
+      },
+      error: (e) => {
+        this.carregando.set(false);
+        this.notify.erro(e);
+      },
+    });
+  }
+
+  /** Visão mês → clique num dia abre o tape naquela data. */
+  abrirDia(d: Date): void {
+    this.janelaInicio.set(d);
+    this.modo.set('tape');
     this.carregarEventos();
   }
 
