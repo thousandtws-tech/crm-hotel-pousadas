@@ -206,7 +206,7 @@ interface CategoriaAcomodacao {
                     </button>
                   }
                 </div>
-                <div class="mt-5 pt-4 border-t border-[#DCE6EA] flex justify-between gap-3">
+                <div class="mt-5 pt-4 border-t border-[#DCE6EA] flex justify-end gap-3">
                   <button
                     type="button"
                     class="px-5 py-2.5 text-sm font-semibold text-[#536B73] border border-[#DCE6EA] hover:border-[#054054]/50 hover:text-[#054054] transition-colors cursor-pointer"
