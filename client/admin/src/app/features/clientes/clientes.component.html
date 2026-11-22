@@ -192,130 +192,17 @@
     </div>
 
     <div id="tour-tabela" class="cli-tabela-wrap">
-      <table class="cli-tabela">
-        <thead>
-          <tr>
-            <th class="cli-th-nome">Cliente</th>
-            <th>CPF</th>
-            <th>Nascimento</th>
-            <th>Telefone</th>
-            <th class="tc">Status</th>
-            <th class="tc">Ações</th>
-          </tr>
-        </thead>
-        <tbody>
-          @if (carregando()) {
-            @for (s of skel; track s) {
-              <tr class="skel-row">
-                <td><span class="skel skel-avatar"></span><span class="skel skel-nome"></span></td>
-                <td><span class="skel skel-txt"></span></td>
-                <td><span class="skel skel-txt"></span></td>
-                <td><span class="skel skel-txt"></span></td>
-                <td class="tc"><span class="skel skel-chip"></span></td>
-                <td class="tc"><span class="skel skel-acoes"></span></td>
-              </tr>
-            }
-          } @else {
-            @for (c of items(); track c.id) {
-              <tr class="cli-row">
-                <td>
-                  <div class="cli-cell">
-                    <span class="avatar-sm">
-                      @if (fotos().get(c.id); as url) {
-                        <img loading="lazy" decoding="async" [src]="url" alt="" />
-                      } @else {
-                        <span class="avatar-iniciais">{{ iniciais(c.nome) }}</span>
-                      }
-                    </span>
-                    <span class="cli-cell-txt">
-                      <strong>{{ c.nome }}</strong>
-                      <small>{{ c.email || '—' }}</small>
-                    </span>
-                  </div>
-                </td>
-                <td>
-                  @if (cpfSite(c.cpf)) {
-                    <span class="tag-site" title="Cadastro feito pelo site">
-                      <mat-icon>public</mat-icon> Via site
-                    </span>
-                  } @else {
-                    <span class="mono">{{ c.cpf }}</span>
-                  }
-                </td>
-                <td>{{ c.data_nascimento | date: 'dd/MM/yyyy' }}</td>
-                <td>{{ c.telefone || '—' }}</td>
-                <td class="tc">
-                  <button
-                    type="button"
-                    class="st-chip"
-                    [class.off]="!c.ativo"
-                    [title]="c.ativo ? 'Clique para desativar' : 'Clique para ativar'"
-                    (click)="toggleStatus(c, !c.ativo)"
-                  >
-                    {{ c.ativo ? 'Ativo' : 'Inativo' }}
-                  </button>
-                </td>
-                <td class="tc cli-acoes">
-                  <button
-                    type="button"
-                    class="acao-btn"
-                    title="Editar"
-                    aria-label="Editar cliente"
-                    (click)="abrirForm(c)"
-                  >
-                    <mat-icon>edit</mat-icon>
-                  </button>
-                  <button
-                    type="button"
-                    class="acao-btn"
-                    title="Documentos e fichas FNRH"
-                    aria-label="Documentos e fichas FNRH"
-                    (click)="docsCliente.set(c)"
-                  >
-                    <mat-icon>badge</mat-icon>
-                  </button>
-                  <button
-                    type="button"
-                    class="acao-btn"
-                    title="Anonimizar dados (LGPD — direito de eliminação)"
-                    aria-label="Anonimizar dados do cliente"
-                    (click)="anonimizar(c)"
-                  >
-                    <mat-icon>privacy_tip</mat-icon>
-                  </button>
-                  <button
-                    type="button"
-                    class="acao-btn perigo"
-                    title="Excluir"
-                    aria-label="Excluir cliente"
-                    (click)="excluir(c)"
-                  >
-                    <mat-icon>delete</mat-icon>
-                  </button>
-                </td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="6" class="cli-vazio">
-                  <mat-icon>group_off</mat-icon>
-                  <p>
-                    {{
-                      busca.value
-                        ? 'Nenhum cliente encontrado para "' + busca.value + '".'
-                        : 'Nenhum cliente cadastrado ainda.'
-                    }}
-                  </p>
-                  @if (!busca.value) {
-                    <button class="btn-dark-blue" type="button" (click)="abrirForm()">
-                      <mat-icon>person_add</mat-icon> Cadastrar o primeiro cliente
-                    </button>
-                  }
-                </td>
-              </tr>
-            }
-          }
-        </tbody>
-      </table>
+      <app-data-grid
+        [dados]="items()"
+        [colunas]="colunas"
+        [carregando]="carregando()"
+        vazioIcone="group_off"
+        [vazioTexto]="
+          busca.value
+            ? 'Nenhum cliente encontrado para &quot;' + busca.value + '&quot;.'
+            : 'Nenhum cliente cadastrado ainda.'
+        "
+      />
     </div>
 
     <mat-paginator

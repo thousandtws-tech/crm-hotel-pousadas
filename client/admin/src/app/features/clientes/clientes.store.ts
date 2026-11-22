@@ -24,6 +24,14 @@ import { ExportacaoService, RelatorioCfg } from '@core/services/exportacao.servi
 import { NotifyService } from '@core/services/notify.service';
 import { RealtimeService } from '@core/services/realtime.service';
 import { TourService } from '@core/services/tour.service';
+import type { ColDef } from 'ag-grid-community';
+import {
+  AcaoDef,
+  AcoesCell,
+  AvatarNomeCell,
+  StatusChipCell,
+  TagOuTextoCell,
+} from '@shared/data-grid/grid-cells';
 
 /** Recorte quadrado máximo usado também para normalizar uploads de arquivo. */
 const LADO_FOTO = 640;
@@ -69,8 +77,6 @@ export abstract class ClientesStore implements OnInit, OnDestroy {
   protected readonly exportando = signal(false);
   protected readonly busca = this.fb.nonNullable.control('');
   protected readonly buscaFoco = signal(false);
-  /** Linhas fantasma exibidas enquanto a lista carrega. */
-  protected readonly skel = [1, 2, 3, 4, 5, 6];
   protected readonly modalAberto = signal(false);
   protected readonly editando = signal<Cliente | null>(null);
   /** Marca a 1ª tentativa de salvar — exibe os erros inline daí em diante. */
@@ -86,6 +92,89 @@ export abstract class ClientesStore implements OnInit, OnDestroy {
   protected readonly capturando = signal(false);
   /** Cliente com modal de documentos/FNRH aberto. */
   protected readonly docsCliente = signal<Cliente | null>(null);
+
+  // -- AG Grid -----------------------------------------------------------------
+  protected readonly colunas: ColDef<Cliente>[] = [
+    {
+      headerName: 'Cliente',
+      field: 'nome',
+      flex: 2,
+      minWidth: 240,
+      cellRenderer: AvatarNomeCell<Cliente>,
+      cellRendererParams: {
+        foto: (c: Cliente) => this.fotos().get(c.id),
+        iniciais: (c: Cliente) => this.iniciais(c.nome),
+        titulo: (c: Cliente) => c.nome,
+        subtitulo: (c: Cliente) => c.email ?? '—',
+      },
+    },
+    {
+      headerName: 'CPF',
+      field: 'cpf',
+      width: 160,
+      cellRenderer: TagOuTextoCell<Cliente>,
+      cellRendererParams: {
+        tag: (c: Cliente) => this.cpfSite(c.cpf),
+        icone: 'public',
+        textoTag: 'Via site',
+        texto: (c: Cliente) => c.cpf,
+      },
+    },
+    {
+      headerName: 'Nascimento',
+      field: 'data_nascimento',
+      width: 130,
+      valueFormatter: (p) =>
+        p.value ? new Date(`${p.value}T00:00:00`).toLocaleDateString('pt-BR') : '—',
+    },
+    {
+      headerName: 'Telefone',
+      field: 'telefone',
+      width: 150,
+      valueFormatter: (p) => p.value || '—',
+    },
+    {
+      headerName: 'Status',
+      field: 'ativo',
+      width: 115,
+      cellRenderer: StatusChipCell<Cliente>,
+      cellRendererParams: {
+        rotulo: (c: Cliente) => (c.ativo ? 'Ativo' : 'Inativo'),
+        tom: (c: Cliente) => (c.ativo ? 'ok' : 'neutro'),
+        onClick: (c: Cliente) => this.toggleStatus(c, !c.ativo),
+        title: (c: Cliente) => (c.ativo ? 'Clique para desativar' : 'Clique para ativar'),
+      },
+    },
+    {
+      headerName: 'Ações',
+      width: 172,
+      sortable: false,
+      filter: false,
+      resizable: false,
+      cellRenderer: AcoesCell<Cliente>,
+      cellRendererParams: {
+        acoes: (): AcaoDef<Cliente>[] => [
+          { icone: 'edit', titulo: 'Editar', onClick: (x) => this.abrirForm(x) },
+          {
+            icone: 'badge',
+            titulo: 'Documentos e fichas FNRH',
+            onClick: (x) => this.docsCliente.set(x),
+          },
+          {
+            icone: 'privacy_tip',
+            titulo: 'Anonimizar dados (LGPD — direito de eliminação)',
+            onClick: (x) => void this.anonimizar(x),
+          },
+          {
+            icone: 'delete',
+            titulo: 'Excluir',
+            classe: 'perigo',
+            onClick: (x) => void this.excluir(x),
+          },
+        ],
+      },
+    },
+  ];
   protected readonly form = this.fb.nonNullable.group({
     nome: ['', Validators.required],
     cpf: ['', Validators.required],

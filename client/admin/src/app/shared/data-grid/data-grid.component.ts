@@ -1,0 +1,119 @@
+// Grid de dados padrão — wrapper sobre AG Grid Community (free).
+// Sort, filtro por coluna, resize/reorder e paginação já vêm prontos.
+// Uso: <app-data-grid [dados]="items()" [colunas]="colunas" [carregando]="carregando()" />
+import { Component, computed, input, output } from '@angular/core';
+import { AgGridAngular } from 'ag-grid-angular';
+import { MatIconModule } from '@angular/material/icon';
+import {
+  AllCommunityModule,
+  ColDef,
+  GetRowIdParams,
+  INoRowsOverlayParams,
+  ModuleRegistry,
+  RowClickedEvent,
+  themeQuartz,
+} from 'ag-grid-community';
+import { AG_GRID_LOCALE_BR } from '@ag-grid-community/locale';
+
+ModuleRegistry.registerModules([AllCommunityModule]);
+
+const TEMA = themeQuartz.withParams({
+  accentColor: '#054054',
+  headerBackgroundColor: '#f7f9fa',
+  headerTextColor: '#455a64',
+  borderColor: '#e2e8f0',
+  rowHoverColor: '#eef4f7',
+  wrapperBorderRadius: 10,
+  rowVerticalPaddingScale: 0.9,
+});
+
+/** Overlay de "sem linhas" — ícone + mensagem parametrizáveis. */
+@Component({
+  selector: 'app-grid-vazio',
+  imports: [MatIconModule],
+  template: `
+    <div class="dg-vazio">
+      <mat-icon>{{ icone }}</mat-icon>
+      <p>{{ texto }}</p>
+    </div>
+  `,
+  styles: `
+    .dg-vazio { display:flex; flex-direction:column; align-items:center; gap:.5rem;
+      padding:2.5rem 1rem; color:#78909c; }
+    .dg-vazio mat-icon { font-size:40px; width:40px; height:40px; opacity:.6; }
+    .dg-vazio p { margin:0; font-size:.9rem; }
+  `,
+})
+export class GridVazioOverlay {
+  icone = 'inbox';
+  texto = 'Nenhum registro.';
+
+  agInit(params: INoRowsOverlayParams & { icone?: string; texto?: string }): void {
+    if (params.icone) this.icone = params.icone;
+    if (params.texto) this.texto = params.texto;
+  }
+}
+
+@Component({
+  selector: 'app-data-grid',
+  imports: [AgGridAngular],
+  template: `
+    <ag-grid-angular
+      class="dg"
+      [style.height]="altura()"
+      [theme]="tema"
+      [rowData]="dados()"
+      [columnDefs]="colunas()"
+      [defaultColDef]="padrao"
+      [localeText]="locale"
+      [domLayout]="altura() ? 'normal' : 'autoHeight'"
+      [pagination]="paginacao()"
+      [paginationPageSize]="tamanhoPagina()"
+      [paginationPageSizeSelector]="[20, 50, 100]"
+      [loading]="carregando()"
+      [noRowsOverlayComponent]="vazioComp"
+      [noRowsOverlayComponentParams]="vazioParams()"
+      [getRowId]="rowId"
+      [suppressCellFocus]="true"
+      [rowHeight]="44"
+      [headerHeight]="42"
+      (rowClicked)="clicou.emit($event)"
+    />
+  `,
+  styles: `
+    :host { display: block; width: 100%; }
+    .dg { width: 100%; }
+  `,
+})
+export class DataGridComponent<T = unknown> {
+  readonly dados = input.required<T[]>();
+  readonly colunas = input.required<ColDef<T>[]>();
+  readonly carregando = input(false);
+  /** Paginação client-side do grid. Server-side: desligue e use paginator externo. */
+  readonly paginacao = input(false);
+  readonly tamanhoPagina = input(20);
+  /** null → autoHeight: grid cresce com as linhas e a página rola inteira. */
+  readonly altura = input<string | null>(null);
+  readonly campoId = input('id');
+  readonly vazioIcone = input('inbox');
+  readonly vazioTexto = input('Nenhum registro.');
+  readonly clicou = output<RowClickedEvent<T>>();
+
+  protected readonly tema = TEMA;
+  protected readonly locale = AG_GRID_LOCALE_BR;
+  protected readonly vazioComp = GridVazioOverlay;
+  protected readonly vazioParams = computed(() => ({
+    icone: this.vazioIcone(),
+    texto: this.vazioTexto(),
+  }));
+
+  protected readonly padrao: ColDef<T> = {
+    sortable: true,
+    resizable: true,
+    filter: true,
+    suppressHeaderMenuButton: true,
+  };
+
+  protected readonly rowId = (p: GetRowIdParams<T>) =>
+    String((p.data as Record<string, unknown>)[this.campoId()]);
+}
