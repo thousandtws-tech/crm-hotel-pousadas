@@ -25,96 +25,25 @@
   @if (aba() === 'quadro') {
     <div class="bloco">
       <h3>{{ tarefas().length }} tarefas em {{ dataQuadro | date: 'dd/MM/yyyy' }}</h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Quarto/Local</th>
-            <th>Tipo</th>
-            <th>Est.</th>
-            <th>Responsável</th>
-            <th>Status</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (t of tarefas(); track t.id) {
-            <tr>
-              <td>{{ t.idquarto ? 'Quarto ' + t.idquarto : 'Área comum' }}</td>
-              <td>{{ tipoRotulo[t.tipo] ?? t.tipo }}</td>
-              <td>{{ t.estimado_min }}min</td>
-              <td>
-                <select
-                  [ngModel]="t.idfuncionario"
-                  (ngModelChange)="atribuir(t.id, $event)"
-                  aria-label="Responsável"
-                >
-                  <option [ngValue]="null">—</option>
-                  @for (f of funcionarios(); track f.id) {
-                    <option [ngValue]="f.id">{{ f.nome }}</option>
-                  }
-                </select>
-              </td>
-              <td>
-                <span class="st st-{{ t.status }}">{{ t.status.replace('_', ' ') }}</span>
-              </td>
-              <td class="acoes-td">
-                @if (t.status === 'pendente') {
-                  <button class="btn-mini" (click)="status(t, 'em_andamento')">Iniciar</button>
-                }
-                @if (t.status === 'em_andamento') {
-                  <button class="btn-mini" (click)="status(t, 'concluida')">Concluir</button>
-                }
-              </td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="6" class="vazio">
-                Nenhuma tarefa — o cron gera às 22h UTC ou use o botão acima.
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
+      <app-data-grid
+        [dados]="tarefas()"
+        [colunas]="colunasTarefas"
+        vazioIcone="task_alt"
+        vazioTexto="Nenhuma tarefa — o cron gera às 22h UTC ou use o botão acima."
+      />
     </div>
   }
 
   @if (aba() === 'previsao') {
     <div class="bloco">
       <h3>Demanda × capacidade da equipe (14 dias)</h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Dia</th>
-            <th>Checkouts</th>
-            <th>Stayovers</th>
-            <th>Demanda</th>
-            <th>Capacidade</th>
-            <th>Situação</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (d of previsao(); track d.data) {
-            <tr [class.critica]="d.situacao !== 'ok'">
-              <td>{{ d.data | date: 'EEE dd/MM' }}</td>
-              <td>{{ d.checkouts }}</td>
-              <td>{{ d.stayovers }}</td>
-              <td>{{ horas(d.demanda_min) }}</td>
-              <td>{{ d.capacidade_min ? horas(d.capacidade_min) : '—' }}</td>
-              <td>
-                <span class="st" [class]="d.situacao === 'ok' ? 'st-concluida' : 'st-pendente'">
-                  {{
-                    d.situacao === 'ok'
-                      ? 'OK'
-                      : d.situacao === 'sobrecarga'
-                        ? 'Sobrecarga'
-                        : 'Sem equipe'
-                  }}
-                </span>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
+      <app-data-grid
+        [dados]="previsao()"
+        [colunas]="colunasPrevisao"
+        [linhaRegras]="linhaCriticaPrev"
+        vazioIcone="event_note"
+        vazioTexto="Sem previsão calculada ainda."
+      />
       <p class="vazio">
         Checkout=60min · stayover=30min · capacidade = turnos do setor governança em Escalas.
       </p>

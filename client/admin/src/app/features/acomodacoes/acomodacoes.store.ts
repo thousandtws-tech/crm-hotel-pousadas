@@ -23,6 +23,15 @@ import { ConfirmService } from '@core/services/confirm.service';
 import { RealtimeService } from '@core/services/realtime.service';
 import { AuthStore } from '@core/services/auth.store';
 import { TourService } from '@core/services/tour.service';
+import type { ColDef } from 'ag-grid-community';
+import {
+  AcaoDef,
+  AcoesCell,
+  DotTextoCell,
+  fmtDataGrid,
+  StatusChipCell,
+  TextoSubCell,
+} from '@shared/data-grid/grid-cells';
 
 type Modal = 'tipos' | 'quarto' | null;
 
@@ -57,6 +66,138 @@ export abstract class AcomodacoesStore implements OnInit {
   protected readonly auth = inject(AuthStore);
 
   protected readonly items = signal<Acomodacao[]>([]);
+
+  // -- AG Grid -----------------------------------------------------------------
+  protected readonly colunas: ColDef<Acomodacao>[] = [
+    {
+      headerName: 'Acomodação',
+      field: 'nome',
+      flex: 1.7,
+      minWidth: 190,
+      cellRenderer: DotTextoCell,
+      cellRendererParams: {
+        cor: (a: Acomodacao) => a.cor,
+        titulo: (a: Acomodacao) => a.nome,
+        sub: (a: Acomodacao) => `Nº ${a.numero}` + (a.descricao ? ` · ${a.descricao}` : ''),
+      },
+    },
+    {
+      headerName: 'Tipo',
+      flex: 0.9,
+      minWidth: 120,
+      valueGetter: (p) => this.tipoNome(p.data?.idtipo_acomodacao ?? null),
+    },
+    {
+      headerName: 'Diária',
+      field: 'valor',
+      width: 120,
+      type: 'rightAligned',
+      valueFormatter: (p) =>
+        p.data?.valor !== null && p.data?.valor !== undefined
+          ? `R$ ${num(p.data.valor).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`
+          : '—',
+    },
+    {
+      headerName: 'Capacidade',
+      field: 'capacidade',
+      width: 120,
+      valueFormatter: (p) =>
+        `${p.data?.capacidade ?? 0} ${p.data?.capacidade === 1 ? 'pessoa' : 'pessoas'}`,
+    },
+    {
+      headerName: 'Status',
+      field: 'ativo',
+      width: 110,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (a: Acomodacao) => (a.ativo ? 'Ativo' : 'Inativo'),
+        tom: (a: Acomodacao) => (a.ativo ? 'ok' : 'neutro'),
+        onClick: (a: Acomodacao) => {
+          if (this.auth.isAdmin()) this.statusAcomodacao(a, !a.ativo);
+        },
+      },
+    },
+    {
+      headerName: 'Ações',
+      width: 135,
+      sortable: false,
+      filter: false,
+      resizable: false,
+      cellRenderer: AcoesCell,
+      cellRendererParams: {
+        acoes: (a: Acomodacao): AcaoDef<Acomodacao>[] => [
+          { icone: 'edit', titulo: 'Editar', onClick: (x) => this.abrirForm(x) },
+          {
+            icone: 'visibility',
+            titulo: 'Quartos físicos e tarifas',
+            onClick: (x) => this.visualizar(x),
+          },
+          ...(this.auth.isAdmin()
+            ? [
+                {
+                  icone: 'delete',
+                  titulo: 'Excluir',
+                  classe: 'perigo',
+                  onClick: (x: Acomodacao) => void this.excluirAcomodacao(x),
+                },
+              ]
+            : []),
+        ],
+      },
+    },
+  ];
+
+  protected readonly colunasTarifas: ColDef<TarifaPeriodo>[] = [
+    {
+      headerName: 'Período',
+      flex: 1.4,
+      minWidth: 190,
+      cellRenderer: TextoSubCell,
+      cellRendererParams: {
+        titulo: (t: TarifaPeriodo) =>
+          `${fmtDataGrid(t.inicio)} → ${fmtDataGrid(t.fim)}`,
+        sub: (t: TarifaPeriodo) =>
+          t.prioridade > 0 ? `prioridade ${t.prioridade} no desempate` : '',
+      },
+    },
+    {
+      headerName: 'Diária',
+      field: 'valor',
+      width: 120,
+      type: 'rightAligned',
+      valueFormatter: (p) =>
+        `R$ ${num(p.data?.valor).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`,
+    },
+    {
+      headerName: 'Rótulo',
+      field: 'rotulo',
+      flex: 1,
+      minWidth: 120,
+      valueFormatter: (p) => p.data?.rotulo ?? '—',
+    },
+    ...(this.auth.isAdmin()
+      ? [
+          {
+            headerName: 'Ações',
+            width: 90,
+            sortable: false,
+            filter: false,
+            resizable: false,
+            cellRenderer: AcoesCell,
+            cellRendererParams: {
+              acoes: (): AcaoDef<TarifaPeriodo>[] => [
+                {
+                  icone: 'delete',
+                  titulo: 'Excluir tarifa de período',
+                  classe: 'perigo',
+                  onClick: (t: TarifaPeriodo) => void this.excluirTarifaPeriodo(t),
+                },
+              ],
+            },
+          } satisfies ColDef<TarifaPeriodo>,
+        ]
+      : []),
+  ];
   protected readonly tipos = signal<TipoAcomodacao[]>([]);
   protected readonly quartos = signal<Quarto[]>([]);
   protected readonly tarifas = signal<TarifaHistorico[]>([]);

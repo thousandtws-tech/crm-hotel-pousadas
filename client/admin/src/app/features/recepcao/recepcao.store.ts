@@ -22,6 +22,7 @@ import { AuthStore } from '@core/services/auth.store';
 import { num } from '@core/utils/num.utils';
 import { linkReserva, msgLinkReserva, whatsappUrl } from '@core/utils/link-pagamento.utils';
 import { AcomodacaoCmsView } from '@core/models/cms.models';
+import { reservaColunas } from '@shared/data-grid/reserva-colunas';
 
 const DIA_MS = 86_400_000;
 
@@ -59,6 +60,42 @@ export abstract class RecepcaoStore implements OnInit {
 
   // ---- central de reservas (unificada na recepção) ------------------------------
   protected readonly items = signal<ReservaResumo[]>([]);
+
+  // -- AG Grid (mesma linha visual da lista de /reservas) ----------------------
+  protected readonly colunas = reservaColunas({
+    iniciais: (n) => this.iniciais(n),
+    noites: (r) => this.noites(r),
+    emCurso: (r) => this.emCurso(r),
+    chegaHoje: (r) => this.chegaHoje(r),
+    st: (s) => this.st(s),
+    acoes: (r) => [
+      ...(this.chegaHoje(r)
+        ? [
+            {
+              icone: 'key',
+              titulo: 'Fazer check-in',
+              classe: 'ok',
+              onClick: (x: ReservaResumo) => this.checkin(x),
+            },
+          ]
+        : []),
+      {
+        icone: 'visibility',
+        titulo: 'Abrir reserva',
+        onClick: (x: ReservaResumo) => void this.router.navigate(['/reservas', x.id]),
+      },
+      ...(this.auth.isAdmin() && (r.status === 'p' || r.status === 'c')
+        ? [
+            {
+              icone: 'delete',
+              titulo: 'Excluir',
+              classe: 'perigo',
+              onClick: (x: ReservaResumo) => void this.excluir(x),
+            },
+          ]
+        : []),
+    ],
+  });
   protected readonly total = signal(0);
   protected readonly pagina = signal(1);
   protected readonly carregandoLista = signal(true);

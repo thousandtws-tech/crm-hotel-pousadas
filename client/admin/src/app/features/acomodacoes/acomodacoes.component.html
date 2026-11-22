@@ -94,136 +94,18 @@
     </div>
 
     <div id="tour-tabela" class="acm-tabela-wrap">
-      <table class="acm-tabela">
-        <thead>
-          <tr>
-            <th class="acm-th-nome">Acomodação</th>
-            <th>Tipo</th>
-            <th>Diária</th>
-            <th>Capacidade</th>
-            <th class="tc">Status</th>
-            <th class="tc">Ações</th>
-          </tr>
-        </thead>
-        <tbody>
-          @if (carregando()) {
-            @for (s of skel; track s) {
-              <tr class="skel-row">
-                <td>
-                  <span class="skel skel-dot"></span>
-                  <span class="skel skel-nome"></span>
-                </td>
-                <td><span class="skel skel-txt"></span></td>
-                <td><span class="skel skel-txt"></span></td>
-                <td><span class="skel skel-txt"></span></td>
-                <td class="tc"><span class="skel skel-chip"></span></td>
-                <td class="tc"><span class="skel skel-acoes"></span></td>
-              </tr>
-            }
-          } @else {
-            @for (a of filtradas(); track a.id) {
-              <tr class="acm-row" [class.sel]="selecionada()?.id === a.id">
-                <td>
-                  <div class="acm-cell">
-                    <span class="acm-dot" [style.background]="a.cor || '#8fa3ab'"></span>
-                    <span class="acm-cell-txt">
-                      <strong>{{ a.nome }}</strong>
-                      <small>
-                        Nº {{ a.numero }}
-                        @if (a.descricao) {
-                          · {{ a.descricao }}
-                        }
-                      </small>
-                    </span>
-                  </div>
-                </td>
-                <td>
-                  <span class="acm-tipo">{{ tipoNome(a.idtipo_acomodacao) }}</span>
-                </td>
-                <td>
-                  @if (a.valor !== null) {
-                    <span class="acm-valor">R$ {{ num(a.valor) | number: '1.2-2' }}</span>
-                  } @else {
-                    <span class="muted">—</span>
-                  }
-                </td>
-                <td>
-                  <span class="acm-cap">
-                    <mat-icon>group</mat-icon> {{ a.capacidade }}
-                    {{ a.capacidade === 1 ? 'pessoa' : 'pessoas' }}
-                  </span>
-                </td>
-                <td class="tc">
-                  @if (auth.isAdmin()) {
-                    <button
-                      type="button"
-                      class="st-chip badge-toggle"
-                      [class.off]="!a.ativo"
-                      [title]="a.ativo ? 'Clique para desativar' : 'Clique para ativar'"
-                      (click)="statusAcomodacao(a, !a.ativo)"
-                    >
-                      {{ a.ativo ? 'Ativo' : 'Inativo' }}
-                    </button>
-                  } @else {
-                    <span class="st-chip estatico" [class.off]="!a.ativo">{{
-                      a.ativo ? 'Ativo' : 'Inativo'
-                    }}</span>
-                  }
-                </td>
-                <td class="tc acm-acoes">
-                  <button
-                    type="button"
-                    class="acao-btn"
-                    title="Editar"
-                    aria-label="Editar acomodação"
-                    (click)="abrirForm(a)"
-                  >
-                    <mat-icon>edit</mat-icon>
-                  </button>
-                  <button
-                    type="button"
-                    class="acao-btn acm-ver"
-                    title="Quartos físicos e tarifas"
-                    aria-label="Ver quartos físicos e tarifas"
-                    (click)="visualizar(a)"
-                  >
-                    <mat-icon>visibility</mat-icon>
-                  </button>
-                  @if (auth.isAdmin()) {
-                    <button
-                      type="button"
-                      class="acao-btn perigo"
-                      title="Excluir"
-                      aria-label="Excluir acomodação"
-                      (click)="excluirAcomodacao(a)"
-                    >
-                      <mat-icon>delete</mat-icon>
-                    </button>
-                  }
-                </td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="6" class="acm-vazio">
-                  <mat-icon>hotel</mat-icon>
-                  <p>
-                    {{
-                      termo() || apenasAtivas()
-                        ? 'Nenhuma acomodação encontrada para esses filtros.'
-                        : 'Nenhuma acomodação cadastrada ainda.'
-                    }}
-                  </p>
-                  @if (!termo() && !apenasAtivas()) {
-                    <button class="btn-dark-blue" type="button" (click)="abrirForm()">
-                      <mat-icon>add_box</mat-icon> Cadastrar a primeira acomodação
-                    </button>
-                  }
-                </td>
-              </tr>
-            }
-          }
-        </tbody>
-      </table>
+      <app-data-grid
+          [dados]="filtradas()"
+          [colunas]="colunas"
+          [carregando]="carregando()"
+          vazioIcone="hotel"
+          [vazioTexto]="
+            termo() || apenasAtivas()
+              ? 'Nenhuma acomodação encontrada para esses filtros.'
+              : 'Nenhuma acomodação cadastrada ainda.'
+          "
+          (clicou)="visualizar($event.data!)"
+        />
     </div>
   </div>
 </div>
@@ -394,53 +276,12 @@
           </form>
         }
         <div class="tarifas-wrap">
-          <table class="acm-tabela acm-tabela-mini">
-            <thead>
-              <tr>
-                <th>Período</th>
-                <th>Diária</th>
-                <th>Rótulo</th>
-                @if (auth.isAdmin()) {
-                  <th class="acm-col-acao">Ações</th>
-                }
-              </tr>
-            </thead>
-            <tbody>
-              @for (t of tarifasPeriodo(); track t.id) {
-                <tr>
-                  <td>
-                    {{ t.inicio | date: 'dd/MM/yy' }} → {{ t.fim | date: 'dd/MM/yy' }}
-                    @if (t.prioridade > 0) {
-                      <span class="st-chip estatico" title="Prioridade no desempate"
-                        >prior. {{ t.prioridade }}</span
-                      >
-                    }
-                  </td>
-                  <td><span class="acm-valor">R$ {{ num(t.valor) | number: '1.2-2' }}</span></td>
-                  <td>{{ t.rotulo ?? '—' }}</td>
-                  @if (auth.isAdmin()) {
-                    <td class="acm-col-acao">
-                      <button
-                        type="button"
-                        class="acao-btn perigo"
-                        title="Excluir tarifa de período"
-                        aria-label="Excluir tarifa de período"
-                        (click)="excluirTarifaPeriodo(t)"
-                      >
-                        <mat-icon>delete</mat-icon>
-                      </button>
-                    </td>
-                  }
-                </tr>
-              } @empty {
-                <tr>
-                  <td [attr.colspan]="auth.isAdmin() ? 4 : 3" class="muted tc">
-                    Nenhuma tarifa diferenciada — todas as datas usam a tarifa padrão.
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
+          <app-data-grid
+            [dados]="tarifasPeriodo()"
+            [colunas]="colunasTarifas"
+            vazioIcone="sell"
+            vazioTexto="Sem tarifas de período — cadastre para variar a diária por época."
+          />
         </div>
 
         <h4><mat-icon>history</mat-icon> Histórico de tarifas</h4>

@@ -2,6 +2,7 @@
 import { DecimalPipe, DatePipe } from '@angular/common';
 import { Component } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
+import { DataGridComponent } from '@shared/data-grid/data-grid.component';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -19,6 +20,7 @@ import { AcomodacoesStore } from './acomodacoes.store';
     MatSelectModule,
     MatFormFieldModule,
     ReactiveFormsModule,
+    DataGridComponent,
   ],
   templateUrl: './acomodacoes.component.html',
   styleUrl: './acomodacoes.component.css',

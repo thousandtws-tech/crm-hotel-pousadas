@@ -395,7 +395,7 @@ export class DotTextoCell<T = unknown> implements ICellRendererAngularComp {
 }
 
 export interface SelectCellParams<T> {
-  opcoes: { valor: string; rotulo: string }[];
+  opcoes: { valor: string; rotulo: string }[] | ((d: T) => { valor: string; rotulo: string }[]);
   valor: (d: T) => string;
   onChange: (d: T, v: string) => void;
   rotulo?: string;
@@ -434,7 +434,7 @@ export class SelectCell<T = unknown> implements ICellRendererAngularComp {
 
   agInit(params: ICellRendererParams<T> & SelectCellParams<T>): void {
     this.dado = params.data as T;
-    this.opcoes = params.opcoes;
+    this.opcoes = typeof params.opcoes === 'function' ? params.opcoes(this.dado) : params.opcoes;
     this.valor = params.valor(this.dado);
     this.mudar = params.onChange;
     this.rotulo = params.rotulo ?? 'Status';

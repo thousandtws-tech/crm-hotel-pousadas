@@ -10,6 +10,14 @@ import {
   PrevisaoDia,
   StatusTarefaGov,
 } from '@core/models/operacao.models';
+import type { ColDef } from 'ag-grid-community';
+import {
+  AcaoDef,
+  AcoesCell,
+  fmtDataGrid,
+  SelectCell,
+  StatusChipCell,
+} from '@shared/data-grid/grid-cells';
 
 type Aba = 'quadro' | 'previsao' | 'lavanderia';
 
@@ -34,6 +42,128 @@ export abstract class GovernancaStore implements OnInit {
   protected readonly movs = signal<EnxovalMov[]>([]);
   protected readonly saldoEnxoval = signal<[string, number][]>([]);
   protected readonly funcionarios = signal<{ id: number; nome: string }[]>([]);
+
+  // -- AG Grid -----------------------------------------------------------------
+  protected readonly colunasTarefas: ColDef<GovTarefa>[] = [
+    {
+      headerName: 'Quarto/Local',
+      flex: 1,
+      minWidth: 120,
+      valueGetter: (p) => (p.data?.idquarto ? `Quarto ${p.data.idquarto}` : 'Área comum'),
+    },
+    {
+      headerName: 'Tipo',
+      field: 'tipo',
+      flex: 0.9,
+      minWidth: 110,
+      valueFormatter: (p) => TIPO_ROTULO[p.data?.tipo ?? ''] ?? p.data?.tipo ?? '',
+    },
+    {
+      headerName: 'Est.',
+      field: 'estimado_min',
+      width: 80,
+      type: 'rightAligned',
+      valueFormatter: (p) => `${p.data?.estimado_min ?? 0}min`,
+    },
+    {
+      headerName: 'Responsável',
+      field: 'idfuncionario',
+      width: 180,
+      sortable: false,
+      cellRenderer: SelectCell,
+      cellRendererParams: {
+        rotulo: 'Responsável',
+        opcoes: () => [
+          { valor: '', rotulo: '—' },
+          ...this.funcionarios().map((f) => ({ valor: String(f.id), rotulo: f.nome })),
+        ],
+        valor: (t: GovTarefa) => (t.idfuncionario === null ? '' : String(t.idfuncionario)),
+        onChange: (t: GovTarefa, v: string) => this.atribuir(t.id, v === '' ? null : Number(v)),
+      },
+    },
+    {
+      headerName: 'Status',
+      field: 'status',
+      width: 130,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (t: GovTarefa) => t.status.replace('_', ' '),
+        tom: (t: GovTarefa) =>
+          t.status === 'concluida' ? 'ok' : t.status === 'em_andamento' ? 'info' : 'neutro',
+      },
+    },
+    {
+      headerName: '',
+      width: 110,
+      sortable: false,
+      filter: false,
+      resizable: false,
+      cellRenderer: AcoesCell,
+      cellRendererParams: {
+        acoes: (t: GovTarefa): AcaoDef<GovTarefa>[] =>
+          t.status === 'pendente'
+            ? [
+                {
+                  icone: 'play_arrow',
+                  titulo: 'Iniciar tarefa',
+                  classe: 'ok',
+                  onClick: (x) => this.status(x, 'em_andamento'),
+                },
+              ]
+            : t.status === 'em_andamento'
+              ? [
+                  {
+                    icone: 'check',
+                    titulo: 'Concluir tarefa',
+                    classe: 'ok',
+                    onClick: (x) => this.status(x, 'concluida'),
+                  },
+                ]
+              : [],
+      },
+    },
+  ];
+
+  protected readonly colunasPrevisao: ColDef<PrevisaoDia>[] = [
+    {
+      headerName: 'Dia',
+      field: 'data',
+      width: 140,
+      valueFormatter: (p) => fmtDataGrid(p.data?.data),
+    },
+    { headerName: 'Checkouts', field: 'checkouts', width: 110, type: 'rightAligned' },
+    { headerName: 'Stayovers', field: 'stayovers', width: 110, type: 'rightAligned' },
+    {
+      headerName: 'Demanda',
+      field: 'demanda_min',
+      width: 110,
+      type: 'rightAligned',
+      valueFormatter: (p) => this.horas(p.data?.demanda_min ?? 0),
+    },
+    {
+      headerName: 'Capacidade',
+      field: 'capacidade_min',
+      width: 120,
+      type: 'rightAligned',
+      valueFormatter: (p) =>
+        p.data?.capacidade_min ? this.horas(p.data.capacidade_min) : '—',
+    },
+    {
+      headerName: 'Situação',
+      field: 'situacao',
+      width: 140,
+      cellRenderer: StatusChipCell,
+      cellRendererParams: {
+        rotulo: (d: PrevisaoDia) =>
+          d.situacao === 'ok' ? 'OK' : d.situacao === 'sobrecarga' ? 'Sobrecarga' : 'Sem equipe',
+        tom: (d: PrevisaoDia) =>
+          d.situacao === 'ok' ? 'ok' : d.situacao === 'sobrecarga' ? 'erro' : 'aviso',
+      },
+    },
+  ];
+
+  protected readonly linhaCriticaPrev: Record<string, (p: { data?: PrevisaoDia }) => boolean> =
+    { 'dg-critica': (p) => p.data?.situacao !== 'ok' };
   protected readonly modalLote = signal(false);
   protected readonly modalMov = signal(false);
   // Data local (não UTC): toISOString vira o dia às 21h no horário de Brasília.
