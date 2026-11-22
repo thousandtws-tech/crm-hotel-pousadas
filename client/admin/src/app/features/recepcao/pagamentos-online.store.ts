@@ -110,8 +110,8 @@ export abstract class FinPagamentosOnlineStore implements OnInit {
           ...(this.podeSincronizar(x)
             ? [
                 {
-                  icone: 'sync',
-                  titulo: 'Consultar status no provedor',
+                  icone: this.sincronizandoId() === x.id ? 'hourglass_top' : 'price_check',
+                  titulo: 'Confirmar pagamento no provedor (Pix/cartão)',
                   onClick: (p: PagOnlineResumo) => this.sincronizarUm(p),
                 },
               ]
