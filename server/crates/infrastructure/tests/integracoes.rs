@@ -52,9 +52,9 @@ async fn catalogo_sem_config_mostra_nao_configurada(pool: PgPool) {
     let (svc, _) = stack(&pool);
 
     let cat = svc.catalogo(&c.ator).await.unwrap();
-    // 3 pagamentos × 2 ambientes + Z-API/Spedy/Didit/Channex por ambiente
-    // + Infobip (só produção).
-    assert_eq!(cat.len(), 14);
+    // Pagamentos/Spedy/Didit/Channex/Serpro ×2 ambientes (14) +
+    // Z-API, Infobip e Resend só produção (3).
+    assert_eq!(cat.len(), 17);
     assert!(cat.iter().all(|i| matches!(
         i.estado,
         EstadoEfetivo::NaoConfigurada | EstadoEfetivo::GerenciadoPeloAmbiente

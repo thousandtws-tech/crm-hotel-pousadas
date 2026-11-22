@@ -133,6 +133,26 @@ pub struct CredenciaisInfobip {
     pub callback_url: Option<String>,
 }
 
+/// Credenciais abertas da integração Resend — `api_key` do cofre +
+/// identidade do remetente vinda da `config` não-secreta.
+pub struct CredenciaisResend {
+    pub idintegracao: i64,
+    pub api_key: String,
+    /// `Nome <email@dominio-verificado.com>` — Resend recusa remetente
+    /// fora de domínio verificado.
+    pub remetente: String,
+    pub reply_to: Option<String>,
+}
+
+/// Domínio de envio na conta Resend — listado no card de integração.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct ResendDominioView {
+    pub id: String,
+    pub nome: String,
+    pub status: String,
+    pub regiao: Option<String>,
+}
+
 pub struct ZApiStatusView {
     pub conectado: bool,
     pub smartphone_conectado: bool,
@@ -195,6 +215,33 @@ pub trait ComunicacaoResolver: Send + Sync {
     ) -> Result<Option<String>, DomainError>;
     /// Evento SMS habilitado? — gate do enfileiramento pós-reserva.
     async fn sms_evento_ativo(&self, evento: &str) -> Result<bool, DomainError>;
+
+    // -- E-mail (Resend) — mesmo desenho: resolver decide o emissor,
+    // a fila grava o provedor usado, credencial nunca sai do cofre.
+    // Ordem: integração gerenciada → padrão do escopo → emissor de
+    // ambiente (RESEND_API_KEY legado) como último fallback.
+
+    /// Emissor de e-mail resolvido — hoje só Resend; `provedor`
+    /// reservado pra futuro multi-provedor (ignorado por ora).
+    async fn email(&self, provedor: Option<&str>) -> Result<EmissorResolvido, DomainError>;
+    /// Integração resend persistida (config + estado).
+    async fn integracao_resend(&self) -> Result<Option<crate::entities::Integracao>, DomainError>;
+    /// Segredo aberto por campo — `webhook_secret` valida a assinatura svix.
+    async fn segredo_resend(&self, campo: &str) -> Result<Option<String>, DomainError>;
+    /// Credenciais completas — emissor, teste e operações admin.
+    async fn credenciais_resend_abertas(&self) -> Result<Option<CredenciaisResend>, DomainError>;
+
+    /// `GET /domains` — teste de conexão por leitura, sem cobrar envio.
+    /// `Some(resumo)` quando a credencial responde.
+    async fn resend_testar(&self) -> Result<Option<String>, DomainError>;
+    /// Domínios da conta — exibidos no card (status de verificação DNS).
+    async fn resend_dominios(&self) -> Result<Vec<ResendDominioView>, DomainError>;
+    /// Registra o webhook na conta Resend apontando pro `callback_base`
+    /// — devolve a URL registrada; o `signing_secret` vai pro cofre.
+    async fn resend_configurar_webhook(&self, callback_base: &str) -> Result<String, DomainError>;
+    /// Envio direto de teste — ação explícita, destinatário restrito
+    /// aos `destinatarios_teste` da config. Devolve o email id.
+    async fn resend_enviar_teste(&self, destino: &str) -> Result<Option<String>, DomainError>;
 }
 
 #[async_trait]

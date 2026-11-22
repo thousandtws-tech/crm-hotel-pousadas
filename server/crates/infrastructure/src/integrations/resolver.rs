@@ -20,6 +20,7 @@ fn campo_chave(provedor: ProvedorIntegracao) -> &'static str {
         ProvedorIntegracao::Spedy
         | ProvedorIntegracao::Didit
         | ProvedorIntegracao::Channex
+        | ProvedorIntegracao::Resend
         | ProvedorIntegracao::Infobip => "api_key",
         ProvedorIntegracao::Serpro => "senha",
     }
@@ -74,6 +75,7 @@ impl PgGatewayResolver {
                 | ProvedorIntegracao::Spedy
                 | ProvedorIntegracao::Channex
                 | ProvedorIntegracao::Serpro
+                | ProvedorIntegracao::Resend
         ) {
             return Err(DomainError::regra(
                 "provedor sem gateway de pagamento — use o resolver da categoria",
@@ -117,7 +119,8 @@ impl PgGatewayResolver {
             | ProvedorIntegracao::Didit
             | ProvedorIntegracao::Channex
             | ProvedorIntegracao::Infobip
-            | ProvedorIntegracao::Serpro => unreachable!(),
+            | ProvedorIntegracao::Serpro
+            | ProvedorIntegracao::Resend => unreachable!(),
         };
         Ok(gw)
     }

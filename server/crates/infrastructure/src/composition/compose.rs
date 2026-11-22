@@ -110,12 +110,9 @@ pub fn build_services(settings: &Settings, pool: &PgPool, eventos: &EventBus) ->
             ),
         ));
     }
-    // WhatsApp legados (env) — fallback e alvo de seleção explícita.
-    let legados_wa: Vec<Arc<dyn clarituz_domain::ports::Emissor>> = emissores
-        .iter()
-        .filter(|e| e.canal() == clarituz_domain::enums::CanalEnvio::Whatsapp)
-        .cloned()
-        .collect();
+    // Emissores legados (env) — fallback e alvo de seleção explícita
+    // por canal (whatsapp, email, push).
+    let legados_env: Vec<Arc<dyn clarituz_domain::ports::Emissor>> = emissores.clone();
     let com_eventos_repo = Arc::new(PgComunicacaoEventos::new(pool.clone()));
     let com_resolver: Option<Arc<dyn clarituz_domain::ports::ComunicacaoResolver>> =
         vault.as_ref().map(|v| {
@@ -124,7 +121,7 @@ pub fn build_services(settings: &Settings, pool: &PgPool, eventos: &EventBus) ->
                     integracoes_repo.clone()
                         as Arc<dyn clarituz_domain::ports::IntegracaoRepository>,
                     v.clone(),
-                    legados_wa,
+                    legados_env,
                 ),
             ) as Arc<dyn clarituz_domain::ports::ComunicacaoResolver>
         });
@@ -346,6 +343,16 @@ pub fn build_services(settings: &Settings, pool: &PgPool, eventos: &EventBus) ->
             fila_envio_repo.clone(),
         ))
     });
+
+    // Resend — eventos do ciclo de vida do e-mail. Precisa do cofre
+    // na rota (segredo svix); o processamento usa só os repositórios.
+    let resend_svc = com_resolver.clone().map(|_| {
+        Arc::new(ResendService::new(
+            com_eventos_repo.clone()
+                as Arc<dyn clarituz_domain::ports::ComunicacaoEventoRepository>,
+            fila_envio_repo.clone(),
+        ))
+    });
     let lgpd_svc = Arc::new(LgpdService::new(
         lgpd_repo.clone(),
         publisher.clone(),
@@ -463,6 +470,7 @@ pub fn build_services(settings: &Settings, pool: &PgPool, eventos: &EventBus) ->
         alertas: alertas_svc,
         zapi: zapi_svc,
         infobip: infobip_svc,
+        resend: resend_svc,
         fiscal: fiscal_svc,
         verificacao: verificacao_svc,
         distribuicao: distribuicao_svc,

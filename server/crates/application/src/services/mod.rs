@@ -41,6 +41,7 @@ pub mod pagamentos_online;
 pub mod pdv;
 pub mod pre_reserva;
 pub mod preditivo;
+pub mod resend;
 pub mod reserva_busca;
 pub mod reservas;
 pub mod tesouraria;
@@ -86,6 +87,7 @@ pub use pagamentos_online::PagamentosOnlineService;
 pub use pdv::PdvService;
 pub use pre_reserva::PreReservaService;
 pub use preditivo::PreditivoService;
+pub use resend::ResendService;
 pub use reserva_busca::BuscaReservaService;
 pub use reservas::{ReservaDeps, ReservaService};
 pub use tesouraria::TesourariaService;
@@ -147,6 +149,9 @@ pub struct Services {
     pub zapi: Option<Arc<ZApiService>>,
     /// DLR Infobip (SMS) — `None` sem o cofre; o receptor responde 503.
     pub infobip: Option<Arc<InfobipService>>,
+    /// Eventos Resend (e-mail) — `None` sem o cofre; o receptor
+    /// verifica a assinatura svix e recusa eventos não autenticados.
+    pub resend: Option<Arc<ResendService>>,
     /// Fiscal Spedy — `None` sem o cofre (api_key fica cifrada no vault).
     pub fiscal: Option<Arc<FiscalService>>,
     /// Verificação Didit — `None` sem o cofre (api_key cifrada no vault).

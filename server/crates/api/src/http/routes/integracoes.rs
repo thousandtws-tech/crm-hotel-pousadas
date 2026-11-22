@@ -11,7 +11,9 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::Json;
 use clarituz_application::actor::Ator;
-use clarituz_application::dto::{HabilitacaoInput, MensagemTesteInput, SalvarIntegracaoInput};
+use clarituz_application::dto::{
+    EmailTesteInput, HabilitacaoInput, MensagemTesteInput, SalvarIntegracaoInput,
+};
 use clarituz_application::services::integracoes::TesteConexaoOutput;
 use clarituz_application::services::IntegracoesService;
 use clarituz_domain::entities::{AmbienteIntegracao, ProvedorIntegracao};
@@ -167,4 +169,49 @@ pub async fn infobip_teste(
 ) -> Result<Json<serde_json::Value>, AppError> {
     infobip_par(&ambiente)?;
     Ok(Json(svc(&s)?.infobip_enviar_teste(&ator, &input).await?))
+}
+
+fn resend_par(ambiente: &str) -> Result<AmbienteIntegracao, AppError> {
+    if AmbienteIntegracao::parse(ambiente) != Some(AmbienteIntegracao::Producao) {
+        return Err(DomainError::nao_encontrado("Resend opera apenas em produção.").into());
+    }
+    Ok(AmbienteIntegracao::Producao)
+}
+
+/// Domínios da conta Resend — status de verificação DNS exibido no card.
+pub async fn resend_dominios(
+    State(s): State<AppState>,
+    ator: Ator,
+    Path(ambiente): Path<String>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    resend_par(&ambiente)?;
+    Ok(Json(svc(&s)?.resend_dominios(&ator).await?))
+}
+
+/// Registra o webhook assinado no provedor — o `signing_secret`
+/// retornado na criação é selado direto no cofre, nunca sai pela API.
+pub async fn resend_webhook(
+    State(s): State<AppState>,
+    ator: Ator,
+    Path(ambiente): Path<String>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    resend_par(&ambiente)?;
+    let base = s
+        .api_base
+        .clone()
+        .ok_or_else(|| DomainError::regra("PUBLIC_API_URL não configurada."))?;
+    Ok(Json(
+        svc(&s)?.resend_configurar_webhook(&ator, &base).await?,
+    ))
+}
+
+/// E-mail de teste único — destinatário preso à allowlist da config.
+pub async fn resend_teste(
+    State(s): State<AppState>,
+    ator: Ator,
+    Path(ambiente): Path<String>,
+    Json(input): Json<EmailTesteInput>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    resend_par(&ambiente)?;
+    Ok(Json(svc(&s)?.resend_enviar_teste(&ator, &input).await?))
 }

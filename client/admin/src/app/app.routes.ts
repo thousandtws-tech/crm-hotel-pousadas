@@ -305,6 +305,15 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'integracoes/resend/:ambiente',
+        data: { preload: true },
+        canActivate: [adminGuard],
+        loadComponent: () =>
+          import('./features/integracoes/integracao-resend.component').then(
+            (m) => m.IntegracaoResendComponent,
+          ),
+      },
+      {
         path: 'integracoes/:provedor/:ambiente',
         data: { preload: true },
         canActivate: [adminGuard],

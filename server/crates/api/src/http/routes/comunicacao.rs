@@ -5,7 +5,10 @@ use axum::Json;
 use serde::Deserialize;
 
 use clarituz_application::dto::*;
-use clarituz_domain::entities::{NivelFidelidade, PushSubscription, RegraMatriz, RespostaRapida};
+use clarituz_domain::entities::{
+    AmbienteIntegracao, NivelFidelidade, ProvedorIntegracao, PushSubscription, RegraMatriz,
+    RespostaRapida,
+};
 use clarituz_domain::enums::StatusAvaliacao;
 use clarituz_domain::error::DomainError;
 
@@ -541,25 +544,69 @@ pub async fn webhook_infobip(
     }
 }
 
+/// Webhook Resend — eventos do ciclo de vida do e-mail. Assinatura
+/// Standard Webhooks (svix) obrigatória: `svix-id`/`svix-timestamp`/
+/// `svix-signature` contra o `webhook_secret` do cofre — o segredo
+/// só existe quando o admin registra o webhook pela tela (o POST
+/// /webhooks da Resend o devolve uma única vez). Sem linha persistida
+/// ou sem segredo o evento é inautenticável → 401.
+/// Dedup (`svix-id`) e marcos de entrega ficam no ResendService.
 pub async fn webhook_resend(
     State(st): State<AppState>,
-    Json(evento): Json<serde_json::Value>,
+    headers: HeaderMap,
+    body: Bytes,
 ) -> StatusCode {
-    let tipo = evento["type"].as_str().unwrap_or_default();
-    let email = evento["data"]["to"]
-        .as_array()
-        .and_then(|a| a.first())
-        .and_then(|v| v.as_str())
-        .or_else(|| evento["data"]["email"].as_str());
-    if matches!(
-        tipo,
-        "email.bounced" | "email.complained" | "email.suppressed"
-    ) {
-        if let Some(email) = email {
-            let _ = st.services.comunicacao.suprimir_email(email, tipo).await;
+    let Some(resend) = &st.services.resend else {
+        return StatusCode::SERVICE_UNAVAILABLE;
+    };
+    let Some(integ) = &st.services.integracoes else {
+        return StatusCode::SERVICE_UNAVAILABLE;
+    };
+
+    let header = |nome: &str| {
+        headers
+            .get(nome)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or_default()
+            .to_string()
+    };
+    let (id, ts, sig) = (
+        header("svix-id"),
+        header("svix-timestamp"),
+        header("svix-signature"),
+    );
+
+    let Ok(Some(i)) = integ
+        .buscar_integracao(ProvedorIntegracao::Resend, AmbienteIntegracao::Producao)
+        .await
+    else {
+        return StatusCode::UNAUTHORIZED;
+    };
+    let Ok(Some(segredo)) = integ.segredo_webhook(i.id, "webhook_secret").await else {
+        tracing::warn!(
+            idintegracao = i.id,
+            "resend webhook: integração sem webhook_secret — configure pela tela de integrações"
+        );
+        return StatusCode::UNAUTHORIZED;
+    };
+    let valido = clarituz_infrastructure::integrations::spedy::verificar_assinatura(
+        &segredo, &id, &ts, &body, &sig,
+    )
+    .unwrap_or(false);
+    if !valido {
+        return StatusCode::UNAUTHORIZED;
+    }
+
+    let Ok(evento) = serde_json::from_slice::<serde_json::Value>(&body) else {
+        return StatusCode::BAD_REQUEST;
+    };
+    match resend.receber(&id, &evento, Some(i.id)).await {
+        Ok(_) => StatusCode::OK,
+        Err(e) => {
+            tracing::warn!(erro = %e, "resend webhook: processamento falhou");
+            StatusCode::INTERNAL_SERVER_ERROR
         }
     }
-    StatusCode::OK
 }
 
 pub async fn fila_listar(

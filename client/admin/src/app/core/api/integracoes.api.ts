@@ -77,6 +77,25 @@ export class IntegracoesApi extends ApiHttp {
   }
 
   // -----------------------------------------------------------------------
+  // Resend — e-mail transacional; `ambiente` deve ser 'producao'.
+  // -----------------------------------------------------------------------
+
+  /** Domínios de envio da conta — status de verificação DNS. */
+  resendDominios(ambiente: M.AmbienteIntegracao) {
+    return this.get<{ dominios: M.ResendDominio[] }>(`/integracoes/resend/${ambiente}/dominios`);
+  }
+
+  /** Registra o webhook assinado (svix) — segredo selado no cofre, nunca sai. */
+  resendConfigurarWebhook(ambiente: M.AmbienteIntegracao) {
+    return this.post<M.ResendWebhookResultado>(`/integracoes/resend/${ambiente}/webhook`, {});
+  }
+
+  /** E-mail de teste único — destinatário preso à allowlist da config. */
+  resendTeste(ambiente: M.AmbienteIntegracao, input: M.ResendTesteInput) {
+    return this.post<M.ResendTesteResultado>(`/integracoes/resend/${ambiente}/teste-msg`, input);
+  }
+
+  // -----------------------------------------------------------------------
   // Spedy — configuração da empresa/município/webhook (categoria 'fiscal').
   // -----------------------------------------------------------------------
 

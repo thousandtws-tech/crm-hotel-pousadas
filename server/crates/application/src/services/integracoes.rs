@@ -1,5 +1,5 @@
 use crate::actor::Ator;
-use crate::dto::{HabilitacaoInput, MensagemTesteInput, SalvarIntegracaoInput};
+use crate::dto::{EmailTesteInput, HabilitacaoInput, MensagemTesteInput, SalvarIntegracaoInput};
 use crate::error::AppResult;
 use clarituz_domain::entities::{
     AmbienteIntegracao, Integracao, ProvedorIntegracao, StatusVerificacao,
@@ -31,6 +31,10 @@ fn campos_permitidos(provedor: ProvedorIntegracao) -> &'static [&'static str] {
         // Infobip: `api_key` (App auth) + `webhook_secret` gerado pelo
         // sistema na 1ª gravação — autentica o DLR no path do callback.
         ProvedorIntegracao::Infobip => &["api_key", "webhook_secret"],
+        // Resend: `api_key` (Bearer re_...) + `webhook_secret` whsec_
+        // vindo do provedor — capturado ao registrar o webhook ou
+        // colado do dashboard.
+        ProvedorIntegracao::Resend => &["api_key", "webhook_secret"],
         // SERPRO/FNRH: usuário + senha das "Chaves de API" do portal
         // FNRH (Basic Auth) e o CPF do responsável no Cadastur, que vai
         // no header `cpf_solicitante` — CPF é PII, fica no cofre.
@@ -100,6 +104,17 @@ fn config_permitida(provedor: ProvedorIntegracao) -> &'static [&'static str] {
         // SERPRO: override de endpoint quando o governo mudar o host —
         // sem override o resolver usa a URL oficial do ambiente.
         ProvedorIntegracao::Serpro => &["base_url"],
+        // Resend: identidade do remetente + metadados do webhook e o
+        // cache de domínios verificados — credencial nunca em config.
+        ProvedorIntegracao::Resend => &[
+            "remetente",
+            "reply_to",
+            "webhook_registrado",
+            "webhook_id",
+            "webhook_eventos",
+            "dominios_verificados",
+            "destinatarios_teste",
+        ],
         _ => &[],
     }
 }
@@ -138,6 +153,7 @@ fn escopo_padrao(provedor: ProvedorIntegracao) -> &'static str {
         ProvedorIntegracao::Didit => "verificacao",
         ProvedorIntegracao::Channex => "distribuicao",
         ProvedorIntegracao::Serpro => "fnrh",
+        ProvedorIntegracao::Resend => "email",
         _ => ESCOPO_PAGAMENTOS_SITE,
     }
 }
@@ -188,6 +204,16 @@ fn capabilities_padrao(provedor: ProvedorIntegracao) -> serde_json::Value {
         ProvedorIntegracao::Serpro => serde_json::json!({
             "api": "FNRH v2", "registro_hospedagem": true,
             "homologacao": true, "protocolo": true, "reenvio": true,
+        }),
+        ProvedorIntegracao::Resend => serde_json::json!({
+            "canal": "email", "anexos": true, "webhook_assinado": true,
+            "webhook_registro_remoto": true,
+            "eventos": ["email.sent", "email.delivered", "email.delivery_delayed",
+                        "email.bounced", "email.complained", "email.opened",
+                        "email.clicked", "email.failed", "email.suppressed"],
+            "estados": ["aceito", "enviado", "entregue", "atrasado",
+                        "rejeitado", "reclamado", "falhou"],
+            "supressao": true,
         }),
     }
 }
@@ -262,6 +288,7 @@ impl IntegracoesService {
             ProvedorIntegracao::Channex,
             ProvedorIntegracao::Infobip,
             ProvedorIntegracao::Serpro,
+            ProvedorIntegracao::Resend,
         ] {
             let padrao = self.repo.padrao(escopo_padrao(provedor)).await?;
             for ambiente in provedor.ambientes() {
@@ -853,6 +880,52 @@ impl IntegracoesService {
             });
         }
 
+        // Resend: teste = GET /domains — leitura autenticada, sem
+        // envio cobrável. O resumo inclui quantos domínios estão
+        // verificados — dado que o card exibe.
+        if provedor == ProvedorIntegracao::Resend {
+            let resultado = match self.com.as_ref() {
+                Some(com) => match com.resend_testar().await {
+                    Ok(Some(rotulo)) => (StatusVerificacao::Ok, None, Some(rotulo)),
+                    Ok(None) => (
+                        StatusVerificacao::Falha,
+                        Some("Sem credenciais configuradas para teste.".into()),
+                        None,
+                    ),
+                    Err(e) => (StatusVerificacao::Falha, Some(e.to_string()), None),
+                },
+                None => (
+                    StatusVerificacao::Falha,
+                    Some("Resolver de comunicação indisponível.".into()),
+                    None,
+                ),
+            };
+            let (status, erro, conta) = resultado;
+            let caps = capabilities_padrao(provedor);
+            self.repo
+                .registrar_verificacao(
+                    i.id,
+                    i.versao,
+                    status,
+                    erro.as_deref(),
+                    conta.as_deref(),
+                    &caps,
+                )
+                .await?;
+            return Ok(TesteConexaoOutput {
+                verificacao_status: status.as_str().into(),
+                nome_conta: conta,
+                mensagem: match status {
+                    StatusVerificacao::Ok => {
+                        "Conexão verificada — conta Resend autenticada.".into()
+                    }
+                    _ => erro
+                        .clone()
+                        .unwrap_or_else(|| "Falha na verificação.".into()),
+                },
+            });
+        }
+
         // Teste de conexão é leitura — resolve mesmo com a integração
         // desabilitada (é assim que o operador valida antes de habilitar).
         let resultado = match self.resolver.resolver_historico(provedor, ambiente).await? {
@@ -1150,6 +1223,71 @@ impl IntegracoesService {
             .unwrap_or("Teste de integração Infobip — Pousada Espírito do Mar. Pode ignorar.");
         let msgid = com.infobip_enviar_teste(&digitos, texto).await?;
         info!(ator = %ator.login, "infobip: SMS de teste enviado");
+        Ok(serde_json::json!({"enviado": msgid.is_some(), "id_provedor": msgid}))
+    }
+
+    // ------------------------------------------------------------------
+    // Resend — operações admin do canal e-mail. Domínios verificados
+    // (status DNS), registro do webhook assinado e envio de teste com
+    // destinatário preso à allowlist `destinatarios_teste` da config
+    // (lista vazia = qualquer e-mail — ação admin explícita, logada).
+    // ------------------------------------------------------------------
+
+    /// Domínios da conta Resend — status de verificação DNS no card.
+    pub async fn resend_dominios(&self, ator: &Ator) -> AppResult<serde_json::Value> {
+        ator.exigir_admin()?;
+        let dominios = self.com_resolver()?.resend_dominios().await?;
+        Ok(serde_json::json!({"dominios": dominios}))
+    }
+
+    /// Registra o webhook no provedor e sela o `signing_secret` no
+    /// cofre — a Resend só o devolve na criação. Idempotente do lado
+    /// dela (URL única por endpoint); uma nova chamada troca o segredo.
+    pub async fn resend_configurar_webhook(
+        &self,
+        ator: &Ator,
+        api_base: &str,
+    ) -> AppResult<serde_json::Value> {
+        ator.exigir_admin()?;
+        let url = self
+            .com_resolver()?
+            .resend_configurar_webhook(api_base)
+            .await?;
+        info!(callback = %url, ator = %ator.login, "resend: webhook configurado");
+        Ok(serde_json::json!({"webhook_url": url}))
+    }
+
+    /// E-mail de teste único — fora da fila, sem retry automático.
+    pub async fn resend_enviar_teste(
+        &self,
+        ator: &Ator,
+        input: &EmailTesteInput,
+    ) -> AppResult<serde_json::Value> {
+        ator.exigir_admin()?;
+        let destino = clarituz_domain::value_objects::email::Email::new(&input.email)
+            .map_err(|_| DomainError::validacao("E-mail de destino inválido."))?
+            .as_str()
+            .to_string();
+        let com = self.com_resolver()?;
+        if let Some(i) = com.integracao_resend().await? {
+            if let Some(lista) = i.config["destinatarios_teste"].as_array() {
+                if !lista.is_empty() {
+                    let permitido = lista
+                        .iter()
+                        .filter_map(|v| v.as_str())
+                        .any(|d| d.trim().eq_ignore_ascii_case(&destino));
+                    if !permitido {
+                        return Err(DomainError::regra(
+                            "Destino fora da allowlist de teste — adicione o e-mail \
+                             em destinatarios_teste ou esvazie a lista.",
+                        )
+                        .into());
+                    }
+                }
+            }
+        }
+        let msgid = com.resend_enviar_teste(&destino).await?;
+        info!(ator = %ator.login, "resend: e-mail de teste enviado");
         Ok(serde_json::json!({"enviado": msgid.is_some(), "id_provedor": msgid}))
     }
 }

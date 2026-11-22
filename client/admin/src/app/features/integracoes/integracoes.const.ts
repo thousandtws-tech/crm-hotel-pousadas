@@ -16,6 +16,7 @@ export const ORDEM_PROVEDOR: ProvedorIntegracao[] = [
   'mercadopago',
   'zapi',
   'infobip',
+  'resend',
   'spedy',
   'didit',
   'channex',
@@ -29,6 +30,7 @@ export const ROTULO_PROVEDOR: Record<ProvedorIntegracao, string> = {
   mercadopago: 'Mercado Pago',
   zapi: 'Z-API',
   infobip: 'Infobip',
+  resend: 'Resend · E-mail',
   spedy: 'Spedy',
   didit: 'Didit',
   channex: 'Channex',
@@ -66,6 +68,7 @@ export const CATEGORIA_PROVEDOR: Record<ProvedorIntegracao, CategoriaIntegracao>
   mercadopago: 'pagamento',
   zapi: 'comunicacao',
   infobip: 'comunicacao',
+  resend: 'comunicacao',
   spedy: 'fiscal',
   didit: 'seguranca',
   channex: 'distribuicao',
@@ -221,6 +224,26 @@ export const CAMPOS_POR_PROVEDOR: Record<ProvedorIntegracao, CampoCredencial[]> 
       rotulo: 'Webhook signing secret',
       segredo: true,
       dica: 'Gerado automaticamente na 1ª gravação — autentica o DLR no path',
+    },
+  ],
+  // Resend: re_... da conta (resend.com → API Keys). `webhook_secret`
+  // (whsec_.../svix) é preenchido automaticamente pelo botão "Configurar
+  // webhook" — a Resend só devolve o signing_secret na criação.
+  resend: [
+    {
+      nome: 'api_key',
+      rotulo: 'API key',
+      segredo: true,
+      obrigatorio: true,
+      dica: 'Chave da conta — resend.com → API Keys (permissão Sending access)',
+      placeholder: 're_…',
+    },
+    {
+      nome: 'webhook_secret',
+      rotulo: 'Webhook signing secret',
+      segredo: true,
+      dica: 'Preenchido automaticamente por "Configurar webhook" — valida a assinatura svix',
+      placeholder: 'whsec_…',
     },
   ],
   // Spedy: a X-Api-Key é por empresa — gerada no painel Spedy da conta.

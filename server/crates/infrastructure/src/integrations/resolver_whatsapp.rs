@@ -9,25 +9,45 @@ use clarituz_domain::entities::{AmbienteIntegracao, Integracao, ProvedorIntegrac
 use clarituz_domain::enums::CanalEnvio;
 use clarituz_domain::error::DomainError;
 use clarituz_domain::ports::{
-    ComunicacaoResolver, CredenciaisInfobip, CredenciaisZApi, CredentialVault, Emissor,
-    EmissorResolvido, IntegracaoRepository, ZApiQrView, ZApiStatusView,
+    AtualizacaoIntegracao, ComunicacaoResolver, CredenciaisInfobip, CredenciaisResend,
+    CredenciaisZApi, CredentialVault, Emissor, EmissorResolvido, IntegracaoRepository,
+    ResendDominioView, ZApiQrView, ZApiStatusView,
 };
 
 use super::infobip::{InfobipCliente, InfobipCredenciais, InfobipEmissor};
 use super::resolver::contexto_aad;
+use super::senders::ResendEmissor;
 use super::zapi::{ZApiCliente, ZApiCredenciais, ZApiEmissor, ZApiQr};
 
 const ESCOPO_WHATSAPP: &str = "whatsapp";
 const ESCOPO_SMS: &str = "sms";
+const ESCOPO_EMAIL: &str = "email";
+
+/// Eventos de e-mail assinados no webhook registrado via API — cobre
+/// o ciclo transacional inteiro (aceite → entrega → falha/supressão).
+const RESEND_EVENTOS: [&str; 9] = [
+    "email.sent",
+    "email.delivered",
+    "email.delivery_delayed",
+    "email.bounced",
+    "email.complained",
+    "email.opened",
+    "email.clicked",
+    "email.failed",
+    "email.suppressed",
+];
 
 type CacheEmissor = (i64, i32, Arc<dyn Emissor>);
 
 pub struct PgComunicacaoResolver {
     repo: Arc<dyn IntegracaoRepository>,
     vault: Arc<dyn CredentialVault>,
+    /// Emissores de ambiente (env) por canal — fallback quando não há
+    /// integração gerenciada no cofre.
     legados: Vec<Arc<dyn Emissor>>,
     cache: RwLock<Option<CacheEmissor>>,
     cache_sms: RwLock<Option<CacheEmissor>>,
+    cache_email: RwLock<Option<CacheEmissor>>,
 }
 
 impl PgComunicacaoResolver {
@@ -42,21 +62,19 @@ impl PgComunicacaoResolver {
             legados,
             cache: RwLock::new(None),
             cache_sms: RwLock::new(None),
+            cache_email: RwLock::new(None),
         }
     }
 
-    fn legado(&self, provedor: &str) -> Option<Arc<dyn Emissor>> {
+    fn legado(&self, canal: CanalEnvio, provedor: &str) -> Option<Arc<dyn Emissor>> {
         self.legados
             .iter()
-            .find(|e| e.canal() == CanalEnvio::Whatsapp && e.provedor() == provedor)
+            .find(|e| e.canal() == canal && e.provedor() == provedor)
             .cloned()
     }
 
-    fn primeiro_legado(&self) -> Option<Arc<dyn Emissor>> {
-        self.legados
-            .iter()
-            .find(|e| e.canal() == CanalEnvio::Whatsapp)
-            .cloned()
+    fn primeiro_legado(&self, canal: CanalEnvio) -> Option<Arc<dyn Emissor>> {
+        self.legados.iter().find(|e| e.canal() == canal).cloned()
     }
 
     async fn segredos_abertos(
@@ -203,6 +221,77 @@ impl PgComunicacaoResolver {
             emissor: em,
         }))
     }
+
+    // --------------------------------------------------------------
+    // Resend (e-mail) — mesma mecânica: config remetente + cofre
+    // api_key → credenciais, emissor cacheado por (id, versao).
+
+    async fn credenciais_resend(
+        &self,
+        exigir_habilitada: bool,
+    ) -> Result<Option<CredenciaisResend>, DomainError> {
+        let Some(integ) = self
+            .repo
+            .buscar(ProvedorIntegracao::Resend, AmbienteIntegracao::Producao)
+            .await?
+        else {
+            return Ok(None);
+        };
+        if exigir_habilitada && !integ.habilitado {
+            return Ok(None);
+        }
+        let remetente = integ.config["remetente"].as_str().unwrap_or_default();
+        if remetente.is_empty() {
+            return Ok(None);
+        }
+        let s = self.segredos_abertos(&integ).await?;
+        let Some(key) = s.get("api_key") else {
+            return Ok(None);
+        };
+        Ok(Some(CredenciaisResend {
+            idintegracao: integ.id,
+            api_key: key.clone(),
+            remetente: remetente.to_string(),
+            reply_to: integ.config["reply_to"].as_str().map(str::to_string),
+        }))
+    }
+
+    async fn emissor_resend(&self) -> Result<Option<EmissorResolvido>, DomainError> {
+        let Some(c) = self.credenciais_resend(true).await? else {
+            return Ok(None);
+        };
+        let Some(integ) = self.repo.buscar_por_id(c.idintegracao).await? else {
+            return Ok(None);
+        };
+        {
+            let cache = self.cache_email.read().await;
+            if let Some((id, v, em)) = cache.as_ref() {
+                if *id == integ.id && *v == integ.versao {
+                    return Ok(Some(EmissorResolvido {
+                        provedor: "resend".into(),
+                        idintegracao: Some(integ.id),
+                        emissor: em.clone(),
+                    }));
+                }
+            }
+        }
+        let em: Arc<dyn Emissor> = Arc::new(
+            ResendEmissor::new(c.api_key.clone(), c.remetente.clone())
+                .com_reply_to(c.reply_to.clone()),
+        );
+        *self.cache_email.write().await = Some((integ.id, integ.versao, em.clone()));
+        Ok(Some(EmissorResolvido {
+            provedor: "resend".into(),
+            idintegracao: Some(integ.id),
+            emissor: em,
+        }))
+    }
+
+    /// Emissor Resend a partir das credenciais abertas — teste de
+    /// conexão e operações admin não exigem a integração habilitada.
+    fn cliente_resend(c: &CredenciaisResend) -> ResendEmissor {
+        ResendEmissor::new(c.api_key.clone(), c.remetente.clone()).com_reply_to(c.reply_to.clone())
+    }
 }
 
 #[async_trait]
@@ -215,7 +304,7 @@ impl ComunicacaoResolver for PgComunicacaoResolver {
                 });
             }
             return self
-                .legado(p)
+                .legado(CanalEnvio::Whatsapp, p)
                 .map(|emissor| EmissorResolvido {
                     provedor: p.to_string(),
                     idintegracao: None,
@@ -235,7 +324,7 @@ impl ComunicacaoResolver for PgComunicacaoResolver {
                     "zapi: padrão WhatsApp sem credenciais válidas",
                 ));
             }
-            if let Some(emissor) = self.legado(p.as_str()) {
+            if let Some(emissor) = self.legado(CanalEnvio::Whatsapp, p.as_str()) {
                 return Ok(EmissorResolvido {
                     provedor: p.as_str().into(),
                     idintegracao: Some(idint),
@@ -248,7 +337,7 @@ impl ComunicacaoResolver for PgComunicacaoResolver {
             return Ok(r);
         }
 
-        if let Some(emissor) = self.primeiro_legado() {
+        if let Some(emissor) = self.primeiro_legado(CanalEnvio::Whatsapp) {
             return Ok(EmissorResolvido {
                 provedor: emissor.provedor().into(),
                 idintegracao: None,
@@ -500,6 +589,158 @@ impl ComunicacaoResolver for PgComunicacaoResolver {
             return Ok(false);
         };
         Ok(ev.get(evento).and_then(|v| v.as_bool()).unwrap_or(false))
+    }
+
+    // --------------------------------------------------------------
+    // E-mail / Resend
+
+    async fn email(&self, _provedor: Option<&str>) -> Result<EmissorResolvido, DomainError> {
+        // Padrão declarado no catálogo — hoje só existe resend; um
+        // padrão apontando pra outro provedor falha explícito em vez
+        // de enviar pelo caminho errado.
+        if let Some((p, _, _)) = self.repo.padrao(ESCOPO_EMAIL).await? {
+            if p != ProvedorIntegracao::Resend {
+                return Err(DomainError::regra(format!(
+                    "email: provedor padrão '{}' sem implementação",
+                    p.as_str()
+                )));
+            }
+        }
+        if let Some(r) = self.emissor_resend().await? {
+            return Ok(r);
+        }
+        // Fallback legado: RESEND_API_KEY do env — mantém produção
+        // viva enquanto a integração gerenciada não é cadastrada.
+        if let Some(emissor) = self.primeiro_legado(CanalEnvio::Email) {
+            return Ok(EmissorResolvido {
+                provedor: emissor.provedor().into(),
+                idintegracao: None,
+                emissor,
+            });
+        }
+        Err(DomainError::regra(
+            "canal email sem provedor configurado — cadastre a integração Resend",
+        ))
+    }
+
+    async fn integracao_resend(&self) -> Result<Option<Integracao>, DomainError> {
+        self.repo
+            .buscar(ProvedorIntegracao::Resend, AmbienteIntegracao::Producao)
+            .await
+    }
+
+    async fn segredo_resend(&self, campo: &str) -> Result<Option<String>, DomainError> {
+        let Some(integ) = self.integracao_resend().await? else {
+            return Ok(None);
+        };
+        Ok(self.segredos_abertos(&integ).await?.get(campo).cloned())
+    }
+
+    async fn credenciais_resend_abertas(&self) -> Result<Option<CredenciaisResend>, DomainError> {
+        self.credenciais_resend(false).await
+    }
+
+    async fn resend_testar(&self) -> Result<Option<String>, DomainError> {
+        let Some(c) = self.credenciais_resend_abertas().await? else {
+            return Ok(None);
+        };
+        let dominios = Self::cliente_resend(&c).listar_dominios().await?;
+        let verificados = dominios
+            .iter()
+            .filter(|d| d["status"].as_str() == Some("verified"))
+            .count();
+        Ok(Some(format!(
+            "conta responde — {} domínios ({} verificados)",
+            dominios.len(),
+            verificados
+        )))
+    }
+
+    async fn resend_dominios(&self) -> Result<Vec<ResendDominioView>, DomainError> {
+        let Some(c) = self.credenciais_resend_abertas().await? else {
+            return Ok(vec![]);
+        };
+        let dominios = Self::cliente_resend(&c).listar_dominios().await?;
+        Ok(dominios
+            .iter()
+            .map(|d| ResendDominioView {
+                id: d["id"].as_str().unwrap_or_default().to_string(),
+                nome: d["name"].as_str().unwrap_or_default().to_string(),
+                status: d["status"].as_str().unwrap_or("desconhecido").to_string(),
+                regiao: d["region"].as_str().map(str::to_string),
+            })
+            .collect())
+    }
+
+    async fn resend_configurar_webhook(&self, callback_base: &str) -> Result<String, DomainError> {
+        let Some(c) = self.credenciais_resend_abertas().await? else {
+            return Err(DomainError::regra("resend: credenciais não configuradas"));
+        };
+        let Some(integ) = self.repo.buscar_por_id(c.idintegracao).await? else {
+            return Err(DomainError::regra("resend: integração não encontrada"));
+        };
+        let url = format!(
+            "{}/api/v1/webhooks/resend",
+            callback_base.trim_end_matches('/')
+        );
+        let (webhook_id, segredo) = Self::cliente_resend(&c)
+            .criar_webhook(&url, &RESEND_EVENTOS)
+            .await?;
+        // `signing_secret` só é retornado na criação — sela direto no
+        // cofre e persiste a URL + metadados na integração.
+        let enc = self.vault.selar(
+            &contexto_aad(
+                ProvedorIntegracao::Resend,
+                integ.ambiente,
+                "webhook_secret",
+                integ.id,
+            ),
+            &segredo,
+        )?;
+        let mut segredos_enc = HashMap::new();
+        segredos_enc.insert("webhook_secret".to_string(), enc);
+        self.repo
+            .salvar(
+                integ.id,
+                integ.versao,
+                &AtualizacaoIntegracao {
+                    segredos: None,
+                    nome_conta: None,
+                    webhook_url: Some(url.clone()),
+                    config: None,
+                },
+                &segredos_enc,
+                None,
+            )
+            .await?;
+        self.repo
+            .mesclar_config(
+                integ.id,
+                &serde_json::json!({
+                    "webhook_registrado": true,
+                    "webhook_id": webhook_id,
+                    "webhook_eventos": RESEND_EVENTOS,
+                }),
+            )
+            .await?;
+        Ok(url)
+    }
+
+    async fn resend_enviar_teste(&self, destino: &str) -> Result<Option<String>, DomainError> {
+        let Some(c) = self.credenciais_resend_abertas().await? else {
+            return Ok(None);
+        };
+        Self::cliente_resend(&c)
+            .enviar(
+                destino,
+                "teste_integracao",
+                &serde_json::json!({
+                    "assunto": "Teste de integração Resend — Pousada Espírito do Mar",
+                    "html": "<p>Teste de integração Resend — Pousada Espírito do Mar. Pode ignorar.</p>",
+                    "texto": "Teste de integração Resend — Pousada Espírito do Mar. Pode ignorar.",
+                }),
+            )
+            .await
     }
 }
 

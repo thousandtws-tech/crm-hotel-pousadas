@@ -429,6 +429,18 @@ pub fn build(state: AppState) -> Router {
             "/integracoes/infobip/{ambiente}/teste-msg",
             post(routes::integracoes::infobip_teste),
         )
+        .route(
+            "/integracoes/resend/{ambiente}/dominios",
+            get(routes::integracoes::resend_dominios),
+        )
+        .route(
+            "/integracoes/resend/{ambiente}/webhook",
+            post(routes::integracoes::resend_webhook),
+        )
+        .route(
+            "/integracoes/resend/{ambiente}/teste-msg",
+            post(routes::integracoes::resend_teste),
+        )
         // ---- Fiscal (Spedy/NFS-e) — config + documentos -------------------
         .route(
             "/integracoes/spedy/{ambiente}/empresa",

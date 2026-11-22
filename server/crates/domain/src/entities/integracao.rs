@@ -14,6 +14,7 @@ pub enum ProvedorIntegracao {
     Channex,
     Infobip,
     Serpro,
+    Resend,
 }
 
 impl ProvedorIntegracao {
@@ -28,6 +29,7 @@ impl ProvedorIntegracao {
             Self::Channex => "channex",
             Self::Infobip => "infobip",
             Self::Serpro => "serpro",
+            Self::Resend => "resend",
         }
     }
 
@@ -42,13 +44,14 @@ impl ProvedorIntegracao {
             "channex" => Some(Self::Channex),
             "infobip" => Some(Self::Infobip),
             "serpro" => Some(Self::Serpro),
+            "resend" => Some(Self::Resend),
             _ => None,
         }
     }
 
     pub fn categoria(&self) -> &'static str {
         match self {
-            Self::Zapi | Self::Infobip => "comunicacao",
+            Self::Zapi | Self::Infobip | Self::Resend => "comunicacao",
             Self::Spedy => "fiscal",
             Self::Didit => "seguranca",
             Self::Channex => "distribuicao",
@@ -59,7 +62,7 @@ impl ProvedorIntegracao {
 
     pub fn ambientes(&self) -> &'static [AmbienteIntegracao] {
         match self {
-            Self::Zapi | Self::Infobip => &[AmbienteIntegracao::Producao],
+            Self::Zapi | Self::Infobip | Self::Resend => &[AmbienteIntegracao::Producao],
             _ => &[AmbienteIntegracao::Teste, AmbienteIntegracao::Producao],
         }
     }

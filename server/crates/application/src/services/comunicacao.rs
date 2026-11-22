@@ -245,15 +245,18 @@ impl ComunicacaoService {
                 }
             }
         }
-        // WhatsApp/SMS: seleção explícita — provedor gravado no item
-        // tem precedência; quando vazio, o resolver decide e o
+        // WhatsApp/SMS/E-mail: seleção explícita — provedor gravado no
+        // item tem precedência; quando vazio, o resolver decide e o
         // resultado é persistido pra que retries nunca troquem de conta.
-        if matches!(item.canal, CanalEnvio::Whatsapp | CanalEnvio::Sms) {
+        if matches!(
+            item.canal,
+            CanalEnvio::Whatsapp | CanalEnvio::Sms | CanalEnvio::Email
+        ) {
             if let Some(resolver) = &self.com_resolver {
-                let r = if item.canal == CanalEnvio::Whatsapp {
-                    resolver.whatsapp(item.provedor.as_deref()).await?
-                } else {
-                    resolver.sms(item.provedor.as_deref()).await?
+                let r = match item.canal {
+                    CanalEnvio::Whatsapp => resolver.whatsapp(item.provedor.as_deref()).await?,
+                    CanalEnvio::Sms => resolver.sms(item.provedor.as_deref()).await?,
+                    _ => resolver.email(item.provedor.as_deref()).await?,
                 };
                 if item.provedor.is_none() {
                     self.fila

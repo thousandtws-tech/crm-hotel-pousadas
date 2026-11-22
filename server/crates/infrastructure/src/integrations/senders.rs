@@ -31,6 +31,7 @@ pub struct ResendEmissor {
     http: Client,
     api_key: String,
     remetente: String,
+    reply_to: Option<String>,
 }
 
 impl ResendEmissor {
@@ -39,7 +40,59 @@ impl ResendEmissor {
             http: http(),
             api_key,
             remetente,
+            reply_to: None,
         }
+    }
+
+    pub fn com_reply_to(mut self, reply_to: Option<String>) -> Self {
+        self.reply_to = reply_to;
+        self
+    }
+
+    /// `GET /domains` — leitura autenticada usada no teste de conexão
+    /// e na listagem do card (status de verificação DNS por domínio).
+    pub async fn listar_dominios(&self) -> Result<Vec<serde_json::Value>, DomainError> {
+        let r = self
+            .http
+            .get("https://api.resend.com/domains")
+            .bearer_auth(&self.api_key)
+            .send()
+            .await
+            .map_err(|e| erro_http("resend.domains", &e))?;
+        if !r.status().is_success() {
+            return Err(erro_status("resend.domains", r).await);
+        }
+        let resp: serde_json::Value = r.json().await.map_err(|e| erro_http("resend.parse", &e))?;
+        Ok(resp["data"].as_array().cloned().unwrap_or_default())
+    }
+
+    /// `POST /webhooks` — registra o endpoint de eventos na conta.
+    /// Devolve `(id, signing_secret)` — o segredo `whsec_` vai pro
+    /// cofre; só é retornado nesta criação.
+    pub async fn criar_webhook(
+        &self,
+        endpoint: &str,
+        eventos: &[&str],
+    ) -> Result<(String, String), DomainError> {
+        let r = self
+            .http
+            .post("https://api.resend.com/webhooks")
+            .bearer_auth(&self.api_key)
+            .json(&serde_json::json!({"endpoint": endpoint, "events": eventos}))
+            .send()
+            .await
+            .map_err(|e| erro_http("resend.webhook.create", &e))?;
+        if !r.status().is_success() {
+            return Err(erro_status("resend.webhook.create", r).await);
+        }
+        let resp: serde_json::Value = r.json().await.map_err(|e| erro_http("resend.parse", &e))?;
+        let id = resp["id"]
+            .as_str()
+            .ok_or_else(|| DomainError::regra("resend: webhook criado sem id"))?;
+        let segredo = resp["signing_secret"]
+            .as_str()
+            .ok_or_else(|| DomainError::regra("resend: webhook criado sem signing_secret"))?;
+        Ok((id.to_string(), segredo.to_string()))
     }
 }
 
@@ -65,6 +118,12 @@ impl Emissor for ResendEmissor {
             "subject": payload["assunto"].as_str().unwrap_or("Pousada Espírito do Mar"),
             "html": payload["html"].as_str().unwrap_or(""),
         });
+        if let Some(rt) = &self.reply_to {
+            corpo["reply_to"] = serde_json::json!([rt]);
+        }
+        if let Some(texto) = payload["texto"].as_str() {
+            corpo["text"] = serde_json::json!(texto);
+        }
         // Anexos opcionais — `anexos: [{nome, conteudo_b64}]` (ex.: PDF
         // LGPD). Resend espera `attachments: [{filename, content}]`.
         if let Some(anexos) = payload["anexos"].as_array() {

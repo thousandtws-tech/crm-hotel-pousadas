@@ -25,3 +25,12 @@ pub struct MensagemTesteInput {
 pub struct HabilitacaoInput {
     pub habilitado: bool,
 }
+
+/// E-mail de teste único (Resend) — destinatário explícito, fora da
+/// fila; `texto` opcional vira corpo plaintext.
+#[derive(Debug, Deserialize)]
+pub struct EmailTesteInput {
+    pub email: String,
+    #[serde(default)]
+    pub texto: Option<String>,
+}

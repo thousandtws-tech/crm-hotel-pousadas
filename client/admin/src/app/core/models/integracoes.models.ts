@@ -13,7 +13,8 @@ export type ProvedorIntegracao =
   | 'didit'
   | 'channex'
   | 'infobip'
-  | 'serpro';
+  | 'serpro'
+  | 'resend';
 
 /** @deprecated Alias legado — prefira `ProvedorIntegracao`. */
 export type ProvedorPagamento = ProvedorIntegracao;
@@ -155,6 +156,39 @@ export interface InfobipTesteInput {
 export interface InfobipTesteResultado {
   enviado: boolean;
   id_provedor: string | null;
+}
+
+// ---------------------------------------------------------------------------
+// Resend (categoria 'comunicacao', ambiente 'producao') — e-mail transacional.
+//
+// `config`: `remetente` (From verificado — ex.: "Pousada <reservas@dominio>"),
+// `reply_to` (opcional), `destinatarios_teste` (allowlist do e-mail de teste),
+// `webhook_registrado`/`webhook_id`/`webhook_eventos` (gravados quando o
+// webhook é registrado pela tela — o `signing_secret` vai direto pro cofre).
+// ---------------------------------------------------------------------------
+
+/** Domínio de envio na conta — `GET /integracoes/resend/{ambiente}/dominios`. */
+export interface ResendDominio {
+  id: string;
+  nome: string;
+  status: string;
+  regiao: string | null;
+}
+
+/** POST .../resend/{ambiente}/teste-msg — e-mail único, allowlist, sem retry. */
+export interface ResendTesteInput {
+  email: string;
+  texto?: string;
+}
+
+export interface ResendTesteResultado {
+  enviado: boolean;
+  id_provedor: string | null;
+}
+
+/** POST .../resend/{ambiente}/webhook — registra o webhook assinado (svix). */
+export interface ResendWebhookResultado {
+  webhook_url: string;
 }
 
 // ---------------------------------------------------------------------------
