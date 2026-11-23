@@ -1,1 +1,11 @@
 <router-outlet></router-outlet>
+
+@if (atualizacao()) {
+  <div class="sw-update" role="status">
+    <span>Nova versão disponível.</span>
+    <div class="sw-acoes">
+      <button type="button" class="att" (click)="atualizar()">Atualizar</button>
+      <button type="button" class="depois" (click)="atualizacao.set(false)">Depois</button>
+    </div>
+  </div>
+}

@@ -1,4 +1,5 @@
-import { Component, inject, signal } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { Component, PLATFORM_ID, inject, signal } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { SwUpdate } from '@angular/service-worker';
 import { filter } from 'rxjs';
@@ -10,20 +11,24 @@ import { filter } from 'rxjs';
   templateUrl: './app.html',
 })
 export class App {
-  protected readonly title = signal('web');
+  // Deploy novo pronto no SW — aviso não-bloqueante; o usuário decide
+  // quando atualizar (nunca no meio de uma reserva ou pagamento).
+  protected readonly atualizacao = signal(false);
+  private readonly swUpdate = inject(SwUpdate);
 
   constructor() {
-    const swUpdate = inject(SwUpdate);
+    if (!isPlatformBrowser(inject(PLATFORM_ID))) return;
 
-    // Deploy novo publicado → ativa e recarrega: o usuário nunca fica
-    // preso numa versão antiga do app shell.
-    swUpdate.versionUpdates
+    this.swUpdate.versionUpdates
       .pipe(filter((e) => e.type === 'VERSION_READY'))
-      .subscribe(() => {
-        void swUpdate.activateUpdate().then(() => document.location.reload());
-      });
+      .subscribe(() => this.atualizacao.set(true));
 
-    // Cache do SW corrompido/obsoleto demais → recarrega limpo.
-    swUpdate.unrecoverable.subscribe(() => document.location.reload());
+    // Cache do SW corrompido/obsoleto demais → único caso em que o
+    // reload forçado ainda é o caminho certo.
+    this.swUpdate.unrecoverable.subscribe(() => document.location.reload());
+  }
+
+  protected atualizar() {
+    void this.swUpdate.activateUpdate().then(() => document.location.reload());
   }
 }

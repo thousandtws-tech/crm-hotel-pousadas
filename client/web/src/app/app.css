@@ -1,0 +1,43 @@
+/* Banner de atualização do Service Worker — não-bloqueante, some sozinho
+   na próxima navegação se o usuário ignorar. */
+.sw-update {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px 10px 18px;
+  border-radius: 999px;
+  background: #101828;
+  color: #fff;
+  font-size: 0.85rem;
+  box-shadow: 0 8px 24px rgb(16 24 40 / 30%);
+}
+
+.sw-acoes {
+  display: flex;
+  gap: 6px;
+
+  button {
+    font: inherit;
+    font-size: 0.8rem;
+    border-radius: 999px;
+    padding: 6px 14px;
+    cursor: pointer;
+    border: 0;
+  }
+
+  .att {
+    background: #fff;
+    color: #101828;
+    font-weight: 600;
+  }
+
+  .depois {
+    background: transparent;
+    color: rgb(255 255 255 / 70%);
+  }
+}
