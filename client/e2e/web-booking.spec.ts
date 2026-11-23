@@ -77,9 +77,9 @@ async function preencherReserva(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Continuar' }).click();
 
   // 02 · categoria — card abre o sheet do quarto; "Escolher" seleciona e avança.
-  // O catálogo vem do SSR (fetch server-side fora do alcance do route mock),
-  // então a jornada usa um quarto real do seed.
-  await page.locator('[role="radio"]', { hasText: 'Quarto 02' }).first().click();
+  // O catálogo renderizado vem do mock (fixture Quarto E2E) — a jornada não
+  // depende de dado real do seed/produção.
+  await page.locator('[role="radio"]', { hasText: 'Quarto E2E' }).first().click();
   await page.getByRole('button', { name: 'Escolher e continuar' }).click();
 
   // 03 · dados do hóspede
