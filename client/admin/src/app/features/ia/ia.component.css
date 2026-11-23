@@ -470,6 +470,42 @@
   }
 }
 
+.busca-teste {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+
+  input {
+    flex: 1;
+    border: 1px solid var(--bd, #e4e7ec);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font: inherit;
+    background: var(--bg-card, #fff);
+  }
+}
+
+.hit {
+  border-left: 3px solid var(--brand-500, #6172f3);
+
+  .trecho {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--tx-sec, #667085);
+    white-space: pre-wrap;
+  }
+}
+
+.resumo {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--tx-sec, #667085);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 .historico {
   list-style: none;
   margin: 4px 0 0;

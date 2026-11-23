@@ -330,6 +330,9 @@ pub fn build_services(settings: &Settings, pool: &PgPool, eventos: &EventBus) ->
                 reserva_repo.clone(),
                 clientes_repo.clone(),
                 Arc::new(PgGovernancaRepository::new(pool.clone())),
+                Arc::new(crate::persistence::repositories::PgIaConhecimento::new(
+                    pool.clone(),
+                )),
             ));
         Arc::new(clarituz_application::services::IaAgenteService::new(
             Arc::new(crate::persistence::repositories::PgIaAgente::new(
@@ -349,6 +352,9 @@ pub fn build_services(settings: &Settings, pool: &PgPool, eventos: &EventBus) ->
             Arc::new(crate::persistence::repositories::PgIaAutomacao::new(
                 pool.clone(),
             )) as Arc<dyn clarituz_domain::ports::IaAutomacaoRepository>,
+            Arc::new(crate::persistence::repositories::PgIaConhecimento::new(
+                pool.clone(),
+            )) as Arc<dyn clarituz_domain::ports::IaConhecimentoRepository>,
             publisher.clone(),
         ))
     });

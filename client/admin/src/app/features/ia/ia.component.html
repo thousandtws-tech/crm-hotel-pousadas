@@ -25,6 +25,13 @@
       >
         Automações
       </button>
+      <button
+        type="button"
+        [class.ativa]="aba() === 'conhecimento'"
+        (click)="aba.set('conhecimento')"
+      >
+        Conhecimento
+      </button>
     </nav>
   </header>
 
@@ -422,6 +429,87 @@
               {{ autSalvando() ? 'Salvando…' : 'Salvar' }}
             </button>
             <button type="button" class="mini" (click)="cancelarAutomacao()">Cancelar</button>
+          </div>
+        </form>
+      }
+    </section>
+  }
+
+  <!-- ========================= CONHECIMENTO ========================= -->
+  @if (aba() === 'conhecimento') {
+    <section class="agentes">
+      <div class="agentes-lista">
+        <form class="busca-teste" (ngSubmit)="testarBusca()">
+          <input
+            [formControl]="fDocBusca"
+            type="search"
+            placeholder="Testar busca na base… ex.: política de cancelamento"
+            aria-label="Testar busca na base de conhecimento"
+          />
+          <button type="submit" class="mini" [disabled]="buscando()">
+            {{ buscando() ? 'Buscando…' : 'Buscar' }}
+          </button>
+        </form>
+        @for (h of hits(); track h.id) {
+          <article class="card hit">
+            <header>
+              <strong>{{ h.titulo }}</strong>
+              <span class="meta">rank {{ h.rank | number: '1.2-2' }}</span>
+            </header>
+            <p class="trecho" [innerHTML]="h.trecho"></p>
+          </article>
+        }
+        <div class="rail-topo">
+          <span>Documentos</span>
+          <button type="button" class="mini" (click)="novoDocumento()">
+            <mat-icon>add</mat-icon> Novo
+          </button>
+        </div>
+        @for (d of documentos(); track d.id) {
+          <article class="card agente" [class.inativo]="!d.ativo">
+            <header>
+              <strong>{{ d.titulo }}</strong>
+              <span class="meta">{{ d.atualizado_em | date: 'dd/MM HH:mm' }}</span>
+            </header>
+            <p class="resumo">{{ d.conteudo }}</p>
+            <div class="acoes">
+              <button type="button" class="mini" (click)="editarDocumento(d)">Editar</button>
+              <button type="button" class="mini" (click)="alternarDocumento(d)">
+                {{ d.ativo ? 'Remover da busca' : 'Ativar' }}
+              </button>
+            </div>
+          </article>
+        } @empty {
+          <p class="aviso-thread">
+            Base vazia — cadastre políticas, roteiros e procedimentos para os agentes consultarem.
+          </p>
+        }
+      </div>
+
+      @if (docEditando() || docCriando()) {
+        <form class="agente-form" [formGroup]="formDoc" (ngSubmit)="salvarDocumento()">
+          <h2>{{ docEditando() ? 'Editar documento' : 'Novo documento' }}</h2>
+          <label class="campo">
+            <span>Título</span>
+            <input formControlName="titulo" type="text" required />
+          </label>
+          <label class="campo">
+            <span>Conteúdo</span>
+            <textarea
+              formControlName="conteudo"
+              rows="14"
+              placeholder="Texto completo do documento — políticas, procedimentos, FAQ…"
+            ></textarea>
+          </label>
+          <label class="check">
+            <input formControlName="ativo" type="checkbox" />
+            <span>Ativo (visível na busca dos agentes)</span>
+          </label>
+          <div class="acoes">
+            <button type="submit" class="ok" [disabled]="formDoc.invalid || docSalvando()">
+              {{ docSalvando() ? 'Salvando…' : 'Salvar' }}
+            </button>
+            <button type="button" class="mini" (click)="cancelarDocumento()">Cancelar</button>
           </div>
         </form>
       }

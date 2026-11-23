@@ -494,6 +494,23 @@ pub fn build(state: AppState) -> Router {
             "/ia/automacoes/{id}/disparar",
             post(routes::ia::disparar_automacao),
         )
+        // ---- Base de conhecimento (fase 4) — documentos FTS + teste
+        .route(
+            "/ia/conhecimento/buscar",
+            get(routes::ia::buscar_conhecimento),
+        )
+        .route(
+            "/ia/conhecimento",
+            get(routes::ia::listar_documentos).post(routes::ia::criar_documento),
+        )
+        .route(
+            "/ia/conhecimento/{id}",
+            patch(routes::ia::atualizar_documento),
+        )
+        .route(
+            "/ia/conhecimento/{id}/ativacao",
+            patch(routes::ia::ativar_documento),
+        )
         // ---- Google Hub — catálogo + OAuth (admin; callback é público) ---
         .route(
             "/integracoes/google/conectores",

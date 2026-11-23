@@ -364,4 +364,31 @@ export class IntegracoesApi extends ApiHttp {
   iaAutomacaoDisparar(id: number) {
     return this.post<M.IaExecucaoView>(`/ia/automacoes/${id}/disparar`, {});
   }
+
+  // ---- Fase 4 — base de conhecimento ----------------------------------------
+
+  /** GET /ia/conhecimento — documentos da base. */
+  iaDocumentos() {
+    return this.get<M.IaDocumento[]>('/ia/conhecimento');
+  }
+
+  /** POST /ia/conhecimento — cria documento (título + conteúdo). */
+  iaDocumentoCriar(input: M.IaDocumentoInput) {
+    return this.post<unknown>('/ia/conhecimento', input);
+  }
+
+  /** PATCH /ia/conhecimento/{id} — edita e reindexa o FTS. */
+  iaDocumentoAtualizar(id: number, input: M.IaDocumentoInput) {
+    return this.patch<unknown>(`/ia/conhecimento/${id}`, input);
+  }
+
+  /** PATCH /ia/conhecimento/{id}/ativacao — inclui/remove da busca. */
+  iaDocumentoAtivacao(id: number, ativo: boolean) {
+    return this.patch<unknown>(`/ia/conhecimento/${id}/ativacao`, { ativo });
+  }
+
+  /** GET /ia/conhecimento/buscar?q= — teste do FTS no painel. */
+  iaConhecimentoBuscar(q: string) {
+    return this.get<M.IaDocumentoHit[]>('/ia/conhecimento/buscar', { q });
+  }
 }

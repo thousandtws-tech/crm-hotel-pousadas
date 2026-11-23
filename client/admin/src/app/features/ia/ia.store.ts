@@ -8,7 +8,7 @@ import { IntegracoesApi } from '@core/api/integracoes.api';
 import { NotifyService } from '@core/services/notify.service';
 import * as M from '@core/models';
 
-type Aba = 'chat' | 'agentes' | 'aprovacoes' | 'automacoes';
+type Aba = 'chat' | 'agentes' | 'aprovacoes' | 'automacoes' | 'conhecimento';
 
 const POLITICAS: { v: M.IaPolitica; r: string }[] = [
   { v: 'nunca', r: 'Nunca aprovar (somente leitura)' },
@@ -93,6 +93,21 @@ export abstract class IaStore {
   protected readonly agenteNome = (id: number) =>
     this.agentes().find((a) => a.id === id)?.nome ?? `#${id}`;
 
+  // ---- Conhecimento ---------------------------------------------------------
+  protected readonly documentos = signal<M.IaDocumento[]>([]);
+  protected readonly docEditando = signal<M.IaDocumento | null>(null);
+  protected readonly docCriando = signal(false);
+  protected readonly docSalvando = signal(false);
+  protected readonly fDocBusca = this.fb.nonNullable.control('');
+  protected readonly hits = signal<M.IaDocumentoHit[]>([]);
+  protected readonly buscando = signal(false);
+
+  protected readonly formDoc = this.fb.nonNullable.group({
+    titulo: ['', [Validators.required, Validators.minLength(3)]],
+    conteudo: ['', [Validators.required, Validators.minLength(10)]],
+    ativo: [true],
+  });
+
   constructor() {
     this.carregar();
   }
@@ -111,6 +126,7 @@ export abstract class IaStore {
     });
     this.api.iaTools().subscribe({ next: (t) => this.tools.set(t), error: () => {} });
     this.api.iaAutomacoes().subscribe({ next: (a) => this.automacoes.set(a), error: () => {} });
+    this.recarregarDocumentos();
     this.recarregarAprovacoes();
   }
 
@@ -424,6 +440,82 @@ export abstract class IaStore {
     if (a.gatilho === 'intervalo') return `a cada ${a.config.intervalo_min ?? 60} min`;
     if (a.gatilho === 'diaria') return `diariamente às ${a.config.hora ?? '07:00'}`;
     return 'manual';
+  }
+
+  // ---- Conhecimento ----------------------------------------------------------
+
+  private recarregarDocumentos() {
+    this.api.iaDocumentos().subscribe({ next: (d) => this.documentos.set(d), error: () => {} });
+  }
+
+  novoDocumento() {
+    this.docCriando.set(true);
+    this.docEditando.set(null);
+    this.formDoc.reset({ titulo: '', conteudo: '', ativo: true });
+  }
+
+  editarDocumento(d: M.IaDocumento) {
+    this.docCriando.set(false);
+    this.docEditando.set(d);
+    this.formDoc.reset({ titulo: d.titulo, conteudo: d.conteudo, ativo: d.ativo });
+  }
+
+  cancelarDocumento() {
+    this.docCriando.set(false);
+    this.docEditando.set(null);
+  }
+
+  salvarDocumento() {
+    if (this.formDoc.invalid || this.docSalvando()) return;
+    const v = this.formDoc.getRawValue();
+    const input: M.IaDocumentoInput = {
+      titulo: v.titulo,
+      conteudo: v.conteudo,
+      ativo: v.ativo,
+    };
+    this.docSalvando.set(true);
+    const alvo = this.docEditando();
+    const req = alvo
+      ? this.api.iaDocumentoAtualizar(alvo.id, input)
+      : this.api.iaDocumentoCriar(input);
+    req.subscribe({
+      next: () => {
+        this.docSalvando.set(false);
+        this.cancelarDocumento();
+        this.recarregarDocumentos();
+        this.notify.ok(alvo ? 'Documento atualizado.' : 'Documento criado.');
+      },
+      error: (e: HttpErrorResponse) => {
+        this.docSalvando.set(false);
+        this.notify.erro(e);
+      },
+    });
+  }
+
+  alternarDocumento(d: M.IaDocumento) {
+    this.api.iaDocumentoAtivacao(d.id, !d.ativo).subscribe({
+      next: () => {
+        this.recarregarDocumentos();
+        this.notify.ok(d.ativo ? 'Removido da busca.' : 'Documento ativado.');
+      },
+      error: (e: HttpErrorResponse) => this.notify.erro(e),
+    });
+  }
+
+  testarBusca() {
+    const q = this.fDocBusca.value.trim();
+    if (q.length < 2 || this.buscando()) return;
+    this.buscando.set(true);
+    this.api.iaConhecimentoBuscar(q).subscribe({
+      next: (h) => {
+        this.hits.set(h);
+        this.buscando.set(false);
+      },
+      error: (e: HttpErrorResponse) => {
+        this.buscando.set(false);
+        this.notify.erro(e);
+      },
+    });
   }
 
   // ---- Helpers de template --------------------------------------------------

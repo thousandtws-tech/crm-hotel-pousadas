@@ -714,3 +714,31 @@ export interface IaMensagem {
   tokens: number | null;
   criado_em: string;
 }
+
+// ---- Fase 4 — base de conhecimento (RAG) -----------------------------------
+// Documentos internos indexados por FTS em português; a tool
+// `conhecimento.buscar` devolve trechos rankeados pro contexto do modelo.
+
+export interface IaDocumento {
+  id: number;
+  titulo: string;
+  origem: 'manual' | 'upload';
+  conteudo: string;
+  ativo: boolean;
+  criado_por: number | null;
+  criado_em: string;
+  atualizado_em: string;
+}
+
+export interface IaDocumentoInput {
+  titulo: string;
+  conteudo: string;
+  ativo?: boolean;
+}
+
+export interface IaDocumentoHit {
+  id: number;
+  titulo: string;
+  trecho: string;
+  rank: number;
+}

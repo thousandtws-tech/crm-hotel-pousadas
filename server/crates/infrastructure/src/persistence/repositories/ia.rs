@@ -3,8 +3,8 @@
 
 use async_trait::async_trait;
 use clarituz_domain::entities::ia::{
-    IaAgente, IaAprovacaoView, IaAutomacao, IaConversa, IaExecucao, IaMensagemRow, IaModelo,
-    IaModeloInfo, IaToolCallRow, IaUsoNovo, IaUsoResumo,
+    IaAgente, IaAprovacaoView, IaAutomacao, IaConversa, IaDocumento, IaExecucao, IaMensagemRow,
+    IaModelo, IaModeloInfo, IaToolCallRow, IaUsoNovo, IaUsoResumo,
 };
 use clarituz_domain::error::DomainError;
 use clarituz_domain::ports::{
@@ -807,6 +807,120 @@ impl IaAutomacaoRepository for PgIaAutomacao {
             "SELECT id FROM funcionario WHERE nivel = 1 ORDER BY id LIMIT 1",
         )
         .fetch_optional(&self.pool)
+        .await
+        .map_err(map_db_err)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Base de conhecimento — FTS nativo em português (coluna `busca` gerada).
+// ---------------------------------------------------------------------------
+
+pub struct PgIaConhecimento {
+    pool: PgPool,
+}
+
+impl PgIaConhecimento {
+    pub fn new(pool: PgPool) -> Self {
+        Self { pool }
+    }
+}
+
+const DOC_COLS: &str = "id, titulo, origem, conteudo, ativo, criado_por,
+                        criado_em, atualizado_em";
+
+#[async_trait]
+impl clarituz_domain::ports::IaConhecimentoRepository for PgIaConhecimento {
+    async fn criar(&self, d: &clarituz_domain::ports::NovoIaDocumento) -> Result<i64, DomainError> {
+        sqlx::query_scalar::<_, i64>(
+            "INSERT INTO ai_documento (titulo, origem, conteudo, ativo, criado_por)
+             VALUES ($1,$2,$3,$4,$5) RETURNING id",
+        )
+        .bind(&d.titulo)
+        .bind(&d.origem)
+        .bind(&d.conteudo)
+        .bind(d.ativo)
+        .bind(d.criado_por)
+        .fetch_one(&self.pool)
+        .await
+        .map_err(map_db_err)
+    }
+
+    async fn atualizar(
+        &self,
+        id: i64,
+        d: &clarituz_domain::ports::NovoIaDocumento,
+    ) -> Result<(), DomainError> {
+        let n = sqlx::query(
+            "UPDATE ai_documento SET titulo = $2, conteudo = $3, ativo = $4,
+                atualizado_em = now()
+             WHERE id = $1",
+        )
+        .bind(id)
+        .bind(&d.titulo)
+        .bind(&d.conteudo)
+        .bind(d.ativo)
+        .execute(&self.pool)
+        .await
+        .map_err(map_db_err)?;
+        if n.rows_affected() == 0 {
+            return Err(DomainError::nao_encontrado("Documento não encontrado."));
+        }
+        Ok(())
+    }
+
+    async fn listar(&self) -> Result<Vec<IaDocumento>, DomainError> {
+        sqlx::query_as::<_, IaDocumento>(&format!(
+            "SELECT {DOC_COLS} FROM ai_documento ORDER BY atualizado_em DESC"
+        ))
+        .fetch_all(&self.pool)
+        .await
+        .map_err(map_db_err)
+    }
+
+    async fn buscar(&self, id: i64) -> Result<Option<IaDocumento>, DomainError> {
+        sqlx::query_as::<_, IaDocumento>(&format!(
+            "SELECT {DOC_COLS} FROM ai_documento WHERE id = $1"
+        ))
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(map_db_err)
+    }
+
+    async fn definir_ativo(&self, id: i64, ativo: bool) -> Result<(), DomainError> {
+        let n =
+            sqlx::query("UPDATE ai_documento SET ativo = $2, atualizado_em = now() WHERE id = $1")
+                .bind(id)
+                .bind(ativo)
+                .execute(&self.pool)
+                .await
+                .map_err(map_db_err)?;
+        if n.rows_affected() == 0 {
+            return Err(DomainError::nao_encontrado("Documento não encontrado."));
+        }
+        Ok(())
+    }
+
+    async fn buscar_fts(
+        &self,
+        consulta: &str,
+        limite: i64,
+    ) -> Result<Vec<clarituz_domain::entities::ia::IaDocumentoHit>, DomainError> {
+        sqlx::query_as::<_, clarituz_domain::entities::ia::IaDocumentoHit>(
+            "SELECT id, titulo,
+                    ts_headline('portuguese', conteudo,
+                                websearch_to_tsquery('portuguese', $1),
+                                'MaxWords=60, MinWords=20, MaxFragments=3') AS trecho,
+                    ts_rank(busca, websearch_to_tsquery('portuguese', $1)) AS rank
+               FROM ai_documento
+              WHERE ativo AND busca @@ websearch_to_tsquery('portuguese', $1)
+              ORDER BY rank DESC
+              LIMIT $2",
+        )
+        .bind(consulta)
+        .bind(limite.clamp(1, 10))
+        .fetch_all(&self.pool)
         .await
         .map_err(map_db_err)
     }

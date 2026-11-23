@@ -12,14 +12,14 @@ use std::sync::Arc;
 use clarituz_domain::entities::ia::IaUsoNovo;
 use clarituz_domain::entities::{AmbienteIntegracao, ProvedorIntegracao};
 use clarituz_domain::ports::ia::{
-    IaAgenteRepository, IaAutomacaoRepository, IaExecucaoRepository, IaToolCtx, IaToolRegistry,
-    IaUsoRepository, NovaIaAutomacao, NovoIaAgente,
+    IaAgenteRepository, IaAutomacaoRepository, IaConhecimentoRepository, IaExecucaoRepository,
+    IaToolCtx, IaToolRegistry, IaUsoRepository, NovaIaAutomacao, NovoIaAgente,
 };
 use clarituz_domain::ports::{IntegracaoRepository, NovaIntegracao};
 use clarituz_infrastructure::integrations::ia_tools::PgIaToolRegistry;
 use clarituz_infrastructure::repositories::{
-    PgClienteRepository, PgGovernancaRepository, PgIaAgente, PgIaAutomacao, PgIaExecucao, PgIaUso,
-    PgIntegracaoRepository, PgReservaRepository,
+    PgClienteRepository, PgGovernancaRepository, PgIaAgente, PgIaAutomacao, PgIaConhecimento,
+    PgIaExecucao, PgIaUso, PgIntegracaoRepository, PgReservaRepository,
 };
 use sqlx::PgPool;
 
@@ -180,11 +180,12 @@ async fn tool_registry_catalogo_validacao_e_execucao(pool: PgPool) {
     let registry = PgIaToolRegistry::new(
         Arc::new(PgReservaRepository::new(pool.clone())),
         Arc::new(PgClienteRepository::new(pool.clone())),
-        Arc::new(PgGovernancaRepository::new(pool)),
+        Arc::new(PgGovernancaRepository::new(pool.clone())),
+        Arc::new(PgIaConhecimento::new(pool)),
     );
 
     let cat = registry.catalogo();
-    assert_eq!(cat.len(), 6);
+    assert_eq!(cat.len(), 7);
     assert!(cat.iter().all(|t| t["schema"].is_object()));
 
     // Allowlist do agente restringe os specs expostos ao modelo.
@@ -305,4 +306,84 @@ async fn automacao_seed_claim_e_vinculo(pool: PgPool) {
         .await
         .unwrap()
         .is_empty());
+}
+
+// ---------------------------------------------------------------------------
+// Fase 4 — base de conhecimento (RAG). FTS em português indexa título +
+// conteúdo; a tool `conhecimento.buscar` retorna trechos rankeados.
+// ---------------------------------------------------------------------------
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn conhecimento_fts_e_tool(pool: PgPool) {
+    let repo = PgIaConhecimento::new(pool.clone());
+
+    let d1 = repo
+        .criar(&clarituz_domain::ports::NovoIaDocumento {
+            titulo: "Política de cancelamento".into(),
+            origem: "manual".into(),
+            conteudo: "Cancelamentos até 7 dias antes do check-in têm reembolso \
+                       integral. Após esse prazo, cobramos a primeira diária."
+                .into(),
+            ativo: true,
+            criado_por: None,
+        })
+        .await
+        .unwrap();
+    repo.criar(&clarituz_domain::ports::NovoIaDocumento {
+        titulo: "Café da manhã".into(),
+        origem: "manual".into(),
+        conteudo: "Servido das 7h às 10h no salão principal.".into(),
+        ativo: true,
+        criado_por: None,
+    })
+    .await
+    .unwrap();
+
+    // FTS em português: "reembolso" casa o documento de cancelamento.
+    let hits = repo.buscar_fts("reembolso cancelamento", 5).await.unwrap();
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].id, d1);
+    assert!(hits[0].trecho.contains("reembolso") || hits[0].trecho.contains("<b>"));
+    assert!(hits[0].rank > 0.0);
+
+    // Documento inativo sai da busca.
+    repo.definir_ativo(d1, false).await.unwrap();
+    assert!(repo.buscar_fts("reembolso", 5).await.unwrap().is_empty());
+    repo.definir_ativo(d1, true).await.unwrap();
+
+    // A tool usa o mesmo FTS — args tipados + resultado JSON.
+    let registry = PgIaToolRegistry::new(
+        Arc::new(PgReservaRepository::new(pool.clone())),
+        Arc::new(PgClienteRepository::new(pool.clone())),
+        Arc::new(PgGovernancaRepository::new(pool.clone())),
+        Arc::new(PgIaConhecimento::new(pool.clone())),
+    );
+    let tool = registry.tool("conhecimento.buscar").unwrap();
+    let ctx = IaToolCtx {
+        idfuncionario: 1,
+        admin: true,
+        idexecucao: 1,
+    };
+    let r = tool
+        .executar(&serde_json::json!({"consulta": "cancelamento"}), &ctx)
+        .await
+        .unwrap();
+    assert_eq!(r["total"], 1);
+    assert_eq!(r["itens"][0]["titulo"], "Política de cancelamento");
+    assert!(tool.executar(&serde_json::json!({}), &ctx).await.is_err());
+
+    // Agentes padrão ganharam a tool na allowlist (migration 0083).
+    let assistente = PgIaAgente::new(pool)
+        .listar()
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|a| a.nome == "assistente")
+        .unwrap();
+    assert!(assistente
+        .ferramentas
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|t| t == "conhecimento.buscar"));
 }

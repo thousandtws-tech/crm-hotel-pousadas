@@ -133,3 +133,15 @@ pub struct IaAutomacaoInput {
 fn gatilho_default() -> String {
     "manual".into()
 }
+
+/// POST/PATCH `/ia/conhecimento` — documento da base (FTS em português).
+#[derive(Debug, Deserialize)]
+pub struct IaDocumentoInput {
+    pub titulo: String,
+    #[serde(default)]
+    pub conteudo: String,
+    #[serde(default)]
+    pub origem: Option<String>,
+    #[serde(default = "sim")]
+    pub ativo: bool,
+}

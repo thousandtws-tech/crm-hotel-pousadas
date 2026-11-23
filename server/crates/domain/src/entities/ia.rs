@@ -432,3 +432,27 @@ pub struct IaAutomacao {
     pub criado_em: chrono::DateTime<chrono::Utc>,
     pub atualizado_em: chrono::DateTime<chrono::Utc>,
 }
+
+/// Documento da base de conhecimento — indexado por FTS em português
+/// (coluna gerada `busca` no Postgres; nunca serializada pro cliente).
+#[derive(Debug, Clone, FromRow, Serialize)]
+pub struct IaDocumento {
+    pub id: i64,
+    pub titulo: String,
+    /// `manual` | `upload`.
+    pub origem: String,
+    pub conteudo: String,
+    pub ativo: bool,
+    pub criado_por: Option<i64>,
+    pub criado_em: chrono::DateTime<chrono::Utc>,
+    pub atualizado_em: chrono::DateTime<chrono::Utc>,
+}
+
+/// Hit de busca FTS — documento + trecho rankeado pro contexto do modelo.
+#[derive(Debug, Clone, FromRow, Serialize)]
+pub struct IaDocumentoHit {
+    pub id: i64,
+    pub titulo: String,
+    pub trecho: String,
+    pub rank: f32,
+}

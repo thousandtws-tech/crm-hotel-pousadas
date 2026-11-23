@@ -19,8 +19,8 @@ use clarituz_domain::entities::ia::{IaRisco, IaToolSpec};
 use clarituz_domain::enums::{StatusReserva, TipoTarefaGov};
 use clarituz_domain::error::DomainError;
 use clarituz_domain::ports::{
-    ClienteRepository, FiltroCliente, FiltroReserva, GovernancaRepository, IaTool, IaToolCtx,
-    IaToolRegistry, NovaTarefa, ReservaRepository,
+    ClienteRepository, FiltroCliente, FiltroReserva, GovernancaRepository,
+    IaConhecimentoRepository, IaTool, IaToolCtx, IaToolRegistry, NovaTarefa, ReservaRepository,
 };
 use clarituz_domain::value_objects::PeriodoEstadia;
 use clarituz_shared::PageParams;
@@ -506,6 +506,73 @@ impl IaTool for GovernancaTarefaCriar {
 }
 
 // ---------------------------------------------------------------------------
+// conhecimento.buscar — RAG: FTS em português sobre a base de documentos
+// internos (políticas, roteiros, procedimentos). Read-only.
+// ---------------------------------------------------------------------------
+
+pub struct ConhecimentoBuscar {
+    repo: Arc<dyn IaConhecimentoRepository>,
+}
+
+#[derive(Deserialize)]
+struct ConhecimentoBuscarArgs {
+    /// Texto livre — palavras-chave do assunto (aceita "e", aspas, OR).
+    consulta: String,
+    limite: Option<i64>,
+}
+
+#[async_trait]
+impl IaTool for ConhecimentoBuscar {
+    fn nome(&self) -> &'static str {
+        "conhecimento.buscar"
+    }
+    fn descricao(&self) -> &'static str {
+        "Busca na base de conhecimento interna da pousada (políticas, \
+         roteiros, FAQ, procedimentos). Retorna trechos rankeados dos \
+         documentos — use antes de responder sobre regras da casa."
+    }
+    fn schema(&self) -> JsonValue {
+        json!({
+            "type": "object",
+            "properties": {
+                "consulta": {"type": "string", "description": "assunto a pesquisar na base"},
+                "limite":   {"type": "integer", "minimum": 1, "maximum": 10, "default": 3}
+            },
+            "required": ["consulta"]
+        })
+    }
+    fn risco(&self) -> IaRisco {
+        IaRisco::ReadOnly
+    }
+
+    async fn executar(
+        &self,
+        args_v: &JsonValue,
+        _ctx: &IaToolCtx,
+    ) -> Result<JsonValue, DomainError> {
+        let a: ConhecimentoBuscarArgs = args(args_v)?;
+        if a.consulta.trim().len() < 2 {
+            return Ok(err_arg(DomainError::validacao(
+                "Informe ao menos 2 caracteres na consulta.",
+            )));
+        }
+        let hits = self
+            .repo
+            .buscar_fts(a.consulta.trim(), a.limite.unwrap_or(3))
+            .await?;
+        Ok(json!({
+            "total": hits.len(),
+            "itens": hits.iter().map(|h| json!({
+                "id": h.id,
+                "titulo": h.titulo,
+                "trecho": h.trecho,
+                "rank": h.rank,
+            })).collect::<Vec<_>>(),
+        }))
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Registry — catálogo de ferramentas resolvido por nome.
 // ---------------------------------------------------------------------------
 
@@ -518,6 +585,7 @@ impl PgIaToolRegistry {
         reservas: Arc<dyn ReservaRepository>,
         clientes: Arc<dyn ClienteRepository>,
         governanca: Arc<dyn GovernancaRepository>,
+        conhecimento: Arc<dyn IaConhecimentoRepository>,
     ) -> Self {
         let lista: Vec<Arc<dyn IaTool>> = vec![
             Arc::new(ReservasListar {
@@ -532,6 +600,7 @@ impl PgIaToolRegistry {
                 repo: governanca.clone(),
             }),
             Arc::new(GovernancaTarefaCriar { repo: governanca }),
+            Arc::new(ConhecimentoBuscar { repo: conhecimento }),
         ];
         Self {
             tools: lista.into_iter().map(|t| (t.nome(), t)).collect(),

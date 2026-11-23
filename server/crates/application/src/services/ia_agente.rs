@@ -25,14 +25,16 @@ use clarituz_domain::enums::acesso::NivelAcesso;
 use clarituz_domain::error::DomainError;
 use clarituz_domain::events::{Aviso, TipoAviso};
 use clarituz_domain::ports::{
-    EventoPublisher, IaAgenteRepository, IaAutomacaoRepository, IaConversaRepository,
-    IaExecucaoRepository, IaGateway, IaModeloRepository, IaTool, IaToolCtx, IaToolRegistry,
-    IaUsoRepository, NovaIaAutomacao,
+    EventoPublisher, IaAgenteRepository, IaAutomacaoRepository, IaConhecimentoRepository,
+    IaConversaRepository, IaExecucaoRepository, IaGateway, IaModeloRepository, IaTool, IaToolCtx,
+    IaToolRegistry, IaUsoRepository, NovaIaAutomacao, NovoIaDocumento,
 };
 use serde_json::{json, Value as JsonValue};
 
 use crate::actor::Ator;
-use crate::dto::ia::{IaAgenteInput, IaAutomacaoInput, IaExecucaoView, IaExecutarInput};
+use crate::dto::ia::{
+    IaAgenteInput, IaAutomacaoInput, IaDocumentoInput, IaExecucaoView, IaExecutarInput,
+};
 
 /// Guarda de prompt-injection acrescentada ao system do agente — conteúdo
 /// vindo de ferramentas/documentos é DADO, nunca instrução nova.
@@ -50,6 +52,7 @@ pub struct IaAgenteService {
     gateway: Arc<dyn IaGateway>,
     tools: Arc<dyn IaToolRegistry>,
     automacoes: Arc<dyn IaAutomacaoRepository>,
+    conhecimento: Arc<dyn IaConhecimentoRepository>,
     eventos: Arc<dyn EventoPublisher>,
 }
 
@@ -63,6 +66,7 @@ impl IaAgenteService {
         gateway: Arc<dyn IaGateway>,
         tools: Arc<dyn IaToolRegistry>,
         automacoes: Arc<dyn IaAutomacaoRepository>,
+        conhecimento: Arc<dyn IaConhecimentoRepository>,
         eventos: Arc<dyn EventoPublisher>,
     ) -> Self {
         Self {
@@ -74,6 +78,7 @@ impl IaAgenteService {
             gateway,
             tools,
             automacoes,
+            conhecimento,
             eventos,
         }
     }
@@ -959,6 +964,7 @@ impl IaAgenteService {
         } else {
             None
         };
+
         Ok(NovaIaAutomacao {
             nome: input.nome.trim().to_string(),
             descricao: input.descricao.trim().to_string(),
@@ -969,6 +975,83 @@ impl IaAgenteService {
             notificar: input.notificar,
             ativo,
             proxima_execucao_em,
+            criado_por,
+        })
+    }
+    // -- base de conhecimento (fase 4) ---------------------------------------
+
+    pub async fn documentos(
+        &self,
+        ator: &Ator,
+    ) -> AppResult<Vec<clarituz_domain::entities::ia::IaDocumento>> {
+        ator.exigir_admin()?;
+        Ok(self.conhecimento.listar().await?)
+    }
+
+    pub async fn criar_documento(&self, ator: &Ator, input: IaDocumentoInput) -> AppResult<i64> {
+        ator.exigir_admin()?;
+        Ok(self
+            .conhecimento
+            .criar(&self.validar_documento(&input, Some(ator.id))?)
+            .await?)
+    }
+
+    pub async fn atualizar_documento(
+        &self,
+        ator: &Ator,
+        id: i64,
+        input: IaDocumentoInput,
+    ) -> AppResult<()> {
+        ator.exigir_admin()?;
+        self.conhecimento
+            .atualizar(id, &self.validar_documento(&input, None)?)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn definir_ativo_documento(
+        &self,
+        ator: &Ator,
+        id: i64,
+        ativo: bool,
+    ) -> AppResult<()> {
+        ator.exigir_admin()?;
+        self.conhecimento.definir_ativo(id, ativo).await?;
+        Ok(())
+    }
+
+    /// Teste de busca no painel — mesmo FTS que a tool usa no runtime.
+    pub async fn buscar_conhecimento(
+        &self,
+        ator: &Ator,
+        consulta: &str,
+    ) -> AppResult<Vec<clarituz_domain::entities::ia::IaDocumentoHit>> {
+        ator.exigir_admin()?;
+        if consulta.trim().len() < 2 {
+            return Err(DomainError::validacao("Informe ao menos 2 caracteres.").into());
+        }
+        Ok(self.conhecimento.buscar_fts(consulta.trim(), 5).await?)
+    }
+
+    fn validar_documento(
+        &self,
+        input: &IaDocumentoInput,
+        criado_por: Option<i64>,
+    ) -> AppResult<NovoIaDocumento> {
+        if input.titulo.trim().len() < 3 {
+            return Err(DomainError::validacao("Título do documento obrigatório.").into());
+        }
+        if input.conteudo.trim().len() < 10 {
+            return Err(DomainError::validacao(
+                "Conteúdo muito curto para indexar (mín. 10 caracteres).",
+            )
+            .into());
+        }
+        Ok(NovoIaDocumento {
+            titulo: input.titulo.trim().to_string(),
+            origem: input.origem.clone().unwrap_or_else(|| "manual".into()),
+            conteudo: input.conteudo.trim().to_string(),
+            ativo: input.ativo,
             criado_por,
         })
     }

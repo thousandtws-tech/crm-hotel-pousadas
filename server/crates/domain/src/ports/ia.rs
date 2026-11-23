@@ -11,6 +11,7 @@ use crate::entities::ia::{
     IaGeracaoInput, IaMensagemRow, IaModelo, IaModeloInfo, IaRisco, IaToolCallRow, IaToolSpec,
     IaUsoNovo, IaUsoResumo,
 };
+use crate::entities::ia::{IaDocumento, IaDocumentoHit};
 use crate::entities::integracao::ProvedorIntegracao;
 use crate::error::DomainError;
 
@@ -300,4 +301,31 @@ pub trait IaAutomacaoRepository: Send + Sync {
     /// Dono da conversa/transcript quando `criado_por` é NULL (seeds):
     /// primeiro admin do sistema.
     async fn dono_fallback(&self) -> Result<Option<i64>, DomainError>;
+}
+
+/// Base de conhecimento — documentos com FTS nativo em português.
+/// A tool `conhecimento.buscar` consome `buscar_fts`; o CRUD é admin.
+#[async_trait]
+pub trait IaConhecimentoRepository: Send + Sync {
+    async fn criar(&self, d: &NovoIaDocumento) -> Result<i64, DomainError>;
+    async fn atualizar(&self, id: i64, d: &NovoIaDocumento) -> Result<(), DomainError>;
+    async fn listar(&self) -> Result<Vec<IaDocumento>, DomainError>;
+    async fn buscar(&self, id: i64) -> Result<Option<IaDocumento>, DomainError>;
+    async fn definir_ativo(&self, id: i64, ativo: bool) -> Result<(), DomainError>;
+    /// FTS rankeado — `websearch_to_tsquery` tolera texto livre ("e",
+    /// aspas, OR) sem quebrar; `ts_headline` devolve o trecho relevante.
+    async fn buscar_fts(
+        &self,
+        consulta: &str,
+        limite: i64,
+    ) -> Result<Vec<IaDocumentoHit>, DomainError>;
+}
+
+#[derive(Debug, Clone)]
+pub struct NovoIaDocumento {
+    pub titulo: String,
+    pub origem: String,
+    pub conteudo: String,
+    pub ativo: bool,
+    pub criado_por: Option<i64>,
 }

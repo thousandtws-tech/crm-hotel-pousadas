@@ -8,13 +8,13 @@ use axum::extract::{Path, Query, State};
 use axum::Json;
 use clarituz_application::actor::Ator;
 use clarituz_application::dto::ia::{
-    IaAgenteInput, IaAutomacaoInput, IaConversaNova, IaCustoInput, IaDecisaoInput, IaExecucaoView,
-    IaExecutarInput, IaGerarInput,
+    IaAgenteInput, IaAutomacaoInput, IaConversaNova, IaCustoInput, IaDecisaoInput,
+    IaDocumentoInput, IaExecucaoView, IaExecutarInput, IaGerarInput,
 };
 use clarituz_application::services::{IaAgenteService, IaService};
 use clarituz_domain::entities::ia::{
-    IaAgente, IaAprovacaoView, IaAutomacao, IaConversa, IaExecucao, IaGeracao, IaMensagemRow,
-    IaModelo, IaUsoResumo,
+    IaAgente, IaAprovacaoView, IaAutomacao, IaConversa, IaDocumento, IaDocumentoHit, IaExecucao,
+    IaGeracao, IaMensagemRow, IaModelo, IaUsoResumo,
 };
 use clarituz_domain::entities::integracao::ProvedorIntegracao;
 use clarituz_domain::DomainError;
@@ -329,4 +329,69 @@ pub async fn disparar_automacao(
     Path(id): Path<i64>,
 ) -> Result<Json<IaExecucaoView>, AppError> {
     Ok(Json(agente_svc(&s)?.disparar_automacao(&ator, id).await?))
+}
+
+// ---------------------------------------------------------------------------
+// Base de conhecimento (fase 4) — documentos indexados por FTS em português;
+// a tool `conhecimento.buscar` consulta a mesma fonte no runtime.
+// ---------------------------------------------------------------------------
+
+/// GET /ia/conhecimento — documentos da base (ativos e inativos).
+pub async fn listar_documentos(
+    State(s): State<AppState>,
+    ator: Ator,
+) -> Result<Json<Vec<IaDocumento>>, AppError> {
+    Ok(Json(agente_svc(&s)?.documentos(&ator).await?))
+}
+
+/// POST /ia/conhecimento — cria documento (título + conteúdo).
+pub async fn criar_documento(
+    State(s): State<AppState>,
+    ator: Ator,
+    Json(input): Json<IaDocumentoInput>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let id = agente_svc(&s)?.criar_documento(&ator, input).await?;
+    Ok(Json(serde_json::json!({"id": id})))
+}
+
+/// PATCH /ia/conhecimento/{id} — edita título/conteúdo (reindexa FTS).
+pub async fn atualizar_documento(
+    State(s): State<AppState>,
+    ator: Ator,
+    Path(id): Path<i64>,
+    Json(input): Json<IaDocumentoInput>,
+) -> Result<StatusOk, AppError> {
+    agente_svc(&s)?
+        .atualizar_documento(&ator, id, input)
+        .await?;
+    Ok(StatusOk)
+}
+
+/// PATCH /ia/conhecimento/{id}/ativacao — inclui/remove da busca.
+pub async fn ativar_documento(
+    State(s): State<AppState>,
+    ator: Ator,
+    Path(id): Path<i64>,
+    Json(input): Json<AtivacaoInput>,
+) -> Result<StatusOk, AppError> {
+    agente_svc(&s)?
+        .definir_ativo_documento(&ator, id, input.ativo)
+        .await?;
+    Ok(StatusOk)
+}
+
+#[derive(Deserialize)]
+pub struct ConhecimentoQuery {
+    q: String,
+}
+
+/// GET /ia/conhecimento/buscar?q= — teste do FTS no painel.
+pub async fn buscar_conhecimento(
+    State(s): State<AppState>,
+    ator: Ator,
+    Query(q): Query<ConhecimentoQuery>,
+) -> Result<Json<Vec<IaDocumentoHit>>, AppError> {
+    Ok(Json(
+        agente_svc(&s)?.buscar_conhecimento(&ator, &q.q).await?,
+    ))
 }
