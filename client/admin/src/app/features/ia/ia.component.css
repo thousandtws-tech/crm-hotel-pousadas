@@ -140,6 +140,7 @@
 }
 
 .chat-main {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -147,6 +148,77 @@
   border-radius: 16px;
   background: var(--bg-card, #fff);
   overflow: hidden;
+}
+
+/* Prompt-kit ScrollButton — flutuante, aparece ao subir na thread. */
+.para-fim {
+  position: absolute;
+  bottom: 84px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--bd, #e4e7ec);
+  background: var(--bg-card, #fff);
+  color: var(--tx-sec, #667085);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 4px 12px rgb(16 24 40 / 12%);
+
+  &:hover {
+    color: var(--brand-600, #444ce7);
+    border-color: var(--brand-500, #6172f3);
+  }
+
+  mat-icon {
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+  }
+}
+
+/* Prompt-kit Message actions — copiar aparece no hover/foco. */
+.msg-acoes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  opacity: 0;
+  transition: opacity 0.15s;
+
+  time {
+    margin-top: 0;
+  }
+
+  button {
+    border: 0;
+    background: transparent;
+    color: var(--tx-sec, #667085);
+    cursor: pointer;
+    padding: 2px;
+    border-radius: 6px;
+    display: grid;
+    place-items: center;
+
+    &:hover {
+      color: var(--brand-600, #444ce7);
+      background: var(--bg-alt, #f2f4f7);
+    }
+
+    mat-icon {
+      font-size: 15px;
+      width: 15px;
+      height: 15px;
+    }
+  }
+}
+
+.msg.ia:hover .msg-acoes,
+.msg.ia:focus-within .msg-acoes {
+  opacity: 1;
 }
 
 .thread {
@@ -324,9 +396,26 @@
   }
 }
 
+/* Prompt-kit Text Shimmer — brilho varrendo o texto de progresso. */
 .prog {
-  font-size: 0.75rem;
-  color: var(--tx-sec, #667085);
+  font-size: 0.78rem;
+  background: linear-gradient(
+    90deg,
+    var(--tx-sec, #667085) 40%,
+    #fff 50%,
+    var(--tx-sec, #667085) 60%
+  );
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 1.6s linear infinite;
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
 }
 
 @keyframes pular {

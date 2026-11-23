@@ -79,7 +79,7 @@
       </aside>
 
       <div class="chat-main">
-        <div class="thread" aria-live="polite" aria-label="Conversa">
+        <div class="thread" aria-live="polite" aria-label="Conversa" (scroll)="aoRolar($event)">
           @if (carregandoMsgs()) {
             <div class="msg ia">
               <span class="avatar" aria-hidden="true"><mat-icon>smart_toy</mat-icon></span>
@@ -106,7 +106,17 @@
                 <span class="avatar" aria-hidden="true"><mat-icon>smart_toy</mat-icon></span>
                 <div class="corpo">
                   <div class="markdown" [innerHTML]="md(m.conteudo)"></div>
-                  <time>{{ m.criado_em | date: 'HH:mm' }}</time>
+                  <div class="msg-acoes">
+                    <time>{{ m.criado_em | date: 'HH:mm' }}</time>
+                    <button
+                      type="button"
+                      (click)="copiar(m.conteudo)"
+                      aria-label="Copiar resposta"
+                      title="Copiar"
+                    >
+                      <mat-icon>content_copy</mat-icon>
+                    </button>
+                  </div>
                 </div>
               </article>
             }
@@ -180,6 +190,17 @@
             }
           }
         </div>
+
+        @if (!pertoDoFim()) {
+          <button
+            type="button"
+            class="para-fim"
+            (click)="irProFim()"
+            aria-label="Ir para a mensagem mais recente"
+          >
+            <mat-icon>arrow_downward</mat-icon>
+          </button>
+        }
 
         <form class="composer" (ngSubmit)="enviar()">
           <div class="composer-caixa">

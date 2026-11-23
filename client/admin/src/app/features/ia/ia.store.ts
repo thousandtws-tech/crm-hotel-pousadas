@@ -50,16 +50,37 @@ export abstract class IaStore {
   ];
 
   // Mantém a thread colada no fim a cada mensagem/execução/estado de envio.
+  // Prompt-kit ScrollButton: auto-scroll só quando o usuário está perto
+  // do fim; subiu pra ler → mostra o botão flutuante "ir pro fim".
+  protected readonly pertoDoFim = signal(true);
+
   private readonly rolarAoFim = effect(() => {
     this.mensagens();
     this.execucao();
     this.enviando();
-    setTimeout(() => {
-      document
-        .querySelector<HTMLElement>('.chat .thread')
-        ?.scrollTo({ top: 10_000_000, behavior: 'smooth' });
-    });
+    setTimeout(() => this.rolarFim());
   });
+
+  rolarFim(forcar = false) {
+    if (!forcar && !this.pertoDoFim()) return;
+    document
+      .querySelector<HTMLElement>('.chat .thread')
+      ?.scrollTo({ top: 10_000_000, behavior: 'smooth' });
+  }
+
+  aoRolar(e: Event) {
+    const el = e.target as HTMLElement;
+    this.pertoDoFim.set(el.scrollHeight - el.scrollTop - el.clientHeight < 80);
+  }
+
+  irProFim() {
+    this.pertoDoFim.set(true);
+    this.rolarFim(true);
+  }
+
+  copiar(texto: string) {
+    void navigator.clipboard.writeText(texto).then(() => this.notify.ok('Resposta copiada.'));
+  }
 
   // ---- Aprovações ----------------------------------------------------------
   protected readonly aprovacoes = signal<M.IaAprovacao[]>([]);
@@ -158,6 +179,7 @@ export abstract class IaStore {
   // ---- Chat --------------------------------------------------------------
 
   selecionarConversa(id: number | null) {
+    this.pertoDoFim.set(true);
     this.conversaId.set(id);
     this.execucao.set(null);
     if (id == null) {
@@ -196,6 +218,7 @@ export abstract class IaStore {
     const id = this.agenteId();
     if (!texto || !id || this.enviando()) return;
     this.enviando.set(true);
+    this.pertoDoFim.set(true);
     this.fMsg.reset();
     // Echo otimista: a pergunta aparece na hora, sem esperar a ida e volta.
     this.mensagens.update((ms) => [
