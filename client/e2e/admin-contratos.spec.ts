@@ -48,7 +48,7 @@ test('contratos — kpis + código + como funciona', async ({ page }) => {
   await page.goto('/contratos');
   await expect(page.locator('h2.titulo')).toContainText('Contratos', { timeout: 15_000 });
   await expect(page.locator('.kpi')).toHaveCount(4);
-  await expect(page.locator('.codigo').first()).toHaveText('ACME2025');
+  await expect(page.locator('.ag-cell[col-id="codigo"]').first()).toHaveText('ACME2025');
   await expect(page.locator('.como')).toBeVisible();
 
   await page.screenshot({ path: 'capturas-crm/contratos-min-1920.png' });

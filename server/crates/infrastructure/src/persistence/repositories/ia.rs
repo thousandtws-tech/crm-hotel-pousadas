@@ -598,7 +598,7 @@ impl IaExecucaoRepository for PgIaExecucao {
         .bind(id_tool_call)
         .fetch_optional(&self.pool)
         .await
-        .map(|o| o.flatten())
+        .map(std::option::Option::flatten)
         .map_err(map_db_err)
     }
 

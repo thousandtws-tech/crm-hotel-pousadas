@@ -37,7 +37,7 @@ describe('App & Authentic Copy Verification', () => {
     expect(HOTEL_CONFIG.location.neighborhood).toBe('Peró');
     expect(HOTEL_CONFIG.location.city).toBe('Cabo Frio');
     expect(HOTEL_CONFIG.phone).toBe('(22) 2644-3077');
-    expect(HOTEL_CONFIG.whatsapp).toBeNull();
+    expect(HOTEL_CONFIG.whatsapp).toBe('5522981874553');
     expect(HOTEL_CONFIG.faqs.length).toBeGreaterThanOrEqual(6);
   });
 

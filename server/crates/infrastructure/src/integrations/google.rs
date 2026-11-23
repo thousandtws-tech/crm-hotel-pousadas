@@ -29,6 +29,12 @@ impl GoogleAuthClient {
     }
 }
 
+impl Default for GoogleAuthClient {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 fn http() -> Client {
     static CLI: OnceLock<Client> = OnceLock::new();
     CLI.get_or_init(|| {
@@ -196,6 +202,12 @@ impl GoogleApiClient {
     }
 }
 
+impl Default for GoogleApiClient {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// Host oficial das APIs de dados — `*.googleapis.com` apenas.
 fn url_googleapis(url: &str) -> Result<(), DomainError> {
     let ok = url.starts_with("https://")
@@ -304,7 +316,7 @@ impl GoogleApi for GoogleApiClient {
     ) -> Result<serde_json::Value, DomainError> {
         let meta = serde_json::json!({
             "name": nome,
-            "parents": pasta.map(|p| vec![p]).unwrap_or_default(),
+            "parents": pasta.map_or_default(|p| vec![p]),
         });
         let meta_part = reqwest::multipart::Part::text(meta.to_string())
             .mime_str("application/json; charset=UTF-8")

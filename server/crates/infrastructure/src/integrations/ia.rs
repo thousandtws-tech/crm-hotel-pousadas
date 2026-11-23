@@ -570,10 +570,10 @@ impl IaProvedor for XaiAdapter {
                     }));
                 }
                 "assistant" => {
-                    mensagens.push(serde_json::json!({"role": "assistant", "content": m.conteudo}))
+                    mensagens.push(serde_json::json!({"role": "assistant", "content": m.conteudo}));
                 }
                 "system" => {
-                    mensagens.push(serde_json::json!({"role": "system", "content": m.conteudo}))
+                    mensagens.push(serde_json::json!({"role": "system", "content": m.conteudo}));
                 }
                 _ => mensagens.push(serde_json::json!({"role": "user", "content": m.conteudo})),
             }

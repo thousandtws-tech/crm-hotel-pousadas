@@ -61,23 +61,23 @@ test('funcionários — página minimalista', async ({ page }) => {
   await expect(page.locator('.fn-est-num').nth(1)).toContainText('3'); // ativos
 
   // tabela: selos neutros, chip de status, ações ghost
-  await expect(page.locator('.fn-tabela tbody tr')).toHaveCount(4);
-  await expect(page.locator('.fn-nivel', { hasText: 'Administrador' })).toHaveCount(1);
-  await expect(page.locator('.fn-nivel', { hasText: 'Gerente' })).toHaveCount(1);
-  await expect(page.locator('.fn-nivel', { hasText: 'Recepção' })).toHaveCount(2);
-  await expect(page.locator('.st-chip')).toHaveCount(4);
-  await expect(page.locator('.st-chip.off')).toHaveCount(1); // Ana inativa
-  await expect(page.locator('.acao-btn')).toHaveCount(12); // editar + identidade + excluir por linha
-  await expect(page.locator('.fn-voce')).toHaveCount(1); // selo "você" no próprio usuário
+  await expect(page.locator('.ag-row')).toHaveCount(4);
+  await expect(page.locator('.dg-ts small', { hasText: 'Administrador' })).toHaveCount(1);
+  await expect(page.locator('.dg-ts small', { hasText: 'Gerente' })).toHaveCount(1);
+  await expect(page.locator('.dg-ts small', { hasText: 'Recepção' })).toHaveCount(2);
+  await expect(page.locator('.ag-cell[col-id="ativo"] .dg-st.ok')).toHaveCount(3);
+  await expect(page.locator('.ag-cell[col-id="ativo"] .dg-st.neutro')).toHaveCount(1); // Ana
+  await expect(page.locator('.dg-acao')).toHaveCount(11); // link + editar; excluir só p/ outros
+  await expect(page.locator('.dg-txt strong', { hasText: '(você)' })).toHaveCount(1); // selo "você"
 
-  // status do próprio usuário desabilitado
-  const linhaEu = page.locator('tr', { hasText: 'Vinicius Oliveira Moreira' });
-  await expect(linhaEu.locator('.st-chip')).toBeDisabled();
-  await expect(linhaEu.locator('.acao-btn.perigo')).toBeDisabled();
+  // status do próprio usuário desabilitado + sem ação destrutiva
+  const linhaEu = page.locator('.ag-row', { hasText: 'Vinicius Oliveira Moreira' });
+  await expect(linhaEu.locator('.ag-cell[col-id="ativo"] .dg-st')).toBeDisabled();
+  await expect(linhaEu.locator('.dg-acao.perigo')).toHaveCount(0);
 
   // busca filtra
   await page.locator('.fn-busca-input').fill('maria');
-  await expect(page.locator('.fn-tabela tbody tr')).toHaveCount(1);
+  await expect(page.locator('.ag-row')).toHaveCount(1);
   await page.locator('.fn-busca-input').fill('');
 
   // drawer acima da MAR IA

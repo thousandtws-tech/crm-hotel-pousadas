@@ -698,7 +698,7 @@ impl ReservaRepository for PgReservaRepository {
                     ));
                 }
             }
-            _ => return Err(DomainError::validacao("Oferta de extra desconhecida.").into()),
+            _ => return Err(DomainError::validacao("Oferta de extra desconhecida.")),
         }
         // Receita do extra entra como adicional da conta — `valor_final`
         // é derivado das partes no fechamento; relatórios leem `consumo`.

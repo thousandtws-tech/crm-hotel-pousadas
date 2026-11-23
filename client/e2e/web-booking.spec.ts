@@ -48,10 +48,17 @@ async function mockWebApi(page: Page): Promise<void> {
     })
   );
 
+  // Disponibilidade offline → dispSlugs null → todos os quartos livres (fallback do serviço).
+  await page.route(`${API}/publico/disponibilidade/busca`, (route) => route.abort());
+
   // CMS e demais públicos — listas vazias.
   await page.route(`${API}/**`, (route) => {
     const url = route.request().url();
-    if (url.includes('/publico/reservas') || url.includes('/publico/acomodacoes')) {
+    if (
+      url.includes('/publico/reservas') ||
+      url.includes('/publico/acomodacoes') ||
+      url.includes('/publico/disponibilidade/busca')
+    ) {
       return route.fallback();
     }
     return route.fulfill({
@@ -62,6 +69,28 @@ async function mockWebApi(page: Page): Promise<void> {
   });
 }
 
+/** Jornada completa do wizard de 3 etapas até o formulário pronto p/ enviar. */
+async function preencherReserva(page: Page): Promise<void> {
+  // 01 · período — calendário de intervalo (novembro + dezembro visíveis)
+  await page.locator('button[data-dia="2026-12-10"]').click();
+  await page.locator('button[data-dia="2026-12-14"]').click();
+  await page.getByRole('button', { name: 'Continuar' }).click();
+
+  // 02 · categoria — card abre o sheet do quarto; "Escolher" seleciona e avança.
+  // O catálogo vem do SSR (fetch server-side fora do alcance do route mock),
+  // então a jornada usa um quarto real do seed.
+  await page.locator('[role="radio"]', { hasText: 'Quarto 02' }).first().click();
+  await page.getByRole('button', { name: 'Escolher e continuar' }).click();
+
+  // 03 · dados do hóspede
+  await page.locator('input[name="guestName"]').fill('Maria Teste E2E');
+  await page.locator('input[name="guestCpf"]').fill('12345678909');
+  await page.locator('input[name="guestBirthDate"]').fill('1990-05-10');
+  await page.locator('input[name="guestEmail"]').fill('e2e@example.com');
+  await page.locator('input[name="guestPhone"]').fill('(22) 99999-0000');
+  await page.locator('input[name="aceiteTermos"]').check();
+}
+
 test.describe('web — jornada de reserva', () => {
   test('formulário completo envia a solicitação e mostra sucesso', async ({ page }) => {
     await mockWebApi(page);
@@ -69,22 +98,9 @@ test.describe('web — jornada de reserva', () => {
     await page.goto('/reservar');
     await expect(page.locator('h1, h2').first()).toBeVisible({ timeout: 15_000 });
 
-    // 01 · período
-    await page.locator('input[name="checkIn"]').fill('2026-12-10');
-    await page.locator('input[name="checkOut"]').fill('2026-12-14');
-    await page.locator('select[name="guests"]').selectOption('2');
+    await preencherReserva(page);
 
-    // 02 · acomodação — card renderizado a partir da fixture da API
-    const card = page.locator('[role="radio"]', { hasText: 'Quarto E2E' });
-    await card.click();
-
-    // 03 · dados do hóspede
-    await page.locator('input[name="guestName"]').fill('Maria Teste E2E');
-    await page.locator('input[name="guestEmail"]').fill('e2e@example.com');
-    await page.locator('input[name="guestPhone"]').fill('(22) 99999-0000');
-    await page.locator('input[name="aceiteTermos"]').check();
-
-    const submit = page.getByRole('button', { name: 'Solicitar cotação' });
+    const submit = page.getByRole('button', { name: 'Reservar agora' });
     await expect(submit).toBeEnabled();
     await submit.click();
 
@@ -119,15 +135,11 @@ test.describe('web — jornada de reserva', () => {
       return route.fulfill({ status: 200, body: '[]' });
     });
 
+    await page.route(`${API}/publico/disponibilidade/busca`, (route) => route.abort());
+
     await page.goto('/reservar');
-    await page.locator('input[name="checkIn"]').fill('2026-12-10');
-    await page.locator('input[name="checkOut"]').fill('2026-12-14');
-    await page.locator('[role="radio"]', { hasText: 'Quarto E2E' }).click();
-    await page.locator('input[name="guestName"]').fill('Maria Teste E2E');
-    await page.locator('input[name="guestEmail"]').fill('e2e@example.com');
-    await page.locator('input[name="guestPhone"]').fill('(22) 99999-0000');
-    await page.locator('input[name="aceiteTermos"]').check();
-    await page.getByRole('button', { name: 'Solicitar cotação' }).click();
+    await preencherReserva(page);
+    await page.getByRole('button', { name: 'Reservar agora' }).click();
 
     await expect(page.locator('body')).toContainText('Datas indisponíveis', {
       timeout: 15_000,

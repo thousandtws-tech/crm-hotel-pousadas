@@ -9,6 +9,7 @@
 //! Escrita é sempre ação explícita do admin — nada sai em lote ou em
 //! background nesta fase (o Sync Engine é entrega posterior).
 
+use std::fmt::Write as _;
 use std::sync::Arc;
 
 use crate::actor::Ator;
@@ -204,11 +205,11 @@ impl GoogleService {
         ator.exigir_admin()?;
         let mut qd = String::from("trashed = false");
         if let Some(p) = pasta.map(str::trim).filter(|s| !s.is_empty()) {
-            qd.push_str(&format!(" and '{p}' in parents"));
+            let _ = write!(qd, " and '{p}' in parents");
         }
         if let Some(t) = busca.map(str::trim).filter(|s| !s.is_empty()) {
             let esc = t.replace('\'', "\\'");
-            qd.push_str(&format!(" and fullText contains '{esc}'"));
+            let _ = write!(qd, " and fullText contains '{esc}'");
         }
         self.call(
             "GET",
@@ -251,7 +252,7 @@ impl GoogleService {
             Some(serde_json::json!({
                 "name": nome.trim(),
                 "mimeType": "application/vnd.google-apps.folder",
-                "parents": pai.map(|p| vec![p]).unwrap_or_default(),
+                "parents": pai.map_or_default(|p| vec![p]),
             })),
         )
         .await

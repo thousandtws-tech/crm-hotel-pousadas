@@ -334,6 +334,8 @@ export const routes: Routes = [
       },
       {
         path: 'integracoes/ia/:provedor',
+        data: { preload: true },
+        canActivate: [adminGuard],
         loadComponent: () =>
           import('./features/integracoes/integracao-ia.component').then(
             (m) => m.IntegracaoIaComponent,
@@ -341,7 +343,8 @@ export const routes: Routes = [
       },
       {
         path: 'integracoes/openai/:ambiente',
-        data: { provedor: 'openai' },
+        data: { provedor: 'openai', preload: true },
+        canActivate: [adminGuard],
         loadComponent: () =>
           import('./features/integracoes/integracao-ia.component').then(
             (m) => m.IntegracaoIaComponent,
@@ -349,7 +352,8 @@ export const routes: Routes = [
       },
       {
         path: 'integracoes/anthropic/:ambiente',
-        data: { provedor: 'anthropic' },
+        data: { provedor: 'anthropic', preload: true },
+        canActivate: [adminGuard],
         loadComponent: () =>
           import('./features/integracoes/integracao-ia.component').then(
             (m) => m.IntegracaoIaComponent,
@@ -357,7 +361,8 @@ export const routes: Routes = [
       },
       {
         path: 'integracoes/xai/:ambiente',
-        data: { provedor: 'xai' },
+        data: { provedor: 'xai', preload: true },
+        canActivate: [adminGuard],
         loadComponent: () =>
           import('./features/integracoes/integracao-ia.component').then(
             (m) => m.IntegracaoIaComponent,

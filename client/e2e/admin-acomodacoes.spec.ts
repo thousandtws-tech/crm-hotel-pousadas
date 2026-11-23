@@ -85,9 +85,9 @@ test('acomodacoes — página minimalista + drawer de cadastro', async ({ page }
   await expect(page.locator('.eyebrow')).toContainText('Cadastro');
   await expect(page.locator('.acm-contador')).toContainText('3 acomodações · 2 ativas');
   await expect(page.locator('.acm-info-card')).toHaveCount(3);
-  await expect(page.locator('tr.acm-row')).toHaveCount(3);
-  await expect(page.locator('.st-chip')).toHaveCount(3);
-  await expect(page.locator('.acao-btn').first()).toBeVisible();
+  await expect(page.locator('.ag-row')).toHaveCount(3);
+  await expect(page.locator('.dg-st')).toHaveCount(3);
+  await expect(page.locator('.dg-acao').first()).toBeVisible();
 
   await page.screenshot({ path: 'capturas-crm/acomodacoes-min-1920.png' });
 
@@ -115,7 +115,7 @@ test('acomodacoes — página minimalista + drawer de cadastro', async ({ page }
   await expect(drawer).toBeHidden();
 
   // Modal detalhe: quartos físicos + histórico de tarifas, acima da MAR IA
-  await page.locator('.acm-ver').first().click();
+  await page.getByRole('button', { name: 'Quartos físicos e tarifas' }).first().click();
   const detalhe = page.locator('.modal-detalhe');
   await expect(detalhe).toBeVisible();
   await expect(detalhe.locator('.chip strong').first()).toContainText('101');

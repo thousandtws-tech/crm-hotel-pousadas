@@ -44,6 +44,7 @@ impl ResendEmissor {
         }
     }
 
+    #[must_use]
     pub fn com_reply_to(mut self, reply_to: Option<String>) -> Self {
         self.reply_to = reply_to;
         self

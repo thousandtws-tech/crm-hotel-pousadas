@@ -700,7 +700,7 @@ export abstract class ReservasStore implements OnInit {
         },
       },
       {
-        element: 'tr.rs-row .rs-ver',
+        element: '.ag-row .dg-acao[title="Abrir reserva"]',
         skipMissingElement: true,
         popover: {
           title: 'Abrir a reserva',

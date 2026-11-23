@@ -564,7 +564,7 @@ export abstract class EstoqueStore implements OnInit {
           },
         },
         {
-          element: 'tr.est-row .st-chip',
+          element: '.ag-row .dg-st',
           skipMissingElement: true,
           popover: {
             title: 'Ativar / desativar',
@@ -575,7 +575,7 @@ export abstract class EstoqueStore implements OnInit {
           },
         },
         {
-          element: 'tr.est-row .est-acoes',
+          element: '.ag-row .dg-acao',
           skipMissingElement: true,
           popover: {
             title: 'Ações do item',

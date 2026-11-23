@@ -68,15 +68,20 @@ test('estacionamento — página minimalista', async ({ page }) => {
   await expect(page.locator('.est-contador')).toContainText('4 vagas · 2 livres');
   await expect(page.locator('.est-info-card')).toHaveCount(3);
   await expect(page.locator('#tour-form')).toBeVisible();
-  await expect(page.locator('tr.est-row')).toHaveCount(4);
-  await expect(page.locator('.st-chip')).toHaveCount(4);
-  await expect(page.locator('.st-chip.off')).toHaveCount(1); // vaga 4 inativa
-  await expect(page.locator('.est-dot.on')).toHaveCount(2); // vagas 1 e 4 vinculadas
-  await expect(page.locator('.acao-btn').first()).toBeVisible();
+  await expect(page.locator('.ag-row')).toHaveCount(4);
+  await expect(page.locator('.dg-st')).toHaveCount(4);
+  await expect(page.locator('.dg-st.neutro')).toHaveCount(1); // vaga 4 inativa
+  // vagas 1 e 4 vinculadas — select da linha com acomodação (não "Livre")
+  await expect(page.locator('.dg-sel')).toHaveCount(4);
+  const vinculadas = await page
+    .locator('.dg-sel')
+    .evaluateAll((els) => els.filter((e) => (e as HTMLSelectElement).value !== '').length);
+  expect(vinculadas).toBe(2);
+  await expect(page.locator('.dg-acao').first()).toBeVisible();
 
   // busca "livre" filtra só vagas sem dono
   await page.locator('.est-busca-input').fill('livre');
-  await expect(page.locator('tr.est-row')).toHaveCount(2);
+  await expect(page.locator('.ag-row')).toHaveCount(2);
 
   await page.locator('.est-busca-input').fill('');
   await page.screenshot({ path: 'capturas-crm/estacionamento-min-1920.png' });

@@ -44,11 +44,21 @@ async function mockAdminApi(page: Page): Promise<void> {
         mapa: MAPA,
       };
     else if (url.includes('/reservas/mapa')) body = MAPA;
+    else if (url.includes('/acomodacoes'))
+      body = {
+        items: MAPA.map((q) => ({
+          id: q.id, nome: q.nome, numero: q.numero, andar: q.andar,
+          cor: '#1a6f8a', ativo: true, capacidade: 2,
+        })),
+        total: MAPA.length,
+      };
     else if (url.includes('/reservas') && url.includes('status=i'))
       body = { items: [NACASA(90, 'Bruno Lima', HOJE), NACASA(91, 'Carla Nunes', DEPOIS)], total: 2 };
     else if (url.includes('/reservas') && url.includes('status=p'))
       body = { items: [CHEGADA(42, 'Ana Souza'), CHEGADA(43, 'Diego Melo')], total: 2 };
     else if (url.includes('/series/') || url.includes('/eventos')) body = [];
+    else if (url.includes('/bloqueios') || url.includes('/precos-grade')) body = [];
+    else if (url.includes('/operadoras') || url.includes('/grupos')) body = [];
     else if (url.includes('/resumo')) body = {};
     else body = { items: [], total: 0 };
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
@@ -68,7 +78,8 @@ test('recepção — visual minimalista', async ({ page }) => {
 
   await page.goto('/recepcao');
   await expect(page.locator('h2.titulo')).toContainText('Recepção', { timeout: 15_000 });
-  await expect(page.locator('.qt').first()).toBeVisible();
+  await expect(page.locator('#tape')).toBeVisible();
+  await expect(page.locator('#tape .tape-row').first()).toBeVisible();
 
   const fdWidth = await page.locator('.fd').evaluate((el) => el.getBoundingClientRect().width);
   expect(fdWidth).toBeGreaterThan(1500);

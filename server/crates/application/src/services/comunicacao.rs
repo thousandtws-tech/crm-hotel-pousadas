@@ -1127,11 +1127,11 @@ impl ComunicacaoService {
         // Base = diária média × noites; a estadia (consumo.valor_estadia) já
         // embute early/late. Sem consumo ainda, total = base.
         let base = money::round2(d.valordiaria * diarias);
-        let estadia = d.valor_estadia.map(money::round2).unwrap_or(base);
+        let estadia = d.valor_estadia.map_or(base, money::round2);
         let taxas = money::round2((estadia - base).max(rust_decimal::Decimal::ZERO));
-        let itens = d.valor_itens.map(money::round2).unwrap_or_default();
-        let adicionais = d.valor_adicional.map(money::round2).unwrap_or_default();
-        let desconto = d.total_desconto.map(money::round2).unwrap_or_default();
+        let itens = d.valor_itens.map_or_default(money::round2);
+        let adicionais = d.valor_adicional.map_or_default(money::round2);
+        let desconto = d.total_desconto.map_or_default(money::round2);
         let extras = itens + adicionais;
         let pago = money::round2(
             rust_decimal::Decimal::from(d.pago_centavos) / rust_decimal::Decimal::from(100),
@@ -1174,10 +1174,7 @@ impl ComunicacaoService {
 
         let endereco = [
             d.end_logradouro.clone().unwrap_or_default(),
-            d.end_numero
-                .clone()
-                .map(|n| format!("{n}"))
-                .unwrap_or_default(),
+            d.end_numero.clone().map_or_default(|n| n.clone()),
             d.end_complemento.clone().unwrap_or_default(),
             d.end_bairro.clone().unwrap_or_default(),
             d.end_cidade.clone().unwrap_or_default(),

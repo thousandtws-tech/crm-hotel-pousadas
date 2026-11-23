@@ -793,7 +793,7 @@ impl PagamentosOnlineService {
             )
             .await?
         {
-            self.pos_liquidacao(&p).await?;
+            self.pos_liquidacao(p).await?;
         }
         metrics::counter!("clarituz_pagamentos_confirmados_total").increment(1);
         info!(

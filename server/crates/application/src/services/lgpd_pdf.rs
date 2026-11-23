@@ -3,6 +3,8 @@
 //! cobre pt-BR), zero dependência de fonte embutida ou de sistema.
 //! Só campos amigáveis entram no PDF: chaves internas nunca aparecem.
 
+use std::fmt::Write as _;
+
 use serde_json::Value;
 
 use crate::error::AppResult;
@@ -76,7 +78,7 @@ fn formatar_data_iso(s: &str) -> String {
 }
 
 fn formatar_cpf(s: &str) -> String {
-    let dig: String = s.chars().filter(|c| c.is_ascii_digit()).collect();
+    let dig: String = s.chars().filter(char::is_ascii_digit).collect();
     if dig.len() == 11 {
         return format!(
             "{}.{}.{}-{}",
@@ -90,7 +92,7 @@ fn formatar_cpf(s: &str) -> String {
 }
 
 fn formatar_telefone(s: &str) -> String {
-    let dig: String = s.chars().filter(|c| c.is_ascii_digit()).collect();
+    let dig: String = s.chars().filter(char::is_ascii_digit).collect();
     match dig.len() {
         13 if dig.starts_with("55") => {
             format!("+55 ({}) {}-{}", &dig[2..4], &dig[4..9], &dig[9..13])
@@ -106,11 +108,10 @@ fn formatar_telefone(s: &str) -> String {
 
 fn formatar_status(s: &str) -> String {
     match s.trim().to_ascii_lowercase().as_str() {
-        "p" | "pendente" => "Confirmada".into(),
+        "p" | "pendente" | "confirmada" => "Confirmada".into(),
         "i" | "iniciada" => "Hospedado (Check-in realizado)".into(),
         "c" | "cancelada" => "Cancelada".into(),
         "f" | "finalizada" => "Concluída (Check-out realizado)".into(),
-        "confirmada" => "Confirmada".into(),
         "aberta" => "Em análise".into(),
         "concluida" | "respondida" => "Respondida".into(),
         _ => s.to_string(),
@@ -171,9 +172,18 @@ enum Linha {
 /// Operador gráfico renderizado numa página PDF.
 type Cmd = String;
 
+/// Bloco de seção listada no relatório — título, rótulo singular do item,
+/// chave da lista no export e campos exibidos (chave → rótulo).
+type Bloco = (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static [(&'static str, &'static str)],
+);
+
 /// Acumula os comandos gráficos do relatório e pagina em A4.
 struct Paginas {
-    paginas: Vec<Vec<Cmd>>,
+    prontas: Vec<Vec<Cmd>>,
     corrente: Vec<Cmd>,
     y: i32,
 }
@@ -187,7 +197,7 @@ const CORPO_FONTE: u16 = 10;
 impl Paginas {
     fn novo() -> Self {
         Self {
-            paginas: Vec::new(),
+            prontas: Vec::new(),
             corrente: Vec::new(),
             y: TOPO_Y,
         }
@@ -195,7 +205,7 @@ impl Paginas {
 
     fn quebrar(&mut self) {
         if !self.corrente.is_empty() {
-            self.paginas.push(std::mem::take(&mut self.corrente));
+            self.prontas.push(std::mem::take(&mut self.corrente));
         }
         self.y = TOPO_Y;
     }
@@ -293,8 +303,8 @@ impl Paginas {
 
     fn terminar(mut self) -> Vec<Vec<Cmd>> {
         self.quebrar();
-        let total = self.paginas.len().max(1);
-        for (idx, cmds) in self.paginas.iter_mut().enumerate() {
+        let total = self.prontas.len().max(1);
+        for (idx, cmds) in self.prontas.iter_mut().enumerate() {
             cmds.push(format!(
                 "0.863 0.902 0.918 RG 0.6 w {MARGEM_X} 48 m {} 48 l S",
                 MARGEM_X + LARGURA_UTIL
@@ -310,7 +320,7 @@ impl Paginas {
                 esc(&pag_label)
             ));
         }
-        self.paginas
+        self.prontas
     }
 }
 
@@ -342,7 +352,9 @@ fn esc(s: &str) -> String {
             }
             c if c.is_ascii_graphic() || c == ' ' => out.push(c),
             c => match char_winansi(c) {
-                Some(b) => out.push_str(&format!("\\{b:03o}")),
+                Some(b) => {
+                    let _ = write!(out, "\\{b:03o}");
+                }
                 None => out.push('?'),
             },
         }
@@ -372,7 +384,10 @@ fn montar(paginas: &[Vec<Cmd>]) -> Vec<u8> {
 
     obj(&mut out, 1, b"<< /Type /Catalog /Pages 2 0 R >>");
 
-    let kids: String = (0..n_pag).map(|i| format!("{} 0 R ", 3 + i * 2)).collect();
+    let mut kids = String::new();
+    for i in 0..n_pag {
+        let _ = write!(kids, "{} 0 R ", 3 + i * 2);
+    }
     obj(
         &mut out,
         2,
@@ -427,8 +442,8 @@ fn montar(paginas: &[Vec<Cmd>]) -> Vec<u8> {
     let xref = out.len();
     out.extend(format!("xref\n0 {}\n", id_fonte2 + 1).as_bytes());
     out.extend(b"0000000000 65535 f \n");
-    for i in 1..=id_fonte2 {
-        out.extend(format!("{:010} 00000 n \n", offsets[i]).as_bytes());
+    for &off in offsets.iter().take(id_fonte2 + 1).skip(1) {
+        out.extend(format!("{off:010} 00000 n \n").as_bytes());
     }
     out.extend(
         format!(
@@ -474,7 +489,7 @@ fn secoes(export: &Value, pousada: &str) -> Vec<Linha> {
         });
     }
 
-    let blocos: [(&str, &str, &str, &[(&str, &str)]); 3] = [
+    let blocos: [Bloco; 3] = [
         (
             "Histórico de reservas",
             "Reserva",
@@ -497,7 +512,7 @@ fn secoes(export: &Value, pousada: &str) -> Vec<Linha> {
     for (titulo, singular, lista, campos) in blocos {
         linhas.push(Linha::Secao(titulo.into()));
         let itens = export[lista].as_array();
-        if itens.is_none_or(|a| a.is_empty()) {
+        if itens.is_none_or(std::vec::Vec::is_empty) {
             linhas.push(Linha::Corpo("Nenhum registro encontrado.".into()));
             continue;
         }

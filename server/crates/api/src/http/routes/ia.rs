@@ -215,7 +215,7 @@ pub async fn listar_tools(
     State(s): State<AppState>,
     ator: Ator,
 ) -> Result<Json<Vec<serde_json::Value>>, AppError> {
-    Ok(Json(agente_svc(&s)?.catalogo_tools(&ator).await?))
+    Ok(Json(agente_svc(&s)?.catalogo_tools(&ator)?))
 }
 
 /// POST /ia/agentes/{id}/executar — mensagem → loop do runtime.

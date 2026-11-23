@@ -64,6 +64,13 @@ async function mockAdminApi(page: Page): Promise<void> {
     else if (url.includes('/comunicacao/fila')) body = FILA;
     else if (url.includes('/comunicacao/matriz')) body = MATRIZ;
     else if (url.includes('/lgpd/solicitacoes')) body = LGPD;
+    else if (url.includes('/atendimentos/relatorio'))
+      body = {
+        total: 1, escalados: 0, atribuidos: 1, dentro_sla: 1,
+        tempo_aceite_min: 5, tempo_resolucao_min: 40,
+        por_setor: [{ rotulo: 'recepcao', total: 1 }],
+        por_origem: [{ rotulo: 'whatsapp', total: 1 }],
+      };
     else if (url.includes('/atendimentos')) body = ATENDIMENTOS;
     else if (url.includes('/push/')) body = {};
     else if (url.includes('/dashboard'))
@@ -89,20 +96,20 @@ test('comunicação — página minimalista', async ({ page }) => {
   await page.goto('/comunicacao');
   await expect(page.locator('h2.pg-titulo')).toContainText('Comunicação', { timeout: 15_000 });
   await expect(page.locator('.eyebrow')).toContainText('Central');
-  await expect(page.locator('.abas .aba')).toHaveCount(5);
+  await expect(page.locator('.abas .aba')).toHaveCount(7);
 
   // dashboard de avaliações
   await expect(page.locator('.cards .card')).toHaveCount(7);
   await expect(page.locator('.cards .card').first()).toContainText('62'); // NPS
-  await expect(page.locator('.bloco tbody tr')).toHaveCount(2);
-  await expect(page.locator('.bloco tbody tr.critica')).toHaveCount(1); // nota 1 → linha crítica
+  await expect(page.locator('.bloco .ag-row')).toHaveCount(2);
+  await expect(page.locator('.ag-row', { hasText: 'Quarto com cheiro de mofo' })).toHaveCount(1); // nota 1
 
   // aba fila de envio
   await page.locator('.abas .aba').nth(1).click();
   await expect(page.locator('.bloco h3')).toContainText('Fila de envio');
-  await expect(page.locator('.bloco tbody tr')).toHaveCount(2);
-  await expect(page.locator('.bloco .st-enviado')).toHaveCount(1);
-  await expect(page.locator('.bloco .st-pendente')).toHaveCount(1);
+  await expect(page.locator('.bloco .ag-row')).toHaveCount(2);
+  await expect(page.locator('.bloco .dg-st', { hasText: 'enviado' })).toHaveCount(1);
+  await expect(page.locator('.bloco .dg-st', { hasText: 'pendente' })).toHaveCount(1);
 
   // aba matriz — eventos × canais × papéis
   await page.locator('.abas .aba').nth(2).click();
@@ -111,9 +118,9 @@ test('comunicação — página minimalista', async ({ page }) => {
 
   // aba LGPD — modal de resposta acima da MAR IA (z-310)
   await page.locator('.abas .aba').nth(3).click();
-  await expect(page.locator('.bloco tbody tr')).toHaveCount(1);
-  await expect(page.locator('.bloco .st-aberta')).toHaveCount(1);
-  await page.locator('.bloco .btn-mini').last().click();
+  await expect(page.locator('.bloco .ag-row')).toHaveCount(1);
+  await expect(page.locator('.bloco .dg-st', { hasText: 'aberta' })).toHaveCount(1);
+  await page.getByRole('button', { name: 'Responder' }).click();
   await expect(page.locator('.modal')).toBeVisible();
   await expect(page.locator('.modal h3')).toContainText('Solicitação #7');
   const topo = await page.evaluate(() => {
@@ -126,9 +133,8 @@ test('comunicação — página minimalista', async ({ page }) => {
 
   // aba atendimentos — urgente em destaque semântico
   await page.locator('.abas .aba').nth(4).click();
-  await expect(page.locator('.bloco tbody tr')).toHaveCount(1);
-  await expect(page.locator('.bloco tbody tr.linha-urgente')).toHaveCount(1); // prioridade urgente destaca a linha
-  await expect(page.locator('.bloco .st-escalado')).toHaveCount(1); // chip urgente
+  await expect(page.locator('.bloco .ag-row')).toHaveCount(1);
+  await expect(page.locator('.bloco .dg-st.erro', { hasText: 'urgente' })).toHaveCount(1); // chip urgente
   await expect(page.locator('.bloco')).toContainText('ATD-2025-0003');
 
   await page.screenshot({ path: 'capturas-crm/comunicacao-min-1920.png' });

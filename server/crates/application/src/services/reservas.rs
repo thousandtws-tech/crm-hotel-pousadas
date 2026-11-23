@@ -553,14 +553,13 @@ impl ReservaService {
             .reservas
             .precos_estadia(*periodo, hospedes, &[idacomodacao])
             .await?;
-        match mapa.get(&idacomodacao) {
-            Some(total) => Ok(money::round2(*total)),
-            None => {
-                let diaria = self.diaria_para(acomodacao, hospedes).await?;
-                Ok(money::round2(
-                    diaria * Decimal::from(time::diarias(periodo.entrada, periodo.saida)),
-                ))
-            }
+        if let Some(total) = mapa.get(&idacomodacao) {
+            Ok(money::round2(*total))
+        } else {
+            let diaria = self.diaria_para(acomodacao, hospedes).await?;
+            Ok(money::round2(
+                diaria * Decimal::from(time::diarias(periodo.entrada, periodo.saida)),
+            ))
         }
     }
 
@@ -588,8 +587,7 @@ impl ReservaService {
         // valida de novo porque a URL nunca é autoridade.
         if est
             .as_ref()
-            .map(|e| e.em_alta_temporada(periodo.entrada, periodo.saida))
-            .unwrap_or(false)
+            .is_some_and(|e| e.em_alta_temporada(periodo.entrada, periodo.saida))
         {
             return Err(DomainError::regra(
                 "Early check-in e late checkout não são ofertados em alta temporada.",
@@ -614,7 +612,7 @@ impl ReservaService {
                 )
                 .into());
             }
-            extra += est.as_ref().map(|e| e.taxa_early).unwrap_or_default();
+            extra += est.as_ref().map_or_default(|e| e.taxa_early);
         }
         if late {
             let depois = periodo.saida + Duration::days(1);
@@ -633,7 +631,7 @@ impl ReservaService {
                 )
                 .into());
             }
-            extra += est.as_ref().map(|e| e.taxa_late).unwrap_or_default();
+            extra += est.as_ref().map_or_default(|e| e.taxa_late);
         }
         Ok(extra)
     }
@@ -880,19 +878,19 @@ impl ReservaService {
         let taxas = self
             .taxas_horario(input.idacomodacao, &periodo, early, late)
             .await?;
-        let (valordiaria, base) = match input.valordiaria.filter(|v| *v > Decimal::ZERO) {
-            Some(v) => (v, v * diarias),
-            None => {
-                let total = self
-                    .preco_estadia(
-                        input.idacomodacao,
-                        &periodo,
-                        input.quantidade_hospedes,
-                        &acomodacao,
-                    )
-                    .await?;
-                (money::round2(total / diarias), total)
-            }
+        let (valordiaria, base) = if let Some(v) = input.valordiaria.filter(|v| *v > Decimal::ZERO)
+        {
+            (v, v * diarias)
+        } else {
+            let total = self
+                .preco_estadia(
+                    input.idacomodacao,
+                    &periodo,
+                    input.quantidade_hospedes,
+                    &acomodacao,
+                )
+                .await?;
+            (money::round2(total / diarias), total)
         };
         let valor_total = money::round2(base + taxas);
 

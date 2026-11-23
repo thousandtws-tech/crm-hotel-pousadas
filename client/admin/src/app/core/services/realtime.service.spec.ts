@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
+import { Subject } from 'rxjs';
 import { RealtimeService } from './realtime.service';
 import { NotifyService } from './notify.service';
 
@@ -43,6 +44,17 @@ class FakeChannel {
   }
   emit(event: string, payload: unknown): void {
     this.handlers.get(event)?.(payload);
+  }
+}
+
+class FakePresence {
+  private syncCb: Callback | null = null;
+  constructor(readonly channel: FakeChannel) {}
+  onSync(cb: Callback): void {
+    this.syncCb = cb;
+  }
+  list(): { id: string; nome: string; tela?: string }[] {
+    return [];
   }
 }
 
@@ -90,7 +102,7 @@ class FakeSocket {
   }
 }
 
-vi.mock('phoenix', () => ({ Socket: FakeSocket, Channel: FakeChannel }));
+vi.mock('phoenix', () => ({ Socket: FakeSocket, Channel: FakeChannel, Presence: FakePresence }));
 
 describe('RealtimeService — lifecycle e deltas', () => {
   let rt: RealtimeService;
@@ -104,7 +116,10 @@ describe('RealtimeService — lifecycle e deltas', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: Router, useValue: { navigateByUrl: vi.fn() } },
+        {
+          provide: Router,
+          useValue: { navigateByUrl: vi.fn(), events: new Subject(), url: '/' },
+        },
         {
           provide: NotifyService,
           useValue: { ok: vi.fn(), aviso: vi.fn(), erro: vi.fn() },

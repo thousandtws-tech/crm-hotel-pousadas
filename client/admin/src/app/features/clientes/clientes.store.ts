@@ -600,7 +600,7 @@ Use para pedidos de eliminação do titular.`,
           },
         },
         {
-          element: 'tr.cli-row .st-chip',
+          element: '.ag-row .dg-st',
           skipMissingElement: true,
           popover: {
             title: 'Ativar / desativar',
@@ -611,7 +611,7 @@ Use para pedidos de eliminação do titular.`,
           },
         },
         {
-          element: 'tr.cli-row .cli-acoes',
+          element: '.ag-row .dg-acao[title="Editar"]',
           skipMissingElement: true,
           popover: {
             title: 'Ações do cliente',

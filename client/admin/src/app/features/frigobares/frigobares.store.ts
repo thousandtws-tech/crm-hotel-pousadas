@@ -469,7 +469,7 @@ export abstract class FrigobaresStore implements OnInit {
           },
         },
         {
-          element: 'tr.fr-row .fr-ver',
+          element: '.ag-row .dg-acao[title="Ver itens e repor"]',
           skipMissingElement: true,
           popover: {
             title: 'Itens e reposição',
@@ -481,7 +481,7 @@ export abstract class FrigobaresStore implements OnInit {
           },
         },
         {
-          element: 'tr.fr-row .st-chip',
+          element: '.ag-row .dg-st',
           skipMissingElement: true,
           popover: {
             title: 'Ativar / desativar',
@@ -492,7 +492,7 @@ export abstract class FrigobaresStore implements OnInit {
           },
         },
         {
-          element: 'tr.fr-row .fr-acoes',
+          element: '.ag-row .dg-acao',
           skipMissingElement: true,
           popover: {
             title: 'Ações do frigobar',

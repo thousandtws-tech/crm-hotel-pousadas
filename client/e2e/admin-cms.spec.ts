@@ -96,21 +96,21 @@ test('cms — página minimalista', async ({ page }) => {
   await expect(page.locator('.btn-primary')).toHaveCSS('background-color', 'rgb(5, 64, 84)');
 
   // tabela: chips de publicação
-  await expect(page.locator('.cms-tabela tbody tr')).toHaveCount(3);
-  await expect(page.locator('.pill-toggle.pill-solid', { hasText: 'No ar' })).toHaveCount(1);
-  await expect(page.locator('.pill-toggle', { hasText: 'Rascunho' })).toHaveCount(1);
-  await expect(page.locator('.pill-static', { hasText: 'Sem conteúdo' })).toHaveCount(1);
-  await expect(page.locator('.tag-neutral', { hasText: 'Destaque' })).toHaveCount(1);
-  await expect(page.locator('.capa-vazia')).toHaveCount(3);
+  await expect(page.locator('.ag-row')).toHaveCount(3);
+  await expect(page.locator('.dg-st', { hasText: 'No ar' })).toHaveCount(1);
+  await expect(page.locator('.dg-st', { hasText: 'Rascunho' })).toHaveCount(1);
+  await expect(page.locator('.dg-st', { hasText: 'Sem conteúdo' })).toHaveCount(1);
+  await expect(page.locator('.dg-txt strong', { hasText: '★' })).toHaveCount(1); // destaque
+  await expect(page.locator('.dg-avatar:not(:has(img))')).toHaveCount(3); // sem fotos
 
   // busca filtra
   await page.locator('.cms-busca-input').fill('chalé');
-  await expect(page.locator('.cms-tabela tbody tr')).toHaveCount(1);
+  await expect(page.locator('.ag-row')).toHaveCount(1);
   await page.locator('.cms-busca-input').fill('');
 
   // filtro "No ar"
   await page.locator('.seg-btn', { hasText: 'No ar' }).click();
-  await expect(page.locator('.cms-tabela tbody tr')).toHaveCount(1);
+  await expect(page.locator('.ag-row')).toHaveCount(1);
   await page.locator('.seg-btn', { hasText: 'Todos' }).click();
 
   // modal editor: overlay acima da MAR IA

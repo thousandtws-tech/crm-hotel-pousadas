@@ -590,7 +590,7 @@ pub async fn painel_recepcao(
     let hoje = q.data.unwrap_or_else(|| chrono::Utc::now().date_naive());
     let periodo = Some(PeriodoEstadia::new(hoje, hoje)?);
     let filtro = |status: StatusReserva| FiltroReserva {
-        periodo: periodo.clone(),
+        periodo,
         status: Some(status),
         idacomodacao: None,
         idcliente: None,

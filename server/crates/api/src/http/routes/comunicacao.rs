@@ -1,6 +1,7 @@
 use axum::body::Bytes;
 use axum::extract::{Path, Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
+use axum::response::IntoResponse;
 use axum::Json;
 use serde::Deserialize;
 
@@ -266,7 +267,6 @@ pub async fn lgpd_pdf_publico(
     Path(token): Path<uuid::Uuid>,
 ) -> Result<axum::response::Response, ApiError> {
     let pdf = st.services.comunicacao.lgpd_pdf_publico(token).await?;
-    use axum::response::IntoResponse;
     Ok((
         [
             (axum::http::header::CONTENT_TYPE, "application/pdf"),
@@ -545,7 +545,7 @@ pub async fn webhook_infobip(
         return StatusCode::UNAUTHORIZED;
     };
     match infobip.receber(&payload, idintegracao).await {
-        Ok(_) => StatusCode::OK,
+        Ok(()) => StatusCode::OK,
         Err(e) => {
             tracing::warn!(erro = %e, "infobip webhook: processamento falhou");
             StatusCode::INTERNAL_SERVER_ERROR
@@ -610,7 +610,7 @@ pub async fn webhook_resend(
         return StatusCode::BAD_REQUEST;
     };
     match resend.receber(&id, &evento, Some(i.id)).await {
-        Ok(_) => StatusCode::OK,
+        Ok(()) => StatusCode::OK,
         Err(e) => {
             tracing::warn!(erro = %e, "resend webhook: processamento falhou");
             StatusCode::INTERNAL_SERVER_ERROR

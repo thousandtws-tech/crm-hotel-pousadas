@@ -14,6 +14,7 @@ use clarituz_domain::ports::{
 use clarituz_domain::DomainError;
 use serde::Serialize;
 use std::collections::HashMap;
+use std::fmt::Write as _;
 use std::sync::Arc;
 use tracing::info;
 
@@ -27,16 +28,16 @@ fn campos_permitidos(provedor: ProvedorIntegracao) -> &'static [&'static str] {
         // Didit: sk_test_/sk_live_ (x-api-key) + secret_shared_key do webhook.
         // Channex: user-api-key + signing secret do webhook HMAC
         // (x-hmac-signature-256) — capturado ao criar a signing key.
-        ProvedorIntegracao::Spedy | ProvedorIntegracao::Didit | ProvedorIntegracao::Channex => {
-            &["api_key", "webhook_secret"]
-        }
         // Infobip: `api_key` (App auth) + `webhook_secret` gerado pelo
         // sistema na 1ª gravação — autentica o DLR no path do callback.
-        ProvedorIntegracao::Infobip => &["api_key", "webhook_secret"],
         // Resend: `api_key` (Bearer re_...) + `webhook_secret` whsec_
         // vindo do provedor — capturado ao registrar o webhook ou
         // colado do dashboard.
-        ProvedorIntegracao::Resend => &["api_key", "webhook_secret"],
+        ProvedorIntegracao::Spedy
+        | ProvedorIntegracao::Didit
+        | ProvedorIntegracao::Channex
+        | ProvedorIntegracao::Infobip
+        | ProvedorIntegracao::Resend => &["api_key", "webhook_secret"],
         // Google: `client_secret` do OAuth Client, `refresh_token`
         // capturado no callback, `access_token` cacheado e `api_key`
         // restrita para os conectores Maps (sem OAuth).
@@ -163,7 +164,7 @@ fn validar_remetente_sms(rem: &str) -> Result<(), DomainError> {
         && r.chars().count() <= 11
         && r.chars().all(|c| c.is_ascii_alphanumeric() || c == ' ');
     let numerico = {
-        let d: String = r.chars().filter(|c| c.is_ascii_digit()).collect();
+        let d: String = r.chars().filter(char::is_ascii_digit).collect();
         !d.is_empty() && d.len() <= 15 && r.chars().all(|c| c.is_ascii_digit() || c == '+')
     };
     if alfanum || numerico {
@@ -563,13 +564,10 @@ impl IntegracoesService {
                 }
                 if let Some(lista) = c["destinatarios_teste"].as_array() {
                     for d in lista {
-                        let ok = d
-                            .as_str()
-                            .map(|s| {
-                                clarituz_domain::value_objects::telefone::normalizar_whatsapp(s)
-                                    .is_some()
-                            })
-                            .unwrap_or(false);
+                        let ok = d.as_str().is_some_and(|s| {
+                            clarituz_domain::value_objects::telefone::normalizar_whatsapp(s)
+                                .is_some()
+                        });
                         if !ok {
                             return Err(DomainError::validacao(
                                 "destinatarios_teste: todo item precisa ser E.164 \
@@ -1620,13 +1618,12 @@ impl IntegracoesService {
             return Ok(falhar("credenciais"));
         };
         let redirect_uri = format!("{api_base}/api/v1/integracoes/google/oauth/callback");
-        let t = match self
+        let Ok(t) = self
             .google_auth()?
             .trocar_codigo(client_id, &secret, code, &redirect_uri)
             .await
-        {
-            Ok(t) => t,
-            Err(_) => return Ok(falhar("troca")),
+        else {
+            return Ok(falhar("troca"));
         };
         let conta = self.google_auth()?.userinfo(&t.access_token).await.ok();
         let mut seg = HashMap::new();
@@ -1797,9 +1794,11 @@ pub(crate) fn url_enc(v: &str) -> String {
     for b in v.bytes() {
         match b {
             b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
-                out.push(b as char)
+                out.push(b as char);
             }
-            _ => out.push_str(&format!("%{b:02X}")),
+            _ => {
+                let _ = write!(out, "%{b:02X}");
+            }
         }
     }
     out

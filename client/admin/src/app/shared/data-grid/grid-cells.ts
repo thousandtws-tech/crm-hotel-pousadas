@@ -90,6 +90,8 @@ export interface StatusCellParams<T> {
   cor?: (d: T) => { fundo: string; texto: string } | null;
   onClick?: (d: T) => void;
   title?: (d: T) => string;
+  /** true → chip renderiza desabilitado (ex.: não pode inativar a si mesmo). */
+  desabilitado?: (d: T) => boolean;
 }
 
 /** Chip de status pill (verde/âmbar/vermelho/cinza/azul), opcionalmente clicável. */
@@ -103,6 +105,7 @@ export interface StatusCellParams<T> {
         [style.background]="corCustom?.fundo"
         [style.color]="corCustom?.texto"
         [title]="dica"
+        [disabled]="desab"
         (click)="clicar($event)"
       >
         {{ texto }}
@@ -129,6 +132,7 @@ export interface StatusCellParams<T> {
     .dg-st.neutro { background:#eef0f1; color:#5d6b73; }
     .dg-btn { border:none; cursor:pointer; }
     .dg-btn:hover { filter:brightness(.96); }
+    .dg-btn:disabled { cursor:not-allowed; opacity:.55; }
   `,
 })
 export class StatusChipCell<T = unknown> implements ICellRendererAngularComp {
@@ -137,6 +141,7 @@ export class StatusChipCell<T = unknown> implements ICellRendererAngularComp {
   protected corCustom: { fundo: string; texto: string } | null = null;
   protected dica = '';
   protected acao: ((d: T) => void) | null = null;
+  protected desab = false;
   private dado!: T;
 
   agInit(params: ICellRendererParams<T> & StatusCellParams<T>): void {
@@ -146,6 +151,7 @@ export class StatusChipCell<T = unknown> implements ICellRendererAngularComp {
     this.corCustom = params.cor?.(this.dado) ?? null;
     this.dica = params.title?.(this.dado) ?? '';
     this.acao = params.onClick ?? null;
+    this.desab = params.desabilitado?.(this.dado) ?? false;
   }
   refresh(): boolean {
     return false;

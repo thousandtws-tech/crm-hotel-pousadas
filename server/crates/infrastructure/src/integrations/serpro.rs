@@ -29,7 +29,7 @@ fn http() -> Client {
         .unwrap_or_else(|_| Client::new())
 }
 
-fn erro_http(e: reqwest::Error) -> DomainError {
+fn erro_http(e: &reqwest::Error) -> DomainError {
     let classe = if e.is_timeout() {
         "timeout"
     } else if e.is_connect() {
@@ -60,7 +60,7 @@ fn campo<'a>(pre: &'a JsonValue, hosp: &'a JsonValue, chave: &str) -> Option<&'a
 /// (a API valida campo a campo e o erro fica visível no painel).
 fn pais_ids(nacionalidade: Option<&str>, pais: Option<&str>) -> (&'static str, &'static str) {
     let br = |s: Option<&str>| {
-        s.map(|v| v.to_lowercase())
+        s.map(str::to_lowercase)
             .is_none_or(|v| v.contains("brasil"))
     };
     if br(nacionalidade) && br(pais) {
@@ -225,21 +225,18 @@ impl ProvedorFnrh for SerproFnrh {
         }
 
         let total = res["quantidade_hospedes"].as_i64().unwrap_or(1).max(1);
-        let menores = ficha.dados["acompanhantes"]
-            .as_array()
-            .map(|l| {
-                l.iter()
-                    .filter(|a| {
-                        a["data_nascimento"]
-                            .as_str()
-                            .and_then(|d| chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d").ok())
-                            .is_some_and(|n| {
-                                chrono::Utc::now().date_naive().years_since(n).unwrap_or(18) < 18
-                            })
-                    })
-                    .count() as i64
-            })
-            .unwrap_or(0);
+        let menores = ficha.dados["acompanhantes"].as_array().map_or(0, |l| {
+            l.iter()
+                .filter(|a| {
+                    a["data_nascimento"]
+                        .as_str()
+                        .and_then(|d| chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d").ok())
+                        .is_some_and(|n| {
+                            chrono::Utc::now().date_naive().years_since(n).unwrap_or(18) < 18
+                        })
+                })
+                .count() as i64
+        });
 
         let corpo = json!({
             "reserva": {
@@ -260,7 +257,7 @@ impl ProvedorFnrh for SerproFnrh {
             .json(&corpo)
             .send()
             .await
-            .map_err(erro_http)?;
+            .map_err(|e| erro_http(&e))?;
         if !r.status().is_success() {
             let st = r.status().as_u16();
             let detalhe = r
@@ -299,7 +296,7 @@ impl ProvedorFnrh for SerproFnrh {
             .header("cpf_solicitante", &self.cpf_solicitante)
             .send()
             .await
-            .map_err(erro_http)?;
+            .map_err(|e| erro_http(&e))?;
         if r.status().as_u16() == 401 || r.status().as_u16() == 403 {
             return Err(DomainError::regra(
                 "serpro: credenciais recusadas (usuário/senha ou cpf_solicitante)",

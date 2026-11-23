@@ -285,7 +285,8 @@ impl ConciergeService {
                  Para agilizar, complete sua ficha de hospedagem:"
             );
             if let Some(link) = self.comunicacao.link_fnrh(&r) {
-                txt.push_str(&format!(" {link}"));
+                txt.push(' ');
+                txt.push_str(&link);
             } else {
                 txt.push_str(" a recepção te envia o link em instantes.");
             }

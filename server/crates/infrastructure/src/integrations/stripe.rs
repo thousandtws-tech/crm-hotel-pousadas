@@ -241,7 +241,7 @@ impl PaymentGateway for StripeGateway {
                 DomainError::Infra
             })?;
             let status_pi = match (s.payment_status.as_deref(), s.status.as_deref()) {
-                (Some("paid"), _) | (Some("no_payment_required"), _) => StatusPi::Pago,
+                (Some("paid" | "no_payment_required"), _) => StatusPi::Pago,
                 (_, Some("expired")) => StatusPi::Cancelado,
                 (Some("unpaid"), Some("open")) => StatusPi::RequerAcao,
                 _ => StatusPi::Processando,

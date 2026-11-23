@@ -588,7 +588,10 @@ impl ComunicacaoResolver for PgComunicacaoResolver {
         let Some(ev) = integ.config["eventos"].as_object() else {
             return Ok(false);
         };
-        Ok(ev.get(evento).and_then(|v| v.as_bool()).unwrap_or(false))
+        Ok(ev
+            .get(evento)
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(false))
     }
 
     // --------------------------------------------------------------

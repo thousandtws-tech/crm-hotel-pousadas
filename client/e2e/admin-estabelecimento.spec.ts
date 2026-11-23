@@ -99,7 +99,7 @@ test('estabelecimento — página minimalista e densa', async ({ page }) => {
 
   // cards empilhados (sem grade lado a lado com espaço morto)
   await expect(page.locator('.est-secoes .est-card')).toHaveCount(2);
-  await expect(page.locator('fieldset.fld')).toHaveCount(2); // Concierge Maria + Conformidade
+  await expect(page.locator('fieldset.fld')).toHaveCount(3); // Alta temporada + Maria + Conformidade
   await expect(page.locator('.grid-3').first()).toBeVisible();
 
   // descoberta: caixa neutra + registrar navy
@@ -107,13 +107,14 @@ test('estabelecimento — página minimalista e densa', async ({ page }) => {
   await expect(page.locator('.desc-linha .btn-dark-blue', { hasText: 'Registrar' })).toBeVisible();
 
   // tabela impressoras: chips neutros + ghost actions
-  await expect(page.locator('.est-tabela tbody tr')).toHaveCount(2);
-  await expect(page.locator('.st-chip')).toHaveCount(2);
-  await expect(page.locator('.st-chip.off')).toHaveCount(1); // cozinha inativa
-  await expect(page.locator('.est-chip-padrao')).toHaveCount(2); // comprovantes + etiquetas
-  await expect(page.locator('.est-chip-setor')).toHaveCount(2);
-  await expect(page.locator('.acao-btn')).toHaveCount(6);
-  await expect(page.locator('.acao-btn.perigo')).toHaveCount(2);
+  await expect(page.locator('.est-tabela-wrap .ag-row')).toHaveCount(2);
+  await expect(page.locator('.dg-st')).toHaveCount(4); // setor + status por linha
+  await expect(page.locator('.dg-st', { hasText: 'Inativa' })).toHaveCount(1); // cozinha inativa
+  await expect(page.locator('.dg-ts strong', { hasText: 'comprovantes' })).toHaveCount(1);
+  await expect(page.locator('.dg-ts strong', { hasText: 'etiquetas' })).toHaveCount(1);
+  await expect(page.locator('.dg-st.info')).toHaveCount(2); // chips de setor
+  await expect(page.locator('.dg-acao')).toHaveCount(6);
+  await expect(page.locator('.dg-acao.perigo')).toHaveCount(2);
 
   // modal nova impressora acima da MAR IA
   await page.locator('button', { hasText: 'Nova impressora' }).click();

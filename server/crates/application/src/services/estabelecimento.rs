@@ -34,7 +34,7 @@ impl EstabelecimentoService {
         // Campo ausente no payload → preserva o que está gravado (cliente
         // admin desatualizado não apaga as janelas sem querer).
         let temporada_alta = match input.temporada_alta {
-            Some(v) => Some(sanitizar_temporada_alta(v)),
+            Some(v) => Some(sanitizar_temporada_alta(&v)),
             None => self.repo.obter().await?.and_then(|e| e.temporada_alta),
         };
         let dados = DadosEstabelecimento {
@@ -150,7 +150,7 @@ impl EstabelecimentoService {
 
 /// Sanitiza as janelas de alta temporada: só `{inicio,fim,rotulo}` com
 /// datas ISO válidas e fim > inicio — nada arbitrário vindo do cliente.
-fn sanitizar_temporada_alta(v: serde_json::Value) -> serde_json::Value {
+fn sanitizar_temporada_alta(v: &serde_json::Value) -> serde_json::Value {
     let janelas: Vec<serde_json::Value> = v
         .as_array()
         .into_iter()

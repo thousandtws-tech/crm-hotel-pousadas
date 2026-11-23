@@ -53,7 +53,7 @@ fn status_label(s: StatusReserva) -> &'static str {
     }
 }
 
-fn err_arg(e: DomainError) -> JsonValue {
+fn err_arg(e: &DomainError) -> JsonValue {
     json!({ "erro": e.to_string() })
 }
 
@@ -192,7 +192,7 @@ impl IaTool for ReservasDetalhar {
     ) -> Result<JsonValue, DomainError> {
         let a: IdArgs = args(args_v)?;
         let Some(r) = self.repo.buscar_detalhe(a.idreserva).await? else {
-            return Ok(err_arg(DomainError::validacao(format!(
+            return Ok(err_arg(&DomainError::validacao(format!(
                 "Reserva {} não encontrada.",
                 a.idreserva
             ))));
@@ -330,7 +330,7 @@ impl IaTool for ClientesBuscar {
     ) -> Result<JsonValue, DomainError> {
         let a: ClientesBuscarArgs = args(args_v)?;
         if a.busca.trim().len() < 2 {
-            return Ok(err_arg(DomainError::validacao(
+            return Ok(err_arg(&DomainError::validacao(
                 "Informe ao menos 2 caracteres na busca.",
             )));
         }
@@ -482,7 +482,7 @@ impl IaTool for GovernancaTarefaCriar {
             )
         })?;
         if a.observacao.trim().len() < 3 {
-            return Ok(err_arg(DomainError::validacao(
+            return Ok(err_arg(&DomainError::validacao(
                 "Descreva a tarefa na observação (mín. 3 caracteres).",
             )));
         }
@@ -552,7 +552,7 @@ impl IaTool for ConhecimentoBuscar {
     ) -> Result<JsonValue, DomainError> {
         let a: ConhecimentoBuscarArgs = args(args_v)?;
         if a.consulta.trim().len() < 2 {
-            return Ok(err_arg(DomainError::validacao(
+            return Ok(err_arg(&DomainError::validacao(
                 "Informe ao menos 2 caracteres na consulta.",
             )));
         }

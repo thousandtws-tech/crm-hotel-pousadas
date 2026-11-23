@@ -146,6 +146,7 @@ export abstract class FuncionariosStore implements OnInit {
         onClick: (f: Funcionario) => {
           if (f.id !== this.auth.user()?.id) this.status(f, !f.ativo);
         },
+        desabilitado: (f: Funcionario) => f.id === this.auth.user()?.id,
       },
     },
     {

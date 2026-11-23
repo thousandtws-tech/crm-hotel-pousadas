@@ -36,6 +36,12 @@ describe('BookingService', () => {
     });
     service = TestBed.inject(BookingService);
     mock = TestBed.inject(HttpTestingController);
+    // O serviço carrega as regras públicas no construtor — responde vazio.
+    mock.expectOne(`${API}/publico/regras`).flush({
+      temporada_alta: [],
+      taxa_early: 0,
+      taxa_late: 0,
+    });
   });
 
   afterEach(() => mock.verify());
@@ -67,6 +73,8 @@ describe('BookingService', () => {
       aceito_marketing: false,
       aceito_whatsapp: true,
       codigo_corporativo: 'CORP10',
+      cpf: null,
+      data_nascimento: null,
     });
     req.flush({ idreserva: 42, token_publico: 'tok-1', mensagem: 'Recebido!' });
 

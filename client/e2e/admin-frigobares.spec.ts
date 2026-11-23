@@ -74,14 +74,14 @@ test('frigobares — página minimalista', async ({ page }) => {
   await expect(page.locator('.eyebrow')).toContainText('Cadastro');
   await expect(page.locator('.fr-contador')).toContainText('3 frigobares · 2 ativos');
   await expect(page.locator('.fr-info-card')).toHaveCount(3);
-  await expect(page.locator('tr.fr-row')).toHaveCount(3);
-  await expect(page.locator('.st-chip')).toHaveCount(3);
-  await expect(page.locator('.st-chip.off')).toHaveCount(1); // frigobar 3 inativo
-  await expect(page.locator('.acao-btn').first()).toBeVisible();
+  await expect(page.locator('.ag-row')).toHaveCount(3);
+  await expect(page.locator('.dg-st')).toHaveCount(3);
+  await expect(page.locator('.dg-st.neutro')).toHaveCount(1); // frigobar 3 inativo
+  await expect(page.locator('.dg-acao').first()).toBeVisible();
 
   // busca filtra por modelo
   await page.locator('.fr-busca-input').fill('consul');
-  await expect(page.locator('tr.fr-row')).toHaveCount(1);
+  await expect(page.locator('.ag-row')).toHaveCount(1);
   await page.locator('.fr-busca-input').fill('');
 
   // drawer abre à direita, por cima de tudo (incl. bolha MAR IA)
@@ -95,7 +95,7 @@ test('frigobares — página minimalista', async ({ page }) => {
   await expect(drawer).toBeHidden();
 
   // modal detalhe — itens e chips neutros
-  await page.locator('.acao-btn.fr-ver').first().click();
+  await page.getByRole('button', { name: 'Ver itens e repor' }).first().click();
   const modal = page.locator('.modal-fr');
   await expect(modal).toBeVisible();
   await expect(modal.locator('.det-faixa')).toBeVisible();

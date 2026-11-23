@@ -84,11 +84,11 @@ test('estoque — página minimalista', async ({ page }) => {
   await expect(page.locator('.est-contador')).toContainText('3 itens');
   await expect(page.locator('.est-alerta')).toContainText('1 sem estoque');
   await expect(page.locator('.est-info-card')).toHaveCount(3);
-  await expect(page.locator('tr.est-row')).toHaveCount(3);
-  await expect(page.locator('tr.est-row .st-chip')).toHaveCount(3);
-  await expect(page.locator('.st-chip.off')).toHaveCount(1); // guardanapo inativo
-  await expect(page.locator('.est-tag-zero')).toContainText('sem estoque');
-  await expect(page.locator('.acao-btn').first()).toBeVisible();
+  await expect(page.locator('.ag-row')).toHaveCount(3);
+  await expect(page.locator('.ag-row .dg-st')).toHaveCount(3);
+  await expect(page.locator('.dg-st.neutro')).toHaveCount(1); // guardanapo inativo
+  await expect(page.locator('.dg-ts small', { hasText: 'sem estoque' })).toHaveCount(1);
+  await expect(page.locator('.dg-acao').first()).toBeVisible();
 
   // drawer de cadastro encostada à direita, acima da MAR IA
   await page.locator('#tour-novo').click();

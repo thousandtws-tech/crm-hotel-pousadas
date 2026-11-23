@@ -99,10 +99,10 @@ test('clientes — página minimalista + drawer de cadastro', async ({ page }) =
   await page.goto('/clientes');
   await expect(page.locator('h2.cli-titulo')).toContainText('Clientes', { timeout: 15_000 });
   await expect(page.locator('.cli-info-card')).toHaveCount(3);
-  await expect(page.locator('tr.cli-row')).toHaveCount(3);
-  await expect(page.locator('.st-chip')).toHaveCount(3);
-  await expect(page.locator('.acao-btn').first()).toBeVisible();
-  await expect(page.locator('.tag-site')).toContainText('Via site');
+  await expect(page.locator('.ag-row')).toHaveCount(3);
+  await expect(page.locator('.dg-st')).toHaveCount(3);
+  await expect(page.locator('.dg-acao').first()).toBeVisible();
+  await expect(page.locator('.dg-tag')).toContainText('Via site');
 
   await page.screenshot({ path: 'capturas-crm/clientes-min-1920.png' });
 

@@ -169,6 +169,7 @@ impl AtendimentoService {
 
     /// Núcleo compartilhado: classifica urgência/setor, grava o protocolo
     /// e avisa a equipe. `idreserva`/`idcliente` são None sem reserva.
+    #[allow(clippy::too_many_arguments)]
     async fn registrar(
         &self,
         origem: &str,

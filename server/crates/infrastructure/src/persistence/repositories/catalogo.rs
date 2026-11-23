@@ -1294,67 +1294,66 @@ impl EstabelecimentoRepository for PgEstabelecimentoRepository {
         .await
         .map_err(map_db_err)?;
 
-        let e = match e {
-            Some(e) => e,
-            None => {
-                // Nada atualizado: ou a tabela está vazia (primeiro save) ou a
-                // versão divergiu — distingue antes de decidir pelo INSERT.
-                let existe =
-                    sqlx::query_scalar::<_, bool>("SELECT EXISTS (SELECT 1 FROM estabelecimento)")
-                        .fetch_one(&mut *tx)
-                        .await
-                        .map_err(map_db_err)?;
-                if existe {
-                    return Err(DomainError::conflito(
-                        "Dados do estabelecimento alterados por outro usuário. Recarregue e tente novamente.",
-                    ));
-                }
-                sqlx::query_as::<_, Estabelecimento>(
-                    "INSERT INTO estabelecimento
-                        (cnpj, razao_social, site, email, telefone, celular,
-                         impressora_ip, impressora_porta, impressora_ativa, taxa_early, taxa_late,
-                         wifi_nome, wifi_senha, horario_checkin, horario_checkout, horario_cafe, info_servicos,
-                         cadastur, politica_cancelamento, retencao_dados_anos, dpo_email,
-                         fnrh_assinatura, pin_fechamento, google_review_url, temporada_alta)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
-                             $12, $13, $14, $15, $16, $17,
-                             $18, $19, $20, $21, $22, $23, $24, $25)
-                     RETURNING id, cnpj, razao_social, site, email, telefone, celular,
-                               impressora_ip, impressora_porta, impressora_ativa, taxa_early, taxa_late,
-                               wifi_nome, wifi_senha, horario_checkin, horario_checkout, horario_cafe, info_servicos,
-                               cadastur, politica_cancelamento, retencao_dados_anos, dpo_email, google_review_url,
-                               fnrh_assinatura, pin_fechamento, temporada_alta,
-                               version, criado_em, atualizado_em",
-                )
-                .bind(&d.cnpj)
-                .bind(&d.razao_social)
-                .bind(&d.site)
-                .bind(&d.email)
-                .bind(&d.telefone)
-                .bind(&d.celular)
-                .bind(&d.impressora_ip)
-                .bind(d.impressora_porta)
-                .bind(d.impressora_ativa)
-                .bind(d.taxa_early)
-                .bind(d.taxa_late)
-                .bind(&d.wifi_nome)
-                .bind(&d.wifi_senha)
-                .bind(&d.horario_checkin)
-                .bind(&d.horario_checkout)
-                .bind(&d.horario_cafe)
-                .bind(&d.info_servicos)
-                .bind(&d.cadastur)
-                .bind(&d.politica_cancelamento)
-                .bind(d.retencao_dados_anos)
-                .bind(&d.dpo_email)
-                .bind(d.fnrh_assinatura)
-                .bind(&d.pin_fechamento)
-                .bind(&d.google_review_url)
-                .bind(&d.temporada_alta)
-                .fetch_one(&mut *tx)
-                .await
-                .map_err(map_db_err)?
+        let e = if let Some(e) = e {
+            e
+        } else {
+            // Nada atualizado: ou a tabela está vazia (primeiro save) ou a
+            // versão divergiu — distingue antes de decidir pelo INSERT.
+            let existe =
+                sqlx::query_scalar::<_, bool>("SELECT EXISTS (SELECT 1 FROM estabelecimento)")
+                    .fetch_one(&mut *tx)
+                    .await
+                    .map_err(map_db_err)?;
+            if existe {
+                return Err(DomainError::conflito(
+                    "Dados do estabelecimento alterados por outro usuário. Recarregue e tente novamente.",
+                ));
             }
+            sqlx::query_as::<_, Estabelecimento>(
+                "INSERT INTO estabelecimento
+                    (cnpj, razao_social, site, email, telefone, celular,
+                     impressora_ip, impressora_porta, impressora_ativa, taxa_early, taxa_late,
+                     wifi_nome, wifi_senha, horario_checkin, horario_checkout, horario_cafe, info_servicos,
+                     cadastur, politica_cancelamento, retencao_dados_anos, dpo_email,
+                     fnrh_assinatura, pin_fechamento, google_review_url, temporada_alta)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
+                         $12, $13, $14, $15, $16, $17,
+                         $18, $19, $20, $21, $22, $23, $24, $25)
+                 RETURNING id, cnpj, razao_social, site, email, telefone, celular,
+                           impressora_ip, impressora_porta, impressora_ativa, taxa_early, taxa_late,
+                           wifi_nome, wifi_senha, horario_checkin, horario_checkout, horario_cafe, info_servicos,
+                           cadastur, politica_cancelamento, retencao_dados_anos, dpo_email, google_review_url,
+                           fnrh_assinatura, pin_fechamento, temporada_alta,
+                           version, criado_em, atualizado_em",
+            )
+            .bind(&d.cnpj)
+            .bind(&d.razao_social)
+            .bind(&d.site)
+            .bind(&d.email)
+            .bind(&d.telefone)
+            .bind(&d.celular)
+            .bind(&d.impressora_ip)
+            .bind(d.impressora_porta)
+            .bind(d.impressora_ativa)
+            .bind(d.taxa_early)
+            .bind(d.taxa_late)
+            .bind(&d.wifi_nome)
+            .bind(&d.wifi_senha)
+            .bind(&d.horario_checkin)
+            .bind(&d.horario_checkout)
+            .bind(&d.horario_cafe)
+            .bind(&d.info_servicos)
+            .bind(&d.cadastur)
+            .bind(&d.politica_cancelamento)
+            .bind(d.retencao_dados_anos)
+            .bind(&d.dpo_email)
+            .bind(d.fnrh_assinatura)
+            .bind(&d.pin_fechamento)
+            .bind(&d.google_review_url)
+            .bind(&d.temporada_alta)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(map_db_err)?
         };
 
         let mut log = log;

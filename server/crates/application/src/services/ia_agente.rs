@@ -60,6 +60,7 @@ pub struct IaAgenteService {
 }
 
 impl IaAgenteService {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         agentes: Arc<dyn IaAgenteRepository>,
         execucoes: Arc<dyn IaExecucaoRepository>,
@@ -117,7 +118,7 @@ impl IaAgenteService {
         Ok(())
     }
 
-    pub async fn catalogo_tools(&self, ator: &Ator) -> AppResult<Vec<JsonValue>> {
+    pub fn catalogo_tools(&self, ator: &Ator) -> AppResult<Vec<JsonValue>> {
         ator.exigir_admin()?;
         Ok(self.tools.catalogo())
     }
@@ -202,26 +203,23 @@ impl IaAgenteService {
         if input.mensagem.trim().is_empty() {
             return Err(DomainError::validacao("Mensagem vazia.").into());
         }
-        let idconversa = match input.idconversa {
-            Some(id) => {
-                let ok = self
-                    .conversas
-                    .buscar(id)
-                    .await?
-                    .filter(|c| c.idfuncionario == ator.id && c.ativa)
-                    .is_some();
-                if !ok {
-                    return Err(DomainError::nao_encontrado("Conversa não encontrada.").into());
-                }
-                id
+        let idconversa = if let Some(id) = input.idconversa {
+            let ok = self
+                .conversas
+                .buscar(id)
+                .await?
+                .as_ref()
+                .is_some_and(|c| c.idfuncionario == ator.id && c.ativa);
+            if !ok {
+                return Err(DomainError::nao_encontrado("Conversa não encontrada.").into());
             }
-            None => {
-                let titulo: String = input.mensagem.chars().take(60).collect();
-                self.conversas
-                    .criar(ator.id, &agente.provedor, &agente.modelo, &titulo, "agente")
-                    .await?
-                    .id
-            }
+            id
+        } else {
+            let titulo: String = input.mensagem.chars().take(60).collect();
+            self.conversas
+                .criar(ator.id, &agente.provedor, &agente.modelo, &titulo, "agente")
+                .await?
+                .id
         };
         self.conversas
             .adicionar_mensagem(idconversa, "user", input.mensagem.trim(), None, None)
@@ -420,8 +418,7 @@ impl IaAgenteService {
                 || (e.prompt_tokens + e.completion_tokens) as i64 >= limites.max_tokens
                 || limites
                     .custo_max_usd
-                    .map(|m| e.custo_estimado_usd >= m)
-                    .unwrap_or(false);
+                    .is_some_and(|m| e.custo_estimado_usd >= m);
             if estourou {
                 self.execucoes
                     .fechar(
@@ -473,10 +470,7 @@ impl IaAgenteService {
 
             for call in &ger.tool_calls {
                 let tool = self.tools.tool(&call.nome);
-                let risco = tool
-                    .as_ref()
-                    .map(|t| t.risco())
-                    .unwrap_or(IaRisco::SensitiveWrite);
+                let risco = tool.as_ref().map_or(IaRisco::SensitiveWrite, |t| t.risco());
                 let idtc = self
                     .execucoes
                     .tool_call_registrar(idexec, &call.nome, &call.argumentos, risco.as_str())
@@ -549,7 +543,7 @@ impl IaAgenteService {
                         }
                     }
                     Some(t) => {
-                        self.executar_tool_com(&exec, &call, t, idtc, ator, eventos)
+                        self.executar_tool_com(&exec, call, t, idtc, ator, eventos)
                             .await?;
                     }
                 }
@@ -691,8 +685,8 @@ impl IaAgenteService {
             .filter(|r| r.papel != "system")
             .map(|r| {
                 let mut m = IaMensagem::usuario(r.conteudo.clone());
-                m.papel = r.papel.clone();
-                m.tool_call = r.tool_call.clone();
+                m.papel.clone_from(&r.papel);
+                m.tool_call.clone_from(&r.tool_call);
                 if let Some(tc) = &r.tool_call {
                     if let Some(calls) = tc["calls"].as_array() {
                         m.tool_calls = calls
@@ -1062,7 +1056,7 @@ impl IaAgenteService {
         ator.exigir_admin()?;
         Ok(self
             .conhecimento
-            .criar(&self.validar_documento(&input, Some(ator.id))?)
+            .criar(&Self::validar_documento(&input, Some(ator.id))?)
             .await?)
     }
 
@@ -1074,7 +1068,7 @@ impl IaAgenteService {
     ) -> AppResult<()> {
         ator.exigir_admin()?;
         self.conhecimento
-            .atualizar(id, &self.validar_documento(&input, None)?)
+            .atualizar(id, &Self::validar_documento(&input, None)?)
             .await?;
         Ok(())
     }
@@ -1104,7 +1098,6 @@ impl IaAgenteService {
     }
 
     fn validar_documento(
-        &self,
         input: &IaDocumentoInput,
         criado_por: Option<i64>,
     ) -> AppResult<NovoIaDocumento> {

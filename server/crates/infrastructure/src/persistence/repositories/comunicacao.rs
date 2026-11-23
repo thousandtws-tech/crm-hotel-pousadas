@@ -1025,7 +1025,7 @@ impl AutomacaoRepository for PgAutomacaoRepository {
             .bind(idreserva)
             .fetch_optional(&self.pool)
             .await
-            .map(|opt| opt.flatten())
+            .map(std::option::Option::flatten)
             .map_err(map_db_err)
     }
 

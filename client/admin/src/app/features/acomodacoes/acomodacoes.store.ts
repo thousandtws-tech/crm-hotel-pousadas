@@ -746,7 +746,7 @@ export abstract class AcomodacoesStore implements OnInit {
           },
         },
         {
-          element: 'tr.acm-row .acm-ver',
+          element: '.ag-row .dg-acao[title="Quartos físicos e tarifas"]',
           skipMissingElement: true,
           popover: {
             title: 'Quartos físicos e tarifas',
@@ -757,7 +757,7 @@ export abstract class AcomodacoesStore implements OnInit {
           },
         },
         {
-          element: 'tr.acm-row .badge-toggle',
+          element: '.ag-row .dg-st',
           skipMissingElement: true,
           popover: {
             title: 'Ativar / desativar',
@@ -769,7 +769,7 @@ export abstract class AcomodacoesStore implements OnInit {
           },
         },
         {
-          element: 'tr.acm-row .acm-acoes',
+          element: '.ag-row .dg-acao[title="Editar"]',
           skipMissingElement: true,
           popover: {
             title: 'Ações da acomodação',

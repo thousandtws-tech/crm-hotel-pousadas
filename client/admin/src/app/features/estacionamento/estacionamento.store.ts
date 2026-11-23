@@ -274,7 +274,7 @@ export abstract class EstacionamentoStore implements OnInit {
         },
       },
       {
-        element: 'tr.est-row .est-vinc',
+        element: '.ag-row .dg-sel',
         skipMissingElement: true,
         popover: {
           title: 'Vincular a uma acomodação',
@@ -286,7 +286,7 @@ export abstract class EstacionamentoStore implements OnInit {
         },
       },
       {
-        element: 'tr.est-row .st-chip',
+        element: '.ag-row .dg-st',
         skipMissingElement: true,
         popover: {
           title: 'Ativar / desativar',
@@ -298,7 +298,7 @@ export abstract class EstacionamentoStore implements OnInit {
         },
       },
       {
-        element: 'tr.est-row .acao-btn',
+        element: '.ag-row .dg-acao.perigo',
         skipMissingElement: true,
         popover: {
           title: 'Excluir vaga',

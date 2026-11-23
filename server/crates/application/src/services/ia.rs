@@ -182,18 +182,12 @@ impl IaService {
             provedor: provedor.as_str().into(),
             modelo: modelo.clone(),
             id_provedor: geracao.as_ref().and_then(|g| g.id_provedor.clone()),
-            prompt_tokens: geracao
-                .as_ref()
-                .map(|g| g.prompt_tokens as i32)
-                .unwrap_or(0),
-            completion_tokens: geracao
-                .as_ref()
-                .map(|g| g.completion_tokens as i32)
-                .unwrap_or(0),
+            prompt_tokens: geracao.as_ref().map_or(0, |g| g.prompt_tokens as i32),
+            completion_tokens: geracao.as_ref().map_or(0, |g| g.completion_tokens as i32),
             latencia_ms,
             custo_estimado_usd: custo_estimado,
             sucesso: geracao.is_some(),
-            erro: erro.as_ref().map(|e| e.to_string()),
+            erro: erro.as_ref().map(std::string::ToString::to_string),
         };
         if let Err(e) = self.uso.registrar(&uso).await {
             warn!(erro = %e, "ia: falha ao gravar telemetria de uso");
@@ -206,8 +200,7 @@ impl IaService {
                 .iter()
                 .rev()
                 .find(|m| m.papel == "user")
-                .map(|m| m.conteudo.clone())
-                .unwrap_or_default();
+                .map_or_default(|m| m.conteudo.clone());
             let _ = self
                 .conversas
                 .adicionar_mensagem(idconv, "user", &ultima, None, None)
