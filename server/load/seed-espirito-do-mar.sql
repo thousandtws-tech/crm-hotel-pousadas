@@ -30,35 +30,37 @@ WHERE NOT EXISTS (SELECT 1 FROM tipo_acomodacao t WHERE t.nome = v.nome);
 
 -- ============================================================
 -- Quartos — numero, tipo, capacidade, andar, cor, diária base.
--- A diária base é o fallback (dom–qui da janela >= 01/12/2026);
--- a cobrança real sai de tarifa_ocupacao/tarifa_periodo.
+-- A diária base é o "a partir de" exibido e o fallback quando
+-- nenhuma tarifa cobre a noite: dom–qui da janela vigente
+-- (cobranças de 23 a 30/11/2026). A cobrança real sai de
+-- tarifa_ocupacao/tarifa_periodo.
 -- ============================================================
 INSERT INTO acomodacao (idtipo_acomodacao, nome, numero, valor, capacidade, andar, cor, descricao)
 SELECT tipo.id, v.nome, v.numero, v.valor, v.cap, v.andar, v.cor,
        'Quarto ' || tipo.nome || ' para até ' || v.cap || ' hóspedes.'
   FROM (VALUES
-    ('Casal + solteiro',           'Quarto 01',  1, 440.00, 3, 0, '#5B8A9C'),
-    ('Casal + solteiro',           'Quarto 02',  2, 440.00, 3, 0, '#5B8A9C'),
-    ('Casal + solteiro',           'Quarto 03',  3, 440.00, 3, 0, '#5B8A9C'),
-    ('Casal + solteiro',           'Quarto 04',  4, 440.00, 3, 0, '#5B8A9C'),
-    ('Quatro solteiros',           'Quarto 05',  5, 530.00, 4, 0, '#B45309'),
-    ('Três solteiros',             'Quarto 06',  6, 440.00, 3, 0, '#5B8A9C'),
-    ('Casal + beliche',            'Quarto 07',  7, 530.00, 4, 0, '#B45309'),
-    ('Três solteiros',             'Quarto 08',  8, 440.00, 3, 0, '#5B8A9C'),
-    ('Casal + beliche',            'Quarto 09',  9, 530.00, 4, 0, '#B45309'),
-    ('Casal + beliche + solteiro', 'Quarto 10', 10, 620.00, 5, 0, '#B45309'),
-    ('Casal king',                 'Quarto 11', 11, 400.00, 2, 1, '#6D28D9'),
-    ('Três solteiros',             'Quarto 12', 12, 440.00, 3, 1, '#5B8A9C'),
-    ('Casal + solteiro',           'Quarto 13', 13, 440.00, 3, 1, '#5B8A9C'),
-    ('Casal + beliche',            'Quarto 14', 14, 530.00, 4, 1, '#B45309'),
-    ('Casal + beliche + solteiro', 'Quarto 15', 15, 620.00, 5, 1, '#B45309'),
-    ('Casal king',                 'Quarto 16', 16, 400.00, 2, 1, '#6D28D9'),
-    ('Casal + solteiro',           'Quarto 17', 17, 440.00, 3, 1, '#5B8A9C'),
-    ('Casal + solteiro',           'Quarto 18', 18, 440.00, 3, 1, '#5B8A9C'),
-    ('Casal + solteiro',           'Quarto 19', 19, 440.00, 3, 1, '#5B8A9C'),
-    ('Casal + solteiro',           'Quarto 20', 20, 440.00, 3, 1, '#5B8A9C'),
-    ('Casal + solteiro',           'Quarto 21', 21, 440.00, 3, 1, '#5B8A9C'),
-    ('Pousada completa', 'Pousada completa',   100, 9400.00, 69, 0, '#075067')
+    ('Casal + solteiro',           'Quarto 01',  1, 390.00, 3, 0, '#5B8A9C'),
+    ('Casal + solteiro',           'Quarto 02',  2, 390.00, 3, 0, '#5B8A9C'),
+    ('Casal + solteiro',           'Quarto 03',  3, 390.00, 3, 0, '#5B8A9C'),
+    ('Casal + solteiro',           'Quarto 04',  4, 390.00, 3, 0, '#5B8A9C'),
+    ('Quatro solteiros',           'Quarto 05',  5, 480.00, 4, 0, '#B45309'),
+    ('Três solteiros',             'Quarto 06',  6, 390.00, 3, 0, '#5B8A9C'),
+    ('Casal + beliche',            'Quarto 07',  7, 480.00, 4, 0, '#B45309'),
+    ('Três solteiros',             'Quarto 08',  8, 390.00, 3, 0, '#5B8A9C'),
+    ('Casal + beliche',            'Quarto 09',  9, 480.00, 4, 0, '#B45309'),
+    ('Casal + beliche + solteiro', 'Quarto 10', 10, 570.00, 5, 0, '#B45309'),
+    ('Casal king',                 'Quarto 11', 11, 350.00, 2, 1, '#6D28D9'),
+    ('Três solteiros',             'Quarto 12', 12, 390.00, 3, 1, '#5B8A9C'),
+    ('Casal + solteiro',           'Quarto 13', 13, 390.00, 3, 1, '#5B8A9C'),
+    ('Casal + beliche',            'Quarto 14', 14, 480.00, 4, 1, '#B45309'),
+    ('Casal + beliche + solteiro', 'Quarto 15', 15, 570.00, 5, 1, '#B45309'),
+    ('Casal king',                 'Quarto 16', 16, 350.00, 2, 1, '#6D28D9'),
+    ('Casal + solteiro',           'Quarto 17', 17, 390.00, 3, 1, '#5B8A9C'),
+    ('Casal + solteiro',           'Quarto 18', 18, 390.00, 3, 1, '#5B8A9C'),
+    ('Casal + solteiro',           'Quarto 19', 19, 390.00, 3, 1, '#5B8A9C'),
+    ('Casal + solteiro',           'Quarto 20', 20, 390.00, 3, 1, '#5B8A9C'),
+    ('Casal + solteiro',           'Quarto 21', 21, 390.00, 3, 1, '#5B8A9C'),
+    ('Pousada completa', 'Pousada completa',   100, 9000.00, 69, 0, '#075067')
   ) AS v(tipo, nome, numero, valor, cap, andar, cor)
   JOIN tipo_acomodacao tipo ON tipo.nome = v.tipo
 ON CONFLICT (numero) DO UPDATE SET
