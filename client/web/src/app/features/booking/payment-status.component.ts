@@ -23,7 +23,7 @@ type Estado = 'carregando' | 'confirmado' | 'processando' | 'nao_concluido' | 'e
       </div>
 
       <div class="relative z-10 container-editorial">
-        <span class="type-eyebrow text-white block mb-2">
+        <span class="type-eyebrow !text-white block mb-2">
           {{ hotelConfig.businessName }} · Peró, Cabo Frio
         </span>
         @switch (estado()) {
