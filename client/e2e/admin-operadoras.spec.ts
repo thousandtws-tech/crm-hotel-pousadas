@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const API = 'https://api-production-19dc.up.railway.app/api/v1';
+const API = '**/api/v1';
 
 const OPERADORAS = [
   { id: 1, nome: 'CVC Viagens', comissao_pct: 15, contato: 'Marcos', email: 'parceria@cvc.com.br', telefone: '11 3000-0000', notas: null, ativa: true },

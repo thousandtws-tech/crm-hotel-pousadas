@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const API = 'https://api-production-19dc.up.railway.app/api/v1';
+const API = '**/api/v1';
 
 const ITENS = [
   { id: 1, nome: 'Café torrado 500g', idcategoria: 1, quantidade: 12, valor_unitario: '32.90', unidade: 'pct', estoque_minimo: 4, eh_insumo: false, ativo: true, version: 1, criado_em: '2025-01-10T10:00:00Z', atualizado_em: '2025-01-10T10:00:00Z' },

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const API = 'https://api-production-19dc.up.railway.app/api/v1';
+const API = '**/api/v1';
 
 const LOGS = {
   items: [

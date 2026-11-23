@@ -1,0 +1,19 @@
+{
+  "/api": {
+    "target": "https://api-production-19dc.up.railway.app",
+    "secure": true,
+    "changeOrigin": true
+  },
+  "/socket": {
+    "target": "https://realtime-production-92bc.up.railway.app",
+    "secure": true,
+    "changeOrigin": true,
+    "ws": true,
+    "headers": { "Origin": "https://espiritodomar.com.br" }
+  },
+  "/media": {
+    "target": "https://api-production-19dc.up.railway.app",
+    "secure": true,
+    "changeOrigin": true
+  }
+}

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const API = 'https://api-production-19dc.up.railway.app/api/v1';
+const API = '**/api/v1';
 
 const CONTRATOS = [
   { id: 1, empresa: 'Acme Logística', codigo: 'ACME2025', desconto_pct: 10, vigente_de: '2026-01-01', vigente_ate: '2026-12-31', contato: 'Paulo', email: 'paulo@acme.com', notas: null, ativo: true },

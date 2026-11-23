@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const API = 'https://api-production-19dc.up.railway.app/api/v1';
+const API = '**/api/v1';
 
 const MESAS = [
   { id: 1, numero: '1', lugares: 4, ativo: true, idcomanda: 9, total_aberto: '45.50', garcom_nome: 'Ana' },

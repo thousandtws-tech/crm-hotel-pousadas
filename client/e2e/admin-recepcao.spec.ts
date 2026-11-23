@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const API = 'https://api-production-19dc.up.railway.app/api/v1';
+const API = '**/api/v1';
 const HOJE = new Date().toISOString().slice(0, 10);
 const AMANHA = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
 const DEPOIS = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10);
