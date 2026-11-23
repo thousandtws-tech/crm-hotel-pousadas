@@ -46,12 +46,15 @@ pub async fn buscar_orcamento(
 }
 
 /// PDF da proposta — download autenticado, marca como enviado.
+/// Nome do arquivo: "Orcamento - <destinatario> - <titulo>.pdf" (ASCII).
 pub async fn pdf_orcamento(
     State(s): State<AppState>,
     ator: Ator,
     Path(id): Path<i64>,
 ) -> Result<impl IntoResponse, AppError> {
-    let (bytes, numero) = s.services.orcamentos.pdf(&ator, id).await?;
+    let (o, _itens) = s.services.orcamentos.buscar(id).await?;
+    let (bytes, _numero) = s.services.orcamentos.pdf(&ator, id).await?;
+    let nome = nome_arquivo(&o);
     let mut h = HeaderMap::new();
     h.insert(
         header::CONTENT_TYPE,
@@ -59,10 +62,44 @@ pub async fn pdf_orcamento(
     );
     h.insert(
         header::CONTENT_DISPOSITION,
-        HeaderValue::from_str(&format!("inline; filename=\"orcamento-{numero}.pdf\""))
+        HeaderValue::from_str(&format!("inline; filename=\"{nome}\""))
             .unwrap_or_else(|_| HeaderValue::from_static("inline")),
     );
     Ok((h, bytes))
+}
+
+/// "Orcamento - Dois Irmaos Turismo - Reveillon 2026-2027.pdf" —
+/// sem acentos nem caracteres que quebrem o header HTTP.
+fn nome_arquivo(o: &clarituz_domain::entities::Orcamento) -> String {
+    let base = match &o.destinatario {
+        Some(d) => format!("Orcamento - {d} - {}", o.titulo),
+        None => format!("Orcamento - {}", o.titulo),
+    };
+    let mut limpo = String::with_capacity(base.len());
+    for c in base.chars() {
+        limpo.push_str(match c {
+            'á' | 'à' | 'â' | 'ã' | 'ä' => "a",
+            'Á' | 'À' | 'Â' | 'Ã' | 'Ä' => "A",
+            'é' | 'ê' => "e",
+            'É' | 'Ê' => "E",
+            'í' => "i",
+            'Í' => "I",
+            'ó' | 'ô' | 'õ' => "o",
+            'Ó' | 'Ô' | 'Õ' => "O",
+            'ú' | 'ü' => "u",
+            'Ú' | 'Ü' => "U",
+            'ç' => "c",
+            'Ç' => "C",
+            '/' => "-",
+            c if c.is_ascii_alphanumeric() || matches!(c, ' ' | '-' | '_') => {
+                limpo.push(c);
+                continue;
+            }
+            _ => " ",
+        });
+    }
+    let limpo = limpo.split_whitespace().collect::<Vec<_>>().join(" ");
+    format!("{}.pdf", limpo.trim())
 }
 
 pub async fn status_orcamento(

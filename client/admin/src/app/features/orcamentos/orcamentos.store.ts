@@ -7,6 +7,7 @@ import { OnInit, computed, inject, signal, Directive } from '@angular/core';
 import { AcomodacoesApi } from '@core/api/acomodacoes.api';
 import { OrcamentosApi } from '@core/api/orcamentos.api';
 import { NotifyService } from '../../core/services/notify.service';
+import { TourService } from '@core/services/tour.service';
 import {
   DisponibilidadeCategoria,
   Orcamento,
@@ -43,6 +44,7 @@ export abstract class OrcamentosStore implements OnInit {
   private readonly api = inject(OrcamentosApi);
   private readonly acomApi = inject(AcomodacoesApi);
   private readonly notify = inject(NotifyService);
+  private readonly tour = inject(TourService);
 
   // ---------- Catálogo ----------
   readonly tipos = signal<TipoAcomodacao[]>([]);
@@ -211,7 +213,7 @@ export abstract class OrcamentosStore implements OnInit {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `orcamento-${o.numero}-${this.slug(o.titulo)}.pdf`;
+        a.download = this.nomeArquivo(o);
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 60_000);
       },
@@ -309,14 +311,89 @@ export abstract class OrcamentosStore implements OnInit {
     return { tipo_acomodacao_id: null, ocupacao: 'triplo', quantidade: 1, pessoas: 3 };
   }
 
-  private slug(s: string): string {
-    return s
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 40);
+  /** Tour guiado da tela (driver.js sob demanda — não pesa no bundle). */
+  iniciarTour(): void {
+    this.tour.iniciar([
+      {
+        popover: {
+          title: 'Orçamentos de hospedagem',
+          description:
+            'Aqui você monta <b>propostas de hospedagem</b> — principalmente para grupos — ' +
+            'consulta a disponibilidade real e gera um PDF profissional para enviar ao cliente. ' +
+            'Orçamento é consultivo: <b>nunca bloqueia quartos</b> nem altera o inventário.',
+        },
+      },
+      {
+        element: '#tour-dados',
+        popover: {
+          title: 'Dados da proposta',
+          description:
+            'Título (aparece grande no PDF), o destinatário "Para:" (agência ou cliente), ' +
+            'período de entrada e saída, localização livre (ex.: pavimento superior) ' +
+            'e a validade da proposta.',
+        },
+      },
+      {
+        element: '#tour-acomodacoes',
+        popover: {
+          title: 'Acomodações do grupo',
+          description:
+            'Uma linha por combinação <b>categoria + ocupação</b>: quantos quartos e quantas ' +
+            'pessoas em cada uma. É essa tabela que sai no PDF — igual à proposta de grupos.',
+        },
+      },
+      {
+        element: '#tour-verificar',
+        popover: {
+          title: 'Verificar disponibilidade',
+          description:
+            'Confere as vagas livres de cada categoria no período — <b>somente leitura</b>. ' +
+            'Se faltar vaga o sistema avisa, mas a proposta pode ser salva mesmo assim.',
+        },
+      },
+      {
+        element: '#tour-preco',
+        popover: {
+          title: 'Preço e condições',
+          description:
+            'Cobrança <b>por pessoa/noite</b> (condição comercial de grupo) ou ' +
+            '<b>por quarto/noite</b>. O valor fica congelado no orçamento — mudança ' +
+            'de tarifa depois não altera a proposta emitida.',
+        },
+      },
+      {
+        element: '#tour-total',
+        popover: {
+          title: 'Total e emissão',
+          description:
+            'Total ao vivo conforme você edita. <b>Salvar e gerar PDF</b> grava o ' +
+            'orçamento e já baixa a proposta pronta para mandar por WhatsApp.',
+        },
+      },
+      {
+        element: '#tour-recentes',
+        popover: {
+          title: 'Orçamentos recentes',
+          description:
+            'Histórico das propostas com status — enviado, aceito, expirado. ' +
+            'Dá para baixar o PDF de novo ou marcar como aceito quando o cliente fechar.',
+        },
+      },
+    ]);
+  }
+
+  /** "Orcamento - Destinatario - Titulo.pdf" (ASCII, padrão da proposta). */
+  private nomeArquivo(o: Orcamento): string {
+    const ascii = (s: string): string =>
+      s
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/\//g, '-')
+        .replace(/[^a-zA-Z0-9 \-_]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    const partes = ['Orcamento', o.destinatario, o.titulo].filter(Boolean);
+    return `${ascii(partes.join(' - '))}.pdf`;
   }
 
   private hoje(dias: number): Date {

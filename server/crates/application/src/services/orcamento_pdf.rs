@@ -11,11 +11,18 @@ use std::fmt::Write as _;
 use chrono::NaiveDate;
 use rust_decimal::Decimal;
 
-use super::lgpd_pdf::{esc, montar};
+use super::lgpd_pdf::{esc, montar_com};
 use crate::error::AppResult;
 use clarituz_domain::entities::{Orcamento, OrcamentoItem};
 
 type Cmd = String;
+
+/// Logo oficial rasterizada (JPEG) — embutida via XObject `/Im1`.
+const LOGO: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/assets/logo-pousada.jpg"
+));
+const LOGO_PX: (u32, u32) = (900, 537);
 
 const MX: f32 = 56.0; // margem esquerda
 const LARG: f32 = 483.0; // largura útil (595 - 2*56)
@@ -67,58 +74,82 @@ fn rect(cmds: &mut Vec<Cmd>, cor: &str, x: f32, y: f32, w: f32, h: f32) {
     cmds.push(format!("{cor} rg {x:.1} {y:.1} {w:.1} {h:.1} re f"));
 }
 
-/// Emblema simplificado — sol dourado sobre ondas navy + wordmark.
-/// O logo oficial é SVG complexo demais para vetores manuais; aqui a
-/// assinatura da marca em traço mínimo (sol + mar), sem imagem externa.
-fn emblema(cmds: &mut Vec<Cmd>, x: f32, y: f32) {
-    // Sol — círculo aproximado por 4 curvas Bézier (k=0.5523).
-    let (cx, cy, r, k) = (x + 26.0, y + 46.0, 13.0, 13.0 * 0.5523);
+/// Retângulo de cantos arredondados (aproximação Bézier, k=0.5523).
+fn rrect(cmds: &mut Vec<Cmd>, cor: &str, x: f32, y: f32, larg: f32, alt: f32, raio: f32) {
+    let kap = raio * 0.5523;
     cmds.push(format!(
-        "{GOLD} rg {x0:.1} {y0:.1} m {x1:.1} {y0:.1} {x2:.1} {y1:.1} {cx:.1} {yc:.1} c \
-         {x2:.1} {y2:.1} {x0:.1} {y3:.1} {x0:.1} {yc:.1} c \
-         {x0:.1} {y4:.1} {x3:.1} {y5:.1} {cx:.1} {y5:.1} c \
-         {x4:.1} {y5:.1} {x0:.1} {y4:.1} {x0:.1} {yc:.1} c f",
-        x0 = cx - r,
-        y0 = cy,
-        x1 = cx - r,
-        y1 = cy + k,
-        x2 = cx - k,
-        y2 = cy + r,
-        yc = cy + r,
-        y3 = cy + r,
-        y4 = cy + k,
-        x3 = cx + k,
-        x4 = cx + r,
-        y5 = cy,
+        "{cor} rg \
+         {xr:.1} {y:.1} m {xwr:.1} {y:.1} l \
+         {xwrk:.1} {y:.1} {xw:.1} {yrk:.1} {xw:.1} {yr:.1} c \
+         {xw:.1} {yhr:.1} l \
+         {xw:.1} {yhrk:.1} {xwrk:.1} {yh:.1} {xwr:.1} {yh:.1} c \
+         {xr:.1} {yh:.1} l \
+         {xrk:.1} {yh:.1} {x:.1} {yhrk:.1} {x:.1} {yhr:.1} c \
+         {x:.1} {yr:.1} l \
+         {x:.1} {yrk:.1} {xrk:.1} {y:.1} {xr:.1} {y:.1} c f",
+        xr = x + raio,
+        xwr = x + larg - raio,
+        xwrk = x + larg - raio + kap,
+        xw = x + larg,
+        yr = y + raio,
+        yrk = y + raio - kap,
+        yhr = y + alt - raio,
+        yhrk = y + alt - raio + kap,
+        yh = y + alt,
+        xrk = x + raio - kap,
     ));
-    // Três ondas do mar — curvas navy empilhadas.
-    for (i, (off, w)) in [(0.0_f32, 52.0_f32), (7.0, 44.0), (14.0, 36.0)]
-        .into_iter()
-        .enumerate()
-    {
-        let wy = y + 30.0 - i as f32 * 7.0;
-        cmds.push(format!(
-            "{NAVY} RG 2.2 w {:.1} {wy:.1} m {:.1} {wy:.1} {:.1} {} {:.1} {wy:.1} c S",
-            x + off,
-            x + off + w * 0.33,
-            x + off + w * 0.66,
-            wy + 5.0,
-            x + off + w,
-        ));
+}
+
+/// Logo oficial — `/Im1` (JPEG embutido) desenhado em (x, y) com largura w.
+fn logo(cmds: &mut Vec<Cmd>, x: f32, y: f32, w: f32) {
+    let h = w * LOGO_PX.1 as f32 / LOGO_PX.0 as f32;
+    cmds.push(format!("q {w:.1} 0 0 {h:.1} {x:.1} {y:.1} cm /Im1 Do Q"));
+}
+
+/// Número por extenso em pt-BR no feminino ("cinco manhãs", "uma noite").
+/// Fora de 1..=99 devolve os dígitos.
+fn por_extenso(n: i32) -> String {
+    const UNIDADES: [&str; 10] = [
+        "", "uma", "duas", "três", "quatro", "cinco", "seis", "sete", "oito", "nove",
+    ];
+    const DEZ_A_19: [&str; 10] = [
+        "dez",
+        "onze",
+        "doze",
+        "treze",
+        "catorze",
+        "quinze",
+        "dezesseis",
+        "dezessete",
+        "dezoito",
+        "dezenove",
+    ];
+    const DEZENAS: [&str; 10] = [
+        "",
+        "",
+        "vinte",
+        "trinta",
+        "quarenta",
+        "cinquenta",
+        "sessenta",
+        "setenta",
+        "oitenta",
+        "noventa",
+    ];
+    match n {
+        1..=9 => UNIDADES[n as usize].into(),
+        10..=19 => DEZ_A_19[n as usize - 10].into(),
+        20..=99 => {
+            let d = n as usize / 10;
+            let u = n as usize % 10;
+            if u == 0 {
+                DEZENAS[d].into()
+            } else {
+                format!("{} e {}", DEZENAS[d], UNIDADES[u])
+            }
+        }
+        _ => n.to_string(),
     }
-    // Wordmark — "POUSADA" dourado tracking, "ESPÍRITO DO MAR" navy.
-    cmds.push(format!(
-        "{GOLD} rg BT /F2 7 Tf 3.4 Tw {:.1} {:.1} Td ({}) Tj ET",
-        x + 44.0,
-        y + 34.0,
-        esc("POUSADA")
-    ));
-    cmds.push(format!(
-        "{NAVY} rg BT /F2 12.5 Tf 0.8 Tw {:.1} {:.1} Td ({}) Tj ET",
-        x + 44.0,
-        y + 20.0,
-        esc("ESPÍRITO DO MAR")
-    ));
 }
 
 fn largura_texto(s: &str, size: f32) -> f32 {
@@ -132,16 +163,16 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem]) -> AppResult<Vec<u8
     let mut p: Vec<Cmd> = Vec::new();
     let mut y = TOPO;
 
-    // ---------- Cabeçalho: emblema à esquerda, título à direita ----------
-    emblema(&mut p, MX, y - 72.0);
-    let tx = MX + 190.0;
+    // ---------- Cabeçalho: logo à esquerda, título à direita ----------
+    logo(&mut p, MX, y - 96.0, 168.0);
+    let tx = MX + 185.0;
     txt(
         &mut p,
         NAVY,
         "F2",
         8.0,
         tx,
-        y - 12.0,
+        y - 24.0,
         "ORÇAMENTO DE HOSPEDAGEM",
     );
     // Título grande (encolhe se passar de ~36 chars)
@@ -150,7 +181,7 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem]) -> AppResult<Vec<u8
     } else {
         24.0
     };
-    txt(&mut p, NAVY_DARK, "F2", tsize, tx, y - 38.0, &o.titulo);
+    txt(&mut p, NAVY_DARK, "F2", tsize, tx, y - 48.0, &o.titulo);
     if let Some(dest) = &o.destinatario {
         txt(
             &mut p,
@@ -158,7 +189,7 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem]) -> AppResult<Vec<u8
             "F2",
             10.0,
             tx,
-            y - 56.0,
+            y - 68.0,
             &format!("Para: {dest}"),
         );
     }
@@ -168,15 +199,15 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem]) -> AppResult<Vec<u8
         "F1",
         9.0,
         tx,
-        y - 71.0,
+        y - 84.0,
         "Pousada Espírito do Mar",
     );
     // Divisor dourado
-    rect(&mut p, GOLD, MX, y - 82.0, LARG, 1.6);
-    y -= 96.0;
+    rect(&mut p, GOLD, MX, y - 104.0, LARG, 1.6);
+    y -= 118.0;
 
-    // ---------- Card de datas (3 colunas) ----------
-    rect(&mut p, LIGHT_BG, MX, y - 44.0, LARG, 44.0);
+    // ---------- Card de datas (3 colunas, cantos arredondados) ----------
+    rrect(&mut p, LIGHT_BG, MX, y - 44.0, LARG, 44.0, 9.0);
     let col_w = LARG / 3.0;
     let cols: [(&str, String); 3] = [
         ("ENTRADA", fmt_data(o.inicio)),
@@ -204,8 +235,8 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem]) -> AppResult<Vec<u8
     // ---------- Acomodações do grupo ----------
     txt(&mut p, NAVY, "F2", 9.0, MX, y, "ACOMODAÇÕES DO GRUPO");
     y -= 10.0;
-    // header da tabela
-    rect(&mut p, NAVY, MX, y - 20.0, LARG, 20.0);
+    // header da tabela — barra navy de cantos arredondados
+    rrect(&mut p, NAVY, MX, y - 20.0, LARG, 20.0, 6.0);
     txt(
         &mut p,
         "1 1 1",
@@ -289,7 +320,7 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem]) -> AppResult<Vec<u8
 
     // ---------- Card navy de totais ----------
     let card_h = 92.0;
-    rect(&mut p, NAVY, MX, y - card_h, LARG, card_h);
+    rrect(&mut p, NAVY, MX, y - card_h, LARG, card_h, 10.0);
     let (rot_esq, rot_dir) = if o.modo_preco == "quarto_noite" {
         ("VALOR POR QUARTO / NOITE", "TOTAL DA PROPOSTA")
     } else {
@@ -384,7 +415,7 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem]) -> AppResult<Vec<u8
             &format!(
                 "Para os {} hóspedes, nas {} manhãs de {} a {}.",
                 o.hospedes_total,
-                o.noites,
+                por_extenso(o.noites),
                 fmt_data(o.inicio + chrono::Duration::days(1)),
                 fmt_data(o.fim)
             ),
@@ -410,7 +441,7 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem]) -> AppResult<Vec<u8
     // ---------- Rodapé ----------
     linha_cinza(&mut p, 76.0);
     txt(&mut p, NAVY, "F2", 7.5, MX, 62.0, "POUSADA ESPÍRITO DO MAR");
-    let pg = format!("Orçamento de hospedagem | Nº {} | 1/1", o.numero);
+    let pg = "Orçamento de hospedagem | 1/1".to_string();
     txt(
         &mut p,
         GRAY,
@@ -421,7 +452,7 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem]) -> AppResult<Vec<u8
         &pg,
     );
 
-    Ok(montar(&[p]))
+    Ok(montar_com(&[p], Some((LOGO, LOGO_PX.0, LOGO_PX.1))))
 }
 
 /// Quebra simples por palavras — ~N chars por linha.
@@ -533,8 +564,32 @@ mod tests {
             "datas pt-BR"
         );
         assert!(s.contains("Standard - triplo"), "linha da tabela");
-        assert!(s.contains("5 manh"), "café da manhã");
+        assert!(s.contains("cinco manh"), "café da manhã por extenso");
         assert!(s.contains("/F3"), "itálico na nota de acomodações");
+        // Logo real embutido como XObject JPEG
+        assert!(s.contains("/Im1"), "referência à imagem do logo");
+        assert!(
+            s.contains("/DCTDecode") && s.contains("/Subtype /Image"),
+            "XObject JPEG do logo"
+        );
+    }
+
+    #[test]
+    fn por_extenso_pt_br() {
+        for (n, esperado) in [
+            (1, "uma"),
+            (2, "duas"),
+            (5, "cinco"),
+            (11, "onze"),
+            (19, "dezenove"),
+            (20, "vinte"),
+            (21, "vinte e uma"),
+            (45, "quarenta e cinco"),
+            (99, "noventa e nove"),
+        ] {
+            assert_eq!(super::por_extenso(n), esperado, "n={n}");
+        }
+        assert_eq!(super::por_extenso(100), "100", "fora da faixa → dígitos");
     }
 
     #[test]

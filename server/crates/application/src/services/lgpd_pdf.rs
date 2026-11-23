@@ -364,13 +364,21 @@ pub(crate) fn esc(s: &str) -> String {
 
 /// Serializa as páginas num PDF válido — xref + trailer corretos.
 pub(crate) fn montar(paginas: &[Vec<Cmd>]) -> Vec<u8> {
+    montar_com(paginas, None)
+}
+
+/// `montar` + imagem JPEG opcional exposta como `/Im1` em todas as páginas
+/// (dimensões em pixels — o posicionamento fica no `cm`/`Do` do conteúdo).
+pub(crate) fn montar_com(paginas: &[Vec<Cmd>], jpeg: Option<(&[u8], u32, u32)>) -> Vec<u8> {
     // Objetos: 1=Catalog, 2=Pages, 3..=2+N*2 alternam Page/Contents,
-    // últimos três são as fontes /F1 (Helvetica), /F2 (Helvetica-Bold)
-    // e /F3 (Helvetica-Oblique).
+    // depois as fontes /F1 (Helvetica), /F2 (Helvetica-Bold),
+    // /F3 (Helvetica-Oblique) e, por último, a imagem /Im1 (se houver).
     let n_pag = paginas.len().max(1);
     let id_fonte1 = 3 + n_pag * 2;
     let id_fonte2 = id_fonte1 + 1;
     let id_fonte3 = id_fonte2 + 1;
+    let id_img = id_fonte3 + 1;
+    let ultimo = if jpeg.is_some() { id_img } else { id_fonte3 };
 
     let mut out: Vec<u8> = b"%PDF-1.4\n".to_vec();
     let mut offsets: Vec<usize> = Vec::with_capacity(id_fonte2 + 1);
@@ -399,13 +407,18 @@ pub(crate) fn montar(paginas: &[Vec<Cmd>]) -> Vec<u8> {
     for (i, cmds) in paginas.iter().enumerate().take(n_pag) {
         let id_page = 3 + i * 2;
         let id_contents = id_page + 1;
+        let xobject = if jpeg.is_some() {
+            format!(" /XObject << /Im1 {id_img} 0 R >>")
+        } else {
+            String::new()
+        };
         obj(
             &mut out,
             id_page,
             format!(
                 "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] \
                  /Resources << /Font << /F1 {id_fonte1} 0 R /F2 {id_fonte2} 0 R \
-                 /F3 {id_fonte3} 0 R >> >> /Contents {id_contents} 0 R >>"
+                 /F3 {id_fonte3} 0 R >>{xobject} >> /Contents {id_contents} 0 R >>"
             )
             .as_bytes(),
         );
@@ -445,16 +458,29 @@ pub(crate) fn montar(paginas: &[Vec<Cmd>]) -> Vec<u8> {
         );
     }
 
+    if let Some((bytes, w, h)) = jpeg {
+        let mut corpo = format!(
+            "<< /Type /XObject /Subtype /Image /Width {w} /Height {h} \
+             /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode \
+             /Length {} >>\nstream\n",
+            bytes.len()
+        )
+        .into_bytes();
+        corpo.extend(bytes);
+        corpo.extend(b"\nendstream");
+        obj(&mut out, id_img, &corpo);
+    }
+
     let xref = out.len();
-    out.extend(format!("xref\n0 {}\n", id_fonte3 + 1).as_bytes());
+    out.extend(format!("xref\n0 {}\n", ultimo + 1).as_bytes());
     out.extend(b"0000000000 65535 f \n");
-    for &off in offsets.iter().take(id_fonte3 + 1).skip(1) {
+    for &off in offsets.iter().take(ultimo + 1).skip(1) {
         out.extend(format!("{off:010} 00000 n \n").as_bytes());
     }
     out.extend(
         format!(
             "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
-            id_fonte3 + 1
+            ultimo + 1
         )
         .as_bytes(),
     );

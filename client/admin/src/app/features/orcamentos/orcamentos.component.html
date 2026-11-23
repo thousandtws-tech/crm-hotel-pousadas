@@ -4,15 +4,21 @@
       <h2 class="pg-titulo">Orçamentos</h2>
       <p class="pg-sub">Proposta de hospedagem consultiva — consulta disponibilidade sem bloquear inventário</p>
     </div>
-    <button class="btn-ghost" type="button" (click)="novoOrcamento()">
-      <mat-icon>note_add</mat-icon> Novo orçamento
-    </button>
+    <div class="head-acoes">
+      <button class="btn-ghost" type="button" (click)="novoOrcamento()">
+        <mat-icon>note_add</mat-icon> Novo orçamento
+      </button>
+      <button class="btn-ghost" type="button" (click)="iniciarTour()"
+              title="Ver tutorial da tela" aria-label="Ver tutorial da tela">
+        <mat-icon>school</mat-icon>
+      </button>
+    </div>
   </header>
 
   <div class="layout">
     <!-- ==================== FORMULÁRIO ==================== -->
     <div class="col-form">
-      <div class="card">
+      <div class="card" id="tour-dados">
         <h3 class="card-t">Dados da proposta</h3>
         <div class="f-grid">
           <label class="campo full">
@@ -48,7 +54,7 @@
         }
       </div>
 
-      <div class="card">
+      <div class="card" id="tour-acomodacoes">
         <div class="card-t-row">
           <h3 class="card-t">Acomodações do grupo</h3>
           <button class="btn-ghost sm" type="button" (click)="adicionarLinha()">
@@ -123,7 +129,7 @@
         </label>
       </div>
 
-      <div class="card">
+      <div class="card" id="tour-preco">
         <h3 class="card-t">Preço e condições</h3>
         <div class="f-grid">
           <div class="campo">
@@ -153,7 +159,7 @@
         </div>
       </div>
 
-      <footer class="barra">
+      <footer class="barra" id="tour-total">
         <div class="total">
           <span class="total-lbl">Total da proposta</span>
           <strong class="total-v">{{ fmtBrl(total()) }}</strong>
@@ -163,7 +169,7 @@
           </span>
         </div>
         <div class="acoes">
-          <button class="btn-ghost" type="button" (click)="verificar()" [disabled]="verificando()">
+          <button class="btn-ghost" id="tour-verificar" type="button" (click)="verificar()" [disabled]="verificando()">
             <mat-icon>fact_check</mat-icon> {{ verificando() ? 'Verificando…' : 'Verificar disponibilidade' }}
           </button>
           <button class="btn-dark-blue" type="button" (click)="salvarEGerarPdf()" [disabled]="!podeSalvar() || salvando()">
@@ -177,7 +183,7 @@
     </div>
 
     <!-- ==================== RECENTES ==================== -->
-    <aside class="col-lista">
+    <aside class="col-lista" id="tour-recentes">
       <h3 class="card-t">Recentes</h3>
       @if (carregandoLista()) {
         <p class="mut">Carregando…</p>
