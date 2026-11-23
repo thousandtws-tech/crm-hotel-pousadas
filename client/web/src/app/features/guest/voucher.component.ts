@@ -80,207 +80,262 @@ type Estado = 'carregando' | 'ok' | 'erro';
           }
           @default {
             @if (v(); as v) {
-              <article class="overflow-hidden rounded-3xl bg-white shadow-xl print:rounded-none print:shadow-none">
+              <article class="overflow-hidden rounded-2xl bg-white px-7 py-8 sm:px-12 sm:py-10 shadow-xl border border-[#D8E4E6] print:rounded-none print:border-0 print:shadow-none print:px-6 print:py-4">
 
-                <!-- cabeçalho — banda larga, estilo confirmação Airbnb -->
-                <header class="bg-[#032B38] px-8 py-8 text-white">
-                  <div class="flex flex-wrap items-start justify-between gap-4">
-                    <div>
-                      <p class="text-xs font-medium uppercase tracking-[0.2em] text-[#8FBECB]">Voucher de reserva</p>
-                      <h1 class="mt-1.5 text-3xl font-semibold">{{ v.estabelecimento.nome ?? 'Pousada Espírito do Mar' }}</h1>
-                      @if (v.estabelecimento.cnpj) {
-                        <p class="mt-1 text-xs text-white/70">CNPJ {{ v.estabelecimento.cnpj }}</p>
-                      }
-                    </div>
-                    <div class="text-right">
-                      <p class="text-xs uppercase tracking-widest text-[#8FBECB]">Reserva</p>
-                      <p class="text-3xl font-semibold leading-none">#{{ v.reserva.id }}</p>
-                      <p class="mt-1.5 text-sm text-white/70">{{ v.hospede.nome }}</p>
-                      <span class="mt-2 inline-block rounded-full px-3 py-1 text-xs font-semibold
-                        {{ v.reserva.status === 'Cancelada' ? 'bg-red-500/20 text-red-100' : 'bg-emerald-400/20 text-emerald-100' }}">
+                <!-- Cabeçalho estilo Orçamento/Proposta Espírito do Mar: Logo à esquerda + Bloco de título à direita -->
+                <header class="flex flex-col sm:flex-row sm:items-center gap-6 sm:gap-10 pb-6 border-b-2 border-[#F4B55B]">
+                  <div class="shrink-0 flex items-center justify-start">
+                    <img
+                      src="/logo.svg"
+                      alt="Pousada Espírito do Mar"
+                      class="h-24 sm:h-28 w-auto object-contain logo-original"
+                    />
+                  </div>
+
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-2.5">
+                      <p class="text-xs font-bold uppercase tracking-wider text-[#075167]">
+                        Voucher de Hospedagem
+                      </p>
+                      <span
+                        class="inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide
+                        {{ v.reserva.status === 'Cancelada'
+                          ? 'bg-red-100 text-red-800'
+                          : 'bg-[#EDF4F6] text-[#075167]' }}"
+                      >
                         {{ v.reserva.status }}
                       </span>
                     </div>
+
+                    <h1 class="mt-1 text-2xl sm:text-3xl font-bold text-[#075167] leading-tight">
+                      Reserva #{{ v.reserva.id }}
+                      @if (v.acomodacao.nome) { · {{ v.acomodacao.nome }} }
+                    </h1>
+
+                    <p class="mt-2 text-base font-bold text-[#183D47]">
+                      Para: {{ v.hospede.nome }}
+                    </p>
+                    <p class="mt-0.5 text-sm text-[#577079]">
+                      {{ v.estabelecimento.nome ?? 'Pousada Espírito do Mar' }}
+                      @if (v.estabelecimento.cnpj) { · CNPJ {{ v.estabelecimento.cnpj }} }
+                    </p>
                   </div>
                 </header>
 
                 @if (v.reserva.status === 'Cancelada') {
-                  <p class="bg-red-50 px-8 py-2.5 text-center text-sm font-semibold text-red-700" role="alert">
+                  <p class="mt-5 rounded-xl bg-red-50 border border-red-200 px-5 py-3 text-sm font-semibold text-red-700" role="alert">
                     Esta reserva foi cancelada — voucher apenas para referência.
                   </p>
                 }
 
-                <!-- faixa de estadia — horizontal, o "resumo" do Airbnb -->
-                <section class="grid grid-cols-2 divide-gray-100 border-b border-gray-100 sm:grid-cols-5 sm:divide-x">
-                  <div class="px-8 py-5">
-                    <p class="text-xs font-medium uppercase tracking-widest text-gray-400">Check-in</p>
-                    <p class="mt-1 text-lg font-semibold text-gray-900">{{ v.reserva.entrada | date: 'dd/MM/yyyy' }}</p>
-                    <p class="text-xs capitalize text-gray-500">{{ v.reserva.entrada | date: 'EEEE' }}</p>
+                <!-- Caixa de Entrada / Saída / Duração em #EDF4F6 -->
+                <section class="mt-6 rounded-2xl bg-[#EDF4F6] px-6 py-5 grid grid-cols-1 sm:grid-cols-3 gap-5">
+                  <div>
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-[#577079]">Entrada</p>
+                    <p class="mt-1 text-xl sm:text-2xl font-bold text-[#075167] tabular-nums">
+                      {{ v.reserva.entrada | date: 'dd/MM/yyyy' }}
+                    </p>
+                    <p class="text-xs capitalize text-[#577079]">{{ v.reserva.entrada | date: 'EEEE' }}</p>
                   </div>
-                  <div class="px-8 py-5">
-                    <p class="text-xs font-medium uppercase tracking-widest text-gray-400">Check-out</p>
-                    <p class="mt-1 text-lg font-semibold text-gray-900">{{ v.reserva.saida | date: 'dd/MM/yyyy' }}</p>
-                    <p class="text-xs capitalize text-gray-500">{{ v.reserva.saida | date: 'EEEE' }}</p>
+                  <div>
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-[#577079]">Saída</p>
+                    <p class="mt-1 text-xl sm:text-2xl font-bold text-[#075167] tabular-nums">
+                      {{ v.reserva.saida | date: 'dd/MM/yyyy' }}
+                    </p>
+                    <p class="text-xs capitalize text-[#577079]">{{ v.reserva.saida | date: 'EEEE' }}</p>
                   </div>
-                  <div class="px-8 py-5">
-                    <p class="text-xs font-medium uppercase tracking-widest text-gray-400">Noites</p>
-                    <p class="mt-1 text-lg font-semibold text-gray-900">{{ v.reserva.noites }}</p>
-                  </div>
-                  <div class="px-8 py-5">
-                    <p class="text-xs font-medium uppercase tracking-widest text-gray-400">Hóspedes</p>
-                    <p class="mt-1 text-lg font-semibold text-gray-900">{{ v.reserva.hospedes }}</p>
-                  </div>
-                  <div class="px-8 py-5">
-                    <p class="text-xs font-medium uppercase tracking-widest text-gray-400">Pagamento</p>
-                    <p class="mt-1 text-sm font-semibold text-gray-900">{{ v.reserva.metodo_pagamento ?? 'A combinar' }}</p>
-                    <p class="text-xs text-gray-500">{{ v.reserva.status_pagamento }}</p>
+                  <div>
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-[#577079]">Duração</p>
+                    <p class="mt-1 text-xl sm:text-2xl font-bold text-[#075167]">
+                      {{ v.reserva.noites }} noite{{ v.reserva.noites > 1 ? 's' : '' }}
+                    </p>
+                    <p class="text-xs text-[#577079]">
+                      Reservada em {{ v.reserva.criado_em | date: 'dd/MM/yyyy' }}
+                    </p>
                   </div>
                 </section>
 
-                <!-- corpo deitado: conteúdo à esquerda, valores à direita -->
-                <div class="grid lg:grid-cols-[1fr_360px] print:grid-cols-[1fr_300px]">
-                  <div>
-                    <!-- dados da reserva -->
-                    <section class="border-b border-gray-100 px-8 py-6" aria-labelledby="v-reserva">
-                      <h2 id="v-reserva" class="mb-4 text-xs font-semibold uppercase tracking-widest text-[#032B38]/60">
-                        Dados da reserva
-                      </h2>
-                      <dl class="grid grid-cols-2 gap-x-8 gap-y-3 text-sm sm:grid-cols-3">
-                        <div><dt class="text-gray-500">Canal</dt><dd class="font-medium text-gray-900">{{ v.reserva.canal }}</dd></div>
-                        <div><dt class="text-gray-500">Reservada em</dt><dd class="font-medium text-gray-900">{{ v.reserva.criado_em | date: 'dd/MM/yyyy HH:mm' }}</dd></div>
-                        <div><dt class="text-gray-500">Status</dt><dd class="font-medium text-gray-900">{{ v.reserva.status }}</dd></div>
-                      </dl>
-                      @if (v.reserva.observacoes) {
-                        <p class="mt-4 rounded-xl bg-gray-50 px-4 py-3 text-xs leading-relaxed text-gray-600">
-                          <span class="font-semibold">Observações:</span> {{ v.reserva.observacoes }}
-                        </p>
-                      }
-                    </section>
+                <!-- Linha resumo em negrito (#183D47) -->
+                <p class="mt-5 text-sm sm:text-base font-bold text-[#183D47]">
+                  {{ v.reserva.hospedes }} hóspede{{ v.reserva.hospedes > 1 ? 's' : '' }}
+                  <span class="mx-2 text-[#577079] font-normal">|</span>
+                  {{ v.acomodacao.nome ?? 'Acomodação' }}
+                  @if (v.acomodacao.quarto) {
+                    <span class="mx-2 text-[#577079] font-normal">|</span>
+                    Quarto {{ v.acomodacao.quarto }}
+                  }
+                  @if (v.reserva.metodo_pagamento) {
+                    <span class="mx-2 text-[#577079] font-normal">|</span>
+                    {{ v.reserva.metodo_pagamento }} ({{ v.reserva.status_pagamento }})
+                  }
+                </p>
 
-                    <!-- hóspede -->
-                    <section class="border-b border-gray-100 px-8 py-6" aria-labelledby="v-hospede">
-                      <h2 id="v-hospede" class="mb-4 text-xs font-semibold uppercase tracking-widest text-[#032B38]/60">
-                        Hóspede responsável
-                      </h2>
-                      <dl class="grid grid-cols-2 gap-x-8 gap-y-3 text-sm sm:grid-cols-3">
-                        <div><dt class="text-gray-500">Nome</dt><dd class="font-medium text-gray-900">{{ v.hospede.nome }}</dd></div>
-                        @if (v.hospede.documento) {
-                          <div><dt class="text-gray-500">Documento</dt><dd class="font-medium text-gray-900">{{ v.hospede.documento }}</dd></div>
-                        }
-                        @if (v.hospede.nascimento) {
-                          <div><dt class="text-gray-500">Nascimento</dt><dd class="font-medium text-gray-900">{{ v.hospede.nascimento | date: 'dd/MM/yyyy' }}</dd></div>
-                        }
-                        @if (v.hospede.telefone) {
-                          <div><dt class="text-gray-500">Telefone</dt><dd class="font-medium text-gray-900">{{ v.hospede.telefone }}</dd></div>
-                        }
-                        @if (v.hospede.email) {
-                          <div class="col-span-2"><dt class="text-gray-500">E-mail</dt><dd class="font-medium text-gray-900">{{ v.hospede.email }}</dd></div>
-                        }
-                      </dl>
-                      @if (v.hospede.acompanhantes) {
-                        <p class="mt-4 rounded-xl bg-gray-50 px-4 py-3 text-xs leading-relaxed text-gray-600">
-                          <span class="font-semibold">Acompanhantes:</span> {{ v.hospede.acompanhantes }}
-                        </p>
-                      }
-                    </section>
+                <!-- Tabela de Acomodação e Hóspede com barra #075067 -->
+                <section class="mt-6" aria-labelledby="v-acom">
+                  <h2 id="v-acom" class="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#075167] mb-2.5">
+                    Acomodação e ocupação
+                  </h2>
 
-                    <!-- condições -->
-                    <section class="px-8 py-6" aria-labelledby="v-cond">
-                      <h2 id="v-cond" class="mb-4 text-xs font-semibold uppercase tracking-widest text-[#032B38]/60">
-                        Condições gerais e política
-                      </h2>
-                      <ul class="space-y-2 text-sm leading-relaxed text-gray-700">
-                        @if (v.condicoes.checkin || v.condicoes.checkout) {
-                          <li>Check-in: {{ v.condicoes.checkin ?? '—' }} · Check-out: {{ v.condicoes.checkout ?? '—' }}</li>
-                        }
-                        @if (v.condicoes.cafe) {
-                          <li>Café da manhã: {{ v.condicoes.cafe }}</li>
-                        }
-                        @if (politicaTexto(); as p) {
-                          <li><span class="font-medium">Cancelamento:</span> {{ p }}</li>
-                        }
-                        @if (v.condicoes.info_servicos) {
-                          <li class="whitespace-pre-line">{{ v.condicoes.info_servicos }}</li>
-                        }
-                      </ul>
-                    </section>
+                  <div class="rounded-lg bg-[#075067] text-white px-5 py-2.5 grid grid-cols-12 text-xs sm:text-sm font-bold">
+                    <span class="col-span-6 sm:col-span-7">Categoria e ocupação</span>
+                    <span class="col-span-3 sm:col-span-2 text-right">Quarto</span>
+                    <span class="col-span-3 text-right">Pessoas</span>
                   </div>
 
-                  <!-- lateral: acomodação + valores (estilo card de resumo Airbnb) -->
-                  <aside class="border-t border-gray-100 bg-gray-50/60 px-8 py-6 lg:border-l lg:border-t-0 print:border-l">
-                    <section aria-labelledby="v-acom">
-                      <h2 id="v-acom" class="mb-4 text-xs font-semibold uppercase tracking-widest text-[#032B38]/60">
-                        Acomodação
-                      </h2>
-                      <p class="text-lg font-semibold text-gray-900">{{ v.acomodacao.nome }}</p>
-                      <p class="mt-0.5 text-xs text-gray-500">
-                        @if (v.acomodacao.quarto) { Quarto {{ v.acomodacao.quarto }} · }
-                        {{ v.valores.noites }} noite{{ v.valores.noites > 1 ? 's' : '' }}
-                        @if (v.acomodacao.capacidade) { · até {{ v.acomodacao.capacidade }} hóspedes }
+                  <div class="divide-y divide-[#D8E4E6] border-b border-[#D8E4E6] text-sm text-[#183D47]">
+                    <div class="px-5 py-3.5 grid grid-cols-12 items-center">
+                      <span class="col-span-6 sm:col-span-7 font-medium">
+                        {{ v.acomodacao.nome ?? 'Suíte' }}
+                        @if (v.acomodacao.early_checkin || v.acomodacao.late_checkout) {
+                          <span class="block text-xs text-[#577079]">
+                            @if (v.acomodacao.early_checkin) { Early check-in }
+                            @if (v.acomodacao.early_checkin && v.acomodacao.late_checkout) { · }
+                            @if (v.acomodacao.late_checkout) { Late check-out }
+                          </span>
+                        }
+                      </span>
+                      <span class="col-span-3 sm:col-span-2 text-right font-bold">
+                        {{ v.acomodacao.quarto ?? '—' }}
+                      </span>
+                      <span class="col-span-3 text-right font-bold">
+                        {{ v.reserva.hospedes }}
+                      </span>
+                    </div>
+                  </div>
+
+                  <!-- Dados do titular em linhas limpas -->
+                  <div class="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-2 text-xs sm:text-sm text-[#577079] px-1">
+                    <div>
+                      <span class="font-semibold text-[#183D47]">Titular:</span> {{ v.hospede.nome }}
+                    </div>
+                    @if (v.hospede.documento) {
+                      <div>
+                        <span class="font-semibold text-[#183D47]">Documento:</span> {{ v.hospede.documento }}
+                      </div>
+                    }
+                    @if (v.hospede.telefone) {
+                      <div>
+                        <span class="font-semibold text-[#183D47]">Telefone:</span> {{ v.hospede.telefone }}
+                      </div>
+                    }
+                    @if (v.hospede.email) {
+                      <div class="sm:col-span-2">
+                        <span class="font-semibold text-[#183D47]">E-mail:</span> {{ v.hospede.email }}
+                      </div>
+                    }
+                    <div>
+                      <span class="font-semibold text-[#183D47]">Canal:</span> {{ v.reserva.canal }}
+                    </div>
+                  </div>
+
+                  @if (v.hospede.acompanhantes) {
+                    <p class="mt-2 px-1 text-xs text-[#577079]">
+                      <strong class="text-[#183D47]">Acompanhantes:</strong> {{ v.hospede.acompanhantes }}
+                    </p>
+                  }
+                  @if (v.reserva.observacoes) {
+                    <p class="mt-1.5 px-1 text-xs text-[#577079]">
+                      <strong class="text-[#183D47]">Observações:</strong> {{ v.reserva.observacoes }}
+                    </p>
+                  }
+                </section>
+
+                <!-- Card de valores em #075067 com duas colunas e divisória #448090 -->
+                <section
+                  aria-label="Valores da reserva"
+                  class="mt-6 rounded-2xl bg-[#075067] text-white p-6 sm:p-8 grid grid-cols-1 sm:grid-cols-2 gap-6 sm:gap-8"
+                >
+                  <div class="sm:pr-6 sm:border-r sm:border-[#448090]">
+                    <p class="text-xs font-bold uppercase tracking-wider text-[#CDE2E7]">
+                      Valor da diária média
+                    </p>
+                    <p class="mt-1 text-3xl sm:text-4xl font-bold text-white tabular-nums">
+                      {{ v.valores.diaria_media | currency: 'BRL' }}
+                    </p>
+
+                    <p class="mt-4 text-xs text-[#CDE2E7]">
+                      Total pago ({{ v.reserva.status_pagamento }})
+                    </p>
+                    <p class="mt-0.5 text-xl sm:text-2xl font-bold text-white tabular-nums">
+                      {{ v.valores.total_pago | currency: 'BRL' }}
+                    </p>
+                  </div>
+
+                  <div class="flex flex-col justify-between">
+                    <div>
+                      <p class="text-xs font-bold uppercase tracking-wider text-[#CDE2E7]">
+                        Total da reserva
                       </p>
-                      @if (v.acomodacao.early_checkin || v.acomodacao.late_checkout) {
-                        <p class="mt-1 text-xs text-[#032B38]">
-                          @if (v.acomodacao.early_checkin) { Early check-in }
-                          @if (v.acomodacao.early_checkin && v.acomodacao.late_checkout) { · }
-                          @if (v.acomodacao.late_checkout) { Late check-out }
+                      <p class="mt-1 text-3xl sm:text-4xl font-bold text-white tabular-nums">
+                        {{ v.valores.total_reserva | currency: 'BRL' }}
+                      </p>
+                    </div>
+
+                    <div class="mt-4 space-y-1 text-xs text-[#CDE2E7]">
+                      <p class="text-white font-medium">
+                        {{ v.valores.noites }} noite{{ v.valores.noites > 1 ? 's' : '' }} × {{ v.valores.diaria_media | currency: 'BRL' }}
+                        @if (v.valores.taxas_horario > 0) { + {{ v.valores.taxas_horario | currency: 'BRL' }} (horário) }
+                        @if (v.valores.extras > 0) { + {{ v.valores.extras | currency: 'BRL' }} (extras) }
+                        @if (v.valores.desconto > 0) { − {{ v.valores.desconto | currency: 'BRL' }} (desconto) }
+                      </p>
+                      @if (v.valores.saldo > 0) {
+                        <p class="font-bold text-[#F4B55B]">
+                          Saldo a pagar no check-in: {{ v.valores.saldo | currency: 'BRL' }}
+                        </p>
+                      } @else {
+                        <p class="text-[#CDE2E7]">
+                          Reserva 100% quitada · Sem saldo pendente.
                         </p>
                       }
-                    </section>
+                    </div>
+                  </div>
+                </section>
 
-                    <section class="mt-6" aria-label="Valores">
-                      <dl class="space-y-2 text-sm">
-                        <div class="flex justify-between">
-                          <dt class="text-gray-600">{{ v.valores.noites }} × diária média {{ v.valores.diaria_media | currency: 'BRL' }}</dt>
-                          <dd class="font-medium text-gray-900">{{ v.valores.base | currency: 'BRL' }}</dd>
-                        </div>
-                        @if (v.valores.taxas_horario > 0) {
-                          <div class="flex justify-between">
-                            <dt class="text-gray-600">Taxas de horário (early/late)</dt>
-                            <dd class="font-medium text-gray-900">{{ v.valores.taxas_horario | currency: 'BRL' }}</dd>
-                          </div>
-                        }
-                        @if (v.valores.extras > 0) {
-                          <div class="flex justify-between">
-                            <dt class="text-gray-600">Consumo e extras</dt>
-                            <dd class="font-medium text-gray-900">{{ v.valores.extras | currency: 'BRL' }}</dd>
-                          </div>
-                        }
-                        @if (v.valores.desconto > 0) {
-                          <div class="flex justify-between">
-                            <dt class="text-gray-600">Desconto</dt>
-                            <dd class="font-medium text-green-700">− {{ v.valores.desconto | currency: 'BRL' }}</dd>
-                          </div>
-                        }
-                        <div class="flex justify-between border-t border-gray-300 pt-3">
-                          <dt class="font-semibold text-gray-900">Total da reserva</dt>
-                          <dd class="font-semibold text-gray-900">{{ v.valores.total_reserva | currency: 'BRL' }}</dd>
-                        </div>
-                        <div class="flex justify-between">
-                          <dt class="text-gray-600">Total pago</dt>
-                          <dd class="font-medium text-green-700">{{ v.valores.total_pago | currency: 'BRL' }}</dd>
-                        </div>
-                        <div class="flex justify-between rounded-lg px-2 py-1.5 -mx-2
-                          {{ v.valores.saldo > 0 ? 'bg-amber-50' : 'bg-emerald-50' }}">
-                          <dt class="text-gray-700">Saldo a pagar</dt>
-                          <dd class="font-semibold {{ v.valores.saldo > 0 ? 'text-amber-700' : 'text-emerald-700' }}">
-                            {{ v.valores.saldo | currency: 'BRL' }}
-                          </dd>
-                        </div>
-                      </dl>
-                    </section>
-                  </aside>
-                </div>
+                <!-- Café da manhã e horários -->
+                @if (v.condicoes.cafe || v.condicoes.checkin || v.condicoes.checkout) {
+                  <section class="mt-6">
+                    <h2 class="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#075167]">
+                      Café da manhã e horários
+                    </h2>
+                    <p class="mt-1.5 text-sm text-[#577079] leading-relaxed">
+                      @if (v.condicoes.checkin || v.condicoes.checkout) {
+                        Check-in a partir das {{ v.condicoes.checkin ?? '14h' }} · Check-out até as {{ v.condicoes.checkout ?? '12h' }}.
+                      }
+                      @if (v.condicoes.cafe) {
+                        Café da manhã: {{ v.condicoes.cafe }}.
+                      }
+                    </p>
+                  </section>
+                }
 
-                <!-- rodapé do documento -->
-                <footer class="border-t border-gray-200 px-8 py-5 text-center text-xs text-gray-500">
-                  @if (v.estabelecimento.endereco) {
-                    <p>{{ v.estabelecimento.endereco }}</p>
-                  }
-                  <p class="mt-1">
-                    @if (v.estabelecimento.telefone) { Tel. {{ v.estabelecimento.telefone }} }
-                    @if (v.estabelecimento.celular) { · {{ v.estabelecimento.celular }} }
-                    @if (v.estabelecimento.email) { · {{ v.estabelecimento.email }} }
-                  </p>
+                <!-- Condições da reserva -->
+                <section class="mt-5">
+                  <h2 class="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#075167]">
+                    Condições da reserva
+                  </h2>
+                  <div class="mt-1.5 space-y-1 text-sm text-[#577079] leading-relaxed">
+                    @if (politicaTexto(); as p) {
+                      <p><strong class="text-[#183D47]">Política de cancelamento:</strong> {{ p }}.</p>
+                    }
+                    @if (v.condicoes.info_servicos) {
+                      <p class="whitespace-pre-line">{{ v.condicoes.info_servicos }}</p>
+                    }
+                  </div>
+                </section>
+
+                <!-- Rodapé institucional com linha #D8E4E6 -->
+                <footer class="mt-8 pt-4 border-t border-[#D8E4E6] flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div class="font-bold uppercase tracking-wider text-[#075167]">
+                    {{ v.estabelecimento.nome ?? 'Pousada Espírito do Mar' }}
+                    @if (v.estabelecimento.telefone || v.estabelecimento.celular) {
+                      <span class="font-normal normal-case text-[#577079] ml-2">
+                        · {{ v.estabelecimento.telefone ?? v.estabelecimento.celular }}
+                      </span>
+                    }
+                  </div>
+                  <div class="text-[#577079]">
+                    Voucher de hospedagem | #{{ v.reserva.id }}
+                  </div>
                 </footer>
               </article>
 
@@ -305,10 +360,14 @@ type Estado = 'carregando' | 'ok' | 'erro';
   `,
   // Voucher "deitado": paisagem na impressão também (A4 landscape).
   styles: `
+    article {
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
     @media print {
       @page {
-        size: A4 landscape;
-        margin: 8mm;
+        size: A4 portrait;
+        margin: 10mm;
       }
     }
   `,
