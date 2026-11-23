@@ -4,17 +4,19 @@
 
 /*
  * Design system — Espírito do Mar (prancha UX/UI Figma lKYxKQTnG0V7AJjWuOZ2wn).
- * Paridade visual com o sistema legado INNJOY + identidade da marca:
- * superfícies creme quentes, serifas editoriais nos títulos, azul-oceano
- * conduzindo a interface e dourado em pequenos acentos.
+ * Tipografia unificada com o site (padrão Airbnb): uma única família sans
+ * (Manrope), com hierarquia feita por peso e tamanho — zero serif.
  */
 :root {
   --header-height: 3rem;
   --nav-width: 68px;
   --nav-width-open: 230px;
 
-  --font-body: 'Manrope', 'Open Sans', Roboto, 'Helvetica Neue', sans-serif;
-  --font-display: 'Cormorant Garamond', Georgia, serif;
+  --font-body:
+    'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+  --font-display: var(--font-body);
+  --font-heading: var(--font-body);
   --cream: #f4f8fa;
 
   /* padrão pos2 — layout AdminLTE, cores da marca Pousada Espírito do Mar */
@@ -49,6 +51,8 @@
   --mat-sys-surface-container-low: #f4f8fa;
   --mat-sys-surface-container-lowest: #ffffff;
   --mat-sys-surface-container-high: #e3eaef;
+  --mat-sys-brand-font-family: var(--font-body);
+  --mat-sys-plain-font-family: var(--font-body);
 }
 
 *,
@@ -65,8 +69,20 @@ body {
 
 body {
   font-family: var(--font-body);
+  line-height: 1.5;
   background-color: var(--inn-body);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-body);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
 }
 
 a {
@@ -425,7 +441,7 @@ tr.clickable {
 }
 .card-dash .text-card {
   font-weight: 600;
-  font-family: sans-serif;
+  font-family: var(--font-body);
   font-size: 1rem;
 }
 .card-dash .icon-card {

@@ -19,7 +19,7 @@
 }
 .tc-title h3 {
   margin: 0;
-  font-family: var(--font-heading, Georgia, serif);
+  font-family: var(--font-heading);
   font-size: 1rem;
   color: #054054;
 }
