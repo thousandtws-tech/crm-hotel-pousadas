@@ -4,6 +4,7 @@ import { inject, signal, computed, input, output, OnInit, effect, Directive } fr
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, Validators } from '@angular/forms';
 import { EstabelecimentoApi } from '@core/api/estabelecimento.api';
+import { FinanceiroApi } from '@core/api/financeiro.api';
 import { FrigobaresApi } from '@core/api/frigobares.api';
 import { ImpressorasApi } from '@core/api/impressoras.api';
 import { PagamentosApi } from '@core/api/pagamentos.api';
@@ -23,6 +24,7 @@ import {
 import { TIPOS_DOCUMENTO, TipoDocumento } from '@core/models/clientes.models';
 import { ItemFrigobarView } from '@core/models/frigobares.models';
 import { FormaPagamento } from '@core/models/pagamentos.models';
+import { BaixaView, ContaFinanceira } from '@core/models/financeiro.models';
 import {
   Acompanhante,
   AdicionalConsumo,
@@ -101,6 +103,7 @@ export abstract class ReservaDetailStore implements OnInit {
     });
   }
   private readonly estabelecimentoApi = inject(EstabelecimentoApi);
+  private readonly financeiroApi = inject(FinanceiroApi);
   private readonly frigobaresApi = inject(FrigobaresApi);
   private readonly impressorasApi = inject(ImpressorasApi);
   private readonly pagamentosApi = inject(PagamentosApi);
@@ -154,6 +157,18 @@ export abstract class ReservaDetailStore implements OnInit {
   protected readonly custosAdicionais = signal(false);
   protected readonly adicionaisCheckout = signal<AdicionalLinha[]>([]);
   protected readonly cancelarAdmin = signal(false);
+
+  // recebimentos manuais — Pix direto ao dono, dinheiro, transferência
+  protected readonly recebimentos = signal<BaixaView[]>([]);
+  protected readonly contas = signal<ContaFinanceira[]>([]);
+  private contasCarregadas = false;
+  protected readonly recebArquivo = signal<File | null>(null);
+  protected readonly recebForm = this.fb.group({
+    valor: [null as number | null, [Validators.required, Validators.min(0.01)]],
+    idconta_financeira: [0, [Validators.required, Validators.min(1)]],
+    idforma_pagamento: [null as number | null],
+    observacao: [''],
+  });
 
   // registro de hóspedes
   protected readonly acompanhantes = signal<Acompanhante[]>([]);
@@ -297,6 +312,16 @@ export abstract class ReservaDetailStore implements OnInit {
       next: (f) => this.fichas.set(f),
       error: () => undefined,
     });
+    this.recarregarRecebimentos();
+    if (!this.contasCarregadas) {
+      this.contasCarregadas = true;
+      this.financeiroApi.listarContasFinanceiras(false).subscribe({
+        next: (c) => this.contas.set(c),
+        error: () => {
+          this.contasCarregadas = false;
+        },
+      });
+    }
     this.comunicacaoApi.comunicacoesReserva(res.id).subscribe({
       next: (c) => this.comunicacoes.set(c),
       error: () => undefined,
@@ -320,6 +345,75 @@ export abstract class ReservaDetailStore implements OnInit {
       });
     }
     this.carregando.set(false);
+  }
+
+  private recarregarRecebimentos(): void {
+    this.reservasApi.listarRecebimentos(this.id()).subscribe({
+      next: (b) => this.recebimentos.set(b),
+      error: () => undefined,
+    });
+  }
+
+  protected recebArquivoSelecionado(ev: Event): void {
+    const f = (ev.target as HTMLInputElement).files?.[0] ?? null;
+    this.recebArquivo.set(f);
+  }
+
+  /** Registra o recebimento manual: sobe o comprovante (se houver) e
+   *  baixa o valor no título 'receber' da reserva — cai no financeiro
+   *  como qualquer outro recebimento (fluxo, DRE, conciliação). */
+  protected registrarRecebimento(): void {
+    if (this.recebForm.invalid || this.enviando()) return;
+    this.enviando.set(true);
+    const arquivo = this.recebArquivo();
+    const lancar = (comprovante: string | null) => {
+      const v = this.recebForm.getRawValue();
+      this.reservasApi
+        .registrarRecebimento(this.id(), {
+          idconta_financeira: Number(v.idconta_financeira),
+          valor: Number(v.valor),
+          idforma_pagamento: v.idforma_pagamento || null,
+          observacao: v.observacao?.trim() || null,
+          comprovante,
+        })
+        .subscribe({
+          next: () => {
+            this.notify.ok('Recebimento registrado — já consta no financeiro.');
+            this.recebForm.reset({ valor: null, idconta_financeira: 0 });
+            this.recebArquivo.set(null);
+            this.recarregarRecebimentos();
+            this.enviando.set(false);
+          },
+          error: (e) => {
+            this.notify.erro(e);
+            this.enviando.set(false);
+          },
+        });
+    };
+    if (arquivo) {
+      this.reservasApi.uploadComprovanteRecebimento(this.id(), arquivo).subscribe({
+        next: (u) => lancar(u.comprovante),
+        error: (e) => {
+          this.notify.erro(e);
+          this.enviando.set(false);
+        },
+      });
+    } else {
+      lancar(null);
+    }
+  }
+
+  /** Abre o comprovante anexado — blob autenticado em nova aba. */
+  protected abrirComprovante(b: BaixaView): void {
+    if (!b.comprovante) return;
+    this.reservasApi.comprovanteRecebimento(b.id).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        window.open(url, '_blank');
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      },
+      error: (e) => this.notify.erro(e),
+    });
   }
 
   private recarregar(): void {

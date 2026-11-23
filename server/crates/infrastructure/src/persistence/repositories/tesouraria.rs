@@ -48,7 +48,7 @@ const LANCAMENTO_COLS: &str = "id, tipo, descricao, idplano_conta, idconta_finan
      vencimento, competencia, status, observacao, idfuncionario, version, criado_em, atualizado_em";
 
 const BAIXA_COLS: &str = "id, idlancamento, idconta_financeira, valor, data,
-     idforma_pagamento, observacao, idfuncionario, criado_em";
+     idforma_pagamento, observacao, idfuncionario, comprovante, criado_em";
 
 /// Provisiona o split de UMA baixa de recebimento dentro da tx aberta —
 /// mesma regra do backfill: alíquota vigente na data da baixa; lançamento
@@ -597,8 +597,8 @@ impl TesourariaRepository for PgTesourariaRepository {
         let b = sqlx::query_as::<_, BaixaLancamento>(&format!(
             "INSERT INTO baixa_lancamento
                 (idlancamento, idconta_financeira, valor, data, idforma_pagamento,
-                 observacao, idfuncionario)
-             VALUES ($1, $2, $3, COALESCE($4, CURRENT_DATE), $5, $6, $7)
+                 observacao, idfuncionario, comprovante)
+             VALUES ($1, $2, $3, COALESCE($4, CURRENT_DATE), $5, $6, $7, $8)
              RETURNING {BAIXA_COLS}"
         ))
         .bind(baixa.idlancamento)
@@ -608,6 +608,7 @@ impl TesourariaRepository for PgTesourariaRepository {
         .bind(baixa.idforma_pagamento)
         .bind(&baixa.observacao)
         .bind(idfuncionario)
+        .bind(&baixa.comprovante)
         .fetch_one(&mut *tx)
         .await
         .map_err(map_db_err)?;
@@ -644,7 +645,7 @@ impl TesourariaRepository for PgTesourariaRepository {
         sqlx::query_as::<_, BaixaView>(
             "SELECT b.id, b.idlancamento, b.idconta_financeira, cf.nome AS conta_financeira,
                     b.valor, b.data, b.idforma_pagamento, fp.nome AS forma_pagamento,
-                    b.observacao, f.nome AS funcionario, b.criado_em
+                    b.observacao, f.nome AS funcionario, b.comprovante, b.criado_em
              FROM baixa_lancamento b
              LEFT JOIN conta_financeira cf ON cf.id = b.idconta_financeira
              LEFT JOIN forma_pagamento fp ON fp.id = b.idforma_pagamento
@@ -654,6 +655,98 @@ impl TesourariaRepository for PgTesourariaRepository {
         )
         .bind(idlancamento)
         .fetch_all(&self.pool)
+        .await
+        .map_err(map_db_err)
+    }
+
+    /// Get-or-create do título 'receber' da reserva: devolve o aberto
+    /// (ou parcialmente liquidado) ou cria um novo com o total da conta
+    /// de consumo — o primeiro recebimento manual inaugura o título.
+    /// `pg_advisory_xact_lock` serializa concorrentes por reserva.
+    async fn titulo_receber_reserva(
+        &self,
+        idreserva: i64,
+        valor_fallback: Decimal,
+    ) -> Result<i64, DomainError> {
+        let mut tx = self.pool.begin().await.map_err(map_db_err)?;
+        sqlx::query("SELECT pg_advisory_xact_lock($1)")
+            .bind(idreserva)
+            .execute(&mut *tx)
+            .await
+            .map_err(map_db_err)?;
+
+        if let Some(id) = sqlx::query_scalar::<_, i64>(
+            "SELECT id FROM lancamento
+              WHERE idreserva = $1 AND tipo = 'receber'
+                AND status IN ('aberto', 'parcial')
+              ORDER BY id LIMIT 1",
+        )
+        .bind(idreserva)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(map_db_err)?
+        {
+            tx.commit().await.map_err(map_db_err)?;
+            return Ok(id);
+        }
+
+        let id = sqlx::query_scalar::<_, i64>(
+            "INSERT INTO lancamento
+                 (tipo, descricao, idplano_conta, idconta_financeira, favorecido,
+                  documento, idcliente, idreserva, valor, emissao, vencimento,
+                  competencia, observacao)
+             SELECT 'receber',
+                    'Reserva Nº'||r.id||' — estadia (recebimento manual)',
+                    (SELECT pc.id FROM plano_conta pc
+                      WHERE pc.codigo = '1.01' AND pc.ativo),
+                    (SELECT cf.id FROM conta_financeira cf WHERE cf.ativo
+                      ORDER BY (cf.tipo = 'banco') DESC, cf.id LIMIT 1),
+                    cl.nome, 'reserva-'||r.id||'-estadia', r.idcliente, r.id,
+                    COALESCE(NULLIF((
+                        SELECT c.valor_estadia + c.valor_itens + c.valor_adicional
+                          FROM consumo c WHERE c.idreserva = r.id
+                          ORDER BY c.id DESC LIMIT 1), 0), $2),
+                    CURRENT_DATE, CURRENT_DATE, CURRENT_DATE,
+                    'Criado pelo primeiro recebimento manual'
+               FROM reserva r JOIN cliente cl ON cl.id = r.idcliente
+              WHERE r.id = $1
+             RETURNING id",
+        )
+        .bind(idreserva)
+        .bind(valor_fallback)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(map_db_err)?;
+
+        tx.commit().await.map_err(map_db_err)?;
+        Ok(id)
+    }
+
+    async fn baixas_da_reserva(&self, idreserva: i64) -> Result<Vec<BaixaView>, DomainError> {
+        sqlx::query_as::<_, BaixaView>(
+            "SELECT b.id, b.idlancamento, b.idconta_financeira, cf.nome AS conta_financeira,
+                    b.valor, b.data, b.idforma_pagamento, fp.nome AS forma_pagamento,
+                    b.observacao, f.nome AS funcionario, b.comprovante, b.criado_em
+             FROM baixa_lancamento b
+             JOIN lancamento l ON l.id = b.idlancamento
+             LEFT JOIN conta_financeira cf ON cf.id = b.idconta_financeira
+             LEFT JOIN forma_pagamento fp ON fp.id = b.idforma_pagamento
+             LEFT JOIN funcionario f ON f.id = b.idfuncionario
+             WHERE l.idreserva = $1
+             ORDER BY b.data, b.id",
+        )
+        .bind(idreserva)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(map_db_err)
+    }
+
+    async fn buscar_baixa(&self, id: i64) -> Result<Option<BaixaLancamento>, DomainError> {
+        sqlx::query_as::<_, BaixaLancamento>(&format!(
+            "SELECT {BAIXA_COLS} FROM baixa_lancamento WHERE id = $1"
+        ))
+        .bind(id)
+        .fetch_optional(&self.pool)
         .await
         .map_err(map_db_err)
     }
@@ -1231,6 +1324,7 @@ impl TesourariaRepository for PgTesourariaRepository {
                         forma_pagamento: c.forma_pagamento,
                         observacao: c.observacao,
                         funcionario: c.funcionario,
+                        comprovante: None,
                         criado_em: c.criado_em,
                     },
                     score,

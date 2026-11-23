@@ -298,6 +298,19 @@ pub fn build(state: AppState) -> Router {
         .route("/reservas/{id}/check-out", post(routes::reservas::checkout))
         .route("/reservas/{id}/cancelar", post(routes::reservas::cancelar))
         .route(
+            "/reservas/{id}/recebimentos",
+            get(routes::reservas::listar_recebimentos)
+                .post(routes::reservas::registrar_recebimento),
+        )
+        .route(
+            "/reservas/{id}/recebimentos/comprovante",
+            post(routes::reservas::upload_comprovante_recebimento),
+        )
+        .route(
+            "/recebimentos/{idbaixa}/comprovante",
+            get(routes::reservas::comprovante_recebimento),
+        )
+        .route(
             "/reservas/{id}/itens-consumidos",
             get(routes::reservas::itens_consumidos).post(routes::reservas::registrar_item),
         )

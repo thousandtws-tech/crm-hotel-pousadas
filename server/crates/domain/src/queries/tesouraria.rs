@@ -48,6 +48,8 @@ pub struct BaixaView {
     pub forma_pagamento: Option<String>,
     pub observacao: Option<String>,
     pub funcionario: Option<String>,
+    /// Chave do comprovante no object store — download via rota autenticada.
+    pub comprovante: Option<String>,
     pub criado_em: DateTime<Utc>,
 }
 

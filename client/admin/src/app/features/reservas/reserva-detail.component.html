@@ -210,6 +210,90 @@
       </div>
     }
 
+    <!-- ===== Recebimentos manuais — Pix direto, dinheiro, transferência ===== -->
+    <div class="inner-card">
+      <div class="inner-card-header spread">
+        <h4>Recebimentos</h4>
+        <span class="preck-st">
+          <mat-icon>account_balance_wallet</mat-icon>
+          Pagamentos feitos direto ao estabelecimento — entram no financeiro
+        </span>
+      </div>
+      <div class="inner-card-body">
+        @if (recebimentos().length) {
+          <ul class="receb-lista">
+            @for (b of recebimentos(); track b.id) {
+              <li class="receb-item">
+                <span class="receb-data">{{ b.data | date: 'dd/MM/yyyy' }}</span>
+                <strong class="receb-valor">{{ num(b.valor) | number: '1.2-2' }}</strong>
+                <span class="receb-info">
+                  {{ b.forma_pagamento || 'Não informada' }}{{ b.conta_financeira ? ' · ' + b.conta_financeira : '' }}
+                  @if (b.observacao) { — {{ b.observacao }} }
+                </span>
+                @if (b.comprovante) {
+                  <button
+                    class="btn-ghost receb-comp"
+                    type="button"
+                    title="Ver comprovante anexado"
+                    aria-label="Ver comprovante anexado"
+                    (click)="abrirComprovante(b)"
+                  >
+                    <mat-icon>receipt_long</mat-icon>
+                  </button>
+                }
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="muted">Nenhum recebimento manual registrado.</p>
+        }
+
+        <form [formGroup]="recebForm" (ngSubmit)="registrarRecebimento()" class="receb-form">
+          <div class="fg2">
+            <label class="lbl2">Valor recebido (R$)</label>
+            <input class="input-inn" type="number" step="0.01" min="0.01" formControlName="valor" placeholder="0,00" />
+          </div>
+          <div class="fg2">
+            <label class="lbl2">Conta de destino</label>
+            <select class="input-inn" formControlName="idconta_financeira">
+              <option [ngValue]="0">Selecione a conta</option>
+              @for (c of contas(); track c.id) {
+                <option [ngValue]="c.id">{{ c.nome }}</option>
+              }
+            </select>
+          </div>
+          <div class="fg2">
+            <label class="lbl2">Forma de pagamento</label>
+            <select class="input-inn" formControlName="idforma_pagamento">
+              <option [ngValue]="null">Não informada</option>
+              @for (p of pagamentos(); track p.id) {
+                <option [ngValue]="p.id">{{ p.nome }}</option>
+              }
+            </select>
+          </div>
+          <div class="fg2">
+            <label class="lbl2">Comprovante (opcional)</label>
+            <input
+              class="input-inn receb-file"
+              type="file"
+              accept="image/png,image/jpeg,image/webp,application/pdf"
+              aria-label="Anexar comprovante de pagamento"
+              (change)="recebArquivoSelecionado($event)"
+            />
+          </div>
+          <div class="fg2 receb-obs">
+            <label class="lbl2">Observação</label>
+            <input class="input-inn" formControlName="observacao" placeholder="Ex.: Pix do hóspede — sinal da reserva" />
+          </div>
+          <div class="receb-acao">
+            <button class="btn-primary" type="submit" [disabled]="recebForm.invalid || enviando()">
+              {{ enviando() ? 'Registrando…' : 'Registrar recebimento' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
     <!-- ===== Voucher — documento da reserva para o hóspede ===== -->
     @if (linkVoucher()) {
       <div class="inner-card">

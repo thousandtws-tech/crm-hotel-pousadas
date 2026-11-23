@@ -3,8 +3,9 @@
 
 use crate::http::error::ApiError as AppError;
 use crate::http::state::AppState;
+use axum::body::Bytes;
 use axum::extract::{Path, Query, State};
-use axum::http::{header, HeaderName, StatusCode};
+use axum::http::{header, HeaderMap, HeaderName, StatusCode};
 use axum::response::IntoResponse;
 use axum::Json;
 use chrono::NaiveDate;
@@ -12,8 +13,8 @@ use clarituz_application::actor::Ator;
 use clarituz_application::dto::{
     AcompanhanteInput, AdicionalInput, CancelamentoResponse, CancelarReservaRequest,
     CheckinRequest, CheckoutRequest, DisponibilidadeQuery, DisponibilidadeResponse,
-    FnrhEmitRequest, GrupoInput, ItemConsumidoRequest, NoShowRequest, RemanejarInput,
-    ReservaFiltroQuery, ReservaInput,
+    FnrhEmitRequest, GrupoInput, ItemConsumidoRequest, NoShowRequest, RecebimentoReservaInput,
+    RemanejarInput, ReservaFiltroQuery, ReservaInput,
 };
 use clarituz_domain::entities::{
     Acompanhante, AdicionalConsumo, Fnrh, ItemConsumido, ItemFila, Reserva,
@@ -26,6 +27,101 @@ use clarituz_domain::DomainError;
 use clarituz_shared::{Page, PageParams};
 use serde::Deserialize;
 use serde_json::{json, Value};
+
+// ---------------------------------------------------------------------------
+// recebimentos manuais — Pix direto ao dono, dinheiro, transferência.
+// O comprovante vai ao object store; a baixa entra no financeiro como
+// qualquer outro recebimento (fluxo de caixa, DRE, conciliação, split).
+// ---------------------------------------------------------------------------
+
+pub async fn listar_recebimentos(
+    State(s): State<AppState>,
+    _ator: Ator,
+    Path(id): Path<i64>,
+) -> Result<Json<Vec<clarituz_domain::queries::BaixaView>>, AppError> {
+    Ok(Json(
+        s.services.tesouraria.recebimentos_da_reserva(id).await?,
+    ))
+}
+
+pub async fn registrar_recebimento(
+    State(s): State<AppState>,
+    ator: Ator,
+    Path(id): Path<i64>,
+    Json(input): Json<RecebimentoReservaInput>,
+) -> Result<Json<clarituz_domain::entities::BaixaLancamento>, AppError> {
+    if let Some(k) = &input.comprovante {
+        // A chave só é aceita se veio do nosso upload — nunca caminho livre.
+        if !k.starts_with(&format!("recebimentos/{id}/")) {
+            return Err(DomainError::validacao("Comprovante inválido.").into());
+        }
+    }
+    Ok(Json(
+        s.services
+            .tesouraria
+            .receber_em_reserva(&ator, id, input)
+            .await?,
+    ))
+}
+
+/// Upload do comprovante — imagem ou PDF ≤8MB sob `recebimentos/{id}/{uuid}`.
+/// Devolve a chave que o POST de recebimento referencia depois.
+pub async fn upload_comprovante_recebimento(
+    State(s): State<AppState>,
+    _ator: Ator,
+    Path(id): Path<i64>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Json<Value>, AppError> {
+    let content_type = headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    let ext = match content_type {
+        "image/png" => "png",
+        "image/jpeg" => "jpg",
+        "image/webp" => "webp",
+        "application/pdf" => "pdf",
+        _ => return Err(DomainError::validacao("Envie imagem (png, jpg, webp) ou PDF.").into()),
+    };
+    if body.is_empty() || body.len() > 8 * 1024 * 1024 {
+        return Err(DomainError::validacao("Arquivo vazio ou maior que 8 MB.").into());
+    }
+    let key = format!("recebimentos/{id}/{}.{}", uuid::Uuid::new_v4(), ext);
+    s.store.put(&key, &body, content_type).await?;
+    Ok(Json(json!({ "comprovante": key })))
+}
+
+/// Serve o comprovante de uma baixa — rota autenticada, a chave vem do
+/// registro (não do cliente).
+pub async fn comprovante_recebimento(
+    State(s): State<AppState>,
+    _ator: Ator,
+    Path(idbaixa): Path<i64>,
+) -> Result<([(HeaderName, String); 2], Vec<u8>), AppError> {
+    let Some(caminho) = s.services.tesouraria.comprovante_da_baixa(idbaixa).await? else {
+        return Err(DomainError::nao_encontrado("Baixa sem comprovante anexado.").into());
+    };
+    let bytes = s
+        .store
+        .get(&caminho)
+        .await?
+        .ok_or_else(|| DomainError::nao_encontrado("Arquivo não encontrado no storage."))?;
+    let mime = match caminho.rsplit('.').next() {
+        Some("png") => "image/png",
+        Some("jpg" | "jpeg") => "image/jpeg",
+        Some("webp") => "image/webp",
+        Some("pdf") => "application/pdf",
+        _ => "application/octet-stream",
+    };
+    Ok((
+        [
+            (header::CONTENT_TYPE, mime.to_string()),
+            (header::CACHE_CONTROL, "private, max-age=60".into()),
+        ],
+        bytes,
+    ))
+}
 
 #[derive(Debug, Deserialize)]
 pub struct ListarQuery {

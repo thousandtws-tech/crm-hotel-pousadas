@@ -54,6 +54,22 @@ pub struct BaixaInput {
     pub data: Option<NaiveDate>,
     pub idforma_pagamento: Option<i64>,
     pub observacao: Option<String>,
+    /// Chave do comprovante já enviada ao object store (recebimento manual).
+    pub comprovante: Option<String>,
+}
+
+/// Recebimento manual lançado direto na reserva — o servidor garante o
+/// título 'receber' aberto (cria no primeiro uso) e baixa o valor nele.
+#[derive(Debug, Deserialize)]
+pub struct RecebimentoReservaInput {
+    pub idconta_financeira: i64,
+    #[serde(deserialize_with = "de_decimal")]
+    pub valor: Decimal,
+    pub data: Option<NaiveDate>,
+    pub idforma_pagamento: Option<i64>,
+    pub observacao: Option<String>,
+    /// Chave retornada pelo upload de comprovante — nunca um caminho livre.
+    pub comprovante: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

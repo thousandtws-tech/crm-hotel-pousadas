@@ -114,7 +114,20 @@ export interface BaixaView {
   forma_pagamento: string | null;
   observacao: string | null;
   funcionario: string | null;
+  /** Chave do comprovante no object store — baixar via rota autenticada. */
+  comprovante: string | null;
   criado_em: string;
+}
+
+/** Recebimento manual lançado na reserva — Pix direto, dinheiro etc. */
+export interface RecebimentoReservaInput {
+  idconta_financeira: number;
+  valor: number;
+  data?: string;
+  idforma_pagamento?: number | null;
+  observacao?: string | null;
+  /** Chave devolvida pelo upload de comprovante (opcional). */
+  comprovante?: string | null;
 }
 
 export interface FluxoCaixaDia {

@@ -118,6 +118,8 @@ pub struct NovaBaixa {
     pub data: Option<NaiveDate>,
     pub idforma_pagamento: Option<i64>,
     pub observacao: Option<String>,
+    /// Chave do comprovante no object store — recebimentos manuais.
+    pub comprovante: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -246,6 +248,22 @@ pub trait TesourariaRepository: Send + Sync {
         log: NovoLog,
     ) -> Result<(BaixaLancamento, Lancamento), DomainError>;
     async fn listar_baixas(&self, idlancamento: i64) -> Result<Vec<BaixaView>, DomainError>;
+
+    /// Título 'receber' aberto da reserva — devolve o existente ou cria
+    /// um espelhando o total da conta (fallback: `valor_fallback`).
+    /// Serializado por advisory lock na reserva.
+    async fn titulo_receber_reserva(
+        &self,
+        idreserva: i64,
+        valor_fallback: Decimal,
+    ) -> Result<i64, DomainError>;
+
+    /// Baixas de TODOS os títulos vinculados à reserva — extrato de
+    /// recebimentos manuais no detalhe da reserva.
+    async fn baixas_da_reserva(&self, idreserva: i64) -> Result<Vec<BaixaView>, DomainError>;
+
+    /// Busca uma baixa pelo id — necessário para servir o comprovante.
+    async fn buscar_baixa(&self, id: i64) -> Result<Option<BaixaLancamento>, DomainError>;
 
     // -- fluxo de caixa / DRE -------------------------------------------------
     /// Série diária realizado + previsto no período (regime de caixa).

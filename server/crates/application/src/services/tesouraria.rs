@@ -4,12 +4,13 @@
 use crate::actor::Ator;
 use crate::dto::{
     BaixaInput, ClassificarExtratoInput, ContaFinanceiraInput, LancamentoInput, PlanoContaInput,
-    TributoConfigInput,
+    RecebimentoReservaInput, TributoConfigInput,
 };
 use crate::error::AppResult;
 use chrono::{Datelike, NaiveDate};
 use clarituz_domain::entities::{
-    Conciliacao, ContaFinanceira, Lancamento, PlanoConta, TributoApuracao, TributoConfig,
+    BaixaLancamento, Conciliacao, ContaFinanceira, Lancamento, PlanoConta, TributoApuracao,
+    TributoConfig,
 };
 use clarituz_domain::enums::TipoLancamento;
 use clarituz_domain::ports::{
@@ -391,6 +392,7 @@ impl TesourariaService {
             data: input.data,
             idforma_pagamento: input.idforma_pagamento,
             observacao: input.observacao,
+            comprovante: input.comprovante,
         };
         let log = ator.log(
             "baixa",
@@ -407,6 +409,58 @@ impl TesourariaService {
 
     pub async fn listar_baixas(&self, idlancamento: i64) -> AppResult<Vec<BaixaView>> {
         Ok(self.repo.listar_baixas(idlancamento).await?)
+    }
+
+    /// Recebimento manual na reserva (Pix direto ao dono, dinheiro,
+    /// transferência): garante o título 'receber' aberto da reserva e
+    /// baixa o valor nele — entra em Contas, Fluxo de caixa, DRE e
+    /// Conciliação como qualquer outro recebimento.
+    pub async fn receber_em_reserva(
+        &self,
+        ator: &Ator,
+        idreserva: i64,
+        input: RecebimentoReservaInput,
+    ) -> AppResult<BaixaLancamento> {
+        ator.exigir_gerencial()?;
+        if input.valor <= Decimal::ZERO {
+            return Err(DomainError::validacao("Valor recebido deve ser maior que zero.").into());
+        }
+        let valor = money::round2(input.valor);
+        let idlancamento = self.repo.titulo_receber_reserva(idreserva, valor).await?;
+        let nova = NovaBaixa {
+            idlancamento,
+            idconta_financeira: input.idconta_financeira,
+            valor,
+            data: input.data,
+            idforma_pagamento: input.idforma_pagamento,
+            observacao: input.observacao,
+            comprovante: input.comprovante,
+        };
+        let log = ator.log(
+            "recebimento",
+            format!("Registrou recebimento de {valor} na reserva Nº{idreserva}"),
+            "reserva",
+            idreserva,
+            None,
+        );
+        let (b, _l) = self.repo.baixar(&nova, ator.id, log).await?;
+        Ok(b)
+    }
+
+    /// Extrato de recebimentos da reserva — baixas de todos os títulos
+    /// vinculados (manuais + espelhos online).
+    pub async fn recebimentos_da_reserva(&self, idreserva: i64) -> AppResult<Vec<BaixaView>> {
+        Ok(self.repo.baixas_da_reserva(idreserva).await?)
+    }
+
+    /// Chave do comprovante de uma baixa — a rota resolve e serve o
+    /// arquivo do object store; nada de caminho arbitrário do cliente.
+    pub async fn comprovante_da_baixa(&self, idbaixa: i64) -> AppResult<Option<String>> {
+        Ok(self
+            .repo
+            .buscar_baixa(idbaixa)
+            .await?
+            .and_then(|b| b.comprovante))
     }
 
     // -- fluxo de caixa / DRE ----------------------------------------------------

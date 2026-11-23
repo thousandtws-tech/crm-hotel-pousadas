@@ -24,6 +24,32 @@ export class ReservasApi extends ApiHttp {
     return this.post<void>(`/reservas/${idreserva}/fnrh-link`, {});
   }
 
+  /** Recebimentos manuais da reserva — baixas dos títulos vinculados. */
+  listarRecebimentos(idreserva: number) {
+    return this.get<M.BaixaView[]>(`/reservas/${idreserva}/recebimentos`);
+  }
+
+  /** Registra recebimento manual — entra no financeiro como baixa. */
+  registrarRecebimento(idreserva: number, input: M.RecebimentoReservaInput) {
+    return this.post<unknown>(`/reservas/${idreserva}/recebimentos`, input);
+  }
+
+  /** Upload do comprovante (imagem ou PDF ≤8MB) — devolve a chave. */
+  uploadComprovanteRecebimento(idreserva: number, file: File) {
+    return this.http.post<{ comprovante: string }>(
+      `${this.base}/reservas/${idreserva}/recebimentos/comprovante`,
+      file,
+      { headers: { 'Content-Type': file.type } },
+    );
+  }
+
+  /** Comprovante da baixa (blob autenticado — createObjectURL). */
+  comprovanteRecebimento(idbaixa: number) {
+    return this.http.get(`${this.base}/recebimentos/${idbaixa}/comprovante`, {
+      responseType: 'blob',
+    });
+  }
+
   /** Foto do documento da pré-ficha (blob autenticado — createObjectURL). */
   fnrhDocumento(idreserva: number) {
     return this.http.get(`${this.base}/reservas/${idreserva}/fnrh-documento`, {
