@@ -44,6 +44,14 @@
       >
         <mat-icon>link</mat-icon> Link de reserva
       </button>
+      <button
+        class="btn-ghost txt"
+        type="button"
+        (click)="abrirOrcamento()"
+        title="Cotação de hospedagem — proposta em PDF sem bloquear inventário"
+      >
+        <mat-icon>request_quote</mat-icon> Orçamento
+      </button>
       <button class="btn-pri" type="button" (click)="novaReserva()">
         <mat-icon>add</mat-icon> Nova reserva
       </button>
@@ -670,15 +678,15 @@
   </div>
 }
 
-<!-- ===== Detalhe da reserva embutido — rota-filha abre aqui, sem sair da recepção ===== -->
+<!-- ===== Painéis embutidos — reserva e orçamento abrem aqui, sem sair da recepção ===== -->
 <div class="rd-ovl" [class.on]="resPainelAberto()" (click)="fecharReserva()"></div>
 <aside
   class="rd-drawer"
   [class.on]="resPainelAberto()"
   role="dialog"
   [attr.aria-modal]="resPainelAberto() || null"
-  aria-label="Detalhe da reserva"
+  [attr.aria-label]="resPainelRotulo()"
   (keydown.escape)="fecharReserva()"
 >
-  <router-outlet (activate)="resPainelAberto.set(true)" (deactivate)="aoSairDetalhe()" />
+  <router-outlet (activate)="aoAtivarPainel($event)" (deactivate)="aoSairDetalhe()" />
 </aside>

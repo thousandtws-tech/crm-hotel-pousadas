@@ -62,10 +62,26 @@ export abstract class RecepcaoStore implements OnInit {
   // ---- detalhe da reserva embutido (rota-filha recepcao/reserva/:id) ----
   /** Painel lateral aberto — o router-outlet do drawer liga/desliga este flag. */
   protected readonly resPainelAberto = signal(false);
+  /** aria-label do drawer — cada rota-filha pode expor `painelTitulo`. */
+  protected readonly resPainelRotulo = signal('Detalhe da reserva');
+
+  /** Outlet ativou uma rota-filha — abre o drawer e rotula conforme o conteúdo. */
+  aoAtivarPainel(instancia: unknown): void {
+    this.resPainelAberto.set(true);
+    this.resPainelRotulo.set(
+      (instancia as { painelTitulo?: string } | null)?.painelTitulo ??
+        'Detalhe da reserva',
+    );
+  }
 
   /** Abre o detalhe embutido (rota-filha) — usado por grid, saídas e na casa. */
   abrirReserva(id: number): void {
     void this.router.navigate(['reserva', id], { relativeTo: this.route });
+  }
+
+  /** Abre o orçamento embutido (rota-filha recepcao/orcamento) no mesmo drawer. */
+  abrirOrcamento(): void {
+    void this.router.navigate(['orcamento'], { relativeTo: this.route });
   }
 
   /** Fecha o painel voltando para a rota-mãe (/recepcao). */

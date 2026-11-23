@@ -46,7 +46,6 @@ function casaRota(url: string, rota: string): boolean {
 const NAV: NavItem[] = [
   { rota: '/dashboard', rotulo: 'Home', icone: 'grid_view' },
   { rota: '/recepcao', rotulo: 'Recepção', icone: 'room_service' },
-  { rota: '/orcamentos', rotulo: 'Orçamentos', icone: 'request_quote' },
   { rota: '/operadoras', rotulo: 'Operadoras', icone: 'handshake' },
   { rota: '/contratos', rotulo: 'Contratos', icone: 'corporate_fare' },
   { rota: '/clientes', rotulo: 'Clientes', icone: 'person' },

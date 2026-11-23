@@ -5,6 +5,12 @@
       <p class="pg-sub">Proposta de hospedagem consultiva — consulta disponibilidade sem bloquear inventário</p>
     </div>
     <div class="head-acoes">
+      @if (emPainelEfetivo()) {
+        <button class="btn-ghost" type="button" (click)="fechar()"
+                title="Fechar painel" aria-label="Fechar painel">
+          <mat-icon>arrow_back</mat-icon> Fechar
+        </button>
+      }
       <button class="btn-ghost" type="button" (click)="novoOrcamento()">
         <mat-icon>note_add</mat-icon> Novo orçamento
       </button>

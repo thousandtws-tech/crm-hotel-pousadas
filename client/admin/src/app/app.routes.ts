@@ -47,15 +47,21 @@ export const routes: Routes = [
                 (m) => m.ReservaDetailComponent,
               ),
           },
+          {
+            // Orçamento embutido — cotação de hospedagem sem sair do front desk.
+            path: 'orcamento',
+            data: { emPainel: true },
+            loadComponent: () =>
+              import('./features/orcamentos/orcamentos.component').then(
+                (m) => m.OrcamentosComponent,
+              ),
+          },
         ],
       },
       {
+        // Orçamentos vivem na recepção — links antigos caem no painel.
         path: 'orcamentos',
-        data: { preload: true },
-        loadComponent: () =>
-          import('./features/orcamentos/orcamentos.component').then(
-            (m) => m.OrcamentosComponent,
-          ),
+        redirectTo: 'recepcao/orcamento',
       },
       {
         path: 'reservas',

@@ -3,7 +3,8 @@
 // Regra central: orçamento NUNCA bloqueia inventário — a verificação
 // de vagas por categoria é leitura pura e o preço é snapshot.
 
-import { OnInit, computed, inject, signal, Directive } from '@angular/core';
+import { OnInit, computed, inject, input, signal, Directive } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { AcomodacoesApi } from '@core/api/acomodacoes.api';
 import { OrcamentosApi } from '@core/api/orcamentos.api';
 import { NotifyService } from '../../core/services/notify.service';
@@ -45,6 +46,16 @@ export abstract class OrcamentosStore implements OnInit {
   private readonly acomApi = inject(AcomodacoesApi);
   private readonly notify = inject(NotifyService);
   private readonly tour = inject(TourService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+
+  /** Embutido na recepção (rota-filha recepcao/orcamento no drawer). */
+  readonly emPainel = input(false);
+  protected readonly emPainelEfetivo = computed(
+    () => this.emPainel() || !!this.route.snapshot.data['emPainel'],
+  );
+  /** Rótulo usado pelo drawer da recepção (aria-label). */
+  readonly painelTitulo = 'Orçamento de hospedagem';
 
   // ---------- Catálogo ----------
   readonly tipos = signal<TipoAcomodacao[]>([]);
@@ -232,6 +243,11 @@ export abstract class OrcamentosStore implements OnInit {
       },
       error: (e) => this.notify.erro(e),
     });
+  }
+
+  /** Fecha o painel embutido — sobe um nível (volta ao front desk). */
+  fechar(): void {
+    void this.router.navigate(['../'], { relativeTo: this.route });
   }
 
   novoOrcamento(): void {
