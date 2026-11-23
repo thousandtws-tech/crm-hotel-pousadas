@@ -120,7 +120,7 @@ type EstadoEnvio = 'ocioso' | 'enviando' | 'enviado' | 'erro';
                 <label for="msg" class="sr-only">Sua mensagem para a Maria</label>
                 <input id="msg" name="msg" [(ngModel)]="rascunho" maxlength="1000" required
                        placeholder="Escreva sua pergunta…" autocomplete="off"
-                       class="flex-1 bg-transparent text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none" />
+                       class="flex-1 appearance-none border-0 bg-transparent p-0 text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-0" />
                 <button type="submit" [disabled]="enviando() || !rascunho.trim()"
                         aria-label="Enviar mensagem"
                         class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#032B38] text-white transition hover:bg-[#054054] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#032B38] focus-visible:ring-offset-2">
