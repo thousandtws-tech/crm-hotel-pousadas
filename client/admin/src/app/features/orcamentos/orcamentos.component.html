@@ -1,0 +1,212 @@
+<section class="pg">
+  <header class="pg-head">
+    <div>
+      <h2 class="pg-titulo">Orçamentos</h2>
+      <p class="pg-sub">Proposta de hospedagem consultiva — consulta disponibilidade sem bloquear inventário</p>
+    </div>
+    <button class="btn-ghost" type="button" (click)="novoOrcamento()">
+      <mat-icon>note_add</mat-icon> Novo orçamento
+    </button>
+  </header>
+
+  <div class="layout">
+    <!-- ==================== FORMULÁRIO ==================== -->
+    <div class="col-form">
+      <div class="card">
+        <h3 class="card-t">Dados da proposta</h3>
+        <div class="f-grid">
+          <label class="campo full">
+            <span class="lbl">Título da proposta <b class="req">*</b></span>
+            <input class="input-inn" type="text" placeholder="Réveillon 2026/2027"
+                   [value]="titulo()" (input)="titulo.set(inp.value)" #inp />
+          </label>
+          <label class="campo full">
+            <span class="lbl">Para (agência / cliente)</span>
+            <input class="input-inn" type="text" placeholder="Agência Horizonte"
+                   [value]="destinatario()" (input)="destinatario.set(dest.value)" #dest />
+          </label>
+          <div class="campo">
+            <span class="lbl">Entrada <b class="req">*</b></span>
+            <app-date [value]="inicio()" (alterar)="inicio.set($event)" rotulo="Entrada" />
+          </div>
+          <div class="campo">
+            <span class="lbl">Saída <b class="req">*</b></span>
+            <app-date [value]="fim()" (alterar)="fim.set($event)" rotulo="Saída" />
+          </div>
+          <label class="campo">
+            <span class="lbl">Localização / pavimento</span>
+            <input class="input-inn" type="text" placeholder="Pavimento superior"
+                   [value]="pavimento()" (input)="pavimento.set(pav.value)" #pav />
+          </label>
+          <div class="campo">
+            <span class="lbl">Válido até</span>
+            <app-date [value]="validoAte()" (alterar)="validoAte.set($event)" rotulo="Validade" />
+          </div>
+        </div>
+        @if (noites() > 0) {
+          <p class="resumo">{{ hospedesTotal() }} hóspedes | {{ quartosTotal() }} quartos | {{ noites() }} noites</p>
+        }
+      </div>
+
+      <div class="card">
+        <div class="card-t-row">
+          <h3 class="card-t">Acomodações do grupo</h3>
+          <button class="btn-ghost sm" type="button" (click)="adicionarLinha()">
+            <mat-icon>add</mat-icon> Adicionar
+          </button>
+        </div>
+        <table class="plain">
+          <thead>
+            <tr>
+              <th>Categoria e ocupação</th>
+              <th class="num">Quartos</th>
+              <th class="num">Pessoas</th>
+              <th class="num">Livres</th>
+              <th><span class="sr-only">Remover</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (l of linhas(); track $index; let i = $index) {
+              <tr>
+                <td class="cat">
+                  <div class="cat-row">
+                    <select class="input-inn" [value]="l.tipo_acomodacao_id ?? ''"
+                            (change)="atualizarLinha(i, { tipo_acomodacao_id: +catSel.value || null })"
+                            #catSel aria-label="Categoria">
+                      <option value="" disabled>Categoria…</option>
+                      @for (t of tipos(); track t.id) {
+                        <option [value]="t.id" [selected]="t.id === l.tipo_acomodacao_id">{{ t.nome }}</option>
+                      }
+                    </select>
+                    <select class="input-inn" [value]="l.ocupacao"
+                            (change)="ocupacaoMudou(i, ocSel.value)" #ocSel aria-label="Ocupação">
+                      @for (o of ocupacoes; track o) {
+                        <option [value]="o" [selected]="o === l.ocupacao">{{ o }}</option>
+                      }
+                    </select>
+                  </div>
+                </td>
+                <td class="num">
+                  <input class="input-inn num" type="number" min="1" [value]="l.quantidade"
+                         (input)="atualizarLinha(i, { quantidade: +q.value || 0 })" #q
+                         aria-label="Quantidade de quartos" />
+                </td>
+                <td class="num">
+                  <input class="input-inn num" type="number" min="1" [value]="l.pessoas"
+                         (input)="atualizarLinha(i, { pessoas: +pe.value || 0 })" #pe
+                         aria-label="Quantidade de pessoas" />
+                </td>
+                <td class="num livres">
+                  @if (vagasLivres(l.tipo_acomodacao_id) !== null) {
+                    <span class="chip-vagas" [class.falta]="vagasLivres(l.tipo_acomodacao_id)! < l.quantidade">
+                      {{ vagasLivres(l.tipo_acomodacao_id) }}
+                    </span>
+                  } @else {
+                    <span class="mut">—</span>
+                  }
+                </td>
+                <td class="num">
+                  <button class="btn-ico" type="button" (click)="removerLinha(i)"
+                          aria-label="Remover linha" [disabled]="linhas().length <= 1">
+                    <mat-icon>close</mat-icon>
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        <label class="campo" style="margin-top: 0.6rem">
+          <span class="lbl">Nota das acomodações</span>
+          <input class="input-inn" type="text"
+                 placeholder="Camas de casal, solteiro e beliches, conforme distribuição combinada"
+                 [value]="notaAcomodacoes()" (input)="notaAcomodacoes.set(nota.value)" #nota />
+        </label>
+      </div>
+
+      <div class="card">
+        <h3 class="card-t">Preço e condições</h3>
+        <div class="f-grid">
+          <div class="campo">
+            <span class="lbl">Modo de cobrança</span>
+            <div class="seg" role="radiogroup" aria-label="Modo de cobrança">
+              <button type="button" class="seg-b" [class.on]="modoPreco() === 'pessoa_noite'"
+                      (click)="modoPreco.set('pessoa_noite')">Por pessoa / noite</button>
+              <button type="button" class="seg-b" [class.on]="modoPreco() === 'quarto_noite'"
+                      (click)="modoPreco.set('quarto_noite')">Por quarto / noite</button>
+            </div>
+          </div>
+          <label class="campo">
+            <span class="lbl">{{ modoPreco() === 'quarto_noite' ? 'Valor por quarto / noite' : 'Valor por pessoa / noite' }} <b class="req">*</b></span>
+            <input class="input-inn" type="number" min="0" step="0.01" placeholder="300,00"
+                   [value]="valorUnitario() ?? ''" (input)="onValor($event)" />
+          </label>
+          <label class="check-inn campo-check">
+            <input type="checkbox" [checked]="incluiCafe()"
+                   (change)="incluiCafe.set($any($event.target).checked)" />
+            Café da manhã incluído
+          </label>
+          <label class="campo full">
+            <span class="lbl">Condições da proposta</span>
+            <textarea class="input-inn" rows="3" [value]="condicoes()"
+                      (input)="condicoes.set(cond.value)" #cond></textarea>
+          </label>
+        </div>
+      </div>
+
+      <footer class="barra">
+        <div class="total">
+          <span class="total-lbl">Total da proposta</span>
+          <strong class="total-v">{{ fmtBrl(total()) }}</strong>
+          <span class="total-det">
+            {{ modoPreco() === 'quarto_noite' ? quartosTotal() + ' quartos' : hospedesTotal() + ' pessoas' }}
+            × {{ noites() }} noites
+          </span>
+        </div>
+        <div class="acoes">
+          <button class="btn-ghost" type="button" (click)="verificar()" [disabled]="verificando()">
+            <mat-icon>fact_check</mat-icon> {{ verificando() ? 'Verificando…' : 'Verificar disponibilidade' }}
+          </button>
+          <button class="btn-dark-blue" type="button" (click)="salvarEGerarPdf()" [disabled]="!podeSalvar() || salvando()">
+            <mat-icon>picture_as_pdf</mat-icon> {{ salvando() ? 'Salvando…' : 'Salvar e gerar PDF' }}
+          </button>
+        </div>
+      </footer>
+      @if (faltamVagas()) {
+        <p class="aviso"><mat-icon>warning</mat-icon> Algumas categorias não têm vagas suficientes no período — a proposta pode ser salva mesmo assim (orçamento não bloqueia inventário).</p>
+      }
+    </div>
+
+    <!-- ==================== RECENTES ==================== -->
+    <aside class="col-lista">
+      <h3 class="card-t">Recentes</h3>
+      @if (carregandoLista()) {
+        <p class="mut">Carregando…</p>
+      } @else if (lista().length === 0) {
+        <p class="mut">Nenhum orçamento emitido ainda.</p>
+      } @else {
+        <ul class="lista">
+          @for (o of lista(); track o.id) {
+            <li class="item">
+              <div class="item-top">
+                <span class="num">Nº {{ o.numero }}</span>
+                <span class="status-chip" [class]="'status-chip st-' + o.status">{{ rotulos[o.status] }}</span>
+              </div>
+              <strong class="item-t">{{ o.titulo }}</strong>
+              <span class="item-d">{{ fmtData(o.inicio) }} → {{ fmtData(o.fim) }} · {{ o.hospedes_total }} hóspedes</span>
+              <span class="item-total">{{ fmtBrl(o.total) }}</span>
+              <div class="item-acoes">
+                <button class="btn-mini" type="button" (click)="baixarPdf(o)" [disabled]="baixandoId() === o.id">
+                  <mat-icon>picture_as_pdf</mat-icon> PDF
+                </button>
+                @if (o.status === 'enviado') {
+                  <button class="btn-mini ok" type="button" (click)="marcarStatus(o, 'aceito')">Aceito</button>
+                  <button class="btn-mini" type="button" (click)="marcarStatus(o, 'cancelado')">Cancelar</button>
+                }
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    </aside>
+  </div>
+</section>

@@ -24,6 +24,7 @@ pub mod integracao;
 pub mod notificacao;
 pub mod operacao;
 pub mod operadora;
+pub mod orcamento;
 pub mod pagamento;
 pub mod pdv;
 pub mod preditivo;
@@ -67,6 +68,7 @@ pub use integracao::{
 pub use notificacao::Notificacao;
 pub use operacao::*;
 pub use operadora::*;
+pub use orcamento::{Orcamento, OrcamentoItem};
 pub use pagamento::{
     FormaPagamento, NovaAuditoriaPagamento, PagamentoOnline, ReembolsoPagamento,
     TentativaPagamento, WebhookEvento,

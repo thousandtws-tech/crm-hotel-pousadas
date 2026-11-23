@@ -15,6 +15,7 @@ pub mod integracoes;
 pub mod notificacoes;
 pub mod operacao;
 pub mod operadoras;
+pub mod orcamentos;
 pub mod pagamentos_online;
 pub mod pdv;
 pub mod pessoas;

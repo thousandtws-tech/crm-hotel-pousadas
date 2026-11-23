@@ -19,6 +19,7 @@ pub mod integracao;
 pub mod notificacao;
 pub mod operacao;
 pub mod operadora;
+pub mod orcamento;
 pub mod pagamento;
 pub mod pdv;
 pub mod pessoas;
@@ -55,6 +56,7 @@ pub use integracao::PgIntegracaoRepository;
 pub use notificacao::PgNotificacaoRepository;
 pub use operacao::{PgEscalaRepository, PgGovernancaRepository, PgManutencaoRepository};
 pub use operadora::PgOperadoraRepository;
+pub use orcamento::PgOrcamentoRepository;
 pub use pagamento::PgPagamentoRepository;
 pub use pdv::PgPdvRepository;
 pub use pessoas::{

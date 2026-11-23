@@ -50,6 +50,14 @@ export const routes: Routes = [
         ],
       },
       {
+        path: 'orcamentos',
+        data: { preload: true },
+        loadComponent: () =>
+          import('./features/orcamentos/orcamentos.component').then(
+            (m) => m.OrcamentosComponent,
+          ),
+      },
+      {
         path: 'reservas',
         data: { preload: true },
         loadComponent: () =>

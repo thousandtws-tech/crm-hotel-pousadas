@@ -325,7 +325,7 @@ impl Paginas {
 }
 
 /// Converte um char Unicode para o byte correspondente em WinAnsiEncoding (CP1252 / Latin-1).
-fn char_winansi(c: char) -> Option<u8> {
+pub(crate) fn char_winansi(c: char) -> Option<u8> {
     let u = c as u32;
     match u {
         0x20..=0x7E | 0xA0..=0xFF => Some(u as u8),
@@ -342,7 +342,7 @@ fn char_winansi(c: char) -> Option<u8> {
 
 /// Escapa caracteres do literal PDF e codifica acentos/pontuação em octal WinAnsi (`\ddd`),
 /// mantendo o stream 100% ASCII para que `/Length` e `xref` sejam exatos em bytes.
-fn esc(s: &str) -> String {
+pub(crate) fn esc(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 16);
     for c in s.chars() {
         match c {
@@ -363,12 +363,14 @@ fn esc(s: &str) -> String {
 }
 
 /// Serializa as páginas num PDF válido — xref + trailer corretos.
-fn montar(paginas: &[Vec<Cmd>]) -> Vec<u8> {
+pub(crate) fn montar(paginas: &[Vec<Cmd>]) -> Vec<u8> {
     // Objetos: 1=Catalog, 2=Pages, 3..=2+N*2 alternam Page/Contents,
-    // últimos dois são as fontes /F1 (Helvetica) e /F2 (Helvetica-Bold).
+    // últimos três são as fontes /F1 (Helvetica), /F2 (Helvetica-Bold)
+    // e /F3 (Helvetica-Oblique).
     let n_pag = paginas.len().max(1);
     let id_fonte1 = 3 + n_pag * 2;
     let id_fonte2 = id_fonte1 + 1;
+    let id_fonte3 = id_fonte2 + 1;
 
     let mut out: Vec<u8> = b"%PDF-1.4\n".to_vec();
     let mut offsets: Vec<usize> = Vec::with_capacity(id_fonte2 + 1);
@@ -402,8 +404,8 @@ fn montar(paginas: &[Vec<Cmd>]) -> Vec<u8> {
             id_page,
             format!(
                 "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] \
-                 /Resources << /Font << /F1 {id_fonte1} 0 R /F2 {id_fonte2} 0 R >> >> \
-                 /Contents {id_contents} 0 R >>"
+                 /Resources << /Font << /F1 {id_fonte1} 0 R /F2 {id_fonte2} 0 R \
+                 /F3 {id_fonte3} 0 R >> >> /Contents {id_contents} 0 R >>"
             )
             .as_bytes(),
         );
@@ -427,7 +429,11 @@ fn montar(paginas: &[Vec<Cmd>]) -> Vec<u8> {
         obj(&mut out, 4, b"<< /Length 0 >>\nstream\n\nendstream");
     }
 
-    for (id, nome) in [(id_fonte1, "Helvetica"), (id_fonte2, "Helvetica-Bold")] {
+    for (id, nome) in [
+        (id_fonte1, "Helvetica"),
+        (id_fonte2, "Helvetica-Bold"),
+        (id_fonte3, "Helvetica-Oblique"),
+    ] {
         obj(
             &mut out,
             id,
@@ -440,15 +446,15 @@ fn montar(paginas: &[Vec<Cmd>]) -> Vec<u8> {
     }
 
     let xref = out.len();
-    out.extend(format!("xref\n0 {}\n", id_fonte2 + 1).as_bytes());
+    out.extend(format!("xref\n0 {}\n", id_fonte3 + 1).as_bytes());
     out.extend(b"0000000000 65535 f \n");
-    for &off in offsets.iter().take(id_fonte2 + 1).skip(1) {
+    for &off in offsets.iter().take(id_fonte3 + 1).skip(1) {
         out.extend(format!("{off:010} 00000 n \n").as_bytes());
     }
     out.extend(
         format!(
             "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
-            id_fonte2 + 1
+            id_fonte3 + 1
         )
         .as_bytes(),
     );

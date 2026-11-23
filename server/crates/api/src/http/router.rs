@@ -222,6 +222,24 @@ pub fn build(state: AppState) -> Router {
             get(routes::reservas::painel_recepcao),
         )
         .route("/reservas/widget", get(routes::reservas::widget_motor))
+        // Orçamentos — cotação consultiva (nunca bloqueia inventário)
+        .route(
+            "/orcamentos",
+            get(routes::orcamentos::listar_orcamentos).post(routes::orcamentos::criar_orcamento),
+        )
+        .route("/orcamentos/cotacao", post(routes::orcamentos::cotacao))
+        .route(
+            "/orcamentos/{id}",
+            get(routes::orcamentos::buscar_orcamento),
+        )
+        .route(
+            "/orcamentos/{id}/pdf",
+            get(routes::orcamentos::pdf_orcamento),
+        )
+        .route(
+            "/orcamentos/{id}/status",
+            patch(routes::orcamentos::status_orcamento),
+        )
         .route(
             "/reservas/{id}/grupo",
             patch(routes::reservas::vincular_grupo),

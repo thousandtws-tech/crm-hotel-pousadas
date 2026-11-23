@@ -472,6 +472,11 @@ pub fn build_services(settings: &Settings, pool: &PgPool, eventos: &EventBus) ->
         cms: Arc::new(CmsService::new(cms_repo.clone(), acom_repo.clone())),
         reservas: reservas_svc,
         reserva_busca: Arc::new(BuscaReservaService::new(reserva_repo.clone(), cms_repo)),
+        orcamentos: Arc::new(OrcamentoService::new(
+            Arc::new(PgOrcamentoRepository::new(pool.clone())),
+            reserva_repo.clone(),
+            Arc::new(PgTipoAcomodacaoRepository::new(pool.clone())),
+        )),
         pagamentos_online: pagamentos_online_svc,
         integracoes: integracoes_svc,
         ia: ia_svc,

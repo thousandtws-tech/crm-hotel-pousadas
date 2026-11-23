@@ -39,6 +39,8 @@ pub mod lgpd_pdf;
 pub mod manutencao;
 pub mod notificacoes;
 pub mod operadoras;
+pub mod orcamento_pdf;
+pub mod orcamentos;
 pub mod pagamentos;
 pub mod pagamentos_online;
 pub mod pdv;
@@ -87,6 +89,7 @@ pub use lgpd::LgpdService;
 pub use manutencao::ManutencaoService;
 pub use notificacoes::NotificacaoService;
 pub use operadoras::OperadoraService;
+pub use orcamentos::OrcamentoService;
 pub use pagamentos::PagamentoService;
 pub use pagamentos_online::PagamentosOnlineService;
 pub use pdv::PdvService;
@@ -143,6 +146,8 @@ pub struct Services {
     pub compras: Arc<ComprasService>,
     pub comunicacao: Arc<ComunicacaoService>,
     pub operadoras: Arc<OperadoraService>,
+    /// Orçamentos consultivos da recepção — nunca bloqueia inventário.
+    pub orcamentos: Arc<OrcamentoService>,
     pub contratos: Arc<ContratoService>,
     pub atendimento: Arc<AtendimentoService>,
     pub concierge: Arc<ConciergeService>,

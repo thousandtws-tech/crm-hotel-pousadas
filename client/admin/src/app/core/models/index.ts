@@ -23,3 +23,4 @@ export * from './operacao.models';
 export * from './inteligencia.models';
 export * from './geo.models';
 export * from './integracoes.models';
+export * from './orcamentos.models';
