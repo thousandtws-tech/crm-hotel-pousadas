@@ -1,17 +1,10 @@
-import { Injectable, InjectionToken, Type, inject } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { NoopScrollStrategy } from '@angular/cdk/overlay';
 import type { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { Observable } from 'rxjs';
-import { API_URL } from '../config/api-url';
+import { API_URL, GUEST_SHEET_LOADERS } from '../config/api-url';
 import { MotionService } from './motion.service';
-
-export interface GuestSheetLoaders {
-  voucher: () => Promise<Type<unknown>>;
-  portal: () => Promise<Type<unknown>>;
-}
-
-export const GUEST_SHEET_LOADERS = new InjectionToken<GuestSheetLoaders>('GUEST_SHEET_LOADERS');
 
 export interface PreFichaInfo {
   cliente_nome: string;

@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { GUEST_SHEET_LOADERS } from './core/services/guest.service';
+import { GUEST_SHEET_LOADERS } from './core/config/api-url';
 
 const guestSheetProviders = [
   {
