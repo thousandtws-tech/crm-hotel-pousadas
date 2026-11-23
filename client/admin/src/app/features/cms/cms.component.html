@@ -383,22 +383,31 @@
 
       <div class="settings-row">
         <div class="settings-aside">
-          <h2 class="settings-tit">Widget HTML incorporável</h2>
+          <h2 class="settings-tit">Widget de reservas incorporável</h2>
           <p class="settings-desc">
-            Cole este trecho em qualquer página externa para exibir um seletor de datas conectado
-            direto ao motor.
+            Widget completo estilo Airbnb — barra de busca com calendário e hóspedes no visual da
+            pousada. Cola o código em qualquer site e o hóspede é levado ao motor já preenchido.
           </p>
           <button type="button" class="btn-primary btn-sm" (click)="copiarWidget(w.snippet)">
             Copiar código HTML
           </button>
         </div>
         <div class="settings-card">
+          <div class="field">
+            <span class="field-lbl">Pré-visualização ao vivo</span>
+            <iframe
+              class="wg-preview"
+              [src]="embedSafe()"
+              title="Prévia do widget de reservas"
+              loading="lazy"
+            ></iframe>
+          </div>
           <label class="field">
             <span class="field-lbl">Snippet de incorporação</span>
             <textarea
               class="cms-input mono wg-snippet"
               readonly
-              rows="7"
+              rows="8"
               [value]="w.snippet"
               aria-label="Código HTML do widget"
             ></textarea>

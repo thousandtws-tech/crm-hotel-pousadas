@@ -1,6 +1,7 @@
 // Lógica e estado de cms — separada da camada de UI (cms.component.ts).
 // O componente herda os membros; templates e comportamento não mudam.
 import { inject, signal, computed, OnInit, effect, ElementRef, Directive } from '@angular/core';
+import { DomSanitizer } from '@angular/platform-browser';
 import { FormBuilder, Validators } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { AcomodacoesApi } from '@core/api/acomodacoes.api';
@@ -235,11 +236,26 @@ export abstract class CmsStore implements OnInit {
     destaque: [true],
   });
 
-  protected readonly widget = signal<{ url: string; qr_svg: string; snippet: string } | null>(null);
+  protected readonly widget = signal<{
+    url: string;
+    embed?: string;
+    qr_svg: string;
+    snippet: string;
+  } | null>(null);
+  private readonly sanitizer = inject(DomSanitizer);
   protected readonly siteUrl = computed(() => {
     const u = this.widget()?.url;
     return u ? u.replace(/\/reservar\/?$/, '') : '';
   });
+  /** URL do widget embed — campo `embed` da API ou deriva do link do motor. */
+  protected readonly embedUrl = computed(() => {
+    const w = this.widget();
+    if (!w) return '';
+    return w.embed ?? w.url.replace(/\/reservar\/?$/, '/embed/reservar');
+  });
+  protected readonly embedSafe = computed(() =>
+    this.sanitizer.bypassSecurityTrustResourceUrl(this.embedUrl()),
+  );
   protected readonly qrSrc = computed(() => {
     const svg = this.widget()?.qr_svg;
     return svg ? `data:image/svg+xml;utf8,${encodeURIComponent(svg)}` : '';

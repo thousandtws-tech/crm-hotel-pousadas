@@ -657,10 +657,14 @@ pub async fn desbloquear(
 // Widget "usar no meu site" — link + QR + snippet embed do motor de reservas.
 // ---------------------------------------------------------------------------
 
-/// GET /reservas/widget — devolve a URL do motor, o QR (SVG) e o snippet
-/// HTML pronto para colar num site externo (mini busca abre em nova aba).
+/// GET /reservas/widget — devolve a URL do motor, o QR (SVG), a URL do
+/// widget incorporável e o snippet pronto para colar num site externo.
+/// O widget é um iframe da página /embed/reservar (barra de busca real do
+/// motor, estilo Airbnb) que se auto-redimensiona via postMessage.
 pub async fn widget_motor(State(s): State<AppState>, _ator: Ator) -> Result<Json<Value>, AppError> {
-    let url = format!("{}/reservar", s.site_base.trim_end_matches('/'));
+    let base = s.site_base.trim_end_matches('/');
+    let url = format!("{base}/reservar");
+    let embed = format!("{base}/embed/reservar");
     let qr = qrcode::QrCode::new(url.as_bytes())
         .map_err(|e| DomainError::regra(format!("QR inválido: {e}")))?;
     let svg = qr
@@ -669,20 +673,17 @@ pub async fn widget_motor(State(s): State<AppState>, _ator: Ator) -> Result<Json
         .quiet_zone(true)
         .build();
     let snippet = format!(
-        r#"<!-- Motor de reservas — cole no seu site -->
-<form action="{url}" method="get" target="_blank" rel="noopener"
-      style="display:flex;gap:8px;flex-wrap:wrap;font-family:sans-serif">
-  <input type="date" name="checkIn" required aria-label="Check-in" />
-  <input type="date" name="checkOut" required aria-label="Check-out" />
-  <input type="number" name="guests" min="1" value="2" aria-label="Hóspedes" style="width:90px" />
-  <button type="submit"
-          style="background:#1a6f8a;color:#fff;border:0;border-radius:6px;padding:10px 18px;cursor:pointer">
-    Reservar agora
-  </button>
-</form>"#
+        r#"<!-- Widget de reservas — Pousada Espírito do Mar -->
+<iframe data-edsm src="{embed}"
+        title="Reservas — Pousada Espírito do Mar"
+        style="width:100%;border:0;min-height:200px;display:block"
+        loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+<script>
+!function(){{addEventListener("message",function(e){{if(!e.data||e.data.type!=="edsm-reservas-h")return;document.querySelectorAll("iframe[data-edsm]").forEach(function(f){{f.contentWindow===e.source&&(f.style.height=e.data.h+"px")}})}})}}();
+</script>"#
     );
     Ok(Json(
-        json!({ "url": url, "qr_svg": svg, "snippet": snippet }),
+        json!({ "url": url, "embed": embed, "qr_svg": svg, "snippet": snippet }),
     ))
 }
 
