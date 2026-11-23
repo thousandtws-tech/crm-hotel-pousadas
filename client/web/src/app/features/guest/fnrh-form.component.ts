@@ -5,7 +5,7 @@ import { DatePipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { distinctUntilChanged } from 'rxjs';
 import { GuestService, PreFichaInfo } from '../../core/services/guest.service';
-import { GeoService, UfGeo } from '../../core/services/geo.service';
+import { GeoService, PROFISSOES, UfGeo } from '../../core/services/geo.service';
 import { Meta } from '@angular/platform-browser';
 import { SeoService } from '../../core/services/seo.service';
 
@@ -72,7 +72,13 @@ type Estado = 'carregando' | 'form' | 'enviando' | 'enviado' | 'erro';
                 </label>
                 <label class="block">
                   <span class="text-sm font-medium">Profissão</span>
-                  <input formControlName="profissao" class="mt-1 w-full" />
+                  <input formControlName="profissao" list="fnrh-profissoes"
+                    placeholder="Digite ou escolha" class="mt-1 w-full" />
+                  <datalist id="fnrh-profissoes">
+                    @for (p of profissoes; track p) {
+                      <option [value]="p"></option>
+                    }
+                  </datalist>
                 </label>
                 <label class="block">
                   <span class="text-sm font-medium">Telefone *</span>
@@ -275,6 +281,7 @@ export class FnrhFormComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   // IBGE/ViaCEP: UF vira select oficial e cidade ganha datalist do estado.
+  readonly profissoes = PROFISSOES;
   readonly estados = signal<UfGeo[]>([]);
   readonly municipios = signal<string[]>([]);
   readonly cepBuscando = signal(false);

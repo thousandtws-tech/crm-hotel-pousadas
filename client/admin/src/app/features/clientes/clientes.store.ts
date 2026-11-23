@@ -18,7 +18,7 @@ import { PageEvent } from '@angular/material/paginator';
 import { ClientesApi } from '@core/api/clientes.api';
 import { GeoApi } from '@core/api/geo.api';
 import { Cliente, ClienteInput } from '@core/models/clientes.models';
-import { NACIONALIDADES, PaisGeo, UfGeo } from '@core/models/geo.models';
+import { NACIONALIDADES, PROFISSOES, PaisGeo, UfGeo } from '@core/models/geo.models';
 import { ConfirmService } from '@core/services/confirm.service';
 import { ExportacaoService, RelatorioCfg } from '@core/services/exportacao.service';
 import { NotifyService } from '@core/services/notify.service';
@@ -197,6 +197,7 @@ export abstract class ClientesStore implements OnInit, OnDestroy {
   // -- geografia: ViaCEP + seletor de país com bandeiras ---------------------
   private readonly geo = inject(GeoApi);
   protected readonly nacionalidades = NACIONALIDADES;
+  protected readonly profissoes = PROFISSOES;
   protected readonly paises = signal<PaisGeo[]>([]);
   protected readonly paisAberto = signal(false);
   protected readonly paisBusca = this.fb.nonNullable.control('');

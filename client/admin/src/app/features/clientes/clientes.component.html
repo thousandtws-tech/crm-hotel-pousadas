@@ -414,7 +414,14 @@
               </div>
               <div class="campo full">
                 <label class="lbl" for="cli-prof">Profissão</label>
-                <input id="cli-prof" class="input-inn" type="text" formControlName="profissao" />
+                <input
+                  id="cli-prof"
+                  class="input-inn"
+                  type="text"
+                  formControlName="profissao"
+                  list="cli-profissoes"
+                  placeholder="Digite ou escolha"
+                />
               </div>
               <div class="campo">
                 <label class="lbl" for="cli-cep">CEP</label>
@@ -550,6 +557,11 @@
                 <datalist id="cli-cidades">
                   @for (m of municipios(); track m) {
                     <option [value]="m"></option>
+                  }
+                </datalist>
+                <datalist id="cli-profissoes">
+                  @for (p of profissoes; track p) {
+                    <option [value]="p"></option>
                   }
                 </datalist>
               </div>
