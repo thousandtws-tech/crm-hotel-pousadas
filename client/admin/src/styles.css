@@ -1122,7 +1122,10 @@ body {
 /* ============ Drawer — detalhe da reserva embutido (recepção/lista) ============ */
 .rd-ovl {
   position: fixed;
-  inset: 0;
+  top: calc(var(--header-height) + 1rem);
+  right: 0;
+  bottom: 0;
+  left: 0;
   background: rgba(15, 30, 38, 0.45);
   opacity: 0;
   visibility: hidden;
@@ -1135,9 +1138,9 @@ body {
 }
 .rd-drawer {
   position: fixed;
-  top: 0;
+  top: calc(var(--header-height) + 1rem);
   right: 0;
-  height: 100dvh;
+  height: calc(100dvh - var(--header-height) - 1rem);
   width: min(960px, 100vw);
   background: #f4f7f9;
   box-shadow: -18px 0 46px rgba(5, 40, 54, 0.28);
