@@ -48,26 +48,47 @@ type EstadoEnvio = 'ocioso' | 'enviando' | 'enviado' | 'erro';
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div class="lg:col-span-7">
           <section aria-labelledby="chat-titulo" class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-            <div class="flex items-center gap-3 border-b border-gray-100 bg-[#032B38] px-5 py-4">
-              <span aria-hidden="true"
-                    class="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#8FBECB] text-lg font-semibold text-[#032B38]">
-                M
+            <div class="flex items-center gap-3.5 border-b border-gray-100 bg-[#032B38] px-5 py-4">
+              <span class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white p-1.5 shadow-sm">
+                <img src="/logo.svg" alt="" aria-hidden="true" class="h-full w-full object-contain" />
               </span>
-              <div>
-                <h2 id="chat-titulo" class="font-medium text-white">Maria</h2>
-                <p class="text-xs text-[#8FBECB]">Concierge da pousada — responde na hora</p>
+              <div class="min-w-0">
+                <h2 id="chat-titulo" class="font-serif text-lg leading-tight text-white">Maria</h2>
+                <p class="mt-0.5 flex items-center gap-1.5 text-xs text-[#8FBECB]">
+                  <span class="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true"></span>
+                  Concierge da pousada · responde na hora
+                </p>
               </div>
             </div>
 
-            <div class="h-96 space-y-3 overflow-y-auto bg-gray-50 p-4" role="log" aria-live="polite" aria-label="Mensagens com a Maria">
+            <div class="h-[26rem] space-y-3 overflow-y-auto bg-[#F7F7F7] px-4 py-5" role="log" aria-live="polite" aria-label="Mensagens com a Maria">
               @if (!mensagens().length) {
-                <p class="mt-8 text-center text-sm text-gray-600">
-                  Pergunte sobre check-in, café da manhã, Wi-Fi ou serviços.
-                </p>
+                <div class="flex h-full flex-col items-center justify-center text-center">
+                  <span class="inline-flex h-14 w-14 items-center justify-center rounded-full border border-gray-200 bg-white p-2 shadow-sm">
+                    <img src="/logo.svg" alt="" aria-hidden="true" class="h-full w-full object-contain" />
+                  </span>
+                  <p class="mt-3 font-serif text-lg text-[#032B38]">Olá! Sou a Maria.</p>
+                  <p class="mt-1 max-w-xs text-sm text-gray-600">
+                    Pergunte sobre check-in, café da manhã, Wi-Fi ou serviços.
+                  </p>
+                  <div class="mt-4 flex flex-wrap justify-center gap-2">
+                    @for (s of sugestoes; track s) {
+                      <button type="button" (click)="enviarSugestao(s)"
+                              class="rounded-full border border-gray-300 bg-white px-4 py-1.5 text-xs font-medium text-[#032B38] transition hover:border-[#032B38] hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8FBECB]">
+                        {{ s }}
+                      </button>
+                    }
+                  </div>
+                </div>
               }
               @for (m of mensagens(); track $index) {
-                <div class="flex" [class.justify-end]="m.origem === 'hospede'">
-                  <p class="max-w-[80%] whitespace-pre-line rounded-2xl px-4 py-2 text-sm"
+                <div class="flex items-end gap-2" [class.justify-end]="m.origem === 'hospede'">
+                  @if (m.origem === 'inna') {
+                    <span class="mb-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-white p-0.5">
+                      <img src="/logo.svg" alt="" aria-hidden="true" class="h-full w-full object-contain" />
+                    </span>
+                  }
+                  <p class="max-w-[80%] whitespace-pre-line rounded-2xl px-4 py-2.5 text-sm"
                      [class.bg-white]="m.origem === 'inna'"
                      [class.text-gray-800]="m.origem === 'inna'"
                      [class.border]="m.origem === 'inna'"
@@ -81,19 +102,33 @@ type EstadoEnvio = 'ocioso' | 'enviando' | 'enviado' | 'erro';
                 </div>
               }
               @if (enviando()) {
-                <p class="text-sm text-gray-600" role="status">Maria está digitando…</p>
+                <div class="flex items-end gap-2" role="status" aria-label="Maria está digitando">
+                  <span class="mb-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-white p-0.5" aria-hidden="true">
+                    <img src="/logo.svg" alt="" class="h-full w-full object-contain" />
+                  </span>
+                  <p class="flex gap-1 rounded-2xl rounded-bl-sm border border-gray-200 bg-white px-4 py-3" aria-hidden="true">
+                    <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-gray-400"></span>
+                    <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-gray-400" style="animation-delay: 0.15s"></span>
+                    <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-gray-400" style="animation-delay: 0.3s"></span>
+                  </p>
+                </div>
               }
             </div>
 
-            <form (ngSubmit)="enviar()" class="flex gap-2 border-t border-gray-200 bg-white p-3">
-              <label for="msg" class="sr-only">Sua mensagem para a Maria</label>
-              <input id="msg" name="msg" [(ngModel)]="rascunho" maxlength="1000" required
-                     placeholder="Escreva sua pergunta…" autocomplete="off"
-                     class="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm focus:border-[#032B38] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8FBECB]" />
-              <button type="submit" [disabled]="enviando() || !rascunho.trim()"
-                      class="rounded-lg bg-[#032B38] px-5 py-2 text-sm font-medium text-white disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#032B38] focus-visible:ring-offset-2">
-                Enviar
-              </button>
+            <form (ngSubmit)="enviar()" class="border-t border-gray-200 bg-white p-3">
+              <div class="flex items-center gap-1 rounded-full border border-gray-300 bg-white py-1.5 pl-4 pr-1.5 transition focus-within:border-[#032B38] focus-within:ring-2 focus-within:ring-[#8FBECB]/40">
+                <label for="msg" class="sr-only">Sua mensagem para a Maria</label>
+                <input id="msg" name="msg" [(ngModel)]="rascunho" maxlength="1000" required
+                       placeholder="Escreva sua pergunta…" autocomplete="off"
+                       class="flex-1 bg-transparent text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none" />
+                <button type="submit" [disabled]="enviando() || !rascunho.trim()"
+                        aria-label="Enviar mensagem"
+                        class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#032B38] text-white transition hover:bg-[#054054] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#032B38] focus-visible:ring-offset-2">
+                  <svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 19V5M5 12l7-7 7 7"/>
+                  </svg>
+                </button>
+              </div>
             </form>
           </section>
           </div>
@@ -242,6 +277,13 @@ export class PortalComponent implements OnInit {
   rascunho = '';
   tipoLgpd = 'acesso';
   detalheLgpd = '';
+  /** Perguntas rápidas exibidas no estado vazio do chat. */
+  readonly sugestoes = [
+    'Que horas posso fazer check-in?',
+    'Qual o horário do café da manhã?',
+    'Tem Wi-Fi na pousada?',
+    'Como funciona o estacionamento?',
+  ];
   private token = '';
 
   ngOnInit(): void {
@@ -296,6 +338,11 @@ export class PortalComponent implements OnInit {
         this.pagando.set('');
       },
     });
+  }
+
+  enviarSugestao(pergunta: string): void {
+    this.rascunho = pergunta;
+    this.enviar();
   }
 
   enviar(): void {
