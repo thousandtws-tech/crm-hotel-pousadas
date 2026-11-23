@@ -211,11 +211,24 @@ export abstract class TapeChartStore implements OnInit {
   };
 
   protected readonly eventosPorAcom = computed(() => {
+    const abrangeIds = new Set(
+      this.acomodacoes()
+        .filter((a) => a.abrange_todas)
+        .map((a) => a.id),
+    );
+    const fisicos = this.acomodacoes().filter((a) => !a.abrange_todas);
     const m = new Map<number, ReservaResumo[]>();
     for (const e of this.eventos()) {
-      const l = m.get(e.idacomodacao) ?? [];
-      l.push(e);
-      m.set(e.idacomodacao, l);
+      // Reserva em unidade que abrange a pousada inteira desenha a barra em
+      // todos os quartos físicos, além da linha da própria unidade.
+      const alvos = abrangeIds.has(e.idacomodacao)
+        ? [e.idacomodacao, ...fisicos.map((a) => a.id)]
+        : [e.idacomodacao];
+      for (const id of alvos) {
+        const l = m.get(id) ?? [];
+        l.push(e);
+        m.set(id, l);
+      }
     }
     return m;
   });
@@ -243,11 +256,20 @@ export abstract class TapeChartStore implements OnInit {
 
   /** Há outra reserva/bloqueio ocupando [ent, sai) no quarto? */
   private conflita(idacom: number, ent: string, sai: string, ignorarReserva: number): boolean {
-    for (const e of this.eventosDe(idacom)) {
+    const abrangeIds = new Set(
+      this.acomodacoes()
+        .filter((a) => a.abrange_todas)
+        .map((a) => a.id),
+    );
+    // Quarto físico já recebe os eventos/bloqueios abrange_todas via
+    // eventosDe; unidade que abrange a pousada conflita com qualquer quarto.
+    const alvoAbrange = abrangeIds.has(idacom);
+    for (const e of alvoAbrange ? this.eventos() : this.eventosDe(idacom)) {
       if (e.id === ignorarReserva || e.status === 'c' || e.status === 'f') continue;
       if (e.entradaprevista < sai && ent < e.saidaprevista) return true;
     }
-    for (const b of this.bloqueiosDe(idacom)) {
+    for (const b of this.bloqueios()) {
+      if (b.idacomodacao !== idacom && !abrangeIds.has(b.idacomodacao) && !alvoAbrange) continue;
       if (b.inicio < sai && ent < b.fim) return true;
     }
     return false;

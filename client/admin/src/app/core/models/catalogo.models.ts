@@ -19,6 +19,8 @@ export interface Acomodacao {
   descricao: string | null;
   cor: string;
   ativo: boolean;
+  /** TRUE = unidade sintética que abrange todos os quartos (pousada inteira). */
+  abrange_todas: boolean;
   version: number;
   criado_em: string;
   atualizado_em: string;
