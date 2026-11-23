@@ -305,9 +305,12 @@ export class IntegracoesApi extends ApiHttp {
     return this.post<M.IaExecucaoView>(`/ia/agentes/${id}/executar`, { mensagem, idconversa });
   }
 
-  /** GET /ia/execucoes — histórico de execuções (opcional por agente). */
-  iaExecucoes(idagente?: number) {
-    return this.get<M.IaExecucao[]>('/ia/execucoes', idagente ? { idagente } : {});
+  /** GET /ia/execucoes — histórico (filtros opcionais agente/automação). */
+  iaExecucoes(idagente?: number, idautomacao?: number) {
+    const q: Record<string, number> = {};
+    if (idagente) q['agente'] = idagente;
+    if (idautomacao) q['automacao'] = idautomacao;
+    return this.get<M.IaExecucao[]>('/ia/execucoes', q);
   }
 
   /** GET /ia/execucoes/{id} — execução + tool calls + aprovação pendente. */
@@ -333,5 +336,32 @@ export class IntegracoesApi extends ApiHttp {
   /** GET /ia/conversas/{id}/mensagens — histórico da thread. */
   iaMensagens(id: number) {
     return this.get<M.IaMensagem[]>(`/ia/conversas/${id}/mensagens`);
+  }
+
+  // ---- Fase 3 — Automation Engine ------------------------------------------
+
+  /** GET /ia/automacoes — automações (ativas e inativas). */
+  iaAutomacoes() {
+    return this.get<M.IaAutomacao[]>('/ia/automacoes');
+  }
+
+  /** POST /ia/automacoes — cria (agente + gatilho + instrução). */
+  iaAutomacaoCriar(input: M.IaAutomacaoInput) {
+    return this.post<unknown>('/ia/automacoes', input);
+  }
+
+  /** PATCH /ia/automacoes/{id} — update completo (recalcula próxima). */
+  iaAutomacaoAtualizar(id: number, input: M.IaAutomacaoInput) {
+    return this.patch<unknown>(`/ia/automacoes/${id}`, input);
+  }
+
+  /** PATCH /ia/automacoes/{id}/ativacao — liga/desliga a agenda. */
+  iaAutomacaoAtivacao(id: number, ativo: boolean) {
+    return this.patch<{ ok: boolean }>(`/ia/automacoes/${id}/ativacao`, { ativo });
+  }
+
+  /** POST /ia/automacoes/{id}/disparar — roda agora, fora da agenda. */
+  iaAutomacaoDisparar(id: number) {
+    return this.post<M.IaExecucaoView>(`/ia/automacoes/${id}/disparar`, {});
   }
 }

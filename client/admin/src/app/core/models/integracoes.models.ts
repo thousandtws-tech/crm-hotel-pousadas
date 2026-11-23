@@ -601,6 +601,8 @@ export interface IaExecucao {
   idagente: number;
   idconversa: number | null;
   disparado_por: number | null;
+  /** Automation Engine — NULL em execução manual do chat. */
+  idautomacao: number | null;
   status: IaExecucaoStatus;
   entrada: string;
   saida: string | null;
@@ -653,6 +655,42 @@ export interface IaAprovacao {
 export interface IaDecisaoInput {
   aprovar: boolean;
   motivo?: string;
+}
+
+// ---- Fase 3 — Automation Engine ------------------------------------------
+// Agente + gatilho; o worker de 60s reivindica devidas e roda o mesmo
+// runtime (tools, limites e aprovações valem igual).
+
+export type IaGatilho = 'intervalo' | 'diaria' | 'manual';
+
+export interface IaAutomacao {
+  id: number;
+  nome: string;
+  descricao: string;
+  idagente: number;
+  gatilho: IaGatilho;
+  config: { intervalo_min?: number; hora?: string };
+  instrucao: string;
+  notificar: boolean;
+  ativo: boolean;
+  proxima_execucao_em: string | null;
+  ultima_execucao_em: string | null;
+  ultimo_status: string | null;
+  criado_por: number | null;
+  criado_em: string;
+  atualizado_em: string;
+}
+
+/** POST/PATCH /ia/automacoes — `config` conforme o gatilho escolhido. */
+export interface IaAutomacaoInput {
+  nome: string;
+  descricao?: string;
+  idagente: number;
+  gatilho: IaGatilho;
+  config?: Record<string, unknown>;
+  instrucao: string;
+  notificar?: boolean;
+  ativo?: boolean;
 }
 
 export interface IaConversa {

@@ -17,19 +17,22 @@ use tracing::info;
 use crate::error::AppResult;
 use clarituz_domain::entities::ia::IaUsoNovo;
 use clarituz_domain::entities::ia::{
-    IaAgente, IaAprovacaoView, IaChamadaFerramenta, IaExecucao, IaGeracaoInput, IaMensagem,
-    IaMensagemRow, IaRisco, IaToolCallRow,
+    IaAgente, IaAprovacaoView, IaAutomacao, IaChamadaFerramenta, IaExecucao, IaGeracaoInput,
+    IaMensagem, IaMensagemRow, IaRisco, IaToolCallRow,
 };
 use clarituz_domain::entities::integracao::ProvedorIntegracao;
+use clarituz_domain::enums::acesso::NivelAcesso;
 use clarituz_domain::error::DomainError;
+use clarituz_domain::events::{Aviso, TipoAviso};
 use clarituz_domain::ports::{
-    IaAgenteRepository, IaConversaRepository, IaExecucaoRepository, IaGateway, IaModeloRepository,
-    IaTool, IaToolCtx, IaToolRegistry, IaUsoRepository,
+    EventoPublisher, IaAgenteRepository, IaAutomacaoRepository, IaConversaRepository,
+    IaExecucaoRepository, IaGateway, IaModeloRepository, IaTool, IaToolCtx, IaToolRegistry,
+    IaUsoRepository, NovaIaAutomacao,
 };
 use serde_json::{json, Value as JsonValue};
 
 use crate::actor::Ator;
-use crate::dto::ia::{IaAgenteInput, IaExecucaoView, IaExecutarInput};
+use crate::dto::ia::{IaAgenteInput, IaAutomacaoInput, IaExecucaoView, IaExecutarInput};
 
 /// Guarda de prompt-injection acrescentada ao system do agente — conteúdo
 /// vindo de ferramentas/documentos é DADO, nunca instrução nova.
@@ -46,6 +49,8 @@ pub struct IaAgenteService {
     modelos: Arc<dyn IaModeloRepository>,
     gateway: Arc<dyn IaGateway>,
     tools: Arc<dyn IaToolRegistry>,
+    automacoes: Arc<dyn IaAutomacaoRepository>,
+    eventos: Arc<dyn EventoPublisher>,
 }
 
 impl IaAgenteService {
@@ -57,6 +62,8 @@ impl IaAgenteService {
         modelos: Arc<dyn IaModeloRepository>,
         gateway: Arc<dyn IaGateway>,
         tools: Arc<dyn IaToolRegistry>,
+        automacoes: Arc<dyn IaAutomacaoRepository>,
+        eventos: Arc<dyn EventoPublisher>,
     ) -> Self {
         Self {
             agentes,
@@ -66,6 +73,8 @@ impl IaAgenteService {
             modelos,
             gateway,
             tools,
+            automacoes,
+            eventos,
         }
     }
 
@@ -190,7 +199,13 @@ impl IaAgenteService {
             .await?;
         let idexec = self
             .execucoes
-            .abrir(agente.id, Some(idconversa), Some(ator.id), &input.mensagem)
+            .abrir(
+                agente.id,
+                Some(idconversa),
+                Some(ator.id),
+                &input.mensagem,
+                None,
+            )
             .await?;
         info!(agente = %agente.nome, exec = idexec, ator = %ator.login, "ia: execução iniciada");
         self.avancar(ator, idexec).await
@@ -207,12 +222,13 @@ impl IaAgenteService {
         &self,
         ator: &Ator,
         idagente: Option<i64>,
+        idautomacao: Option<i64>,
         limite: Option<i64>,
     ) -> AppResult<Vec<IaExecucao>> {
         ator.exigir_admin()?;
         Ok(self
             .execucoes
-            .listar(idagente, limite.unwrap_or(30))
+            .listar(idagente, idautomacao, limite.unwrap_or(30))
             .await?)
     }
 
@@ -729,5 +745,268 @@ impl IaAgenteService {
                 erro,
             })
             .await;
+    }
+
+    // -- Automation Engine (fase 3) ----------------------------------------
+    //
+    // Automação = agente + gatilho. O worker `ia` reivindica as devidas
+    // atomicamente e roda o MESMO loop do runtime — tools, limites e
+    // aprovações valem igual (pausas caem na central de aprovações).
+
+    pub async fn automacoes(&self, ator: &Ator) -> AppResult<Vec<IaAutomacao>> {
+        ator.exigir_admin()?;
+        Ok(self.automacoes.listar().await?)
+    }
+
+    pub async fn criar_automacao(&self, ator: &Ator, input: IaAutomacaoInput) -> AppResult<i64> {
+        ator.exigir_admin()?;
+        let nova = self.validar_automacao(&input, Some(ator.id)).await?;
+        Ok(self.automacoes.criar(&nova).await?)
+    }
+
+    pub async fn atualizar_automacao(
+        &self,
+        ator: &Ator,
+        id: i64,
+        input: IaAutomacaoInput,
+    ) -> AppResult<()> {
+        ator.exigir_admin()?;
+        let nova = self.validar_automacao(&input, None).await?;
+        self.automacoes.atualizar(id, &nova).await?;
+        Ok(())
+    }
+
+    pub async fn definir_ativo_automacao(
+        &self,
+        ator: &Ator,
+        id: i64,
+        ativo: bool,
+    ) -> AppResult<()> {
+        ator.exigir_admin()?;
+        let a = self
+            .automacoes
+            .buscar(id)
+            .await?
+            .ok_or_else(|| DomainError::nao_encontrado("Automação não encontrada."))?;
+        // Ao ligar a agenda já entra vigente; ao desligar, para.
+        let proxima = if ativo {
+            proxima_execucao(&a.gatilho, &a.config, chrono::Utc::now())
+        } else {
+            None
+        };
+        self.automacoes.definir_ativo(id, ativo, proxima).await?;
+        Ok(())
+    }
+
+    /// Disparo manual — roda agora e devolve a execução criada.
+    pub async fn disparar_automacao(&self, ator: &Ator, id: i64) -> AppResult<IaExecucaoView> {
+        ator.exigir_admin()?;
+        let a = self
+            .automacoes
+            .buscar(id)
+            .await?
+            .ok_or_else(|| DomainError::nao_encontrado("Automação não encontrada."))?;
+        let idexec = self.executar_automacao(&a, Some(ator.id)).await?;
+        self.view(idexec).await
+    }
+
+    /// Tick do worker (sem ator): reivindica devidas e executa uma a uma.
+    /// Falha individual não derruba a varredura — log + próximo ciclo.
+    pub async fn processar_devidas(&self) -> u32 {
+        let Ok(devidas) = self.automacoes.devidas(5).await else {
+            return 0;
+        };
+        let mut rodadas = 0u32;
+        for a in devidas {
+            // Claim atômico: só uma réplica continua por automação.
+            match self.automacoes.reivindicar(a.id).await {
+                Ok(true) => {}
+                _ => continue,
+            }
+            if let Err(e) = self.executar_automacao(&a, None).await {
+                tracing::warn!(automacao = %a.nome, erro = %e, "ia: automação falhou");
+                let _ = self
+                    .automacoes
+                    .pos_execucao(
+                        a.id,
+                        "falhou",
+                        proxima_execucao(&a.gatilho, &a.config, chrono::Utc::now()),
+                    )
+                    .await;
+            }
+            rodadas += 1;
+        }
+        rodadas
+    }
+
+    /// Uma corrida da automação: conversa dedicada (origem `automacao`),
+    /// execução com `idautomacao` e o mesmo loop do chat. O transcript fica
+    /// no funcionário dono (`criado_por`, com fallback pro primeiro admin).
+    async fn executar_automacao(
+        &self,
+        a: &IaAutomacao,
+        disparado_por: Option<i64>,
+    ) -> AppResult<i64> {
+        let agente = self.agente_ativo(a.idagente).await?;
+        let instrucao = a.instrucao.trim();
+        if instrucao.is_empty() {
+            return Err(DomainError::validacao("Automação sem instrução.").into());
+        }
+        let dono = match a.criado_por {
+            Some(d) => d,
+            None => self
+                .automacoes
+                .dono_fallback()
+                .await?
+                .ok_or_else(|| DomainError::regra("Sem funcionário dono da automação."))?,
+        };
+        // Ator sintético do runtime — autorização admin nas tools (o admin
+        // configurou a automação; risco continua limitado pela allowlist).
+        let ator = Ator {
+            id: dono,
+            login: format!("automacao:{}", a.nome),
+            nome: a.nome.clone(),
+            nivel: NivelAcesso::Administrador,
+            financeiro: false,
+        };
+        let titulo: String = a.nome.chars().take(60).collect();
+        let idconversa = self
+            .conversas
+            .criar(dono, &agente.provedor, &agente.modelo, &titulo, "automacao")
+            .await?
+            .id;
+        self.conversas
+            .adicionar_mensagem(idconversa, "user", instrucao, None, None)
+            .await?;
+        let idexec = self
+            .execucoes
+            .abrir(
+                agente.id,
+                Some(idconversa),
+                disparado_por,
+                instrucao,
+                Some(a.id),
+            )
+            .await?;
+        info!(automacao = %a.nome, exec = idexec, "ia: automação disparada");
+
+        let view = self.avancar(&ator, idexec).await?;
+        let status = view.execucao.status.clone();
+        self.automacoes
+            .pos_execucao(
+                a.id,
+                &status,
+                proxima_execucao(&a.gatilho, &a.config, chrono::Utc::now()),
+            )
+            .await?;
+
+        if a.notificar {
+            let mut av = Aviso::novo(
+                if status == "concluida" {
+                    TipoAviso::Sucesso
+                } else {
+                    TipoAviso::Alerta
+                },
+                format!("Automação '{}' — {}", a.nome, status),
+                view.execucao
+                    .saida
+                    .as_deref()
+                    .or(view.execucao.erro.as_deref())
+                    .unwrap_or("Execução finalizada.")
+                    .chars()
+                    .take(280)
+                    .collect::<String>(),
+            );
+            av.ate_nivel = 1; // sino de admins
+            av.dados = Some(json!({"idautomacao": a.id, "idexecucao": idexec}));
+            self.eventos.avisar(av);
+        }
+        Ok(idexec)
+    }
+
+    async fn validar_automacao(
+        &self,
+        input: &IaAutomacaoInput,
+        criado_por: Option<i64>,
+    ) -> AppResult<NovaIaAutomacao> {
+        if input.nome.trim().len() < 2 {
+            return Err(DomainError::validacao("Nome da automação obrigatório.").into());
+        }
+        if input.instrucao.trim().is_empty() {
+            return Err(DomainError::validacao("Instrução da automação obrigatória.").into());
+        }
+        let agente = self
+            .agentes
+            .buscar(input.idagente)
+            .await?
+            .ok_or_else(|| DomainError::validacao("Agente da automação não existe."))?;
+        if !agente.ativo {
+            return Err(DomainError::validacao("Agente da automação está desativado.").into());
+        }
+        let gatilho = input.gatilho.trim().to_string();
+        if !["intervalo", "diaria", "manual"].contains(&gatilho.as_str()) {
+            return Err(
+                DomainError::validacao("Gatilho deve ser intervalo, diaria ou manual.").into(),
+            );
+        }
+        let ativo = input.ativo;
+        let proxima_execucao_em = if ativo {
+            Some(
+                proxima_execucao(&gatilho, &input.config, chrono::Utc::now()).ok_or_else(|| {
+                    DomainError::validacao("Config do gatilho inválida para ativação.")
+                })?,
+            )
+        } else {
+            None
+        };
+        Ok(NovaIaAutomacao {
+            nome: input.nome.trim().to_string(),
+            descricao: input.descricao.trim().to_string(),
+            idagente: input.idagente,
+            gatilho,
+            config: input.config.clone(),
+            instrucao: input.instrucao.trim().to_string(),
+            notificar: input.notificar,
+            ativo,
+            proxima_execucao_em,
+            criado_por,
+        })
+    }
+}
+
+/// Próxima execução a partir de `base` (UTC). `intervalo`: minutos a
+/// partir de agora (clamp 5–43_200). `diaria`: próximo `hora` no
+/// horário de Brasília — UTC-3 fixo (Brasil sem DST desde 2019).
+/// `manual`: nunca agenda.
+fn proxima_execucao(
+    gatilho: &str,
+    config: &JsonValue,
+    base: chrono::DateTime<chrono::Utc>,
+) -> Option<chrono::DateTime<chrono::Utc>> {
+    use chrono::{Duration, NaiveTime};
+    match gatilho {
+        "intervalo" => {
+            let min = config["intervalo_min"]
+                .as_i64()
+                .unwrap_or(60)
+                .clamp(5, 43_200);
+            Some(base + Duration::minutes(min))
+        }
+        "diaria" => {
+            let hora = config["hora"].as_str().unwrap_or("07:00");
+            let t = NaiveTime::parse_from_str(hora, "%H:%M").ok()?;
+            // Converte pra relógio de Brasília (base - 3h), acha o próximo
+            // horário e devolve em UTC.
+            let brt = base - Duration::hours(3);
+            let mut cand = brt.date_naive().and_time(t);
+            if cand <= brt.naive_local() {
+                cand = cand.checked_add_signed(Duration::days(1)).unwrap_or(cand);
+            }
+            Some(chrono::DateTime::from_naive_utc_and_offset(
+                cand + Duration::hours(3),
+                chrono::Utc,
+            ))
+        }
+        _ => None,
     }
 }

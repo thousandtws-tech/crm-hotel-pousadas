@@ -7,9 +7,9 @@ use async_trait::async_trait;
 use std::sync::Arc;
 
 use crate::entities::ia::{
-    CredenciaisIa, IaAgente, IaAprovacaoView, IaConversa, IaExecucao, IaGeracao, IaGeracaoInput,
-    IaMensagemRow, IaModelo, IaModeloInfo, IaRisco, IaToolCallRow, IaToolSpec, IaUsoNovo,
-    IaUsoResumo,
+    CredenciaisIa, IaAgente, IaAprovacaoView, IaAutomacao, IaConversa, IaExecucao, IaGeracao,
+    IaGeracaoInput, IaMensagemRow, IaModelo, IaModeloInfo, IaRisco, IaToolCallRow, IaToolSpec,
+    IaUsoNovo, IaUsoResumo,
 };
 use crate::entities::integracao::ProvedorIntegracao;
 use crate::error::DomainError;
@@ -188,17 +188,20 @@ pub trait IaAgenteRepository: Send + Sync {
 #[async_trait]
 pub trait IaExecucaoRepository: Send + Sync {
     /// Abre a execução (`em_andamento`) — retorna o id.
+    /// `idautomacao` marca execuções disparadas pelo Automation Engine.
     async fn abrir(
         &self,
         idagente: i64,
         idconversa: Option<i64>,
         disparado_por: Option<i64>,
         entrada: &str,
+        idautomacao: Option<i64>,
     ) -> Result<i64, DomainError>;
     async fn buscar(&self, id: i64) -> Result<Option<IaExecucao>, DomainError>;
     async fn listar(
         &self,
         idagente: Option<i64>,
+        idautomacao: Option<i64>,
         limite: i64,
     ) -> Result<Vec<IaExecucao>, DomainError>;
     /// Acumula um passo: tokens do modelo + custo estimado da geração.
@@ -249,4 +252,52 @@ pub trait IaExecucaoRepository: Send + Sync {
         motivo: Option<&str>,
     ) -> Result<(), DomainError>;
     async fn aprovacoes_pendentes(&self) -> Result<Vec<IaAprovacaoView>, DomainError>;
+}
+
+/// Nova/atualização de automação — `proxima` já calculada pela aplicação.
+#[derive(Debug, Clone)]
+pub struct NovaIaAutomacao {
+    pub nome: String,
+    pub descricao: String,
+    pub idagente: i64,
+    pub gatilho: String,
+    pub config: serde_json::Value,
+    pub instrucao: String,
+    pub notificar: bool,
+    pub ativo: bool,
+    pub proxima_execucao_em: Option<chrono::DateTime<chrono::Utc>>,
+    pub criado_por: Option<i64>,
+}
+
+/// Persistência do Automation Engine — claim atômico das devidas p/
+/// N réplicas: `reivindicar` adia `proxima_execucao_em` antes de rodar,
+/// então duas instâncias não executam a mesma automação ao mesmo tempo.
+#[async_trait]
+pub trait IaAutomacaoRepository: Send + Sync {
+    async fn criar(&self, a: &NovaIaAutomacao) -> Result<i64, DomainError>;
+    async fn atualizar(&self, id: i64, a: &NovaIaAutomacao) -> Result<(), DomainError>;
+    async fn listar(&self) -> Result<Vec<IaAutomacao>, DomainError>;
+    async fn buscar(&self, id: i64) -> Result<Option<IaAutomacao>, DomainError>;
+    /// Liga/desliga — ao ligar, `proxima` já vem calculada.
+    async fn definir_ativo(
+        &self,
+        id: i64,
+        ativo: bool,
+        proxima: Option<chrono::DateTime<chrono::Utc>>,
+    ) -> Result<(), DomainError>;
+    /// Automações devidas: ativas com `proxima_execucao_em <= now()`.
+    async fn devidas(&self, limite: i64) -> Result<Vec<IaAutomacao>, DomainError>;
+    /// Claim: adia a execução ~10 min — quem pegou roda, os outros nós
+    /// pulam (a `pos_execucao` recalcula a próxima real ao terminar).
+    async fn reivindicar(&self, id: i64) -> Result<bool, DomainError>;
+    /// Pós-execução: registra status final + próxima execução real.
+    async fn pos_execucao(
+        &self,
+        id: i64,
+        status: &str,
+        proxima: Option<chrono::DateTime<chrono::Utc>>,
+    ) -> Result<(), DomainError>;
+    /// Dono da conversa/transcript quando `criado_por` é NULL (seeds):
+    /// primeiro admin do sistema.
+    async fn dono_fallback(&self) -> Result<Option<i64>, DomainError>;
 }

@@ -470,6 +470,27 @@
   }
 }
 
+.historico {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--bd, #e4e7ec);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  li {
+    display: flex;
+    gap: 10px;
+    font-size: 0.78rem;
+    align-items: baseline;
+  }
+
+  .vazio {
+    color: var(--tx-sec, #667085);
+  }
+}
+
 @media (max-width: 860px) {
   .chat {
     grid-template-columns: 1fr;

@@ -346,6 +346,10 @@ pub fn build_services(settings: &Settings, pool: &PgPool, eventos: &EventBus) ->
                 as Arc<dyn clarituz_domain::ports::IaModeloRepository>,
             gw,
             tool_registry,
+            Arc::new(crate::persistence::repositories::PgIaAutomacao::new(
+                pool.clone(),
+            )) as Arc<dyn clarituz_domain::ports::IaAutomacaoRepository>,
+            publisher.clone(),
         ))
     });
     // Google Hub — adapters sobre o Identity Core (token auto-renovado).

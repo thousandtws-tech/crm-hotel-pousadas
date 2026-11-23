@@ -11,6 +11,7 @@ mod atendimento;
 mod comunicacao;
 mod distribuicao;
 mod fiscal;
+mod ia;
 mod metricas;
 mod pagamentos;
 mod rotinas;
@@ -31,6 +32,7 @@ pub fn spawn_all(state: &AppState, stripe_ativo: bool) {
     fiscal::spawn(state);
     distribuicao::spawn(state);
     atendimento::spawn(state);
+    ia::spawn(state);
     rotinas::spawn(state);
     metricas::spawn(state.pool.clone(), state.eventos.clone());
 }

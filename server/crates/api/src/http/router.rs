@@ -477,6 +477,23 @@ pub fn build(state: AppState) -> Router {
             "/ia/aprovacoes/{id}/decidir",
             post(routes::ia::decidir_aprovacao),
         )
+        // ---- Automation Engine (fase 3) — agenda + disparo manual
+        .route(
+            "/ia/automacoes",
+            get(routes::ia::listar_automacoes).post(routes::ia::criar_automacao),
+        )
+        .route(
+            "/ia/automacoes/{id}",
+            patch(routes::ia::atualizar_automacao),
+        )
+        .route(
+            "/ia/automacoes/{id}/ativacao",
+            patch(routes::ia::ativar_automacao),
+        )
+        .route(
+            "/ia/automacoes/{id}/disparar",
+            post(routes::ia::disparar_automacao),
+        )
         // ---- Google Hub — catálogo + OAuth (admin; callback é público) ---
         .route(
             "/integracoes/google/conectores",

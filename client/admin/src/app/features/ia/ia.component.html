@@ -18,6 +18,13 @@
       <button type="button" [class.ativa]="aba() === 'agentes'" (click)="aba.set('agentes')">
         Agentes
       </button>
+      <button
+        type="button"
+        [class.ativa]="aba() === 'automacoes'"
+        (click)="aba.set('automacoes')"
+      >
+        Automações
+      </button>
     </nav>
   </header>
 
@@ -287,6 +294,134 @@
               {{ salvando() ? 'Salvando…' : 'Salvar' }}
             </button>
             <button type="button" class="mini" (click)="cancelarEdicao()">Cancelar</button>
+          </div>
+        </form>
+      }
+    </section>
+  }
+
+  <!-- ========================= AUTOMAÇÕES ========================== -->
+  @if (aba() === 'automacoes') {
+    <section class="agentes">
+      <div class="agentes-lista">
+        <div class="rail-topo">
+          <span>Automações</span>
+          <button type="button" class="mini" (click)="novaAutomacao()">
+            <mat-icon>add</mat-icon> Nova
+          </button>
+        </div>
+        @for (a of automacoes(); track a.id) {
+          <article class="card agente" [class.inativo]="!a.ativo">
+            <header>
+              <strong>{{ a.nome }}</strong>
+              <span class="meta">{{ agenteNome(a.idagente) }}</span>
+            </header>
+            <p>{{ a.descricao }}</p>
+            <p class="meta">
+              {{ gatilhoDescricao(a) }}
+              @if (a.ativo && a.proxima_execucao_em) {
+                · próxima {{ a.proxima_execucao_em | date: 'dd/MM HH:mm' }}
+              }
+              @if (a.ultimo_status) {
+                · última: {{ rotuloStatus(a.ultimo_status) }}
+              }
+            </p>
+            <div class="acoes">
+              <button
+                type="button"
+                class="mini"
+                [disabled]="autDisparando() === a.id"
+                (click)="dispararAutomacao(a)"
+              >
+                {{ autDisparando() === a.id ? 'Rodando…' : 'Executar agora' }}
+              </button>
+              <button type="button" class="mini" (click)="editarAutomacao(a)">Editar</button>
+              <button type="button" class="mini" (click)="historicoAutomacao(a)">
+                {{ autHistoricoDe() === a.id ? 'Ocultar' : 'Histórico' }}
+              </button>
+              <button type="button" class="mini" (click)="alternarAutomacao(a)">
+                {{ a.ativo ? 'Desativar' : 'Ativar' }}
+              </button>
+            </div>
+            @if (autHistoricoDe() === a.id) {
+              <ul class="historico">
+                @for (e of autHistorico(); track e.id) {
+                  <li>
+                    <span class="meta">{{ e.criado_em | date: 'dd/MM HH:mm' }}</span>
+                    <span>{{ rotuloStatus(e.status) }}</span>
+                    <span class="meta">{{ e.passos }} passos</span>
+                  </li>
+                } @empty {
+                  <li class="vazio">Sem execuções ainda.</li>
+                }
+              </ul>
+            }
+          </article>
+        } @empty {
+          <p class="aviso-thread">Nenhuma automação cadastrada.</p>
+        }
+      </div>
+
+      @if (autEditando() || autCriando()) {
+        <form class="agente-form" [formGroup]="formAut" (ngSubmit)="salvarAutomacao()">
+          <h2>{{ autEditando() ? 'Editar automação' : 'Nova automação' }}</h2>
+          <label class="campo">
+            <span>Nome</span>
+            <input formControlName="nome" type="text" required />
+          </label>
+          <label class="campo">
+            <span>Descrição</span>
+            <input formControlName="descricao" type="text" />
+          </label>
+          <label class="campo">
+            <span>Agente</span>
+            <select formControlName="idagente">
+              @for (ag of agentes(); track ag.id) {
+                <option [value]="ag.id">{{ ag.nome }} — {{ ag.provedor }}</option>
+              }
+            </select>
+          </label>
+          <label class="campo">
+            <span>Gatilho</span>
+            <select formControlName="gatilho">
+              <option value="manual">Manual (só disparo sob demanda)</option>
+              <option value="intervalo">A cada X minutos</option>
+              <option value="diaria">Diariamente (horário de Brasília)</option>
+            </select>
+          </label>
+          @if (formAut.controls.gatilho.value === 'intervalo') {
+            <label class="campo">
+              <span>Intervalo (minutos)</span>
+              <input formControlName="intervalo_min" type="number" min="5" max="43200" />
+            </label>
+          }
+          @if (formAut.controls.gatilho.value === 'diaria') {
+            <label class="campo">
+              <span>Hora (HH:MM)</span>
+              <input formControlName="hora" type="time" />
+            </label>
+          }
+          <label class="campo">
+            <span>Instrução enviada ao agente</span>
+            <textarea
+              formControlName="instrucao"
+              rows="4"
+              placeholder="Ex.: gere o resumo das chegadas de hoje…"
+            ></textarea>
+          </label>
+          <label class="check">
+            <input formControlName="notificar" type="checkbox" />
+            <span>Avisar no sino ao terminar cada execução</span>
+          </label>
+          <label class="check">
+            <input formControlName="ativo" type="checkbox" />
+            <span>Ativa (agenda vigente)</span>
+          </label>
+          <div class="acoes">
+            <button type="submit" class="ok" [disabled]="formAut.invalid || autSalvando()">
+              {{ autSalvando() ? 'Salvando…' : 'Salvar' }}
+            </button>
+            <button type="button" class="mini" (click)="cancelarAutomacao()">Cancelar</button>
           </div>
         </form>
       }

@@ -8,13 +8,13 @@ use axum::extract::{Path, Query, State};
 use axum::Json;
 use clarituz_application::actor::Ator;
 use clarituz_application::dto::ia::{
-    IaAgenteInput, IaConversaNova, IaCustoInput, IaDecisaoInput, IaExecucaoView, IaExecutarInput,
-    IaGerarInput,
+    IaAgenteInput, IaAutomacaoInput, IaConversaNova, IaCustoInput, IaDecisaoInput, IaExecucaoView,
+    IaExecutarInput, IaGerarInput,
 };
 use clarituz_application::services::{IaAgenteService, IaService};
 use clarituz_domain::entities::ia::{
-    IaAgente, IaAprovacaoView, IaConversa, IaExecucao, IaGeracao, IaMensagemRow, IaModelo,
-    IaUsoResumo,
+    IaAgente, IaAprovacaoView, IaAutomacao, IaConversa, IaExecucao, IaGeracao, IaMensagemRow,
+    IaModelo, IaUsoResumo,
 };
 use clarituz_domain::entities::integracao::ProvedorIntegracao;
 use clarituz_domain::DomainError;
@@ -225,17 +225,20 @@ pub async fn executar_agente(
 #[derive(Deserialize)]
 pub struct ExecucoesQuery {
     agente: Option<i64>,
+    automacao: Option<i64>,
     limite: Option<i64>,
 }
 
-/// GET /ia/execucoes?agente=&limite= — histórico de execuções.
+/// GET /ia/execucoes?agente=&automacao=&limite= — histórico de execuções.
 pub async fn listar_execucoes(
     State(s): State<AppState>,
     ator: Ator,
     Query(q): Query<ExecucoesQuery>,
 ) -> Result<Json<Vec<IaExecucao>>, AppError> {
     Ok(Json(
-        agente_svc(&s)?.execucoes(&ator, q.agente, q.limite).await?,
+        agente_svc(&s)?
+            .execucoes(&ator, q.agente, q.automacao, q.limite)
+            .await?,
     ))
 }
 
@@ -268,4 +271,62 @@ pub async fn decidir_aprovacao(
             .decidir(&ator, id, input.aprovar, input.motivo)
             .await?,
     ))
+}
+
+// ---------------------------------------------------------------------------
+// Automation Engine — CRUD, kill switch, disparo manual. O tick periódico
+// mora no worker `ia` (`workers/ia.rs`), não em rota.
+// ---------------------------------------------------------------------------
+
+/// GET /ia/automacoes — automações cadastradas (ativas e inativas).
+pub async fn listar_automacoes(
+    State(s): State<AppState>,
+    ator: Ator,
+) -> Result<Json<Vec<IaAutomacao>>, AppError> {
+    Ok(Json(agente_svc(&s)?.automacoes(&ator).await?))
+}
+
+/// POST /ia/automacoes — cria automação (agente + gatilho + instrução).
+pub async fn criar_automacao(
+    State(s): State<AppState>,
+    ator: Ator,
+    Json(input): Json<IaAutomacaoInput>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let id = agente_svc(&s)?.criar_automacao(&ator, input).await?;
+    Ok(Json(serde_json::json!({"id": id})))
+}
+
+/// PATCH /ia/automacoes/{id} — update completo (recalcula próxima).
+pub async fn atualizar_automacao(
+    State(s): State<AppState>,
+    ator: Ator,
+    Path(id): Path<i64>,
+    Json(input): Json<IaAutomacaoInput>,
+) -> Result<StatusOk, AppError> {
+    agente_svc(&s)?
+        .atualizar_automacao(&ator, id, input)
+        .await?;
+    Ok(StatusOk)
+}
+
+/// PATCH /ia/automacoes/{id}/ativacao — kill switch da agenda.
+pub async fn ativar_automacao(
+    State(s): State<AppState>,
+    ator: Ator,
+    Path(id): Path<i64>,
+    Json(input): Json<AtivacaoInput>,
+) -> Result<StatusOk, AppError> {
+    agente_svc(&s)?
+        .definir_ativo_automacao(&ator, id, input.ativo)
+        .await?;
+    Ok(StatusOk)
+}
+
+/// POST /ia/automacoes/{id}/disparar — roda agora (fora da agenda).
+pub async fn disparar_automacao(
+    State(s): State<AppState>,
+    ator: Ator,
+    Path(id): Path<i64>,
+) -> Result<Json<IaExecucaoView>, AppError> {
+    Ok(Json(agente_svc(&s)?.disparar_automacao(&ator, id).await?))
 }

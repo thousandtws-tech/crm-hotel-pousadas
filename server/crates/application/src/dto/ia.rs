@@ -108,3 +108,28 @@ pub struct IaDecisaoInput {
     #[serde(default)]
     pub motivo: Option<String>,
 }
+
+/// POST/PATCH `/ia/automacoes` — agente + gatilho (`intervalo`|
+/// `diaria`|`manual`) + instrução enviada a cada disparo.
+#[derive(Debug, Deserialize)]
+pub struct IaAutomacaoInput {
+    pub nome: String,
+    #[serde(default)]
+    pub descricao: String,
+    pub idagente: i64,
+    #[serde(default = "gatilho_default")]
+    pub gatilho: String,
+    /// `{"intervalo_min":60}` | `{"hora":"07:00"}` | `{}`.
+    #[serde(default)]
+    pub config: serde_json::Value,
+    #[serde(default)]
+    pub instrucao: String,
+    #[serde(default = "sim")]
+    pub notificar: bool,
+    #[serde(default)]
+    pub ativo: bool,
+}
+
+fn gatilho_default() -> String {
+    "manual".into()
+}

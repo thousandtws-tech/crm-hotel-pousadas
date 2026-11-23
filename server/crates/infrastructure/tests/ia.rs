@@ -12,13 +12,13 @@ use std::sync::Arc;
 use clarituz_domain::entities::ia::IaUsoNovo;
 use clarituz_domain::entities::{AmbienteIntegracao, ProvedorIntegracao};
 use clarituz_domain::ports::ia::{
-    IaAgenteRepository, IaExecucaoRepository, IaToolCtx, IaToolRegistry, IaUsoRepository,
-    NovoIaAgente,
+    IaAgenteRepository, IaAutomacaoRepository, IaExecucaoRepository, IaToolCtx, IaToolRegistry,
+    IaUsoRepository, NovaIaAutomacao, NovoIaAgente,
 };
 use clarituz_domain::ports::{IntegracaoRepository, NovaIntegracao};
 use clarituz_infrastructure::integrations::ia_tools::PgIaToolRegistry;
 use clarituz_infrastructure::repositories::{
-    PgClienteRepository, PgGovernancaRepository, PgIaAgente, PgIaExecucao, PgIaUso,
+    PgClienteRepository, PgGovernancaRepository, PgIaAgente, PgIaAutomacao, PgIaExecucao, PgIaUso,
     PgIntegracaoRepository, PgReservaRepository,
 };
 use sqlx::PgPool;
@@ -132,7 +132,7 @@ async fn execucao_e_aprovacao_persistem(pool: PgPool) {
         .unwrap();
 
     let repo = PgIaExecucao::new(pool.clone());
-    let ex = repo.abrir(id, None, None, "oi").await.unwrap();
+    let ex = repo.abrir(id, None, None, "oi", None).await.unwrap();
     let tc = repo
         .tool_call_registrar(ex, "reservas.listar", &serde_json::json!({}), "read_only")
         .await
@@ -228,4 +228,81 @@ async fn tool_registry_catalogo_validacao_e_execucao(pool: PgPool) {
         )
         .await
         .is_err());
+}
+
+// ---------------------------------------------------------------------------
+// Fase 3 — Automation Engine. Migration 0082 semeia `resumo_diario`; o
+// claim `reivindicar` precisa deduplicar entre réplicas e a execução
+// guarda `idautomacao` pra auditoria do histórico por automação.
+// ---------------------------------------------------------------------------
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn automacao_seed_claim_e_vinculo(pool: PgPool) {
+    let repo = PgIaAutomacao::new(pool.clone());
+
+    // Seed da 0082 — desativada, gatilho diário 07:00, ligada ao `assistente`.
+    let seed = repo
+        .listar()
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|a| a.nome == "resumo_diario")
+        .unwrap();
+    assert_eq!(seed.gatilho, "diaria");
+    assert!(!seed.ativo);
+
+    let agente = repo.buscar(seed.id).await.unwrap().unwrap().idagente;
+    let passado = chrono::Utc::now() - chrono::Duration::minutes(1);
+    let futuro = chrono::Utc::now() + chrono::Duration::minutes(30);
+    let aut = repo
+        .criar(&NovaIaAutomacao {
+            nome: "aut-teste".into(),
+            descricao: String::new(),
+            idagente: agente,
+            gatilho: "intervalo".into(),
+            config: serde_json::json!({"intervalo_min": 30}),
+            instrucao: "rode".into(),
+            notificar: false,
+            ativo: true,
+            proxima_execucao_em: Some(passado),
+            criado_por: None,
+        })
+        .await
+        .unwrap();
+
+    // Devida → claim atômico: primeira réplica ganha, segunda perde.
+    let devidas = repo.devidas(5).await.unwrap();
+    assert!(devidas.iter().any(|a| a.id == aut));
+    assert!(repo.reivindicar(aut).await.unwrap());
+    assert!(!repo.reivindicar(aut).await.unwrap());
+    assert!(repo.devidas(5).await.unwrap().iter().all(|a| a.id != aut));
+
+    // Pós-execução registra status + próxima real.
+    repo.pos_execucao(aut, "concluida", Some(futuro))
+        .await
+        .unwrap();
+    let depois = repo.buscar(aut).await.unwrap().unwrap();
+    assert_eq!(depois.ultimo_status.as_deref(), Some("concluida"));
+    assert!(depois.ultima_execucao_em.is_some());
+    // timestamptz trunca pra microssegundo — compara com tolerância.
+    let dif = (depois.proxima_execucao_em.unwrap() - futuro)
+        .num_milliseconds()
+        .abs();
+    assert!(dif < 5);
+
+    // Execução carrega idautomacao e o histórico filtra por ela.
+    let execs = PgIaExecucao::new(pool);
+    let ex = execs
+        .abrir(agente, None, None, "rode", Some(aut))
+        .await
+        .unwrap();
+    let por_aut = execs.listar(None, Some(aut), 10).await.unwrap();
+    assert_eq!(por_aut.len(), 1);
+    assert_eq!(por_aut[0].id, ex);
+    assert_eq!(por_aut[0].idautomacao, Some(aut));
+    assert!(execs
+        .listar(None, Some(999_999), 10)
+        .await
+        .unwrap()
+        .is_empty());
 }

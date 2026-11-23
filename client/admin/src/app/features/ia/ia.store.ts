@@ -8,7 +8,7 @@ import { IntegracoesApi } from '@core/api/integracoes.api';
 import { NotifyService } from '@core/services/notify.service';
 import * as M from '@core/models';
 
-type Aba = 'chat' | 'agentes' | 'aprovacoes';
+type Aba = 'chat' | 'agentes' | 'aprovacoes' | 'automacoes';
 
 const POLITICAS: { v: M.IaPolitica; r: string }[] = [
   { v: 'nunca', r: 'Nunca aprovar (somente leitura)' },
@@ -68,6 +68,31 @@ export abstract class IaStore {
   );
   protected readonly agentesAtivos = computed(() => this.agentes().filter((a) => a.ativo));
 
+  // ---- Automações ----------------------------------------------------------
+  protected readonly automacoes = signal<M.IaAutomacao[]>([]);
+  protected readonly autEditando = signal<M.IaAutomacao | null>(null);
+  protected readonly autCriando = signal(false);
+  protected readonly autSalvando = signal(false);
+  protected readonly autDisparando = signal<number | null>(null);
+  /** Histórico de execuções da automação selecionada no painel. */
+  protected readonly autHistorico = signal<M.IaExecucao[]>([]);
+  protected readonly autHistoricoDe = signal<number | null>(null);
+
+  protected readonly formAut = this.fb.nonNullable.group({
+    nome: ['', [Validators.required, Validators.minLength(2)]],
+    descricao: [''],
+    idagente: [0, [Validators.required, Validators.min(1)]],
+    gatilho: this.fb.nonNullable.control<M.IaGatilho>('manual'),
+    intervalo_min: [60],
+    hora: ['07:00'],
+    instrucao: ['', Validators.required],
+    notificar: [true],
+    ativo: [false],
+  });
+
+  protected readonly agenteNome = (id: number) =>
+    this.agentes().find((a) => a.id === id)?.nome ?? `#${id}`;
+
   constructor() {
     this.carregar();
   }
@@ -85,6 +110,7 @@ export abstract class IaStore {
       error: () => {},
     });
     this.api.iaTools().subscribe({ next: (t) => this.tools.set(t), error: () => {} });
+    this.api.iaAutomacoes().subscribe({ next: (a) => this.automacoes.set(a), error: () => {} });
     this.recarregarAprovacoes();
   }
 
@@ -273,9 +299,136 @@ export abstract class IaStore {
     });
   }
 
+  // ---- Automações ----------------------------------------------------------
+
+  novaAutomacao() {
+    this.autCriando.set(true);
+    this.autEditando.set(null);
+    this.formAut.reset({
+      nome: '',
+      descricao: '',
+      idagente: this.agentesAtivos()[0]?.id ?? 0,
+      gatilho: 'manual',
+      intervalo_min: 60,
+      hora: '07:00',
+      instrucao: '',
+      notificar: true,
+      ativo: false,
+    });
+  }
+
+  editarAutomacao(a: M.IaAutomacao) {
+    this.autCriando.set(false);
+    this.autEditando.set(a);
+    this.formAut.reset({
+      nome: a.nome,
+      descricao: a.descricao,
+      idagente: a.idagente,
+      gatilho: a.gatilho,
+      intervalo_min: a.config.intervalo_min ?? 60,
+      hora: a.config.hora ?? '07:00',
+      instrucao: a.instrucao,
+      notificar: a.notificar,
+      ativo: a.ativo,
+    });
+  }
+
+  cancelarAutomacao() {
+    this.autCriando.set(false);
+    this.autEditando.set(null);
+  }
+
+  private recarregarAutomacoes() {
+    this.api.iaAutomacoes().subscribe({ next: (a) => this.automacoes.set(a) });
+  }
+
+  salvarAutomacao() {
+    if (this.formAut.invalid || this.autSalvando()) return;
+    const v = this.formAut.getRawValue();
+    const config: Record<string, unknown> =
+      v.gatilho === 'intervalo'
+        ? { intervalo_min: v.intervalo_min }
+        : v.gatilho === 'diaria'
+          ? { hora: v.hora }
+          : {};
+    const input: M.IaAutomacaoInput = {
+      nome: v.nome,
+      descricao: v.descricao,
+      idagente: v.idagente,
+      gatilho: v.gatilho,
+      config,
+      instrucao: v.instrucao,
+      notificar: v.notificar,
+      ativo: v.ativo,
+    };
+    this.autSalvando.set(true);
+    const alvo = this.autEditando();
+    const req = alvo
+      ? this.api.iaAutomacaoAtualizar(alvo.id, input)
+      : this.api.iaAutomacaoCriar(input);
+    req.subscribe({
+      next: () => {
+        this.autSalvando.set(false);
+        this.cancelarAutomacao();
+        this.recarregarAutomacoes();
+        this.notify.ok(alvo ? 'Automação atualizada.' : 'Automação criada.');
+      },
+      error: (e: HttpErrorResponse) => {
+        this.autSalvando.set(false);
+        this.notify.erro(e);
+      },
+    });
+  }
+
+  alternarAutomacao(a: M.IaAutomacao) {
+    this.api.iaAutomacaoAtivacao(a.id, !a.ativo).subscribe({
+      next: () => {
+        this.recarregarAutomacoes();
+        this.notify.ok(a.ativo ? 'Automação desativada.' : 'Automação ativada.');
+      },
+      error: (e: HttpErrorResponse) => this.notify.erro(e),
+    });
+  }
+
+  dispararAutomacao(a: M.IaAutomacao) {
+    if (this.autDisparando() != null) return;
+    this.autDisparando.set(a.id);
+    this.api.iaAutomacaoDisparar(a.id).subscribe({
+      next: (v) => {
+        this.autDisparando.set(null);
+        this.recarregarAutomacoes();
+        this.execucao.set(v);
+        this.notify.ok(`Disparada — ${this.rotuloStatus(v.execucao.status)}.`);
+        if (this.autHistoricoDe() === a.id) this.historicoAutomacao(a);
+      },
+      error: (e: HttpErrorResponse) => {
+        this.autDisparando.set(null);
+        this.notify.erro(e);
+      },
+    });
+  }
+
+  historicoAutomacao(a: M.IaAutomacao) {
+    this.autHistoricoDe.set(this.autHistoricoDe() === a.id ? null : a.id);
+    if (this.autHistoricoDe() == null) {
+      this.autHistorico.set([]);
+      return;
+    }
+    this.api.iaExecucoes(undefined, a.id).subscribe({
+      next: (e) => this.autHistorico.set(e),
+      error: () => {},
+    });
+  }
+
+  gatilhoDescricao(a: M.IaAutomacao): string {
+    if (a.gatilho === 'intervalo') return `a cada ${a.config.intervalo_min ?? 60} min`;
+    if (a.gatilho === 'diaria') return `diariamente às ${a.config.hora ?? '07:00'}`;
+    return 'manual';
+  }
+
   // ---- Helpers de template --------------------------------------------------
 
-  rotuloStatus(s: M.IaExecucaoStatus): string {
+  rotuloStatus(s: string | null): string {
     return (
       {
         em_andamento: 'Em andamento',
@@ -284,7 +437,7 @@ export abstract class IaStore {
         falhou: 'Falhou',
         cancelada: 'Cancelada',
         limite_atingido: 'Limite atingido',
-      }[s] ?? s
+      }[s ?? ''] ?? s ?? ''
     );
   }
 

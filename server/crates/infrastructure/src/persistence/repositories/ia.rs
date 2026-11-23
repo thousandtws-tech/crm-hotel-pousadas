@@ -3,13 +3,13 @@
 
 use async_trait::async_trait;
 use clarituz_domain::entities::ia::{
-    IaAgente, IaAprovacaoView, IaConversa, IaExecucao, IaMensagemRow, IaModelo, IaModeloInfo,
-    IaToolCallRow, IaUsoNovo, IaUsoResumo,
+    IaAgente, IaAprovacaoView, IaAutomacao, IaConversa, IaExecucao, IaMensagemRow, IaModelo,
+    IaModeloInfo, IaToolCallRow, IaUsoNovo, IaUsoResumo,
 };
 use clarituz_domain::error::DomainError;
 use clarituz_domain::ports::{
-    IaAgenteRepository, IaConversaRepository, IaExecucaoRepository, IaModeloRepository,
-    IaUsoRepository, NovoIaAgente,
+    IaAgenteRepository, IaAutomacaoRepository, IaConversaRepository, IaExecucaoRepository,
+    IaModeloRepository, IaUsoRepository, NovaIaAutomacao, NovoIaAgente,
 };
 use sqlx::PgPool;
 
@@ -399,8 +399,8 @@ impl PgIaExecucao {
     }
 }
 
-const EXEC_COLS: &str = "id, idagente, idconversa, disparado_por, status, entrada,
-                         saida, passos, prompt_tokens, completion_tokens,
+const EXEC_COLS: &str = "id, idagente, idconversa, disparado_por, idautomacao, status,
+                         entrada, saida, passos, prompt_tokens, completion_tokens,
                          custo_estimado_usd, erro, criado_em, concluido_em";
 
 const TOOL_COLS: &str = "id, idexecucao, ferramenta, argumentos, resultado,
@@ -414,15 +414,17 @@ impl IaExecucaoRepository for PgIaExecucao {
         idconversa: Option<i64>,
         disparado_por: Option<i64>,
         entrada: &str,
+        idautomacao: Option<i64>,
     ) -> Result<i64, DomainError> {
         sqlx::query_scalar::<_, i64>(
-            "INSERT INTO ai_execucao (idagente, idconversa, disparado_por, entrada)
-             VALUES ($1,$2,$3,$4) RETURNING id",
+            "INSERT INTO ai_execucao (idagente, idconversa, disparado_por, entrada, idautomacao)
+             VALUES ($1,$2,$3,$4,$5) RETURNING id",
         )
         .bind(idagente)
         .bind(idconversa)
         .bind(disparado_por)
         .bind(entrada)
+        .bind(idautomacao)
         .fetch_one(&self.pool)
         .await
         .map_err(map_db_err)
@@ -441,14 +443,17 @@ impl IaExecucaoRepository for PgIaExecucao {
     async fn listar(
         &self,
         idagente: Option<i64>,
+        idautomacao: Option<i64>,
         limite: i64,
     ) -> Result<Vec<IaExecucao>, DomainError> {
         sqlx::query_as::<_, IaExecucao>(&format!(
             "SELECT {EXEC_COLS} FROM ai_execucao
               WHERE ($1::bigint IS NULL OR idagente = $1)
-              ORDER BY criado_em DESC LIMIT $2"
+                AND ($2::bigint IS NULL OR idautomacao = $2)
+              ORDER BY criado_em DESC LIMIT $3"
         ))
         .bind(idagente)
+        .bind(idautomacao)
         .bind(limite.clamp(1, 100))
         .fetch_all(&self.pool)
         .await
@@ -633,6 +638,175 @@ impl IaExecucaoRepository for PgIaExecucao {
               ORDER BY a.criado_em",
         )
         .fetch_all(&self.pool)
+        .await
+        .map_err(map_db_err)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Automation Engine — `ai_automacao` com claim atômico p/ N réplicas.
+// ---------------------------------------------------------------------------
+
+pub struct PgIaAutomacao {
+    pool: PgPool,
+}
+
+impl PgIaAutomacao {
+    pub fn new(pool: PgPool) -> Self {
+        Self { pool }
+    }
+}
+
+const AUT_COLS: &str = "id, nome, descricao, idagente, gatilho, config, instrucao,
+                        notificar, ativo, proxima_execucao_em, ultima_execucao_em,
+                        ultimo_status, criado_por, criado_em, atualizado_em";
+
+#[async_trait]
+impl IaAutomacaoRepository for PgIaAutomacao {
+    async fn criar(&self, a: &NovaIaAutomacao) -> Result<i64, DomainError> {
+        sqlx::query_scalar::<_, i64>(
+            "INSERT INTO ai_automacao
+                (nome, descricao, idagente, gatilho, config, instrucao,
+                 notificar, ativo, proxima_execucao_em, criado_por)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id",
+        )
+        .bind(&a.nome)
+        .bind(&a.descricao)
+        .bind(a.idagente)
+        .bind(&a.gatilho)
+        .bind(&a.config)
+        .bind(&a.instrucao)
+        .bind(a.notificar)
+        .bind(a.ativo)
+        .bind(a.proxima_execucao_em)
+        .bind(a.criado_por)
+        .fetch_one(&self.pool)
+        .await
+        .map_err(map_db_err)
+    }
+
+    async fn atualizar(&self, id: i64, a: &NovaIaAutomacao) -> Result<(), DomainError> {
+        let n = sqlx::query(
+            "UPDATE ai_automacao SET
+                nome = $2, descricao = $3, idagente = $4, gatilho = $5,
+                config = $6, instrucao = $7, notificar = $8, ativo = $9,
+                proxima_execucao_em = $10, atualizado_em = now()
+             WHERE id = $1",
+        )
+        .bind(id)
+        .bind(&a.nome)
+        .bind(&a.descricao)
+        .bind(a.idagente)
+        .bind(&a.gatilho)
+        .bind(&a.config)
+        .bind(&a.instrucao)
+        .bind(a.notificar)
+        .bind(a.ativo)
+        .bind(a.proxima_execucao_em)
+        .execute(&self.pool)
+        .await
+        .map_err(map_db_err)?;
+        if n.rows_affected() == 0 {
+            return Err(DomainError::nao_encontrado("Automação não encontrada."));
+        }
+        Ok(())
+    }
+
+    async fn listar(&self) -> Result<Vec<IaAutomacao>, DomainError> {
+        sqlx::query_as::<_, IaAutomacao>(&format!(
+            "SELECT {AUT_COLS} FROM ai_automacao ORDER BY nome"
+        ))
+        .fetch_all(&self.pool)
+        .await
+        .map_err(map_db_err)
+    }
+
+    async fn buscar(&self, id: i64) -> Result<Option<IaAutomacao>, DomainError> {
+        sqlx::query_as::<_, IaAutomacao>(&format!(
+            "SELECT {AUT_COLS} FROM ai_automacao WHERE id = $1"
+        ))
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(map_db_err)
+    }
+
+    async fn definir_ativo(
+        &self,
+        id: i64,
+        ativo: bool,
+        proxima: Option<chrono::DateTime<chrono::Utc>>,
+    ) -> Result<(), DomainError> {
+        let n = sqlx::query(
+            "UPDATE ai_automacao SET ativo = $2, proxima_execucao_em = $3,
+                atualizado_em = now()
+             WHERE id = $1",
+        )
+        .bind(id)
+        .bind(ativo)
+        .bind(proxima)
+        .execute(&self.pool)
+        .await
+        .map_err(map_db_err)?;
+        if n.rows_affected() == 0 {
+            return Err(DomainError::nao_encontrado("Automação não encontrada."));
+        }
+        Ok(())
+    }
+
+    async fn devidas(&self, limite: i64) -> Result<Vec<IaAutomacao>, DomainError> {
+        sqlx::query_as::<_, IaAutomacao>(&format!(
+            "SELECT {AUT_COLS} FROM ai_automacao
+              WHERE ativo AND proxima_execucao_em <= now()
+              ORDER BY proxima_execucao_em LIMIT $1"
+        ))
+        .bind(limite.clamp(1, 20))
+        .fetch_all(&self.pool)
+        .await
+        .map_err(map_db_err)
+    }
+
+    async fn reivindicar(&self, id: i64) -> Result<bool, DomainError> {
+        // Adia a próxima em 10 min: se duas réplicas leram a mesma devida,
+        // só a primeira UPDATE vê a linha ainda devida e retorna true.
+        let ok = sqlx::query_scalar::<_, bool>(
+            "UPDATE ai_automacao SET proxima_execucao_em = now() + interval '10 minutes'
+              WHERE id = $1 AND ativo AND proxima_execucao_em <= now()
+             RETURNING true",
+        )
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(map_db_err)?;
+        Ok(ok.unwrap_or(false))
+    }
+
+    async fn pos_execucao(
+        &self,
+        id: i64,
+        status: &str,
+        proxima: Option<chrono::DateTime<chrono::Utc>>,
+    ) -> Result<(), DomainError> {
+        sqlx::query(
+            "UPDATE ai_automacao SET
+                ultima_execucao_em = now(), ultimo_status = $2,
+                proxima_execucao_em = $3, atualizado_em = now()
+             WHERE id = $1",
+        )
+        .bind(id)
+        .bind(status)
+        .bind(proxima)
+        .execute(&self.pool)
+        .await
+        .map_err(map_db_err)?;
+        Ok(())
+    }
+
+    async fn dono_fallback(&self) -> Result<Option<i64>, DomainError> {
+        sqlx::query_scalar::<_, i64>(
+            "SELECT id FROM funcionario WHERE nivel = 1 ORDER BY id LIMIT 1",
+        )
+        .fetch_optional(&self.pool)
         .await
         .map_err(map_db_err)
     }

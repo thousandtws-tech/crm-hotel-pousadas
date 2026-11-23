@@ -356,6 +356,8 @@ pub struct IaExecucao {
     pub idagente: i64,
     pub idconversa: Option<i64>,
     pub disparado_por: Option<i64>,
+    /// Automação que disparou (NULL em execução manual do chat).
+    pub idautomacao: Option<i64>,
     /// `em_andamento` | `aguardando_aprovacao` | `concluida` | `falhou` |
     /// `cancelada` | `limite_atingido`.
     pub status: String,
@@ -403,4 +405,30 @@ pub struct IaAprovacaoView {
     pub risco: String,
     pub idexecucao: i64,
     pub agente: String,
+}
+
+/// Automação — agente amarrado a um gatilho; roda o mesmo loop do
+/// runtime (tools, limites e aprovações idem). `hora` do gatilho
+/// diário é horário de Brasília (UTC-3 fixo — Brasil sem DST desde 2019).
+#[derive(Debug, Clone, FromRow, Serialize)]
+pub struct IaAutomacao {
+    pub id: i64,
+    pub nome: String,
+    pub descricao: String,
+    pub idagente: i64,
+    /// `intervalo` | `diaria` | `manual`.
+    pub gatilho: String,
+    /// `{"intervalo_min":60}` | `{"hora":"07:00"}` | `{}`.
+    pub config: serde_json::Value,
+    /// Entrada enviada ao agente a cada disparo.
+    pub instrucao: String,
+    /// Publica aviso no sino da equipe ao terminar cada execução.
+    pub notificar: bool,
+    pub ativo: bool,
+    pub proxima_execucao_em: Option<chrono::DateTime<chrono::Utc>>,
+    pub ultima_execucao_em: Option<chrono::DateTime<chrono::Utc>>,
+    pub ultimo_status: Option<String>,
+    pub criado_por: Option<i64>,
+    pub criado_em: chrono::DateTime<chrono::Utc>,
+    pub atualizado_em: chrono::DateTime<chrono::Utc>,
 }
