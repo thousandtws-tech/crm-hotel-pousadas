@@ -14,7 +14,7 @@ type Estado = 'carregando' | 'ok' | 'erro';
   imports: [RouterLink, DatePipe, CurrencyPipe],
   template: `
     <div class="min-h-screen bg-[#eef3f5] py-8 print:bg-white print:py-0">
-      <main class="mx-auto max-w-2xl px-4">
+      <main class="mx-auto max-w-5xl px-4 sm:px-6">
         @switch (estado()) {
           @case ('carregando') {
             <p class="py-24 text-center text-gray-600" role="status">Carregando voucher…</p>
@@ -33,164 +33,199 @@ type Estado = 'carregando' | 'ok' | 'erro';
           }
           @default {
             @if (v(); as v) {
-              <article class="overflow-hidden rounded-2xl bg-white shadow-lg print:rounded-none print:shadow-none">
+              <article class="overflow-hidden rounded-3xl bg-white shadow-xl print:rounded-none print:shadow-none">
 
-                <!-- cabeçalho do documento -->
-                <header class="bg-[#032B38] px-6 py-7 text-white">
-                  <div class="flex items-start justify-between gap-4">
+                <!-- cabeçalho — banda larga, estilo confirmação Airbnb -->
+                <header class="bg-[#032B38] px-8 py-8 text-white">
+                  <div class="flex flex-wrap items-start justify-between gap-4">
                     <div>
-                      <p class="text-xs font-medium uppercase tracking-widest text-[#8FBECB]">Voucher de reserva</p>
-                      <h1 class="mt-1 text-2xl font-semibold">{{ v.estabelecimento.nome ?? 'Pousada Espírito do Mar' }}</h1>
+                      <p class="text-xs font-medium uppercase tracking-[0.2em] text-[#8FBECB]">Voucher de reserva</p>
+                      <h1 class="mt-1.5 text-3xl font-semibold">{{ v.estabelecimento.nome ?? 'Pousada Espírito do Mar' }}</h1>
                       @if (v.estabelecimento.cnpj) {
-                        <p class="mt-0.5 text-xs text-white/70">CNPJ {{ v.estabelecimento.cnpj }}</p>
+                        <p class="mt-1 text-xs text-white/70">CNPJ {{ v.estabelecimento.cnpj }}</p>
                       }
                     </div>
                     <div class="text-right">
-                      <p class="text-xs text-[#8FBECB]">Reserva</p>
-                      <p class="text-xl font-semibold">#{{ v.reserva.id }}</p>
-                      <p class="mt-0.5 text-xs text-white/70">{{ v.hospede.nome }}</p>
+                      <p class="text-xs uppercase tracking-widest text-[#8FBECB]">Reserva</p>
+                      <p class="text-3xl font-semibold leading-none">#{{ v.reserva.id }}</p>
+                      <p class="mt-1.5 text-sm text-white/70">{{ v.hospede.nome }}</p>
+                      <span class="mt-2 inline-block rounded-full px-3 py-1 text-xs font-semibold
+                        {{ v.reserva.status === 'Cancelada' ? 'bg-red-500/20 text-red-100' : 'bg-emerald-400/20 text-emerald-100' }}">
+                        {{ v.reserva.status }}
+                      </span>
                     </div>
                   </div>
                 </header>
 
                 @if (v.reserva.status === 'Cancelada') {
-                  <p class="bg-red-50 px-6 py-2.5 text-center text-sm font-semibold text-red-700" role="alert">
+                  <p class="bg-red-50 px-8 py-2.5 text-center text-sm font-semibold text-red-700" role="alert">
                     Esta reserva foi cancelada — voucher apenas para referência.
                   </p>
                 }
 
-                <!-- dados da reserva -->
-                <section class="border-b border-gray-100 px-6 py-5" aria-labelledby="v-reserva">
-                  <h2 id="v-reserva" class="mb-3 text-xs font-semibold uppercase tracking-widest text-[#032B38]/60">
-                    Dados da reserva
-                  </h2>
-                  <dl class="grid grid-cols-2 gap-x-6 gap-y-2.5 text-sm sm:grid-cols-3">
-                    <div><dt class="text-gray-500">Check-in</dt><dd class="font-medium text-gray-900">{{ v.reserva.entrada | date: 'dd/MM/yyyy' }}</dd></div>
-                    <div><dt class="text-gray-500">Check-out</dt><dd class="font-medium text-gray-900">{{ v.reserva.saida | date: 'dd/MM/yyyy' }}</dd></div>
-                    <div><dt class="text-gray-500">Noites</dt><dd class="font-medium text-gray-900">{{ v.reserva.noites }}</dd></div>
-                    <div><dt class="text-gray-500">Hóspedes</dt><dd class="font-medium text-gray-900">{{ v.reserva.hospedes }}</dd></div>
-                    <div><dt class="text-gray-500">Canal</dt><dd class="font-medium text-gray-900">{{ v.reserva.canal }}</dd></div>
-                    <div><dt class="text-gray-500">Reservada em</dt><dd class="font-medium text-gray-900">{{ v.reserva.criado_em | date: 'dd/MM/yyyy HH:mm' }}</dd></div>
-                    <div><dt class="text-gray-500">Pagamento</dt><dd class="font-medium text-gray-900">{{ v.reserva.metodo_pagamento ?? 'A combinar' }}</dd></div>
-                    <div><dt class="text-gray-500">Situação</dt><dd class="font-medium text-gray-900">{{ v.reserva.status_pagamento }}</dd></div>
-                    <div><dt class="text-gray-500">Status</dt><dd class="font-medium text-gray-900">{{ v.reserva.status }}</dd></div>
-                  </dl>
-                  @if (v.reserva.observacoes) {
-                    <p class="mt-3 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600">
-                      <span class="font-semibold">Observações:</span> {{ v.reserva.observacoes }}
-                    </p>
-                  }
+                <!-- faixa de estadia — horizontal, o "resumo" do Airbnb -->
+                <section class="grid grid-cols-2 divide-gray-100 border-b border-gray-100 sm:grid-cols-5 sm:divide-x">
+                  <div class="px-8 py-5">
+                    <p class="text-xs font-medium uppercase tracking-widest text-gray-400">Check-in</p>
+                    <p class="mt-1 text-lg font-semibold text-gray-900">{{ v.reserva.entrada | date: 'dd/MM/yyyy' }}</p>
+                    <p class="text-xs capitalize text-gray-500">{{ v.reserva.entrada | date: 'EEEE' }}</p>
+                  </div>
+                  <div class="px-8 py-5">
+                    <p class="text-xs font-medium uppercase tracking-widest text-gray-400">Check-out</p>
+                    <p class="mt-1 text-lg font-semibold text-gray-900">{{ v.reserva.saida | date: 'dd/MM/yyyy' }}</p>
+                    <p class="text-xs capitalize text-gray-500">{{ v.reserva.saida | date: 'EEEE' }}</p>
+                  </div>
+                  <div class="px-8 py-5">
+                    <p class="text-xs font-medium uppercase tracking-widest text-gray-400">Noites</p>
+                    <p class="mt-1 text-lg font-semibold text-gray-900">{{ v.reserva.noites }}</p>
+                  </div>
+                  <div class="px-8 py-5">
+                    <p class="text-xs font-medium uppercase tracking-widest text-gray-400">Hóspedes</p>
+                    <p class="mt-1 text-lg font-semibold text-gray-900">{{ v.reserva.hospedes }}</p>
+                  </div>
+                  <div class="px-8 py-5">
+                    <p class="text-xs font-medium uppercase tracking-widest text-gray-400">Pagamento</p>
+                    <p class="mt-1 text-sm font-semibold text-gray-900">{{ v.reserva.metodo_pagamento ?? 'A combinar' }}</p>
+                    <p class="text-xs text-gray-500">{{ v.reserva.status_pagamento }}</p>
+                  </div>
                 </section>
 
-                <!-- hóspede -->
-                <section class="border-b border-gray-100 px-6 py-5" aria-labelledby="v-hospede">
-                  <h2 id="v-hospede" class="mb-3 text-xs font-semibold uppercase tracking-widest text-[#032B38]/60">
-                    Hóspede responsável
-                  </h2>
-                  <dl class="grid grid-cols-2 gap-x-6 gap-y-2.5 text-sm sm:grid-cols-3">
-                    <div class="col-span-2 sm:col-span-1"><dt class="text-gray-500">Nome</dt><dd class="font-medium text-gray-900">{{ v.hospede.nome }}</dd></div>
-                    @if (v.hospede.documento) {
-                      <div><dt class="text-gray-500">Documento</dt><dd class="font-medium text-gray-900">{{ v.hospede.documento }}</dd></div>
-                    }
-                    @if (v.hospede.nascimento) {
-                      <div><dt class="text-gray-500">Nascimento</dt><dd class="font-medium text-gray-900">{{ v.hospede.nascimento | date: 'dd/MM/yyyy' }}</dd></div>
-                    }
-                    @if (v.hospede.telefone) {
-                      <div><dt class="text-gray-500">Telefone</dt><dd class="font-medium text-gray-900">{{ v.hospede.telefone }}</dd></div>
-                    }
-                    @if (v.hospede.email) {
-                      <div class="col-span-2"><dt class="text-gray-500">E-mail</dt><dd class="font-medium text-gray-900">{{ v.hospede.email }}</dd></div>
-                    }
-                  </dl>
-                  @if (v.hospede.acompanhantes) {
-                    <p class="mt-3 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600">
-                      <span class="font-semibold">Acompanhantes:</span> {{ v.hospede.acompanhantes }}
-                    </p>
-                  }
-                </section>
+                <!-- corpo deitado: conteúdo à esquerda, valores à direita -->
+                <div class="grid lg:grid-cols-[1fr_360px] print:grid-cols-[1fr_300px]">
+                  <div>
+                    <!-- dados da reserva -->
+                    <section class="border-b border-gray-100 px-8 py-6" aria-labelledby="v-reserva">
+                      <h2 id="v-reserva" class="mb-4 text-xs font-semibold uppercase tracking-widest text-[#032B38]/60">
+                        Dados da reserva
+                      </h2>
+                      <dl class="grid grid-cols-2 gap-x-8 gap-y-3 text-sm sm:grid-cols-3">
+                        <div><dt class="text-gray-500">Canal</dt><dd class="font-medium text-gray-900">{{ v.reserva.canal }}</dd></div>
+                        <div><dt class="text-gray-500">Reservada em</dt><dd class="font-medium text-gray-900">{{ v.reserva.criado_em | date: 'dd/MM/yyyy HH:mm' }}</dd></div>
+                        <div><dt class="text-gray-500">Status</dt><dd class="font-medium text-gray-900">{{ v.reserva.status }}</dd></div>
+                      </dl>
+                      @if (v.reserva.observacoes) {
+                        <p class="mt-4 rounded-xl bg-gray-50 px-4 py-3 text-xs leading-relaxed text-gray-600">
+                          <span class="font-semibold">Observações:</span> {{ v.reserva.observacoes }}
+                        </p>
+                      }
+                    </section>
 
-                <!-- acomodação + valores -->
-                <section class="border-b border-gray-100 px-6 py-5" aria-labelledby="v-acom">
-                  <h2 id="v-acom" class="mb-3 text-xs font-semibold uppercase tracking-widest text-[#032B38]/60">
-                    Acomodação
-                  </h2>
-                  <div class="mb-4 flex items-center justify-between">
-                    <div>
-                      <p class="font-medium text-gray-900">
-                        {{ v.acomodacao.nome }}
-                        @if (v.acomodacao.quarto) { <span class="text-gray-500">— quarto {{ v.acomodacao.quarto }}</span> }
-                      </p>
-                      <p class="text-xs text-gray-500">
+                    <!-- hóspede -->
+                    <section class="border-b border-gray-100 px-8 py-6" aria-labelledby="v-hospede">
+                      <h2 id="v-hospede" class="mb-4 text-xs font-semibold uppercase tracking-widest text-[#032B38]/60">
+                        Hóspede responsável
+                      </h2>
+                      <dl class="grid grid-cols-2 gap-x-8 gap-y-3 text-sm sm:grid-cols-3">
+                        <div><dt class="text-gray-500">Nome</dt><dd class="font-medium text-gray-900">{{ v.hospede.nome }}</dd></div>
+                        @if (v.hospede.documento) {
+                          <div><dt class="text-gray-500">Documento</dt><dd class="font-medium text-gray-900">{{ v.hospede.documento }}</dd></div>
+                        }
+                        @if (v.hospede.nascimento) {
+                          <div><dt class="text-gray-500">Nascimento</dt><dd class="font-medium text-gray-900">{{ v.hospede.nascimento | date: 'dd/MM/yyyy' }}</dd></div>
+                        }
+                        @if (v.hospede.telefone) {
+                          <div><dt class="text-gray-500">Telefone</dt><dd class="font-medium text-gray-900">{{ v.hospede.telefone }}</dd></div>
+                        }
+                        @if (v.hospede.email) {
+                          <div class="col-span-2"><dt class="text-gray-500">E-mail</dt><dd class="font-medium text-gray-900">{{ v.hospede.email }}</dd></div>
+                        }
+                      </dl>
+                      @if (v.hospede.acompanhantes) {
+                        <p class="mt-4 rounded-xl bg-gray-50 px-4 py-3 text-xs leading-relaxed text-gray-600">
+                          <span class="font-semibold">Acompanhantes:</span> {{ v.hospede.acompanhantes }}
+                        </p>
+                      }
+                    </section>
+
+                    <!-- condições -->
+                    <section class="px-8 py-6" aria-labelledby="v-cond">
+                      <h2 id="v-cond" class="mb-4 text-xs font-semibold uppercase tracking-widest text-[#032B38]/60">
+                        Condições gerais e política
+                      </h2>
+                      <ul class="space-y-2 text-sm leading-relaxed text-gray-700">
+                        @if (v.condicoes.checkin || v.condicoes.checkout) {
+                          <li>Check-in: {{ v.condicoes.checkin ?? '—' }} · Check-out: {{ v.condicoes.checkout ?? '—' }}</li>
+                        }
+                        @if (v.condicoes.cafe) {
+                          <li>Café da manhã: {{ v.condicoes.cafe }}</li>
+                        }
+                        @if (politicaTexto(); as p) {
+                          <li><span class="font-medium">Cancelamento:</span> {{ p }}</li>
+                        }
+                        @if (v.condicoes.info_servicos) {
+                          <li class="whitespace-pre-line">{{ v.condicoes.info_servicos }}</li>
+                        }
+                      </ul>
+                    </section>
+                  </div>
+
+                  <!-- lateral: acomodação + valores (estilo card de resumo Airbnb) -->
+                  <aside class="border-t border-gray-100 bg-gray-50/60 px-8 py-6 lg:border-l lg:border-t-0 print:border-l">
+                    <section aria-labelledby="v-acom">
+                      <h2 id="v-acom" class="mb-4 text-xs font-semibold uppercase tracking-widest text-[#032B38]/60">
+                        Acomodação
+                      </h2>
+                      <p class="text-lg font-semibold text-gray-900">{{ v.acomodacao.nome }}</p>
+                      <p class="mt-0.5 text-xs text-gray-500">
+                        @if (v.acomodacao.quarto) { Quarto {{ v.acomodacao.quarto }} · }
                         {{ v.valores.noites }} noite{{ v.valores.noites > 1 ? 's' : '' }}
                         @if (v.acomodacao.capacidade) { · até {{ v.acomodacao.capacidade }} hóspedes }
-                        @if (v.acomodacao.early_checkin) { · early check-in }
-                        @if (v.acomodacao.late_checkout) { · late check-out }
                       </p>
-                    </div>
-                  </div>
-                  <dl class="space-y-1.5 text-sm">
-                    <div class="flex justify-between">
-                      <dt class="text-gray-600">{{ v.valores.noites }} × diária média {{ v.valores.diaria_media | currency: 'BRL' }}</dt>
-                      <dd class="font-medium text-gray-900">{{ v.valores.base | currency: 'BRL' }}</dd>
-                    </div>
-                    @if (v.valores.taxas_horario > 0) {
-                      <div class="flex justify-between">
-                        <dt class="text-gray-600">Taxas de horário (early/late)</dt>
-                        <dd class="font-medium text-gray-900">{{ v.valores.taxas_horario | currency: 'BRL' }}</dd>
-                      </div>
-                    }
-                    @if (v.valores.extras > 0) {
-                      <div class="flex justify-between">
-                        <dt class="text-gray-600">Consumo e extras</dt>
-                        <dd class="font-medium text-gray-900">{{ v.valores.extras | currency: 'BRL' }}</dd>
-                      </div>
-                    }
-                    @if (v.valores.desconto > 0) {
-                      <div class="flex justify-between">
-                        <dt class="text-gray-600">Desconto</dt>
-                        <dd class="font-medium text-green-700">− {{ v.valores.desconto | currency: 'BRL' }}</dd>
-                      </div>
-                    }
-                    <div class="flex justify-between border-t border-gray-200 pt-2">
-                      <dt class="font-semibold text-gray-900">Total da reserva</dt>
-                      <dd class="font-semibold text-gray-900">{{ v.valores.total_reserva | currency: 'BRL' }}</dd>
-                    </div>
-                    <div class="flex justify-between">
-                      <dt class="text-gray-600">Total pago</dt>
-                      <dd class="font-medium text-green-700">{{ v.valores.total_pago | currency: 'BRL' }}</dd>
-                    </div>
-                    <div class="flex justify-between">
-                      <dt class="text-gray-600">Saldo a pagar</dt>
-                      <dd class="font-medium {{ v.valores.saldo > 0 ? 'text-amber-700' : 'text-gray-900' }}">
-                        {{ v.valores.saldo | currency: 'BRL' }}
-                      </dd>
-                    </div>
-                  </dl>
-                </section>
+                      @if (v.acomodacao.early_checkin || v.acomodacao.late_checkout) {
+                        <p class="mt-1 text-xs text-[#032B38]">
+                          @if (v.acomodacao.early_checkin) { Early check-in }
+                          @if (v.acomodacao.early_checkin && v.acomodacao.late_checkout) { · }
+                          @if (v.acomodacao.late_checkout) { Late check-out }
+                        </p>
+                      }
+                    </section>
 
-                <!-- condições -->
-                <section class="px-6 py-5" aria-labelledby="v-cond">
-                  <h2 id="v-cond" class="mb-3 text-xs font-semibold uppercase tracking-widest text-[#032B38]/60">
-                    Condições gerais e política
-                  </h2>
-                  <ul class="space-y-1.5 text-sm text-gray-700">
-                    @if (v.condicoes.checkin || v.condicoes.checkout) {
-                      <li>Check-in: {{ v.condicoes.checkin ?? '—' }} · Check-out: {{ v.condicoes.checkout ?? '—' }}</li>
-                    }
-                    @if (v.condicoes.cafe) {
-                      <li>Café da manhã: {{ v.condicoes.cafe }}</li>
-                    }
-                    @if (politicaTexto(); as p) {
-                      <li><span class="font-medium">Cancelamento:</span> {{ p }}</li>
-                    }
-                    @if (v.condicoes.info_servicos) {
-                      <li class="whitespace-pre-line">{{ v.condicoes.info_servicos }}</li>
-                    }
-                  </ul>
-                </section>
+                    <section class="mt-6" aria-label="Valores">
+                      <dl class="space-y-2 text-sm">
+                        <div class="flex justify-between">
+                          <dt class="text-gray-600">{{ v.valores.noites }} × diária média {{ v.valores.diaria_media | currency: 'BRL' }}</dt>
+                          <dd class="font-medium text-gray-900">{{ v.valores.base | currency: 'BRL' }}</dd>
+                        </div>
+                        @if (v.valores.taxas_horario > 0) {
+                          <div class="flex justify-between">
+                            <dt class="text-gray-600">Taxas de horário (early/late)</dt>
+                            <dd class="font-medium text-gray-900">{{ v.valores.taxas_horario | currency: 'BRL' }}</dd>
+                          </div>
+                        }
+                        @if (v.valores.extras > 0) {
+                          <div class="flex justify-between">
+                            <dt class="text-gray-600">Consumo e extras</dt>
+                            <dd class="font-medium text-gray-900">{{ v.valores.extras | currency: 'BRL' }}</dd>
+                          </div>
+                        }
+                        @if (v.valores.desconto > 0) {
+                          <div class="flex justify-between">
+                            <dt class="text-gray-600">Desconto</dt>
+                            <dd class="font-medium text-green-700">− {{ v.valores.desconto | currency: 'BRL' }}</dd>
+                          </div>
+                        }
+                        <div class="flex justify-between border-t border-gray-300 pt-3">
+                          <dt class="font-semibold text-gray-900">Total da reserva</dt>
+                          <dd class="font-semibold text-gray-900">{{ v.valores.total_reserva | currency: 'BRL' }}</dd>
+                        </div>
+                        <div class="flex justify-between">
+                          <dt class="text-gray-600">Total pago</dt>
+                          <dd class="font-medium text-green-700">{{ v.valores.total_pago | currency: 'BRL' }}</dd>
+                        </div>
+                        <div class="flex justify-between rounded-lg px-2 py-1.5 -mx-2
+                          {{ v.valores.saldo > 0 ? 'bg-amber-50' : 'bg-emerald-50' }}">
+                          <dt class="text-gray-700">Saldo a pagar</dt>
+                          <dd class="font-semibold {{ v.valores.saldo > 0 ? 'text-amber-700' : 'text-emerald-700' }}">
+                            {{ v.valores.saldo | currency: 'BRL' }}
+                          </dd>
+                        </div>
+                      </dl>
+                    </section>
+                  </aside>
+                </div>
 
                 <!-- rodapé do documento -->
-                <footer class="border-t border-gray-200 bg-gray-50 px-6 py-5 text-center text-xs text-gray-500">
+                <footer class="border-t border-gray-200 px-8 py-5 text-center text-xs text-gray-500">
                   @if (v.estabelecimento.endereco) {
                     <p>{{ v.estabelecimento.endereco }}</p>
                   }
@@ -218,6 +253,15 @@ type Estado = 'carregando' | 'ok' | 'erro';
         }
       </main>
     </div>
+  `,
+  // Voucher "deitado": paisagem na impressão também (A4 landscape).
+  styles: `
+    @media print {
+      @page {
+        size: A4 landscape;
+        margin: 8mm;
+      }
+    }
   `,
 })
 export class VoucherComponent implements OnInit {
