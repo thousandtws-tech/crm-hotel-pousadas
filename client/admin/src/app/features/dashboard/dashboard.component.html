@@ -58,14 +58,15 @@
   </div>
 
   <!-- ================= Tiles de KPI ================= -->
-  @if (carregandoOps()) {
-    <div class="kpi-grid">
-      @for (s of [1, 2, 3, 4, 5, 6]; track s) {
-        <div class="skel kpi-skel"></div>
-      }
-    </div>
-  } @else if (dados(); as d) {
-    <div class="kpi-grid" id="tour-kpis">
+  <div id="tour-kpis">
+    @if (carregandoOps()) {
+      <div class="kpi-grid">
+        @for (s of [1, 2, 3, 4, 5, 6]; track s) {
+          <div class="skel kpi-skel"></div>
+        }
+      </div>
+    } @else if (dados(); as d) {
+      <div class="kpi-grid">
       <div class="kpi">
         <div class="kpi-top">
           <span class="kpi-lbl">Hóspedes na casa</span>
@@ -136,8 +137,11 @@
         <span class="kpi-num kpi-din kpi-prev">{{ fmt(num(resumo()?.previsto)) }}</span>
         <span class="kpi-sub">a receber no período</span>
       </div>
-    </div>
-  }
+      </div>
+    } @else {
+      <p class="d-vazio"><mat-icon>cloud_off</mat-icon> Não foi possível carregar os indicadores.</p>
+    }
+  </div>
 
   <!-- ================= Linha de gráficos 1 ================= -->
   <div class="d-grid d-grid-a">
@@ -245,16 +249,17 @@
   </div>
 
   <!-- ================= Operação do dia + últimas reservas ================= -->
-  @if (!carregandoOps() && dados(); as d) {
-    <div class="d-grid d-grid-c">
-      <section class="d-card" id="tour-movimento">
-        <header class="d-card-head">
-          <div>
-            <h3>Movimento de hoje</h3>
-            <small>O que a recepção precisa executar</small>
-          </div>
-        </header>
-
+  <div class="d-grid d-grid-c">
+    <section class="d-card" id="tour-movimento">
+      <header class="d-card-head">
+        <div>
+          <h3>Movimento de hoje</h3>
+          <small>O que a recepção precisa executar</small>
+        </div>
+      </header>
+      @if (carregandoOps()) {
+        <div class="skel sk-chart"></div>
+      } @else if (dados(); as d) {
         <div class="mov-sec">
           <div class="mov-tit">
             <mat-icon>login</mat-icon> Chegadas
@@ -294,9 +299,12 @@
             }
           </ul>
         </div>
-      </section>
+      } @else {
+        <p class="d-vazio"><mat-icon>cloud_off</mat-icon> Movimento indisponível no momento.</p>
+      }
+    </section>
 
-      <section class="d-card" id="tour-reservas">
+    <section class="d-card" id="tour-reservas">
         <header class="d-card-head">
           <div>
             <h3>Últimas reservas</h3>
@@ -306,6 +314,9 @@
             Ver todas <mat-icon>arrow_forward</mat-icon>
           </a>
         </header>
+        @if (carregandoOps()) {
+          <div class="skel sk-chart"></div>
+        } @else if (dados(); as d) {
         <div class="d-tab-wrap">
           <table class="d-tab">
             <thead>
@@ -360,7 +371,9 @@
             </tbody>
           </table>
         </div>
+        } @else {
+          <p class="d-vazio"><mat-icon>cloud_off</mat-icon> Reservas indisponíveis no momento.</p>
+        }
       </section>
     </div>
-  }
 </div>

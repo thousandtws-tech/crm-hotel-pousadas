@@ -438,10 +438,20 @@ export abstract class DashboardStore implements OnInit {
       {
         element: '#tour-receita',
         popover: {
-          title: 'Receita e ocupação',
+          title: 'Receita recebida',
           description:
-            'A área teal mostra o caixa por dia; o <b>medidor</b> ao lado ' +
-            'mostra quantos quartos estão ocupados neste momento.',
+            'A área teal mostra o caixa que entrou por dia no período ' +
+            'escolhido no slicer. O total aparece no canto do card.',
+          side: 'top',
+        },
+      },
+      {
+        element: '#tour-ocupacao',
+        popover: {
+          title: 'Taxa de ocupação',
+          description:
+            'O <b>medidor</b> mostra quantos quartos estão ocupados ' +
+            'neste momento — sempre em tempo real.',
           side: 'top',
         },
       },

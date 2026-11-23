@@ -27,6 +27,7 @@ describe('TourService', () => {
   });
 
   it('cria o driver sob demanda, traduz os botões e inicia o tour', async () => {
+    document.body.insertAdjacentHTML('beforeend', '<div class="x"></div>');
     const passos = [{ element: '.x', popover: { title: 'T' } }];
     svc.iniciar(passos);
     await vi.waitFor(() => expect(fabricaDriver).toHaveBeenCalled());
@@ -37,6 +38,20 @@ describe('TourService', () => {
     expect(cfg['steps']).toBe(passos);
     expect(instancia.drive).toHaveBeenCalled();
     expect(svc.ativo()).toBe(true);
+    document.querySelector('.x')?.remove();
+  });
+
+  it('remove passos cujo elemento não está no DOM e segue o tour', async () => {
+    const passos = [
+      { popover: { title: 'intro' } },
+      { element: '.nao-existe', popover: { title: 'X' } },
+    ];
+    svc.iniciar(passos);
+    await vi.waitFor(() => expect(fabricaDriver).toHaveBeenCalled());
+
+    const cfg = fabricaDriver.mock.calls[0]?.[0] ?? {};
+    expect(cfg['steps']).toEqual([{ popover: { title: 'intro' } }]);
+    expect(instancia.drive).toHaveBeenCalled();
   });
 
   it('reaproveita o import da lib e destrói instância anterior', async () => {
