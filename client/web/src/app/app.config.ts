@@ -6,6 +6,7 @@ import { provideRouter, withComponentInputBinding, withInMemoryScrolling } from 
 import { registerLocaleData } from '@angular/common';
 import localePt from '@angular/common/locales/pt';
 import { MAT_DATE_LOCALE, provideNativeDateAdapter } from '@angular/material/core';
+import { GUEST_SHEET_LOADERS } from './core/config/api-url';
 import { routes } from './app.routes';
 
 registerLocaleData(localePt);
@@ -26,6 +27,13 @@ export const appConfig: ApplicationConfig = {
     provideNativeDateAdapter(),
     { provide: LOCALE_ID, useValue: 'pt-BR' },
     { provide: MAT_DATE_LOCALE, useValue: 'pt-BR' },
+    {
+      provide: GUEST_SHEET_LOADERS,
+      useValue: {
+        voucher: () => import('./features/guest/voucher.component').then((m) => m.VoucherComponent),
+        portal: () => import('./features/guest/portal.component').then((m) => m.PortalComponent),
+      },
+    },
     provideServiceWorker('ngsw-worker.js', {
       enabled: !isDevMode(),
       registrationStrategy: 'registerImmediately'
