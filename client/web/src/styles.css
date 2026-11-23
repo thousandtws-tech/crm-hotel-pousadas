@@ -24,7 +24,7 @@
   --color-stone-light: #8BA0A8;
   --color-stone-border: #DCE6EA; /* Subtle Hairline Ocean Border */
 
-  --font-serif: 'Cormorant Garamond', Georgia, serif;
+  --font-serif: 'Manrope', 'Inter', system-ui, -apple-system, sans-serif;
   --font-sans: 'Manrope', 'Inter', system-ui, -apple-system, sans-serif;
 
   /* Vertical Rhythm Spacing Tokens */
@@ -58,12 +58,18 @@
     background-color: var(--color-sand-100);
     color: var(--color-stone-text);
     font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5;
     letter-spacing: 0;
   }
 
+  /* Hierarquia Airbnb: títulos na mesma sans do corpo — força vem do
+     peso (700) e do tracking apertado, nunca de família serifada. */
   h1, h2, h3, h4, .font-serif {
     font-family: var(--font-serif);
-    font-weight: 400;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
   }
 }
 
@@ -504,9 +510,9 @@ html.lenis body {
   --mat-sys-body-medium-font: 'Manrope', sans-serif;
   --mat-sys-label-large-font: 'Manrope', sans-serif;
   --mat-sys-label-medium-font: 'Manrope', sans-serif;
-  --mat-sys-title-large-font: 'Cormorant Garamond', Georgia, serif;
+  --mat-sys-title-large-font: 'Manrope', sans-serif;
   --mat-sys-title-medium-font: 'Manrope', sans-serif;
-  --mat-sys-headline-small-font: 'Cormorant Garamond', Georgia, serif;
+  --mat-sys-headline-small-font: 'Manrope', sans-serif;
 }
 
 /* ========================================================

@@ -30,7 +30,7 @@ export function rotuloMes(m: number): string {
 
 /**
  * Calendário de intervalo — dois meses consecutivos no desktop, um em
- * telas pequenas. Identidade Espírito do Mar: meses em serif (Cormorant),
+ * telas pequenas. Identidade Espírito do Mar: meses em Manrope bold,
  * barra do intervalo em névoa oceânica, pontas navy, indicador de "hoje"
  * no dourado do sol do logotipo. Máquina de seleção:
  * - sem intervalo → clique define entrada;
