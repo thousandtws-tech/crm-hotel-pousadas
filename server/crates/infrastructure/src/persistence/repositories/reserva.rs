@@ -194,16 +194,22 @@ impl ReservaRepository for PgReservaRepository {
              FROM acomodacao a
              WHERE a.ativo
                AND ($4::bigint IS NULL OR a.id = $4)
+               -- Conflito de overlap unificado: reserva na própria unidade,
+               -- numa unidade abrange_todas (pousada inteira reservada fecha
+               -- todos os quartos) ou, quando a alvo abrange_todas, em
+               -- qualquer unidade física (um quarto ocupado fecha a pousada).
                AND NOT EXISTS (
                    SELECT 1 FROM reserva r
-                   WHERE r.idacomodacao = a.id
+                   JOIN acomodacao ra ON ra.id = r.idacomodacao
+                   WHERE (r.idacomodacao = a.id OR ra.abrange_todas OR a.abrange_todas)
                      AND r.status IN ('p', 'i')
                      AND r.periodo && daterange($1, $2, '[]')
                      AND ($5::bigint IS NULL OR r.id != $5)
                )
                AND NOT EXISTS (
                    SELECT 1 FROM bloqueio b
-                   WHERE b.idacomodacao = a.id
+                   JOIN acomodacao ba ON ba.id = b.idacomodacao
+                   WHERE (b.idacomodacao = a.id OR ba.abrange_todas OR a.abrange_todas)
                      AND daterange(b.inicio, b.fim, '[]') && daterange($1, $2, '[]')
                )
              ORDER BY a.nome, a.numero",
@@ -319,15 +325,20 @@ impl ReservaRepository for PgReservaRepository {
             "SELECT a.id, a.nome, a.numero, a.andar, a.cor,
                     ta.nome AS tipo,
                     (SELECT r.id FROM reserva r
-                      WHERE r.idacomodacao = a.id AND r.status IN ('p','i')
+                      JOIN acomodacao ra ON ra.id = r.idacomodacao
+                      WHERE (r.idacomodacao = a.id OR ra.abrange_todas OR a.abrange_todas)
+                        AND r.status IN ('p','i')
                         AND r.periodo && daterange(CURRENT_DATE, CURRENT_DATE + 1, '[]')
                       LIMIT 1) AS idreserva_hoje,
                     (SELECT r.status::text FROM reserva r
-                      WHERE r.idacomodacao = a.id AND r.status IN ('p','i')
+                      JOIN acomodacao ra ON ra.id = r.idacomodacao
+                      WHERE (r.idacomodacao = a.id OR ra.abrange_todas OR a.abrange_todas)
+                        AND r.status IN ('p','i')
                         AND r.periodo && daterange(CURRENT_DATE, CURRENT_DATE + 1, '[]')
                       LIMIT 1) AS status_hoje,
                     EXISTS(SELECT 1 FROM bloqueio b
-                      WHERE b.idacomodacao = a.id
+                      JOIN acomodacao ba ON ba.id = b.idacomodacao
+                      WHERE (b.idacomodacao = a.id OR ba.abrange_todas OR a.abrange_todas)
                         AND daterange(b.inicio, b.fim, '[]') @> CURRENT_DATE) AS bloqueado,
                     (SELECT count(*) FROM quarto q
                       JOIN governanca_tarefa g ON g.idquarto = q.id

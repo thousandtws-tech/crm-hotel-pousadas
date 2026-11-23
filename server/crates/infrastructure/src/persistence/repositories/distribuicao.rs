@@ -537,16 +537,22 @@ impl DistribuicaoRepository for PgDistribuicaoRepository {
     ) -> Result<Vec<chrono::NaiveDate>, DomainError> {
         // Um item por noite ocupada: reservas ativas (periodo [e,s)) +
         // bloqueios [inicio,fim] — intersecção com a janela.
+        // abrange_todas vale nas duas direções: pousada fechada ocupa todos
+        // os quartos e qualquer quarto ocupado fecha a pousada.
         sqlx::query_scalar::<_, chrono::NaiveDate>(
             "SELECT DISTINCT d::date
              FROM generate_series($2, $3, interval '1 day') d
+             JOIN acomodacao a ON a.id = $1
              WHERE EXISTS (
                  SELECT 1 FROM reserva r
-                 WHERE r.idacomodacao = $1 AND r.status IN ('p','i')
+                 JOIN acomodacao ra ON ra.id = r.idacomodacao
+                 WHERE (r.idacomodacao = a.id OR ra.abrange_todas OR a.abrange_todas)
+                   AND r.status IN ('p','i')
                    AND r.periodo @> d::date
              ) OR EXISTS (
                  SELECT 1 FROM bloqueio b
-                 WHERE b.idacomodacao = $1
+                 JOIN acomodacao ba ON ba.id = b.idacomodacao
+                 WHERE (b.idacomodacao = a.id OR ba.abrange_todas OR a.abrange_todas)
                    AND daterange(b.inicio, b.fim, '[]') @> d::date
              )
              ORDER BY d",

@@ -74,7 +74,8 @@ ON CONFLICT (numero) DO UPDATE SET
     atualizado_em = now();
 
 UPDATE acomodacao
-   SET descricao = 'Fechamento dos 21 quartos para grupos e excursões — até 69 hóspedes.'
+   SET descricao = 'Fechamento dos 21 quartos para grupos e excursões — até 69 hóspedes.',
+       abrange_todas = true
  WHERE numero = 100;
 
 -- ============================================================

@@ -182,7 +182,9 @@ impl DashboardRepository for PgDashboardRepository {
         sqlx::query_as::<_, (i64, String, i32)>(
             "SELECT a.id, a.nome, a.numero FROM acomodacao a
              WHERE a.ativo AND NOT EXISTS (
-                SELECT 1 FROM reserva r WHERE r.idacomodacao = a.id
+                SELECT 1 FROM reserva r
+                JOIN acomodacao ra ON ra.id = r.idacomodacao
+                WHERE (r.idacomodacao = a.id OR ra.abrange_todas OR a.abrange_todas)
                   AND r.status IN ('p','i')
                   AND r.periodo && daterange($1, $1, '[]')
              ) ORDER BY a.numero",

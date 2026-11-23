@@ -24,6 +24,10 @@ pub struct Acomodacao {
     pub descricao: Option<String>,
     pub cor: String,
     pub ativo: bool,
+    /// TRUE = unidade sintética que abrange todas as físicas (pousada inteira):
+    /// reservá-la indisponibiliza as demais e qualquer reserva/bloqueio em
+    /// unidade física a indisponibiliza — expande o overlap nas consultas.
+    pub abrange_todas: bool,
     pub version: i64,
     pub criado_em: DateTime<Utc>,
     pub atualizado_em: DateTime<Utc>,

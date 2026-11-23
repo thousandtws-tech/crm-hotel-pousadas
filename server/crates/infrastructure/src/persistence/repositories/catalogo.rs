@@ -149,7 +149,7 @@ impl PgAcomodacaoRepository {
 }
 
 pub(crate) const ACOMODACAO_COLS: &str = "id, idtipo_acomodacao, nome, numero, andar, valor,
-    capacidade, descricao, cor, ativo, version, criado_em, atualizado_em";
+    capacidade, descricao, cor, ativo, abrange_todas, version, criado_em, atualizado_em";
 
 #[async_trait]
 impl AcomodacaoRepository for PgAcomodacaoRepository {
