@@ -13,7 +13,7 @@ type Estado = 'carregando' | 'ok' | 'erro';
   selector: 'app-voucher',
   imports: [RouterLink, DatePipe, CurrencyPipe],
   template: `
-    <div class="min-h-screen bg-[#eef3f5] py-8 print:bg-white print:py-0">
+    <div class="min-h-screen bg-[#eef3f5] pt-28 pb-10 sm:pt-32 print:bg-white print:pt-0 print:pb-0">
       <main class="mx-auto max-w-5xl px-4 sm:px-6">
         @switch (estado()) {
           @case ('carregando') {
