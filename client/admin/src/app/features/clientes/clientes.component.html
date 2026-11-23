@@ -408,6 +408,7 @@
                   class="input-inn"
                   type="text"
                   formControlName="naturalidade"
+                  list="cli-cidades"
                   placeholder="Cidade de origem"
                 />
               </div>
@@ -528,19 +529,29 @@
                 <input id="cli-bairro" class="input-inn" type="text" formControlName="bairro" />
               </div>
               <div class="campo">
-                <label class="lbl" for="cli-cidade">Cidade</label>
-                <input id="cli-cidade" class="input-inn" type="text" formControlName="cidade" />
+                <label class="lbl" for="cli-uf">Estado</label>
+                <select id="cli-uf" class="input-inn" formControlName="estado">
+                  <option value="">UF</option>
+                  @for (e of estados(); track e.sigla) {
+                    <option [value]="e.sigla">{{ e.sigla }} — {{ e.nome }}</option>
+                  }
+                </select>
               </div>
               <div class="campo">
-                <label class="lbl" for="cli-uf">Estado</label>
+                <label class="lbl" for="cli-cidade">Cidade</label>
                 <input
-                  id="cli-uf"
+                  id="cli-cidade"
                   class="input-inn"
                   type="text"
-                  formControlName="estado"
-                  placeholder="UF"
-                  maxlength="2"
+                  formControlName="cidade"
+                  list="cli-cidades"
+                  placeholder="Digite ou escolha"
                 />
+                <datalist id="cli-cidades">
+                  @for (m of municipios(); track m) {
+                    <option [value]="m"></option>
+                  }
+                </datalist>
               </div>
             </div>
           </section>

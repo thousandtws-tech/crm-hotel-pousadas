@@ -6,16 +6,19 @@
 import { HttpClient } from '@angular/common/http';
 import { Service, inject } from '@angular/core';
 import { Observable, map, shareReplay } from 'rxjs';
-import { BrasilApiCnpj, PaisGeo, RestCountry, ViaCepResponse } from '@core/models/geo.models';
+import { BrasilApiCnpj, IbgeEstado, IbgeMunicipio, PaisGeo, RestCountry, UfGeo, ViaCepResponse } from '@core/models/geo.models';
 
 const VIACEP = 'https://viacep.com.br/ws';
 const RESTCOUNTRIES = 'https://restcountries.com/v3.1';
 const BRASILAPI = 'https://brasilapi.com.br/api';
+const IBGE = 'https://servicodados.ibge.gov.br/api/v1/localidades';
 
 @Service()
 export class GeoApi {
   private readonly http = inject(HttpClient);
   private paises$: Observable<PaisGeo[]> | null = null;
+  private estados$: Observable<UfGeo[]> | null = null;
+  private readonly municipios = new Map<string, Observable<string[]>>();
 
   /** CEP com 8 dígitos -> endereço (logradouro/bairro/cidade/UF). */
   buscarCep(cep: string): Observable<ViaCepResponse> {
@@ -33,6 +36,30 @@ export class GeoApi {
       .get<RestCountry[]>(`${RESTCOUNTRIES}/all?fields=name,cca2,translations,idd`)
       .pipe(map(paisesDeRest), shareReplay(1));
     return this.paises$;
+  }
+
+  /** UFs oficiais do IBGE ordenadas por nome — uma chamada, cacheada. */
+  listarEstados(): Observable<UfGeo[]> {
+    this.estados$ ??= this.http
+      .get<IbgeEstado[]>(`${IBGE}/estados?orderBy=nome`)
+      .pipe(
+        map((l) => (l ?? []).map((e) => ({ sigla: e.sigla ?? '', nome: e.nome ?? '' })).filter((e) => e.sigla)),
+        shareReplay(1),
+      );
+    return this.estados$;
+  }
+
+  /** Municípios da UF (IBGE) — cache por UF; alimenta o datalist de cidade. */
+  listarMunicipios(uf: string): Observable<string[]> {
+    const k = uf.toUpperCase();
+    let obs = this.municipios.get(k);
+    if (!obs) {
+      obs = this.http
+        .get<IbgeMunicipio[]>(`${IBGE}/estados/${k}/municipios?orderBy=nome`)
+        .pipe(map((l) => (l ?? []).map((m) => m.nome ?? '').filter(Boolean)), shareReplay(1));
+      this.municipios.set(k, obs);
+    }
+    return obs;
   }
 }
 

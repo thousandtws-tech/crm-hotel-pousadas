@@ -53,6 +53,25 @@ async function mockApisExternas(page: Page): Promise<void> {
   await page.route('https://restcountries.com/**', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(PAISES) })
   );
+  await page.route('https://servicodados.ibge.gov.br/api/v1/localidades/estados?orderBy=nome', (route) =>
+    route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify([
+        { id: 35, sigla: 'SP', nome: 'São Paulo' },
+        { id: 42, sigla: 'SC', nome: 'Santa Catarina' },
+        { id: 41, sigla: 'PR', nome: 'Paraná' },
+      ]),
+    })
+  );
+  await page.route(/servicodados\.ibge\.gov\.br\/api\/v1\/localidades\/estados\/\w+\/municipios.*/, (route) =>
+    route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify([
+        { id: 1, nome: 'Balneário Camboriú' },
+        { id: 2, nome: 'Florianópolis' },
+      ]),
+    })
+  );
   await page.route('https://flagcdn.com/**', (route) =>
     route.fulfill({ status: 200, contentType: 'image/png', body: PNG_1PX })
   );

@@ -70,6 +70,25 @@ export interface RestCountry {
   idd?: { root?: string; suffixes?: string[] };
 }
 
+/** UF normalizada para o seletor de estado. */
+export interface UfGeo {
+  sigla: string;
+  nome: string;
+}
+
+/** Shape bruto de https://servicodados.ibge.gov.br/api/v1/localidades/estados */
+export interface IbgeEstado {
+  id?: number;
+  sigla?: string;
+  nome?: string;
+}
+
+/** Shape bruto de .../localidades/estados/{UF}/municipios */
+export interface IbgeMunicipio {
+  id?: number;
+  nome?: string;
+}
+
 /** Nacionalidades frequentes no cadastro (texto livre com datalist). */
 export const NACIONALIDADES: readonly string[] = [
   'Brasileira', 'Argentina', 'Uruguaia', 'Paraguaia', 'Chilena', 'Boliviana',

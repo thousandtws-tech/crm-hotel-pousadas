@@ -18,7 +18,7 @@ import { PageEvent } from '@angular/material/paginator';
 import { ClientesApi } from '@core/api/clientes.api';
 import { GeoApi } from '@core/api/geo.api';
 import { Cliente, ClienteInput } from '@core/models/clientes.models';
-import { NACIONALIDADES, PaisGeo } from '@core/models/geo.models';
+import { NACIONALIDADES, PaisGeo, UfGeo } from '@core/models/geo.models';
 import { ConfirmService } from '@core/services/confirm.service';
 import { ExportacaoService, RelatorioCfg } from '@core/services/exportacao.service';
 import { NotifyService } from '@core/services/notify.service';
@@ -204,6 +204,10 @@ export abstract class ClientesStore implements OnInit, OnDestroy {
   protected readonly cepErro = signal(false);
   private cepReq = 0;
   private ultimoCep = '';
+  // IBGE: UFs para o select de estado e municípios para o datalist de cidade.
+  protected readonly estados = signal<UfGeo[]>([]);
+  protected readonly municipios = signal<string[]>([]);
+  private ufMunicipios = '';
   protected readonly paisValor = toSignal(this.form.controls.pais.valueChanges, {
     initialValue: '',
   });
@@ -234,6 +238,10 @@ export abstract class ClientesStore implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.carregar();
+    // UF escolhida -> municípios do IBGE alimentam o datalist de cidade.
+    this.form.controls.estado.valueChanges
+      .pipe(distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe((uf) => this.carregarMunicipios(uf));
     // busca em tempo real — digita e a lista filtra sozinha (300 ms)
     this.busca.valueChanges
       .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
@@ -662,6 +670,12 @@ Use para pedidos de eliminação do titular.`,
         error: () => {},
       });
     }
+    if (!this.estados().length) {
+      this.geo.listarEstados().subscribe({
+        next: (l) => this.estados.set(l),
+        error: () => {},
+      });
+    }
     this.liberarPreview();
     document.body.style.overflow = 'hidden';
     setTimeout(() => document.getElementById('cli-nome')?.focus(), 260);
@@ -679,7 +693,7 @@ Use para pedidos de eliminação do titular.`,
       telefone: cliente?.telefone ?? '',
       estado: cliente?.estado ?? '',
       cidade: cliente?.cidade ?? '',
-      nacionalidade: cliente?.nacionalidade ?? '',
+      nacionalidade: cliente ? (cliente.nacionalidade ?? '') : 'Brasileira',
       naturalidade: cliente?.naturalidade ?? '',
       profissao: cliente?.profissao ?? '',
       logradouro: cliente?.logradouro ?? '',
@@ -687,7 +701,7 @@ Use para pedidos de eliminação do titular.`,
       complemento: cliente?.complemento ?? '',
       bairro: cliente?.bairro ?? '',
       cep: cliente?.cep ?? '',
-      pais: cliente?.pais ?? '',
+      pais: cliente ? (cliente.pais ?? '') : 'Brasil',
     });
     this.modalAberto.set(true);
   }
@@ -796,6 +810,23 @@ Use para pedidos de eliminação do titular.`,
       error: () => {
         if (req === this.cepReq) this.cepBuscando.set(false);
       },
+    });
+  }
+
+  /** UF válida -> municípios IBGE (cache); inválida/vazia zera o datalist. */
+  private carregarMunicipios(uf: string): void {
+    const k = (uf ?? '').trim().toUpperCase();
+    if (k === this.ufMunicipios) return;
+    this.ufMunicipios = k;
+    if (!/^[A-Z]{2}$/.test(k)) {
+      this.municipios.set([]);
+      return;
+    }
+    this.geo.listarMunicipios(k).subscribe({
+      next: (l) => {
+        if (this.ufMunicipios === k) this.municipios.set(l);
+      },
+      error: () => {},
     });
   }
 

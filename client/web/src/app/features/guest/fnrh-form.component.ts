@@ -1,8 +1,11 @@
-import { Component, ElementRef, OnInit, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, OnInit, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DatePipe } from '@angular/common';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { distinctUntilChanged } from 'rxjs';
 import { GuestService, PreFichaInfo } from '../../core/services/guest.service';
+import { GeoService, UfGeo } from '../../core/services/geo.service';
 import { Meta } from '@angular/platform-browser';
 import { SeoService } from '../../core/services/seo.service';
 
@@ -154,6 +157,14 @@ type Estado = 'carregando' | 'form' | 'enviando' | 'enviado' | 'erro';
             <fieldset class="rounded-xl border border-gray-200 p-6">
               <legend class="px-2 text-lg font-semibold text-[#032B38]">Endereço</legend>
               <div class="grid sm:grid-cols-3 gap-4 mt-2">
+                <label class="block">
+                  <span class="text-sm font-medium">CEP — preenche o resto sozinho</span>
+                  <input formControlName="cep" inputmode="numeric" placeholder="00000-000"
+                    autocomplete="postal-code" class="mt-1 w-full" (input)="mascaraCep($event)" />
+                  @if (cepBuscando()) {
+                    <span class="text-xs text-gray-500">Buscando…</span>
+                  }
+                </label>
                 <label class="block sm:col-span-2">
                   <span class="text-sm font-medium">Logradouro *</span>
                   <input formControlName="logradouro" required autocomplete="street-address" class="mt-1 w-full" />
@@ -171,16 +182,22 @@ type Estado = 'carregando' | 'form' | 'enviando' | 'enviado' | 'erro';
                   <input formControlName="bairro" required class="mt-1 w-full" />
                 </label>
                 <label class="block">
-                  <span class="text-sm font-medium">CEP</span>
-                  <input formControlName="cep" inputmode="numeric" placeholder="00000-000" class="mt-1 w-full" />
+                  <span class="text-sm font-medium">UF *</span>
+                  <select formControlName="uf" required class="mt-1 w-full">
+                    <option value="">UF</option>
+                    @for (e of estados(); track e.sigla) {
+                      <option [value]="e.sigla">{{ e.sigla }} — {{ e.nome }}</option>
+                    }
+                  </select>
                 </label>
                 <label class="block sm:col-span-2">
                   <span class="text-sm font-medium">Cidade *</span>
-                  <input formControlName="cidade" required class="mt-1 w-full" />
-                </label>
-                <label class="block">
-                  <span class="text-sm font-medium">UF *</span>
-                  <input formControlName="uf" required maxlength="2" class="mt-1 w-full" />
+                  <input formControlName="cidade" required list="fnrh-cidades" class="mt-1 w-full" />
+                  <datalist id="fnrh-cidades">
+                    @for (m of municipios(); track m) {
+                      <option [value]="m"></option>
+                    }
+                  </datalist>
                 </label>
               </div>
             </fieldset>
@@ -254,6 +271,16 @@ export class FnrhFormComponent implements OnInit {
   private readonly seo = inject(SeoService);
   private readonly meta = inject(Meta);
   private readonly fb = inject(FormBuilder);
+  private readonly geo = inject(GeoService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  // IBGE/ViaCEP: UF vira select oficial e cidade ganha datalist do estado.
+  readonly estados = signal<UfGeo[]>([]);
+  readonly municipios = signal<string[]>([]);
+  readonly cepBuscando = signal(false);
+  private ufMunicipios = '';
+  private cepReq = 0;
+  private ultimoCep = '';
 
   readonly estado = signal<Estado>('carregando');
   readonly info = signal<PreFichaInfo | null>(null);
@@ -286,6 +313,13 @@ export class FnrhFormComponent implements OnInit {
   ngOnInit(): void {
     this.seo.updateSeo({ title: 'Check-in online', description: 'Ficha digital de hospedagem' });
     this.meta.updateTag({ name: 'robots', content: 'noindex' });
+    this.geo.listarEstados().subscribe({
+      next: (l) => this.estados.set(l),
+      error: () => {},
+    });
+    this.form.controls.uf.valueChanges
+      .pipe(distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
+      .subscribe((uf) => this.carregarMunicipios(uf));
     const token = this.route.snapshot.paramMap.get('token') ?? '';
     this.guest.preFicha(token).subscribe({
       next: (i) => {
@@ -370,6 +404,51 @@ export class FnrhFormComponent implements OnInit {
       (e.clientX - r.left) * (c.width / r.width),
       (e.clientY - r.top) * (c.height / r.height),
     ];
+  }
+
+  /** CEP completo -> ViaCEP preenche endereço; falhas ficam manuais. */
+  mascaraCep(e: Event): void {
+    const el = e.target as HTMLInputElement;
+    const d = el.value.replace(/\D/g, '').slice(0, 8);
+    const v = d.length > 5 ? d.replace(/(\d{5})(\d{0,3})/, '$1-$2') : d;
+    this.form.controls.cep.setValue(v, { emitEvent: false });
+    if (d.length !== 8 || d === this.ultimoCep) return;
+    this.ultimoCep = d;
+    const req = ++this.cepReq;
+    this.cepBuscando.set(true);
+    this.geo.buscarCep(d).subscribe({
+      next: (r) => {
+        if (req !== this.cepReq) return;
+        this.cepBuscando.set(false);
+        if (r?.erro || !r?.localidade) return;
+        this.form.patchValue({
+          logradouro: r.logradouro || this.form.controls.logradouro.value,
+          bairro: r.bairro || this.form.controls.bairro.value,
+          cidade: r.localidade || this.form.controls.cidade.value,
+          uf: r.uf || this.form.controls.uf.value,
+        });
+      },
+      error: () => {
+        if (req === this.cepReq) this.cepBuscando.set(false);
+      },
+    });
+  }
+
+  /** UF válida -> municípios IBGE (cache); inválida/vazia zera o datalist. */
+  private carregarMunicipios(uf: string): void {
+    const k = (uf ?? '').trim().toUpperCase();
+    if (k === this.ufMunicipios) return;
+    this.ufMunicipios = k;
+    if (!/^[A-Z]{2}$/.test(k)) {
+      this.municipios.set([]);
+      return;
+    }
+    this.geo.listarMunicipios(k).subscribe({
+      next: (l) => {
+        if (this.ufMunicipios === k) this.municipios.set(l);
+      },
+      error: () => {},
+    });
   }
 
   enviar(): void {
