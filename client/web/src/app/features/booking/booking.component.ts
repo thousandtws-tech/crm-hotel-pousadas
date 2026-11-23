@@ -730,9 +730,9 @@ interface CategoriaAcomodacao {
                   <div class="bg-white border border-[#DCE6EA] rounded-2xl p-5 sm:p-6 shadow-sm">
                     <h3 class="font-serif text-lg text-[#054054] mb-1">Acesso rápido da sua reserva</h3>
                     <p class="text-xs text-[#536B73] mb-4">
-                      Você já pode visualizar seu voucher ou adiantar a ficha de check-in:
+                      Você já pode visualizar seu voucher ou acompanhar a reserva pelo portal:
                     </p>
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <a
                         [routerLink]="['/voucher', tok]"
                         target="_blank"
@@ -740,13 +740,6 @@ interface CategoriaAcomodacao {
                       >
                         <span class="text-xs font-semibold text-[#054054]">Voucher da Reserva</span>
                         <span class="text-[11px] text-[#536B73]">Visualizar ou imprimir comprovante</span>
-                      </a>
-                      <a
-                        [routerLink]="['/fnrh', tok]"
-                        class="p-3.5 rounded-xl border border-[#DCE6EA] hover:border-[#054054] hover:bg-[#F8FAFB] transition-colors flex flex-col gap-1"
-                      >
-                        <span class="text-xs font-semibold text-[#054054]">Pré-check-in (FNRH)</span>
-                        <span class="text-[11px] text-[#536B73]">Adiantar ficha para entrada rápida</span>
                       </a>
                       <a
                         [routerLink]="['/portal', tok]"

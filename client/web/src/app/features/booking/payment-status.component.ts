@@ -184,7 +184,7 @@ type Estado = 'carregando' | 'confirmado' | 'processando' | 'nao_concluido' | 'e
                       Use os atalhos abaixo para acessar seu voucher, adiantar a ficha de check-in ou gerenciar sua estadia:
                     </p>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                       <a
                         [routerLink]="['/voucher', tok]"
                         target="_blank"
@@ -197,19 +197,6 @@ type Estado = 'carregando' | 'confirmado' | 'processando' | 'nao_concluido' | 'e
                           </span>
                         </div>
                         <span class="text-xs font-semibold text-[#8A5A1E]">Abrir voucher →</span>
-                      </a>
-
-                      <a
-                        [routerLink]="['/fnrh', tok]"
-                        class="p-4 rounded-xl border border-[#DCE6EA] hover:border-[#054054] hover:bg-[#F8FAFB] transition-all flex flex-col justify-between gap-2"
-                      >
-                        <div>
-                          <span class="block text-sm font-semibold text-[#054054]">Pré-check-in (FNRH)</span>
-                          <span class="block text-xs text-[#536B73] mt-0.5">
-                            Adiante seus dados e entre mais rápido na pousada
-                          </span>
-                        </div>
-                        <span class="text-xs font-semibold text-[#8A5A1E]">Preencher ficha →</span>
                       </a>
 
                       <a
