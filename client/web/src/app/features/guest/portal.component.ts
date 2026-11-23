@@ -17,7 +17,7 @@ type EstadoEnvio = 'ocioso' | 'enviando' | 'enviado' | 'erro';
   imports: [RouterLink, DatePipe, FormsModule],
   template: `
     <header class="pt-32 pb-10 bg-[#032B38] text-white">
-      <div class="max-w-2xl mx-auto px-6">
+      <div class="max-w-5xl mx-auto px-6">
         <p class="text-xs font-medium text-[#8FBECB]">Portal do hóspede</p>
         <h1 class="mt-2 text-3xl sm:text-4xl font-semibold">Sua hospedagem</h1>
         @if (info(); as i) {
@@ -29,7 +29,7 @@ type EstadoEnvio = 'ocioso' | 'enviando' | 'enviado' | 'erro';
       </div>
     </header>
 
-    <main class="max-w-2xl mx-auto px-6 py-10 space-y-8">
+    <main class="max-w-5xl mx-auto px-6 py-10">
       @switch (estado()) {
         @case ('carregando') {
           <p class="py-16 text-center text-gray-600" role="status">Carregando sua reserva…</p>
@@ -45,6 +45,8 @@ type EstadoEnvio = 'ocioso' | 'enviando' | 'enviado' | 'erro';
           </div>
         }
         @default {
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div class="lg:col-span-7">
           <section aria-labelledby="chat-titulo" class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
             <div class="flex items-center gap-3 border-b border-gray-100 bg-[#032B38] px-5 py-4">
               <span aria-hidden="true"
@@ -94,7 +96,9 @@ type EstadoEnvio = 'ocioso' | 'enviando' | 'enviado' | 'erro';
               </button>
             </form>
           </section>
+          </div>
 
+          <div class="lg:col-span-5 space-y-6 lg:sticky lg:top-28">
           @if (ofertas().length || ofertasErro()) {
             <section aria-labelledby="upsell-titulo" class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
               <p class="text-xs font-medium text-[#032B38]/60">Extras</p>
@@ -208,6 +212,8 @@ type EstadoEnvio = 'ocioso' | 'enviando' | 'enviado' | 'erro';
               </form>
             }
           </section>
+          </div>
+          </div>
         }
       }
     </main>
