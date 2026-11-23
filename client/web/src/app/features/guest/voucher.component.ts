@@ -58,13 +58,27 @@ type Estado = 'carregando' | 'ok' | 'erro';
     <div
       [class]="emSheet
         ? 'qt-corpo flex-1 min-h-0 overflow-y-auto overscroll-contain bg-[#eef3f5] py-5 sm:py-6 print:bg-white print:py-0'
-        : 'min-h-screen bg-[#eef3f5] pt-28 pb-10 sm:pt-32 print:bg-white print:pt-0 print:pb-0'"
+        : 'relative min-h-screen overflow-hidden bg-[#032B38] pt-28 pb-10 sm:pt-32 print:bg-white print:pt-0 print:pb-0'"
       data-lenis-prevent
     >
-      <main class="mx-auto max-w-5xl px-4 sm:px-6">
+      @if (!emSheet) {
+        <div class="absolute inset-0 z-0 print:hidden" aria-hidden="true">
+          <img
+            src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1600&q=80"
+            srcset="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80 800w,
+                    https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1600&q=80 1600w,
+                    https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=2400&q=80 2400w"
+            sizes="100vw"
+            alt=""
+            class="h-full w-full object-cover object-center brightness-[0.8]"
+          />
+          <div class="absolute inset-0 bg-gradient-to-b from-[#032B38]/70 via-[#032B38]/45 to-[#032B38]/80"></div>
+        </div>
+      }
+      <main class="relative z-10 mx-auto max-w-5xl px-4 sm:px-6">
         @switch (estado()) {
           @case ('carregando') {
-            <p class="py-24 text-center text-gray-600" role="status">Carregando voucher…</p>
+            <p [class]="'py-24 text-center ' + (emSheet ? 'text-gray-600' : 'text-white/80')" role="status">Carregando voucher…</p>
           }
           @case ('erro') {
             <div class="rounded-2xl border border-red-200 bg-white p-10 text-center shadow-sm">
