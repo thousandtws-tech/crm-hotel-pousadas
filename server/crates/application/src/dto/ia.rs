@@ -145,3 +145,20 @@ pub struct IaDocumentoInput {
     #[serde(default = "sim")]
     pub ativo: bool,
 }
+
+/// Evento de progresso da execução — cada um vira um frame `data:` da
+/// rota SSE (`/ia/agentes/{id}/executar_stream`).
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(tag = "tipo", rename_all = "snake_case")]
+pub enum IaEvento {
+    /// Uma volta do loop começou — modelo gerando.
+    Gerando,
+    /// Ferramenta despachada pro backend.
+    ToolInicio { nome: String },
+    /// Ferramenta concluída (executada ou falhou).
+    ToolFim { nome: String, status: String },
+    /// Execução fechou — `view` é o IaExecucaoView serializado.
+    Final { view: serde_json::Value },
+    /// Falha fatal no loop (provedor, limite interno).
+    Erro { erro: String },
+}

@@ -3,6 +3,7 @@
 // webhook. Rotas admin-only no backend; a UI já passa pelo adminGuard.
 // Z-API (categoria 'comunicacao') tem ações próprias — sempre `producao`.
 
+import { Observable } from 'rxjs';
 import { Service } from '@angular/core';
 import * as M from '@core/models';
 import { ApiHttp } from './api-http';
@@ -363,6 +364,62 @@ export class IntegracoesApi extends ApiHttp {
   /** POST /ia/automacoes/{id}/disparar — roda agora, fora da agenda. */
   iaAutomacaoDisparar(id: number) {
     return this.post<M.IaExecucaoView>(`/ia/automacoes/${id}/disparar`, {});
+  }
+
+  /**
+   * POST /ia/agentes/{id}/executar_stream — SSE (fetch+reader; o
+   * interceptor de auth não cobre fetch, então o Bearer vai explícito).
+   * Cada `data:` vira um IaEvento: gerando → tool_inicio/tool_fim → final.
+   */
+  iaExecutarStream(
+    id: number,
+    mensagem: string,
+    idconversa?: number,
+  ): Observable<M.IaEvento> {
+    return new Observable<M.IaEvento>((obs) => {
+      const ctrl = new AbortController();
+      fetch(`${this.base}/ia/agentes/${id}/executar_stream`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${localStorage.getItem('clarituz.access') ?? ''}`,
+        },
+        body: JSON.stringify({ mensagem, idconversa }),
+        signal: ctrl.signal,
+      })
+        .then(async (res) => {
+          if (!res.ok || !res.body) {
+            obs.error(new Error(`execucao_stream: HTTP ${res.status}`));
+            return;
+          }
+          const reader = res.body.getReader();
+          const dec = new TextDecoder();
+          let buf = '';
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buf += dec.decode(value, { stream: true });
+            const nl = String.fromCharCode(10);
+            let i: number;
+            while ((i = buf.indexOf(nl + nl)) >= 0) {
+              const frame = buf.slice(0, i);
+              buf = buf.slice(i + 2);
+              for (const line of frame.split(nl)) {
+                if (line.startsWith('data:')) {
+                  try {
+                    obs.next(JSON.parse(line.slice(5)) as M.IaEvento);
+                  } catch {
+                    // keep-alive "ping" — ignora
+                  }
+                }
+              }
+            }
+          }
+          obs.complete();
+        })
+        .catch((e: unknown) => obs.error(e));
+      return () => ctrl.abort();
+    });
   }
 
   // ---- Fase 4 — base de conhecimento ----------------------------------------

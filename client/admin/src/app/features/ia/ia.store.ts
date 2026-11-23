@@ -36,6 +36,8 @@ export abstract class IaStore {
   /** Última execução — expõe tool calls e aprovação pendente na thread. */
   protected readonly execucao = signal<M.IaExecucaoView | null>(null);
   protected readonly enviando = signal(false);
+  // Etapa atual do loop exibida no indicador "pensando" (via SSE).
+  protected readonly progresso = signal<string | null>(null);
   protected readonly carregandoMsgs = signal(false);
   protected readonly fMsg = this.fb.nonNullable.control('');
 
@@ -208,24 +210,48 @@ export abstract class IaStore {
         criado_em: new Date().toISOString(),
       },
     ]);
-    this.api.iaExecutar(id, texto, this.conversaId() ?? undefined).subscribe({
-      next: (v) => {
-        this.enviando.set(false);
-        this.execucao.set(v);
-        const cv = v.execucao.idconversa;
-        if (cv && cv !== this.conversaId()) {
-          this.conversaId.set(cv);
-          this.api.iaConversas().subscribe({ next: (c) => this.conversas.set(c) });
-        }
-        if (cv) this.selecionarConversa(cv);
-        if (v.execucao.status === 'falhou') {
-          this.notify.erro(v.execucao.erro ?? 'Execução falhou.');
+    this.progresso.set('Conectando…');
+    this.api.iaExecutarStream(id, texto, this.conversaId() ?? undefined).subscribe({
+      next: (ev) => {
+        switch (ev.tipo) {
+          case 'gerando':
+            this.progresso.set('Pensando…');
+            break;
+          case 'tool_inicio':
+            this.progresso.set(`Executando ${ev.nome}…`);
+            break;
+          case 'tool_fim':
+            this.progresso.set('Pensando…');
+            break;
+          case 'final': {
+            const v = ev.view;
+            this.enviando.set(false);
+            this.progresso.set(null);
+            this.execucao.set(v);
+            const cv = v.execucao.idconversa;
+            if (cv && cv !== this.conversaId()) {
+              this.conversaId.set(cv);
+              this.api.iaConversas().subscribe({ next: (c) => this.conversas.set(c) });
+            }
+            if (cv) this.selecionarConversa(cv);
+            if (v.execucao.status === 'falhou') {
+              this.notify.erro(v.execucao.erro ?? 'Execução falhou.');
+            }
+            break;
+          }
+          case 'erro':
+            break;
         }
       },
-      error: (e: HttpErrorResponse) => {
+      error: (e: unknown) => {
         this.enviando.set(false);
+        this.progresso.set(null);
         this.mensagens.update((ms) => ms.filter((m) => m.id > 0));
         this.notify.erro(e);
+      },
+      complete: () => {
+        this.enviando.set(false);
+        this.progresso.set(null);
       },
     });
   }

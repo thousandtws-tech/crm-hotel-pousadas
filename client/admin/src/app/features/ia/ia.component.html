@@ -135,7 +135,12 @@
           @if (enviando()) {
             <div class="msg ia">
               <span class="avatar" aria-hidden="true"><mat-icon>smart_toy</mat-icon></span>
-              <div class="dots" aria-label="Agente pensando"><i></i><i></i><i></i></div>
+              <div class="corpo">
+                <div class="dots" aria-label="Agente pensando"><i></i><i></i><i></i></div>
+                @if (progresso(); as p) {
+                  <span class="prog" role="status">{{ p }}</span>
+                }
+              </div>
             </div>
           }
 

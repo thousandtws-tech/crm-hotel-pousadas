@@ -742,3 +742,11 @@ export interface IaDocumentoHit {
   trecho: string;
   rank: number;
 }
+
+// Eventos SSE de POST /ia/agentes/{id}/executar_stream — progresso do loop.
+export type IaEvento =
+  | { tipo: 'gerando' }
+  | { tipo: 'tool_inicio'; nome: string }
+  | { tipo: 'tool_fim'; nome: string; status: string }
+  | { tipo: 'final'; view: IaExecucaoView }
+  | { tipo: 'erro'; erro: string };

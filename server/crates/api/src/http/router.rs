@@ -469,6 +469,10 @@ pub fn build(state: AppState) -> Router {
             "/ia/agentes/{id}/executar",
             post(routes::ia::executar_agente),
         )
+        .route(
+            "/ia/agentes/{id}/executar_stream",
+            post(routes::ia::executar_agente_stream),
+        )
         .route("/ia/tools", get(routes::ia::listar_tools))
         .route("/ia/execucoes", get(routes::ia::listar_execucoes))
         .route("/ia/execucoes/{id}", get(routes::ia::detalhe_execucao))

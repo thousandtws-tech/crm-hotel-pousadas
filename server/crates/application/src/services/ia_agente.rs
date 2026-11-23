@@ -12,8 +12,11 @@
 
 use std::sync::Arc;
 
+use tokio::sync::mpsc::UnboundedSender;
+
 use tracing::info;
 
+use crate::dto::ia::IaEvento;
 use crate::error::AppResult;
 use clarituz_domain::entities::ia::IaUsoNovo;
 use clarituz_domain::entities::ia::{
@@ -174,6 +177,27 @@ impl IaAgenteService {
         input: IaExecutarInput,
     ) -> AppResult<IaExecucaoView> {
         ator.exigir_admin()?;
+        let idexec = self.preparar(ator, idagente, input).await?;
+        self.avancar(ator, idexec, None).await
+    }
+
+    /// Mesma execução, mas emite `IaEvento` de progresso no canal — a
+    /// rota SSE transforma cada um num frame `data:` pro frontend.
+    pub async fn executar_stream(
+        &self,
+        ator: &Ator,
+        idagente: i64,
+        input: IaExecutarInput,
+        eventos: UnboundedSender<IaEvento>,
+    ) -> AppResult<IaExecucaoView> {
+        ator.exigir_admin()?;
+        let idexec = self.preparar(ator, idagente, input).await?;
+        self.avancar(ator, idexec, Some(&eventos)).await
+    }
+
+    /// Preparação comum: valida, garante conversa, grava a mensagem do
+    /// usuário e abre a execução. Devolve o `idexec` pronto pro loop.
+    async fn preparar(&self, ator: &Ator, idagente: i64, input: IaExecutarInput) -> AppResult<i64> {
         let agente = self.agente_ativo(idagente).await?;
         if input.mensagem.trim().is_empty() {
             return Err(DomainError::validacao("Mensagem vazia.").into());
@@ -213,7 +237,7 @@ impl IaAgenteService {
             )
             .await?;
         info!(agente = %agente.nome, exec = idexec, ator = %ator.login, "ia: execução iniciada");
-        self.avancar(ator, idexec).await
+        Ok(idexec)
     }
 
     /// Execução + tool calls + aprovação pendente (se houver) — payload da
@@ -295,14 +319,19 @@ impl IaAgenteService {
             )
             .await?;
         }
-        self.avancar(ator, idexec).await
+        self.avancar(ator, idexec, None).await
     }
 
     // -- loop ----------------------------------------------------------------
 
     /// Uma volta do loop raciocínio→ação: gera → persiste → executa ou
     /// pausa ferramentas → repete até resposta final ou limite.
-    async fn avancar(&self, ator: &Ator, idexec: i64) -> AppResult<IaExecucaoView> {
+    async fn avancar(
+        &self,
+        ator: &Ator,
+        idexec: i64,
+        eventos: Option<&UnboundedSender<IaEvento>>,
+    ) -> AppResult<IaExecucaoView> {
         let exec = self
             .execucoes
             .buscar(idexec)
@@ -324,8 +353,14 @@ impl IaAgenteService {
         let specs = self.tools.specs(&allowlist);
         let limites = agente.limites();
         let instrucoes = format!("{}{}", agente.instrucoes, GUARDA_SISTEMA);
+        let emitir = |e: IaEvento| {
+            if let Some(tx) = eventos {
+                let _ = tx.send(e);
+            }
+        };
 
         loop {
+            emitir(IaEvento::Gerando);
             let mensagens = self.transcript(idconversa).await?;
             let ger = adapter
                 .gerar(&IaGeracaoInput {
@@ -368,6 +403,9 @@ impl IaAgenteService {
                     self.execucoes
                         .fechar(idexec, "falhou", None, Some(&e.to_string()))
                         .await?;
+                    emitir(IaEvento::Erro {
+                        erro: e.to_string(),
+                    });
                     return Err(e.into());
                 }
             };
@@ -393,7 +431,13 @@ impl IaAgenteService {
                         Some("Limite do agente atingido."),
                     )
                     .await?;
-                return self.view(idexec).await;
+                {
+                    let v = self.view(idexec).await?;
+                    emitir(IaEvento::Final {
+                        view: serde_json::to_value(&v).unwrap_or_default(),
+                    });
+                    return Ok(v);
+                }
             }
 
             let tokens = (ger.prompt_tokens + ger.completion_tokens) as i32;
@@ -405,7 +449,13 @@ impl IaAgenteService {
                     .fechar(idexec, "concluida", Some(&ger.texto), None)
                     .await?;
                 info!(exec = idexec, passos = e.passos, "ia: execução concluída");
-                return self.view(idexec).await;
+                {
+                    let v = self.view(idexec).await?;
+                    emitir(IaEvento::Final {
+                        view: serde_json::to_value(&v).unwrap_or_default(),
+                    });
+                    return Ok(v);
+                }
             }
 
             // Assistant pedindo ferramentas — snapshot `{calls:[…]}` é o
@@ -431,6 +481,9 @@ impl IaAgenteService {
                     .execucoes
                     .tool_call_registrar(idexec, &call.nome, &call.argumentos, risco.as_str())
                     .await?;
+                emitir(IaEvento::ToolInicio {
+                    nome: call.nome.clone(),
+                });
 
                 match tool {
                     None => {
@@ -487,10 +540,17 @@ impl IaAgenteService {
                             .await?;
                         }
                         info!(exec = idexec, tool = %call.nome, "ia: execução pausada p/ aprovação");
-                        return self.view(idexec).await;
+                        {
+                            let v = self.view(idexec).await?;
+                            emitir(IaEvento::Final {
+                                view: serde_json::to_value(&v).unwrap_or_default(),
+                            });
+                            return Ok(v);
+                        }
                     }
                     Some(t) => {
-                        self.executar_tool_com(&exec, &call, t, idtc, ator).await?;
+                        self.executar_tool_com(&exec, &call, t, idtc, ator, eventos)
+                            .await?;
                     }
                 }
             }
@@ -506,18 +566,20 @@ impl IaAgenteService {
         tool: Arc<dyn IaTool>,
         idtc: i64,
         ator: &Ator,
+        eventos: Option<&UnboundedSender<IaEvento>>,
     ) -> AppResult<()> {
         let ctx = IaToolCtx {
             idfuncionario: ator.id,
             admin: ator.is_admin(),
             idexecucao: exec.id,
         };
-        match tool.executar(&call.argumentos, &ctx).await {
+        let status = match tool.executar(&call.argumentos, &ctx).await {
             Ok(v) => {
                 self.execucoes
                     .tool_call_concluir(idtc, "executada", Some(&v), None)
                     .await?;
                 self.gravar_tool_msg(exec, call, v).await?;
+                "executada"
             }
             Err(e) => {
                 let msg = e.to_string();
@@ -526,7 +588,14 @@ impl IaAgenteService {
                     .await?;
                 self.gravar_tool_msg(exec, call, json!({"erro": msg}))
                     .await?;
+                "falhou"
             }
+        };
+        if let Some(tx) = eventos {
+            let _ = tx.send(IaEvento::ToolFim {
+                nome: call.nome.clone(),
+                status: status.to_string(),
+            });
         }
         Ok(())
     }
@@ -551,7 +620,8 @@ impl IaAgenteService {
         self.execucoes
             .tool_call_concluir(idtc, "aprovada", None, None)
             .await?;
-        self.executar_tool_com(&exec, call, tool, idtc, ator).await
+        self.executar_tool_com(&exec, call, tool, idtc, ator, None)
+            .await
     }
 
     /// Recupera a chamada de provedor que originou a tool_call — o
@@ -895,7 +965,7 @@ impl IaAgenteService {
             .await?;
         info!(automacao = %a.nome, exec = idexec, "ia: automação disparada");
 
-        let view = self.avancar(&ator, idexec).await?;
+        let view = self.avancar(&ator, idexec, None).await?;
         let status = view.execucao.status.clone();
         self.automacoes
             .pos_execucao(

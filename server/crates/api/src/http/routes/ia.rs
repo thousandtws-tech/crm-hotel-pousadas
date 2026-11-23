@@ -5,11 +5,12 @@
 use crate::http::error::ApiError as AppError;
 use crate::http::state::AppState;
 use axum::extract::{Path, Query, State};
+use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::Json;
 use clarituz_application::actor::Ator;
 use clarituz_application::dto::ia::{
     IaAgenteInput, IaAutomacaoInput, IaConversaNova, IaCustoInput, IaDecisaoInput,
-    IaDocumentoInput, IaExecucaoView, IaExecutarInput, IaGerarInput,
+    IaDocumentoInput, IaEvento, IaExecucaoView, IaExecutarInput, IaGerarInput,
 };
 use clarituz_application::services::{IaAgenteService, IaService};
 use clarituz_domain::entities::ia::{
@@ -19,7 +20,12 @@ use clarituz_domain::entities::ia::{
 use clarituz_domain::entities::integracao::ProvedorIntegracao;
 use clarituz_domain::DomainError;
 use serde::Deserialize;
+use std::convert::Infallible;
 use std::sync::Arc;
+use std::time::Duration;
+use tokio::sync::mpsc;
+use tokio_stream::wrappers::UnboundedReceiverStream;
+use tokio_stream::{Stream, StreamExt};
 
 fn svc(s: &AppState) -> Result<&Arc<IaService>, AppError> {
     s.services
@@ -230,6 +236,33 @@ pub struct ExecucoesQuery {
 }
 
 /// GET /ia/execucoes?agente=&automacao=&limite= — histórico de execuções.
+/// POST /ia/agentes/{id}/executar_stream — mesma execução do chat, mas
+/// responde `text/event-stream` com um evento JSON por etapa do loop:
+/// `gerando`, `tool_inicio`, `tool_fim`, `final` (view) ou `erro`.
+pub async fn executar_agente_stream(
+    State(s): State<AppState>,
+    ator: Ator,
+    Path(id): Path<i64>,
+    Json(input): Json<IaExecutarInput>,
+) -> Result<Sse<impl Stream<Item = Result<Event, Infallible>>>, AppError> {
+    let svc = agente_svc(&s)?.clone();
+    let (tx, rx) = mpsc::unbounded_channel::<IaEvento>();
+    tokio::spawn(async move {
+        let _ = svc.executar_stream(&ator, id, input, tx).await;
+    });
+    let stream = UnboundedReceiverStream::new(rx).map(|ev: IaEvento| {
+        let r = Event::default()
+            .json_data(&ev)
+            .unwrap_or_else(|_| Event::default().data("{}"));
+        Ok::<Event, Infallible>(r)
+    });
+    Ok(Sse::new(stream).keep_alive(
+        KeepAlive::new()
+            .interval(Duration::from_secs(15))
+            .text("ping"),
+    ))
+}
+
 pub async fn listar_execucoes(
     State(s): State<AppState>,
     ator: Ator,

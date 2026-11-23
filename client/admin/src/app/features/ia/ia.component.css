@@ -324,6 +324,11 @@
   }
 }
 
+.prog {
+  font-size: 0.75rem;
+  color: var(--tx-sec, #667085);
+}
+
 @keyframes pular {
   0%,
   60%,
