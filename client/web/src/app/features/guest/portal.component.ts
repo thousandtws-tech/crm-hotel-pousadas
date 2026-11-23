@@ -207,83 +207,115 @@ type EstadoEnvio = 'ocioso' | 'enviando' | 'enviado' | 'erro';
             </section>
           }
 
-          <section aria-labelledby="dados-titulo" class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-            <p class="text-xs font-medium text-[#032B38]/60">Privacidade</p>
-            <h2 id="dados-titulo" class="mt-1 text-lg font-semibold text-[#032B38]">Seus dados</h2>
-            <p class="mt-1 text-sm text-gray-600">
-              Baixe o documento com seus dados ou receba no seu e-mail e WhatsApp.
+          <section aria-labelledby="dados-titulo" class="rounded-2xl border border-[#DCE6EA] bg-white p-6 shadow-sm">
+            <span class="type-eyebrow !text-[#8A5A1E] block text-[11px]">Privacidade & LGPD</span>
+            <h2 id="dados-titulo" class="mt-0.5 font-serif text-xl text-[#054054]">Seus dados</h2>
+            <p class="mt-1 text-xs text-[#536B73]">
+              Acesse ou receba uma cópia dos dados da sua hospedagem quando quiser.
             </p>
 
-            <div class="mt-4 flex flex-wrap items-center gap-2">
+            <!-- Action rows estilo Airbnb (Account -> Privacy & sharing) -->
+            <div class="mt-4 divide-y divide-[#EEF3F5] rounded-xl border border-[#DCE6EA] overflow-hidden">
               <a [href]="urlDadosPdf" download
-                 class="inline-flex items-center gap-2 rounded-lg bg-[#032B38] px-5 py-2 text-sm font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#032B38] focus-visible:ring-offset-2">
-                <svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
-                  <path d="M10 2a1 1 0 0 1 1 1v8.6l2.3-2.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L9 11.6V3a1 1 0 0 1 1-1Z"/>
-                  <path d="M3 15a1 1 0 0 1 1 1v1h12v-1a1 1 0 1 1 2 0v2a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1Z"/>
-                </svg>
-                Baixar meus dados
+                 class="flex items-center justify-between gap-3 px-4 py-3.5 bg-white hover:bg-[#F8FAFB] transition-colors">
+                <div class="flex items-center gap-3 min-w-0">
+                  <span class="w-9 h-9 rounded-full bg-[#EEF3F5] text-[#054054] inline-flex items-center justify-center shrink-0">
+                    <svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                      <path d="M10 2a1 1 0 0 1 1 1v8.6l2.3-2.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L9 11.6V3a1 1 0 0 1 1-1Z"/>
+                      <path d="M3 15a1 1 0 0 1 1 1v1h12v-1a1 1 0 1 1 2 0v2a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1Z"/>
+                    </svg>
+                  </span>
+                  <div class="min-w-0">
+                    <span class="block text-sm font-semibold text-[#054054]">Baixar arquivo PDF</span>
+                    <span class="block text-xs text-[#536B73]">Download imediato no dispositivo</span>
+                  </div>
+                </div>
+                <app-icon name="chevron-right" [size]="16" class="text-[#536B73] shrink-0"></app-icon>
               </a>
+
               <button type="button" (click)="enviarDados('email')" [disabled]="envioDados() === 'enviando'"
                       [attr.aria-busy]="envioDados() === 'enviando'"
-                      class="rounded-lg border border-[#032B38] px-4 py-2 text-sm font-medium text-[#032B38] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#032B38] focus-visible:ring-offset-2">
-                Receber por e-mail
+                      class="w-full text-left flex items-center justify-between gap-3 px-4 py-3.5 bg-white hover:bg-[#F8FAFB] transition-colors disabled:opacity-40 cursor-pointer">
+                <div class="flex items-center gap-3 min-w-0">
+                  <span class="w-9 h-9 rounded-full bg-[#EEF3F5] text-[#054054] inline-flex items-center justify-center shrink-0">
+                    <app-icon name="mail" [size]="16"></app-icon>
+                  </span>
+                  <div class="min-w-0">
+                    <span class="block text-sm font-semibold text-[#054054]">Receber por e-mail</span>
+                    <span class="block text-xs text-[#536B73]">Enviamos o PDF para o e-mail da reserva</span>
+                  </div>
+                </div>
+                <app-icon name="chevron-right" [size]="16" class="text-[#536B73] shrink-0"></app-icon>
               </button>
+
               <button type="button" (click)="enviarDados('whatsapp')" [disabled]="envioDados() === 'enviando'"
                       [attr.aria-busy]="envioDados() === 'enviando'"
-                      class="rounded-lg border border-[#032B38] px-4 py-2 text-sm font-medium text-[#032B38] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#032B38] focus-visible:ring-offset-2">
-                Receber no WhatsApp
+                      class="w-full text-left flex items-center justify-between gap-3 px-4 py-3.5 bg-white hover:bg-[#F8FAFB] transition-colors disabled:opacity-40 cursor-pointer">
+                <div class="flex items-center gap-3 min-w-0">
+                  <span class="w-9 h-9 rounded-full bg-[#EEF3F5] text-[#054054] inline-flex items-center justify-center shrink-0">
+                    <app-icon name="phone" [size]="16"></app-icon>
+                  </span>
+                  <div class="min-w-0">
+                    <span class="block text-sm font-semibold text-[#054054]">Receber no WhatsApp</span>
+                    <span class="block text-xs text-[#536B73]">Link direto no celular cadastrado</span>
+                  </div>
+                </div>
+                <app-icon name="chevron-right" [size]="16" class="text-[#536B73] shrink-0"></app-icon>
               </button>
             </div>
 
-            <div role="status" aria-live="polite" class="mt-3 min-h-5">
+            <div role="status" aria-live="polite" class="mt-2">
               @if (envioDados() === 'enviando') {
-                <p class="text-sm text-gray-600">Enviando para {{ ultimoCanal() === 'email' ? 'seu e-mail' : 'seu WhatsApp' }}…</p>
+                <p class="text-xs text-[#536B73]">Enviando para {{ ultimoCanal() === 'email' ? 'seu e-mail' : 'seu WhatsApp' }}…</p>
               }
               @if (envioDados() === 'enviado') {
-                <p class="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800">
+                <p class="rounded-xl border border-green-200 bg-green-50 px-3.5 py-2.5 text-xs text-green-800">
                   Enviado — confira {{ ultimoCanal() === 'email' ? 'sua caixa de entrada' : 'seu WhatsApp' }} em instantes.
                 </p>
               }
               @if (envioDados() === 'erro') {
-                <p class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+                <p class="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800">
                   {{ erroEnvio() }}
                 </p>
               }
             </div>
 
-            <h3 class="mt-6 text-sm font-semibold text-[#032B38]">Outros pedidos</h3>
-            <p class="mt-1 text-sm text-gray-600">
-              Correção, eliminação, portabilidade ou revogação de consentimentos —
-              respondemos em até 15 dias.
-            </p>
-            @if (protocolo(); as p) {
-              <p class="mt-3 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800">
-                Solicitação registrada — protocolo <strong>#{{ p.protocolo }}</strong>.
-                Nossa equipe responde em até {{ p.prazo_dias }} dias.
+            <div class="mt-5 pt-5 border-t border-[#EEF3F5]">
+              <h3 class="text-sm font-semibold text-[#054054]">Solicitações sobre seus dados</h3>
+              <p class="mt-0.5 text-xs text-[#536B73]">
+                Correção, eliminação, portabilidade ou revogação de consentimentos — resposta em até 15 dias.
               </p>
-            } @else {
-              <form (ngSubmit)="solicitar()" class="mt-3 flex flex-col gap-2">
-                <div class="flex flex-wrap gap-2">
-                  <label for="tipo-lgpd" class="sr-only">Tipo de solicitação</label>
-                  <select id="tipo-lgpd" name="tipo-lgpd" [(ngModel)]="tipoLgpd"
-                          class="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-[#032B38] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8FBECB]">
-                    <option value="acesso">Confirmar/acessar meus dados</option>
-                    <option value="retificacao">Corrigir meus dados</option>
-                    <option value="eliminacao">Eliminar meus dados pessoais</option>
-                    <option value="portabilidade">Portar meus dados</option>
-                    <option value="revogacao">Revogar consentimentos</option>
-                  </select>
+              @if (protocolo(); as p) {
+                <p class="mt-3 rounded-xl border border-green-200 bg-green-50 p-3.5 text-xs text-green-800">
+                  Solicitação registrada — protocolo <strong>#{{ p.protocolo }}</strong>.
+                  Nossa equipe responde em até {{ p.prazo_dias }} dias.
+                </p>
+              } @else {
+                <form (ngSubmit)="solicitar()" class="mt-3 space-y-2.5">
+                  <div>
+                    <label for="tipo-lgpd" class="sr-only">Tipo de solicitação</label>
+                    <select id="tipo-lgpd" name="tipo-lgpd" [(ngModel)]="tipoLgpd"
+                            class="w-full rounded-xl border border-[#DCE6EA] bg-[#F8FAFB] px-3.5 py-2.5 text-xs sm:text-sm text-[#054054] font-medium focus:border-[#054054] focus:bg-white focus:outline-none">
+                      <option value="acesso">Confirmar / acessar meus dados</option>
+                      <option value="retificacao">Corrigir meus dados</option>
+                      <option value="eliminacao">Eliminar meus dados pessoais</option>
+                      <option value="portabilidade">Portabilidade dos dados</option>
+                      <option value="revogacao">Revogar consentimentos</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="detalhe-lgpd" class="sr-only">Detalhe do pedido (opcional)</label>
+                    <input id="detalhe-lgpd" name="detalhe-lgpd" [(ngModel)]="detalheLgpd" maxlength="500"
+                           placeholder="Detalhe do pedido (opcional)"
+                           class="w-full rounded-xl border border-[#DCE6EA] bg-[#F8FAFB] px-3.5 py-2.5 text-xs sm:text-sm text-[#054054] placeholder:text-[#536B73]/70 focus:border-[#054054] focus:bg-white focus:outline-none" />
+                  </div>
                   <button type="submit" [disabled]="solicitando()"
-                          class="rounded-lg bg-[#032B38] px-4 py-2 text-sm font-medium text-white disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#032B38] focus-visible:ring-offset-2">
-                    {{ solicitando() ? 'Enviando…' : 'Solicitar' }}
+                          class="w-full rounded-xl bg-[#032B38] hover:bg-[#054054] transition-colors px-4 py-2.5 text-xs sm:text-sm font-semibold text-white disabled:opacity-40 cursor-pointer">
+                    {{ solicitando() ? 'Enviando solicitação…' : 'Enviar solicitação' }}
                   </button>
-                </div>
-                <label for="detalhe-lgpd" class="sr-only">Detalhe do pedido (opcional)</label>
-                <input id="detalhe-lgpd" name="detalhe-lgpd" [(ngModel)]="detalheLgpd" maxlength="500"
-                       placeholder="Detalhe do pedido (opcional)"
-                       class="rounded-lg border border-gray-300 px-4 py-2 text-sm focus:border-[#032B38] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8FBECB]" />
-              </form>
-            }
+                </form>
+              }
+            </div>
           </section>
           </div>
           </div>
