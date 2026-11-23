@@ -54,6 +54,10 @@ pub struct PagamentosOnlineService {
     /// Comunicação transacional pós-reserva — confirmação/cancelamento
     /// sinalizados somente na transição real de estado.
     comunicacao: Option<Arc<crate::services::comunicacao::ComunicacaoService>>,
+    /// A chave Stripe do env é de produção (`sk_live_`). Sem integração
+    /// persistida, só credencial live expõe checkout público — em modo
+    /// teste a reserva segue registrada e o pagamento fica na recepção.
+    env_live: bool,
 }
 
 /// Gateway + identidade a gravar no pagamento.
@@ -79,6 +83,7 @@ impl PagamentosOnlineService {
         cancel_url: String,
         public_api_url: Option<String>,
         comunicacao: Option<Arc<crate::services::comunicacao::ComunicacaoService>>,
+        env_live: bool,
     ) -> Self {
         Self {
             pagamentos,
@@ -93,7 +98,38 @@ impl PagamentosOnlineService {
             cancel_url,
             public_api_url,
             comunicacao,
+            env_live,
         }
+    }
+
+    /// Checkout público só existe com pagamento realmente em produção:
+    /// integração padrão do site em `producao` resolvendo gateway
+    /// próprio, ou — sem integração — a chave `sk_live_` do env. Em
+    /// modo teste o site registra a pré-reserva e direciona o
+    /// pagamento à recepção.
+    pub async fn pagamento_online_ativo(&self) -> bool {
+        if let (Some(resolver), Some(integracoes)) = (&self.resolver, &self.integracoes) {
+            match integracoes.padrao(ESCOPO_PAGAMENTOS_SITE).await {
+                Ok(Some((provedor, ambiente, _))) => {
+                    if ambiente != AmbienteIntegracao::Producao {
+                        return false;
+                    }
+                    return match resolver.resolver(provedor, ambiente).await {
+                        Ok(ResolucaoGateway::Persistida(_)) => true,
+                        // Integração producao caindo no gateway do env:
+                        // só é live se a própria chave do env for live.
+                        Ok(ResolucaoGateway::Ambiente(_)) => self.env_live,
+                        _ => false,
+                    };
+                }
+                Ok(None) => {}
+                Err(e) => {
+                    warn!(erro = %e, "consulta à integração padrão de pagamentos falhou");
+                    return false;
+                }
+            }
+        }
+        self.gateway_env.is_some() && self.env_live
     }
 
     /// Efeito colateral da liquidação real — chamado só quando
@@ -249,6 +285,12 @@ impl PagamentosOnlineService {
         &self,
         input: CheckoutPublicoInput,
     ) -> AppResult<CheckoutPublicoOutput> {
+        if !self.pagamento_online_ativo().await {
+            return Err(DomainError::regra(
+                "Pagamento online temporariamente indisponível — quite na recepção no check-in.",
+            )
+            .into());
+        }
         let resolvido = self.gateway_nova_cobranca().await?;
         let idreserva = self
             .pagamentos
@@ -357,6 +399,11 @@ impl PagamentosOnlineService {
         token: Uuid,
         oferta: &crate::dto::OfertaCheckout,
     ) -> AppResult<CheckoutPublicoOutput> {
+        if !self.pagamento_online_ativo().await {
+            return Err(
+                DomainError::regra("Pagamento online temporariamente indisponível.").into(),
+            );
+        }
         let resolvido = self.gateway_nova_cobranca().await?;
         let reserva = self
             .reservas

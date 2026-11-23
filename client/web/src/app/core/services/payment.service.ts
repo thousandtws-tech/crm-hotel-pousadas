@@ -1,5 +1,5 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { API_URL } from '../config/api-url';
 
@@ -41,6 +41,22 @@ export class PaymentService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = inject(API_URL);
   private readonly api = `${this.apiUrl}/publico/pagamentos`;
+
+  /**
+   * Checkout online liberado somente quando o gateway está em produção
+   * (`GET /publico/pagamentos/config`). `null` = ainda não resolvido.
+   * Fail-closed: qualquer falha expõe o caminho "pagar na recepção" —
+   * nunca um checkout Stripe de teste.
+   */
+  private readonly onlineState = signal<boolean | null>(null);
+  public readonly online = this.onlineState.asReadonly();
+
+  public constructor() {
+    this.http.get<{ pagamento_online: boolean }>(`${this.api}/config`).subscribe({
+      next: (c) => this.onlineState.set(Boolean(c?.pagamento_online)),
+      error: () => this.onlineState.set(false),
+    });
+  }
 
   /**
    * Cria a sessão Stripe para a reserva identificada pelo token opaco.

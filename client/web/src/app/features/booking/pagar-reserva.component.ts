@@ -86,6 +86,7 @@ type Estado = 'carregando' | 'erro' | 'expirada' | 'encerrada' | 'ok';
               }
             </div>
 
+            @if (payment.online() === true) {
             <div class="rounded-xl border border-gray-200 p-6 mt-6 space-y-3">
               <h2 class="text-lg font-semibold text-[#032B38]">Como quer pagar?</h2>
 
@@ -139,6 +140,16 @@ type Estado = 'carregando' | 'erro' | 'expirada' | 'encerrada' | 'ok';
                 <a [href]="'tel:' + hotelConfig.phoneHref" class="underline">{{ hotelConfig.phone }}</a>
               </p>
             </div>
+            } @else {
+            <div class="rounded-xl border border-gray-200 p-6 mt-6 text-center">
+              <h2 class="text-lg font-semibold text-[#032B38]">Pagamento na recepção</h2>
+              <p class="mt-2 text-sm text-gray-600">
+                O pagamento online está temporariamente indisponível. Sua reserva segue
+                registrada — quite na chegada com Pix, cartão ou dinheiro. Dúvidas?
+                <a [href]="'tel:' + hotelConfig.phoneHref" class="underline font-semibold">{{ hotelConfig.phone }}</a>
+              </p>
+            </div>
+            }
           }
         }
       }
@@ -147,7 +158,7 @@ type Estado = 'carregando' | 'erro' | 'expirada' | 'encerrada' | 'ok';
 })
 export class PagarReservaComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
-  private readonly payment = inject(PaymentService);
+  public readonly payment = inject(PaymentService);
   private readonly seo = inject(SeoService);
   private readonly meta = inject(Meta);
 

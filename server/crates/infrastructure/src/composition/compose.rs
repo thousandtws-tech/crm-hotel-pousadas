@@ -239,6 +239,10 @@ pub fn build_services(settings: &Settings, pool: &PgPool, eventos: &EventBus) ->
         settings.stripe_cancel_url.clone(),
         settings.public_api_url.clone(),
         Some(comunicacao_svc.clone()),
+        settings
+            .stripe_secret_key
+            .as_deref()
+            .is_some_and(|k| k.starts_with("sk_live_")),
     ));
     // Fiscal (Spedy) — antes das integrações: o teste de conexão do
     // card delega à consulta da empresa remota. O repo é compartilhado

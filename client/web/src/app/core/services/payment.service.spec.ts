@@ -17,6 +17,7 @@ describe('PaymentService', () => {
     });
     service = TestBed.inject(PaymentService);
     mock = TestBed.inject(HttpTestingController);
+    mock.expectOne(`${API}/config`).flush({ pagamento_online: true });
   });
 
   afterEach(() => mock.verify());

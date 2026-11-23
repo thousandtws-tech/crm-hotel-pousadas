@@ -1436,6 +1436,13 @@ pub fn build(state: AppState) -> Router {
             )),
         )
         .route(
+            "/api/v1/publico/pagamentos/config",
+            get(routes::pagamentos_online::config_publico).route_layer(from_fn_with_state(
+                IpRateLimit::novo(60, Duration::from_secs(60)),
+                IpRateLimit::middleware,
+            )),
+        )
+        .route(
             "/api/v1/publico/pagamentos/status",
             get(routes::pagamentos_online::status_publico).route_layer(from_fn_with_state(
                 IpRateLimit::novo(60, Duration::from_secs(60)),

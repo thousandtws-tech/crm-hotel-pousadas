@@ -625,6 +625,7 @@ interface CategoriaAcomodacao {
                 </div>
 
                 @if (reservaToken(); as tok) {
+                  @if (paymentService.online() === true) {
                   <!-- Escolha como pagar (padrão Airbnb) -->
                   <div class="bg-white border border-[#DCE6EA] rounded-2xl p-5 sm:p-6 shadow-sm">
                     <div class="mb-4">
@@ -727,6 +728,29 @@ interface CategoriaAcomodacao {
                       Processamento criptografado via Stripe · Confirmação automática em tempo real
                     </p>
                   </div>
+                  } @else {
+                  <!-- Pagamento online indisponível (gateway em modo teste) — cobrança na recepção -->
+                  <div class="bg-white border border-[#DCE6EA] rounded-2xl p-5 sm:p-6 shadow-sm">
+                    <div class="mb-4">
+                      <span class="type-eyebrow text-[#8A5A1E] block mb-1">Reserva registrada</span>
+                      <h3 class="font-serif text-xl text-[#054054]">Pagamento na recepção</h3>
+                      <p class="text-xs text-[#536B73] mt-1">
+                        Sua pré-reserva está garantida. A recepção confirma sua reserva e você paga
+                        na chegada — <strong>Pix, cartão ou dinheiro</strong>, sem cobrança antecipada.
+                      </p>
+                    </div>
+                    <div class="flex items-center justify-between gap-4 p-4 rounded-xl bg-[#F4F8FA] border border-[#DCE6EA]">
+                      <span class="text-xs text-[#536B73]">Total da estadia</span>
+                      <strong class="text-sm sm:text-base font-semibold text-[#054054] tabular-nums">
+                        {{ paymentService.formatCentavos(estimatedTotal()) }}
+                      </strong>
+                    </div>
+                    <p class="text-[11px] text-center text-[#536B73] mt-2.5">
+                      Dúvidas? Fale com a recepção:
+                      <a [href]="'tel:' + hotelConfig.phoneHref" class="font-semibold text-[#054054] underline underline-offset-2">{{ hotelConfig.phone }}</a>
+                    </p>
+                  </div>
+                  }
 
                   <!-- Documentos e Autoatendimento da Reserva -->
                   <div class="bg-white border border-[#DCE6EA] rounded-2xl p-5 sm:p-6 shadow-sm">

@@ -31,6 +31,16 @@ use uuid::Uuid;
 // público (site — sem auth; identificação por token opaco)
 // ---------------------------------------------------------------------------
 
+/// GET /api/v1/publico/pagamentos/config — expõe se o checkout online
+/// está em produção. Enquanto o Stripe opera em modo teste o site
+/// esconde a opção (a reserva segue registrada — paga na recepção).
+pub async fn config_publico(
+    State(s): State<AppState>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let online = s.services.pagamentos_online.pagamento_online_ativo().await;
+    Ok(Json(serde_json::json!({ "pagamento_online": online })))
+}
+
 pub async fn checkout_publico(
     State(s): State<AppState>,
     Json(input): Json<CheckoutPublicoInput>,
