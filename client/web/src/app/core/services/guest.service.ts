@@ -1,8 +1,10 @@
 import { Injectable, InjectionToken, Type, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { NoopScrollStrategy } from '@angular/cdk/overlay';
 import type { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { Observable } from 'rxjs';
 import { API_URL } from '../config/api-url';
+import { MotionService } from './motion.service';
 
 export interface GuestSheetLoaders {
   voucher: () => Promise<Type<unknown>>;
@@ -147,28 +149,39 @@ export class GuestService {
   private readonly http = inject(HttpClient);
   private readonly api = inject(API_URL);
   private readonly loaders = inject(GUEST_SHEET_LOADERS, { optional: true });
+  private readonly motion = inject(MotionService);
   private readonly base = `${this.api}/publico`;
 
   async abrirVoucherSheet(sheet: MatBottomSheet, token: string): Promise<void> {
     if (!this.loaders) return;
     const cmp = await this.loaders.voucher();
-    sheet.open(cmp, {
+    this.motion.pausarLenis();
+    const ref = sheet.open(cmp, {
       data: token,
       panelClass: ['qt-sheet-pane', 'qt-sheet-wide'],
+      scrollStrategy: new NoopScrollStrategy(),
+      autoFocus: false,
+      restoreFocus: false,
       disableClose: false,
       ariaLabel: 'Voucher da Reserva',
     });
+    ref.afterDismissed().subscribe(() => this.motion.retomarLenis());
   }
 
   async abrirPortalSheet(sheet: MatBottomSheet, token: string): Promise<void> {
     if (!this.loaders) return;
     const cmp = await this.loaders.portal();
-    sheet.open(cmp, {
+    this.motion.pausarLenis();
+    const ref = sheet.open(cmp, {
       data: token,
       panelClass: ['qt-sheet-pane', 'qt-sheet-wide'],
+      scrollStrategy: new NoopScrollStrategy(),
+      autoFocus: false,
+      restoreFocus: false,
       disableClose: false,
       ariaLabel: 'Portal do Hóspede',
     });
+    ref.afterDismissed().subscribe(() => this.motion.retomarLenis());
   }
 
   preFicha(token: string): Observable<PreFichaInfo> {

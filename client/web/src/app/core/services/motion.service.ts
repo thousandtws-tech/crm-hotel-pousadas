@@ -33,6 +33,7 @@ export class MotionService implements OnDestroy {
   private lenis: Lenis | null = null;
   private lenisTick: ((time: number) => void) | null = null;
   private routerScrollSub: Subscription | null = null;
+  private lenisPausado = false;
 
   constructor() {
     if (this.isBrowser) {
@@ -41,10 +42,10 @@ export class MotionService implements OnDestroy {
       // Aba em 2º plano, restore do bfcache ou retorno de suspensão podem impedir
       // a avaliação — refresh recalcula e dispara os triggers já passados.
       document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) ScrollTrigger.refresh();
+        if (!document.hidden && !this.lenisPausado) ScrollTrigger.refresh();
       });
       window.addEventListener('pageshow', (e) => {
-        if (e.persisted) ScrollTrigger.refresh();
+        if (e.persisted && !this.lenisPausado) ScrollTrigger.refresh();
       });
       // Conteúdo assíncrono (acomodações, CMS, imagens) muda a altura da
       // página depois da hidratação — sem refresh os triggers das seções
@@ -52,8 +53,11 @@ export class MotionService implements OnDestroy {
       if (typeof ResizeObserver === 'function') {
         let t: ReturnType<typeof setTimeout> | null = null;
         const ro = new ResizeObserver(() => {
+          if (this.lenisPausado) return;
           if (t) clearTimeout(t);
-          t = setTimeout(() => ScrollTrigger.refresh(), 350);
+          t = setTimeout(() => {
+            if (!this.lenisPausado) ScrollTrigger.refresh();
+          }, 350);
         });
         ro.observe(document.body);
       }
@@ -102,6 +106,18 @@ export class MotionService implements OnDestroy {
           this.lenis?.scrollTo(0, { immediate: true });
         }
       });
+  }
+
+  /** Congela o smooth scroll enquanto um modal/bottom-sheet está aberto —
+   *  evita disputa de wheel/raf e preserva a posição de elementos sticky. */
+  public pausarLenis(): void {
+    this.lenisPausado = true;
+    this.lenis?.stop();
+  }
+
+  public retomarLenis(): void {
+    this.lenisPausado = false;
+    this.lenis?.start();
   }
 
   public get isBrowser(): boolean {

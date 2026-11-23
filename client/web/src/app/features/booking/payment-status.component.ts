@@ -2,7 +2,7 @@ import { Component, OnInit, OnDestroy, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { PaymentService, StatusReserva } from '../../core/services/payment.service';
-import { GuestService, GUEST_SHEET_LOADERS } from '../../core/services/guest.service';
+import { GuestService } from '../../core/services/guest.service';
 import { SeoService } from '../../core/services/seo.service';
 import { IconComponent } from '../../shared/components/icons/icon.component';
 import { HOTEL_CONFIG } from '../../core/config/hotel-config';
@@ -342,7 +342,6 @@ export class PaymentStatusComponent implements OnInit, OnDestroy {
   public readonly paymentService = inject(PaymentService);
   private readonly guestService = inject(GuestService);
   private readonly sheet = inject(MatBottomSheet);
-  private readonly loaders = inject(GUEST_SHEET_LOADERS, { optional: true });
   private readonly route = inject(ActivatedRoute);
   private readonly seoService = inject(SeoService);
 
@@ -352,31 +351,11 @@ export class PaymentStatusComponent implements OnInit, OnDestroy {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private tentativas = 0;
 
-  public async abrirVoucher(token: string): Promise<void> {
-    if (this.loaders) {
-      const cmp = await this.loaders.voucher();
-      this.sheet.open(cmp, {
-        data: token,
-        panelClass: ['qt-sheet-pane', 'qt-sheet-wide'],
-        disableClose: false,
-        ariaLabel: 'Voucher da Reserva',
-      });
-      return;
-    }
+  public abrirVoucher(token: string): void {
     void this.guestService.abrirVoucherSheet(this.sheet, token);
   }
 
-  public async abrirPortal(token: string): Promise<void> {
-    if (this.loaders) {
-      const cmp = await this.loaders.portal();
-      this.sheet.open(cmp, {
-        data: token,
-        panelClass: ['qt-sheet-pane', 'qt-sheet-wide'],
-        disableClose: false,
-        ariaLabel: 'Portal do Hóspede',
-      });
-      return;
-    }
+  public abrirPortal(token: string): void {
     void this.guestService.abrirPortalSheet(this.sheet, token);
   }
 

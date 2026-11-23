@@ -16,9 +16,10 @@ import { FlexibleStayPickerComponent } from '../../shared/components/search/flex
 import { GuestSelectorComponent } from '../../shared/components/search/guest-selector.component';
 import { CardSlideshowComponent } from '../../shared/components/card-slideshow/card-slideshow.component';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
+import { NoopScrollStrategy } from '@angular/cdk/overlay';
 import { QuartoSheetComponent, QuartoSheetData } from './quarto-sheet.component';
 import { LegalSheetComponent, TipoLegal } from './legal-sheet.component';
-import { GuestService, GUEST_SHEET_LOADERS } from '../../core/services/guest.service';
+import { GuestService } from '../../core/services/guest.service';
 import { SearchStateService } from '../../core/services/search-state.service';
 
 /** Categoria de acomodação — o hóspede escolhe o tipo e o servidor
@@ -872,7 +873,6 @@ export class BookingComponent implements OnInit {
   // ---- detalhe do quarto (MatBottomSheet centralizado em todas as telas) ----
   private readonly sheet = inject(MatBottomSheet);
   private readonly guestService = inject(GuestService);
-  private readonly loaders = inject(GUEST_SHEET_LOADERS, { optional: true });
 
   public readonly codigoCorporativo = signal<string>('');
   public readonly descontoCorporativo = signal<number | null>(null);
@@ -1113,15 +1113,20 @@ export class BookingComponent implements OnInit {
       disponivel: this.accDisponivel(acc),
       selecionado: this.selectedSuiteSlug() === acc.slug,
     };
+    this.motion.pausarLenis();
     this.sheet
       .open(QuartoSheetComponent, {
         data,
         panelClass: 'qt-sheet-pane',
+        scrollStrategy: new NoopScrollStrategy(),
+        autoFocus: false,
+        restoreFocus: false,
         disableClose: false,
         ariaLabel: `Fotos e detalhes de ${acc.name}`,
       })
       .afterDismissed()
       .subscribe((r) => {
+        this.motion.retomarLenis();
         if (r === 'escolher') {
           this.selectedSuiteSlug.set(acc.slug);
           this.avancar();
@@ -1134,39 +1139,26 @@ export class BookingComponent implements OnInit {
   public abrirLegal(tipo: TipoLegal, ev: Event): void {
     ev.preventDefault();
     ev.stopPropagation();
-    this.sheet.open(LegalSheetComponent, {
-      data: tipo,
-      panelClass: 'qt-sheet-pane',
-      disableClose: false,
-      ariaLabel: tipo === 'privacidade' ? 'Política de Privacidade' : 'Termos de Reserva',
-    });
+    this.motion.pausarLenis();
+    this.sheet
+      .open(LegalSheetComponent, {
+        data: tipo,
+        panelClass: 'qt-sheet-pane',
+        scrollStrategy: new NoopScrollStrategy(),
+        autoFocus: false,
+        restoreFocus: false,
+        disableClose: false,
+        ariaLabel: tipo === 'privacidade' ? 'Política de Privacidade' : 'Termos de Reserva',
+      })
+      .afterDismissed()
+      .subscribe(() => this.motion.retomarLenis());
   }
 
-  public async abrirVoucher(token: string): Promise<void> {
-    if (this.loaders) {
-      const cmp = await this.loaders.voucher();
-      this.sheet.open(cmp, {
-        data: token,
-        panelClass: ['qt-sheet-pane', 'qt-sheet-wide'],
-        disableClose: false,
-        ariaLabel: 'Voucher da Reserva',
-      });
-      return;
-    }
+  public abrirVoucher(token: string): void {
     void this.guestService.abrirVoucherSheet(this.sheet, token);
   }
 
-  public async abrirPortal(token: string): Promise<void> {
-    if (this.loaders) {
-      const cmp = await this.loaders.portal();
-      this.sheet.open(cmp, {
-        data: token,
-        panelClass: ['qt-sheet-pane', 'qt-sheet-wide'],
-        disableClose: false,
-        ariaLabel: 'Portal do Hóspede',
-      });
-      return;
-    }
+  public abrirPortal(token: string): void {
     void this.guestService.abrirPortalSheet(this.sheet, token);
   }
 

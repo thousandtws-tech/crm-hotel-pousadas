@@ -669,6 +669,16 @@ footer a.bg-\[\#DDA554\] {
   }
 }
 
+/* Impede que o BlockScrollStrategy do Angular CDK troque <html> para position:fixed
+   (o que zera window.scrollY, faz elementos sticky pularem e briga com o ticker do Lenis). */
+html.cdk-global-scrollblock {
+  position: static !important;
+  top: auto !important;
+  left: auto !important;
+  width: auto !important;
+  overflow: hidden !important;
+}
+
 /* ============ Bottom sheet do quarto (MatBottomSheet) — detalhe Airbnb ============ */
 .qt-sheet-pane {
   width: 100%;
@@ -687,9 +697,12 @@ footer a.bg-\[\#DDA554\] {
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  will-change: transform;
+  contain: layout paint;
 }
 .qt-sheet-pane .qt-corpo {
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
 }
 .qt-sheet-wide .mat-bottom-sheet-container {
   max-width: 1080px;
