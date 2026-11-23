@@ -105,7 +105,7 @@
               <article class="msg ia">
                 <span class="avatar" aria-hidden="true"><mat-icon>smart_toy</mat-icon></span>
                 <div class="corpo">
-                  <p>{{ m.conteudo }}</p>
+                  <div class="markdown" [innerHTML]="md(m.conteudo)"></div>
                   <time>{{ m.criado_em | date: 'HH:mm' }}</time>
                 </div>
               </article>

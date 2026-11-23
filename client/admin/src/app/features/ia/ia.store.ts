@@ -6,7 +6,10 @@ import { computed, effect, inject, signal, Directive } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
 import { IntegracoesApi } from '@core/api/integracoes.api';
 import { NotifyService } from '@core/services/notify.service';
+import { marked } from 'marked';
 import * as M from '@core/models';
+
+marked.setOptions({ breaks: true, gfm: true });
 
 type Aba = 'chat' | 'agentes' | 'aprovacoes' | 'automacoes' | 'conhecimento';
 
@@ -177,6 +180,9 @@ export abstract class IaStore {
     e.preventDefault();
     this.enviar();
   }
+
+  // Respostas do assistente renderizadas como markdown (sanitizado pelo Angular).
+  protected readonly md = (texto: string) => marked.parse(texto, { async: false }) as string;
 
   usarSugestao(texto: string) {
     this.fMsg.setValue(texto);
