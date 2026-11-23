@@ -30,6 +30,7 @@ pub mod funcionarios;
 pub mod google;
 pub mod governanca;
 pub mod ia;
+pub mod ia_agente;
 pub mod impressoras;
 pub mod infobip;
 pub mod integracoes;
@@ -78,6 +79,7 @@ pub use frigobar::FrigobarService;
 pub use funcionarios::FuncionarioService;
 pub use governanca::GovernancaService;
 pub use ia::IaService;
+pub use ia_agente::IaAgenteService;
 pub use impressoras::ImpressoraService;
 pub use infobip::InfobipService;
 pub use integracoes::IntegracoesService;
@@ -123,6 +125,9 @@ pub struct Services {
     pub integracoes: Option<Arc<IntegracoesService>>,
     /// AI Integration Hub — `None` sem o cofre; rotas `/ia/*` → 503.
     pub ia: Option<Arc<IaService>>,
+    /// Agent Runtime — mesma guarda do hub; rotas `/ia/agentes|execucoes|
+    /// aprovacoes` → 503 quando ausente.
+    pub ia_agente: Option<Arc<IaAgenteService>>,
     /// Google Hub — adapters People/Drive/Sheets/Calendar/Docs sobre o
     /// Identity Core (`google_token_acesso` do IntegracoesService).
     pub google: Option<Arc<crate::services::google::GoogleService>>,

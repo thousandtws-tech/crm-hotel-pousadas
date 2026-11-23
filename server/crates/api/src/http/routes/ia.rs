@@ -7,9 +7,15 @@ use crate::http::state::AppState;
 use axum::extract::{Path, Query, State};
 use axum::Json;
 use clarituz_application::actor::Ator;
-use clarituz_application::dto::ia::{IaConversaNova, IaCustoInput, IaGerarInput};
-use clarituz_application::services::IaService;
-use clarituz_domain::entities::ia::{IaConversa, IaGeracao, IaMensagemRow, IaModelo, IaUsoResumo};
+use clarituz_application::dto::ia::{
+    IaAgenteInput, IaConversaNova, IaCustoInput, IaDecisaoInput, IaExecucaoView, IaExecutarInput,
+    IaGerarInput,
+};
+use clarituz_application::services::{IaAgenteService, IaService};
+use clarituz_domain::entities::ia::{
+    IaAgente, IaAprovacaoView, IaConversa, IaExecucao, IaGeracao, IaMensagemRow, IaModelo,
+    IaUsoResumo,
+};
 use clarituz_domain::entities::integracao::ProvedorIntegracao;
 use clarituz_domain::DomainError;
 use serde::Deserialize;
@@ -138,4 +144,128 @@ pub async fn mensagens(
     Path(id): Path<i64>,
 ) -> Result<Json<Vec<IaMensagemRow>>, AppError> {
     Ok(Json(svc(&s)?.mensagens(&ator, id).await?))
+}
+
+// ---------------------------------------------------------------------------
+// Agent Runtime — agentes, ferramentas, execuções e central de aprovações.
+// ---------------------------------------------------------------------------
+
+fn agente_svc(s: &AppState) -> Result<&Arc<IaAgenteService>, AppError> {
+    s.services
+        .ia_agente
+        .as_ref()
+        .ok_or_else(|| DomainError::regra("Agent Runtime não configurado.").into())
+}
+
+/// GET /ia/agentes — catálogo de agentes cadastrados.
+pub async fn listar_agentes(
+    State(s): State<AppState>,
+    ator: Ator,
+) -> Result<Json<Vec<IaAgente>>, AppError> {
+    Ok(Json(agente_svc(&s)?.agentes(&ator).await?))
+}
+
+/// POST /ia/agentes — cria agente (nome, provedor, ferramentas, limites).
+pub async fn criar_agente(
+    State(s): State<AppState>,
+    ator: Ator,
+    Json(input): Json<IaAgenteInput>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let id = agente_svc(&s)?.criar_agente(&ator, input).await?;
+    Ok(Json(serde_json::json!({"id": id})))
+}
+
+/// PATCH /ia/agentes/{id} — update completo (bumpa versão das instruções).
+pub async fn atualizar_agente(
+    State(s): State<AppState>,
+    ator: Ator,
+    Path(id): Path<i64>,
+    Json(input): Json<IaAgenteInput>,
+) -> Result<StatusOk, AppError> {
+    agente_svc(&s)?.atualizar_agente(&ator, id, input).await?;
+    Ok(StatusOk)
+}
+
+#[derive(Deserialize)]
+pub struct AtivacaoInput {
+    ativo: bool,
+}
+
+/// PATCH /ia/agentes/{id}/ativacao — kill switch do agente.
+pub async fn ativar_agente(
+    State(s): State<AppState>,
+    ator: Ator,
+    Path(id): Path<i64>,
+    Json(input): Json<AtivacaoInput>,
+) -> Result<StatusOk, AppError> {
+    agente_svc(&s)?
+        .definir_ativo(&ator, id, input.ativo)
+        .await?;
+    Ok(StatusOk)
+}
+
+/// GET /ia/tools — catálogo do Tool Registry (nome, risco, schema).
+pub async fn listar_tools(
+    State(s): State<AppState>,
+    ator: Ator,
+) -> Result<Json<Vec<serde_json::Value>>, AppError> {
+    Ok(Json(agente_svc(&s)?.catalogo_tools(&ator).await?))
+}
+
+/// POST /ia/agentes/{id}/executar — mensagem → loop do runtime.
+pub async fn executar_agente(
+    State(s): State<AppState>,
+    ator: Ator,
+    Path(id): Path<i64>,
+    Json(input): Json<IaExecutarInput>,
+) -> Result<Json<IaExecucaoView>, AppError> {
+    Ok(Json(agente_svc(&s)?.executar(&ator, id, input).await?))
+}
+
+#[derive(Deserialize)]
+pub struct ExecucoesQuery {
+    agente: Option<i64>,
+    limite: Option<i64>,
+}
+
+/// GET /ia/execucoes?agente=&limite= — histórico de execuções.
+pub async fn listar_execucoes(
+    State(s): State<AppState>,
+    ator: Ator,
+    Query(q): Query<ExecucoesQuery>,
+) -> Result<Json<Vec<IaExecucao>>, AppError> {
+    Ok(Json(
+        agente_svc(&s)?.execucoes(&ator, q.agente, q.limite).await?,
+    ))
+}
+
+/// GET /ia/execucoes/{id} — execução + tool calls + aprovação pendente.
+pub async fn detalhe_execucao(
+    State(s): State<AppState>,
+    ator: Ator,
+    Path(id): Path<i64>,
+) -> Result<Json<IaExecucaoView>, AppError> {
+    Ok(Json(agente_svc(&s)?.execucao(&ator, id).await?))
+}
+
+/// GET /ia/aprovacoes — fila pendente da central de aprovações.
+pub async fn aprovacoes_pendentes(
+    State(s): State<AppState>,
+    ator: Ator,
+) -> Result<Json<Vec<IaAprovacaoView>>, AppError> {
+    Ok(Json(agente_svc(&s)?.aprovacoes(&ator).await?))
+}
+
+/// POST /ia/aprovacoes/{id}/decidir — aprova/recusa e retoma o runtime.
+pub async fn decidir_aprovacao(
+    State(s): State<AppState>,
+    ator: Ator,
+    Path(id): Path<i64>,
+    Json(input): Json<IaDecisaoInput>,
+) -> Result<Json<IaExecucaoView>, AppError> {
+    Ok(Json(
+        agente_svc(&s)?
+            .decidir(&ator, id, input.aprovar, input.motivo)
+            .await?,
+    ))
 }

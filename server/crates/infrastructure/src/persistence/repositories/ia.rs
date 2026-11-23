@@ -3,10 +3,14 @@
 
 use async_trait::async_trait;
 use clarituz_domain::entities::ia::{
-    IaConversa, IaMensagemRow, IaModelo, IaModeloInfo, IaUsoNovo, IaUsoResumo,
+    IaAgente, IaAprovacaoView, IaConversa, IaExecucao, IaMensagemRow, IaModelo, IaModeloInfo,
+    IaToolCallRow, IaUsoNovo, IaUsoResumo,
 };
 use clarituz_domain::error::DomainError;
-use clarituz_domain::ports::{IaConversaRepository, IaModeloRepository, IaUsoRepository};
+use clarituz_domain::ports::{
+    IaAgenteRepository, IaConversaRepository, IaExecucaoRepository, IaModeloRepository,
+    IaUsoRepository, NovoIaAgente,
+};
 use sqlx::PgPool;
 
 use crate::persistence::db::map_db_err;
@@ -209,15 +213,17 @@ impl IaConversaRepository for PgIaConversa {
         provedor: &str,
         modelo: &str,
         titulo: &str,
+        origem: &str,
     ) -> Result<IaConversa, DomainError> {
         sqlx::query_as::<_, IaConversa>(
-            "INSERT INTO ai_conversa (idfuncionario, provedor, modelo, titulo)
-             VALUES ($1,$2,$3,$4) RETURNING *",
+            "INSERT INTO ai_conversa (idfuncionario, provedor, modelo, titulo, origem)
+             VALUES ($1,$2,$3,$4,$5) RETURNING *",
         )
         .bind(idfuncionario)
         .bind(provedor)
         .bind(modelo)
         .bind(titulo)
+        .bind(origem)
         .fetch_one(&self.pool)
         .await
         .map_err(map_db_err)
@@ -259,16 +265,18 @@ impl IaConversaRepository for PgIaConversa {
         papel: &str,
         conteudo: &str,
         tokens: Option<i32>,
+        tool_call: Option<&serde_json::Value>,
     ) -> Result<i64, DomainError> {
         let mut tx = self.pool.begin().await.map_err(map_db_err)?;
         let id = sqlx::query_scalar::<_, i64>(
-            "INSERT INTO ai_mensagem (idconversa, papel, conteudo, tokens)
-             VALUES ($1,$2,$3,$4) RETURNING id",
+            "INSERT INTO ai_mensagem (idconversa, papel, conteudo, tokens, tool_call)
+             VALUES ($1,$2,$3,$4,$5) RETURNING id",
         )
         .bind(idconversa)
         .bind(papel)
         .bind(conteudo)
         .bind(tokens)
+        .bind(tool_call)
         .fetch_one(&mut *tx)
         .await
         .map_err(map_db_err)?;
@@ -279,5 +287,353 @@ impl IaConversaRepository for PgIaConversa {
             .map_err(map_db_err)?;
         tx.commit().await.map_err(map_db_err)?;
         Ok(id)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Agent Runtime — `ai_agente` / `ai_execucao` / `ai_tool_call` / `ai_aprovacao`.
+// ---------------------------------------------------------------------------
+
+pub struct PgIaAgente {
+    pool: PgPool,
+}
+
+impl PgIaAgente {
+    pub fn new(pool: PgPool) -> Self {
+        Self { pool }
+    }
+}
+
+#[async_trait]
+impl IaAgenteRepository for PgIaAgente {
+    async fn criar(&self, a: &NovoIaAgente) -> Result<i64, DomainError> {
+        sqlx::query_scalar::<_, i64>(
+            "INSERT INTO ai_agente
+               (nome, descricao, objetivo, provedor, modelo, instrucoes,
+                ferramentas, limites, politica_aprovacao, ativo, criado_por)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id",
+        )
+        .bind(&a.nome)
+        .bind(&a.descricao)
+        .bind(&a.objetivo)
+        .bind(&a.provedor)
+        .bind(&a.modelo)
+        .bind(&a.instrucoes)
+        .bind(serde_json::json!(a.ferramentas))
+        .bind(&a.limites)
+        .bind(&a.politica_aprovacao)
+        .bind(a.ativo)
+        .bind(a.criado_por)
+        .fetch_one(&self.pool)
+        .await
+        .map_err(map_db_err)
+    }
+
+    async fn atualizar(&self, id: i64, a: &NovoIaAgente) -> Result<(), DomainError> {
+        let n = sqlx::query(
+            "UPDATE ai_agente SET
+                nome = $2, descricao = $3, objetivo = $4, provedor = $5,
+                modelo = $6, instrucoes = $7, ferramentas = $8, limites = $9,
+                politica_aprovacao = $10, ativo = $11,
+                versao = versao + 1, atualizado_em = now()
+             WHERE id = $1",
+        )
+        .bind(id)
+        .bind(&a.nome)
+        .bind(&a.descricao)
+        .bind(&a.objetivo)
+        .bind(&a.provedor)
+        .bind(&a.modelo)
+        .bind(&a.instrucoes)
+        .bind(serde_json::json!(a.ferramentas))
+        .bind(&a.limites)
+        .bind(&a.politica_aprovacao)
+        .bind(a.ativo)
+        .execute(&self.pool)
+        .await
+        .map_err(map_db_err)?
+        .rows_affected();
+        if n == 0 {
+            return Err(DomainError::nao_encontrado("Agente não encontrado."));
+        }
+        Ok(())
+    }
+
+    async fn listar(&self) -> Result<Vec<IaAgente>, DomainError> {
+        sqlx::query_as::<_, IaAgente>("SELECT * FROM ai_agente ORDER BY nome")
+            .fetch_all(&self.pool)
+            .await
+            .map_err(map_db_err)
+    }
+
+    async fn buscar(&self, id: i64) -> Result<Option<IaAgente>, DomainError> {
+        sqlx::query_as::<_, IaAgente>("SELECT * FROM ai_agente WHERE id = $1")
+            .bind(id)
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(map_db_err)
+    }
+
+    async fn definir_ativo(&self, id: i64, ativo: bool) -> Result<(), DomainError> {
+        let n = sqlx::query("UPDATE ai_agente SET ativo = $2, atualizado_em = now() WHERE id = $1")
+            .bind(id)
+            .bind(ativo)
+            .execute(&self.pool)
+            .await
+            .map_err(map_db_err)?
+            .rows_affected();
+        if n == 0 {
+            return Err(DomainError::nao_encontrado("Agente não encontrado."));
+        }
+        Ok(())
+    }
+}
+
+pub struct PgIaExecucao {
+    pool: PgPool,
+}
+
+impl PgIaExecucao {
+    pub fn new(pool: PgPool) -> Self {
+        Self { pool }
+    }
+}
+
+const EXEC_COLS: &str = "id, idagente, idconversa, disparado_por, status, entrada,
+                         saida, passos, prompt_tokens, completion_tokens,
+                         custo_estimado_usd, erro, criado_em, concluido_em";
+
+const TOOL_COLS: &str = "id, idexecucao, ferramenta, argumentos, resultado,
+                         status, risco, erro, criado_em, executada_em";
+
+#[async_trait]
+impl IaExecucaoRepository for PgIaExecucao {
+    async fn abrir(
+        &self,
+        idagente: i64,
+        idconversa: Option<i64>,
+        disparado_por: Option<i64>,
+        entrada: &str,
+    ) -> Result<i64, DomainError> {
+        sqlx::query_scalar::<_, i64>(
+            "INSERT INTO ai_execucao (idagente, idconversa, disparado_por, entrada)
+             VALUES ($1,$2,$3,$4) RETURNING id",
+        )
+        .bind(idagente)
+        .bind(idconversa)
+        .bind(disparado_por)
+        .bind(entrada)
+        .fetch_one(&self.pool)
+        .await
+        .map_err(map_db_err)
+    }
+
+    async fn buscar(&self, id: i64) -> Result<Option<IaExecucao>, DomainError> {
+        sqlx::query_as::<_, IaExecucao>(&format!(
+            "SELECT {EXEC_COLS} FROM ai_execucao WHERE id = $1"
+        ))
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(map_db_err)
+    }
+
+    async fn listar(
+        &self,
+        idagente: Option<i64>,
+        limite: i64,
+    ) -> Result<Vec<IaExecucao>, DomainError> {
+        sqlx::query_as::<_, IaExecucao>(&format!(
+            "SELECT {EXEC_COLS} FROM ai_execucao
+              WHERE ($1::bigint IS NULL OR idagente = $1)
+              ORDER BY criado_em DESC LIMIT $2"
+        ))
+        .bind(idagente)
+        .bind(limite.clamp(1, 100))
+        .fetch_all(&self.pool)
+        .await
+        .map_err(map_db_err)
+    }
+
+    async fn registrar_passo(
+        &self,
+        id: i64,
+        prompt_tokens: i32,
+        completion_tokens: i32,
+        custo: rust_decimal::Decimal,
+    ) -> Result<(), DomainError> {
+        sqlx::query(
+            "UPDATE ai_execucao SET
+                passos = passos + 1,
+                prompt_tokens = prompt_tokens + $2,
+                completion_tokens = completion_tokens + $3,
+                custo_estimado_usd = custo_estimado_usd + $4
+             WHERE id = $1",
+        )
+        .bind(id)
+        .bind(prompt_tokens)
+        .bind(completion_tokens)
+        .bind(custo)
+        .execute(&self.pool)
+        .await
+        .map_err(map_db_err)?;
+        Ok(())
+    }
+
+    async fn mudar_status(&self, id: i64, status: &str) -> Result<(), DomainError> {
+        sqlx::query("UPDATE ai_execucao SET status = $2 WHERE id = $1")
+            .bind(id)
+            .bind(status)
+            .execute(&self.pool)
+            .await
+            .map_err(map_db_err)?;
+        Ok(())
+    }
+
+    async fn fechar(
+        &self,
+        id: i64,
+        status: &str,
+        saida: Option<&str>,
+        erro: Option<&str>,
+    ) -> Result<(), DomainError> {
+        sqlx::query(
+            "UPDATE ai_execucao SET status = $2, saida = $3, erro = $4,
+                concluido_em = now()
+             WHERE id = $1",
+        )
+        .bind(id)
+        .bind(status)
+        .bind(saida)
+        .bind(erro)
+        .execute(&self.pool)
+        .await
+        .map_err(map_db_err)?;
+        Ok(())
+    }
+
+    async fn tool_call_registrar(
+        &self,
+        idexecucao: i64,
+        ferramenta: &str,
+        argumentos: &serde_json::Value,
+        risco: &str,
+    ) -> Result<i64, DomainError> {
+        sqlx::query_scalar::<_, i64>(
+            "INSERT INTO ai_tool_call (idexecucao, ferramenta, argumentos, risco)
+             VALUES ($1,$2,$3,$4) RETURNING id",
+        )
+        .bind(idexecucao)
+        .bind(ferramenta)
+        .bind(argumentos)
+        .bind(risco)
+        .fetch_one(&self.pool)
+        .await
+        .map_err(map_db_err)
+    }
+
+    async fn tool_call_concluir(
+        &self,
+        id: i64,
+        status: &str,
+        resultado: Option<&serde_json::Value>,
+        erro: Option<&str>,
+    ) -> Result<(), DomainError> {
+        sqlx::query(
+            "UPDATE ai_tool_call SET status = $2, resultado = $3, erro = $4,
+                executada_em = now()
+             WHERE id = $1",
+        )
+        .bind(id)
+        .bind(status)
+        .bind(resultado)
+        .bind(erro)
+        .execute(&self.pool)
+        .await
+        .map_err(map_db_err)?;
+        Ok(())
+    }
+
+    async fn tool_calls(&self, idexecucao: i64) -> Result<Vec<IaToolCallRow>, DomainError> {
+        sqlx::query_as::<_, IaToolCallRow>(&format!(
+            "SELECT {TOOL_COLS} FROM ai_tool_call WHERE idexecucao = $1 ORDER BY criado_em"
+        ))
+        .bind(idexecucao)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(map_db_err)
+    }
+
+    async fn tool_call(&self, id: i64) -> Result<Option<IaToolCallRow>, DomainError> {
+        sqlx::query_as::<_, IaToolCallRow>(&format!(
+            "SELECT {TOOL_COLS} FROM ai_tool_call WHERE id = $1"
+        ))
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(map_db_err)
+    }
+
+    async fn aprovacao_criar(&self, id_tool_call: i64) -> Result<i64, DomainError> {
+        sqlx::query_scalar::<_, i64>(
+            "INSERT INTO ai_aprovacao (id_tool_call) VALUES ($1) RETURNING id",
+        )
+        .bind(id_tool_call)
+        .fetch_one(&self.pool)
+        .await
+        .map_err(map_db_err)
+    }
+
+    async fn aprovacao_pendente(&self, id_tool_call: i64) -> Result<Option<i64>, DomainError> {
+        sqlx::query_scalar::<_, Option<i64>>(
+            "SELECT id FROM ai_aprovacao
+              WHERE id_tool_call = $1 AND status = 'pendente' AND expira_em > now()
+              ORDER BY criado_em DESC LIMIT 1",
+        )
+        .bind(id_tool_call)
+        .fetch_optional(&self.pool)
+        .await
+        .map(|o| o.flatten())
+        .map_err(map_db_err)
+    }
+
+    async fn aprovacao_decidir(
+        &self,
+        id: i64,
+        status: &str,
+        decidida_por: i64,
+        motivo: Option<&str>,
+    ) -> Result<(), DomainError> {
+        sqlx::query(
+            "UPDATE ai_aprovacao SET status = $2, decidida_por = $3, motivo = $4,
+                decisao_em = now()
+             WHERE id = $1 AND status = 'pendente'",
+        )
+        .bind(id)
+        .bind(status)
+        .bind(decidida_por)
+        .bind(motivo)
+        .execute(&self.pool)
+        .await
+        .map_err(map_db_err)?;
+        Ok(())
+    }
+
+    async fn aprovacoes_pendentes(&self) -> Result<Vec<IaAprovacaoView>, DomainError> {
+        sqlx::query_as::<_, IaAprovacaoView>(
+            "SELECT a.id, a.id_tool_call, a.status, a.decidida_por, a.decisao_em,
+                    a.motivo, a.expira_em, a.criado_em,
+                    t.ferramenta, t.argumentos, t.risco, t.idexecucao,
+                    g.nome AS agente
+               FROM ai_aprovacao a
+               JOIN ai_tool_call t ON t.id = a.id_tool_call
+               JOIN ai_execucao e ON e.id = t.idexecucao
+               JOIN ai_agente g ON g.id = e.idagente
+              WHERE a.status = 'pendente' AND a.expira_em > now()
+              ORDER BY a.criado_em",
+        )
+        .fetch_all(&self.pool)
+        .await
+        .map_err(map_db_err)
     }
 }

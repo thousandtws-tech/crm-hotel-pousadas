@@ -6,6 +6,7 @@ pub mod channex;
 pub mod didit;
 pub mod google;
 pub mod ia;
+pub mod ia_tools;
 pub mod infobip;
 pub mod maria;
 pub mod mercadopago;

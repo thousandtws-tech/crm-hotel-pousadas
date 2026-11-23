@@ -455,6 +455,28 @@ pub fn build(state: AppState) -> Router {
             get(routes::ia::minhas_conversas).post(routes::ia::nova_conversa),
         )
         .route("/ia/conversas/{id}/mensagens", get(routes::ia::mensagens))
+        // ---- Agent Runtime (fase 2) — agentes, tools, execuções, aprovações
+        .route(
+            "/ia/agentes",
+            get(routes::ia::listar_agentes).post(routes::ia::criar_agente),
+        )
+        .route("/ia/agentes/{id}", patch(routes::ia::atualizar_agente))
+        .route(
+            "/ia/agentes/{id}/ativacao",
+            patch(routes::ia::ativar_agente),
+        )
+        .route(
+            "/ia/agentes/{id}/executar",
+            post(routes::ia::executar_agente),
+        )
+        .route("/ia/tools", get(routes::ia::listar_tools))
+        .route("/ia/execucoes", get(routes::ia::listar_execucoes))
+        .route("/ia/execucoes/{id}", get(routes::ia::detalhe_execucao))
+        .route("/ia/aprovacoes", get(routes::ia::aprovacoes_pendentes))
+        .route(
+            "/ia/aprovacoes/{id}/decidir",
+            post(routes::ia::decidir_aprovacao),
+        )
         // ---- Google Hub — catálogo + OAuth (admin; callback é público) ---
         .route(
             "/integracoes/google/conectores",

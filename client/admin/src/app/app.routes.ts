@@ -183,6 +183,12 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'ia',
+        data: { preload: true },
+        canActivate: [adminGuard],
+        loadComponent: () => import('./features/ia/ia.component').then((m) => m.IaComponent),
+      },
+      {
         path: 'operacao/governanca',
         data: { preload: true },
         loadComponent: () =>

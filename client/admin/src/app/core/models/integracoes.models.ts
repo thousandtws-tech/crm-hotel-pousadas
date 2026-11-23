@@ -540,3 +540,139 @@ export interface IaUsoResumo {
   custo_estimado_usd: string | null;
   latencia_media_ms: number | null;
 }
+
+// ---------------------------------------------------------------------------
+// Fase 2 — Agent Runtime. `ai_agente`/`ai_execucao`/`ai_tool_call`/
+// `ai_aprovacao`. O modelo PROPÕE tool calls; só o backend valida e executa.
+// ---------------------------------------------------------------------------
+
+export type IaPolitica = 'nunca' | 'leitura_livre' | 'sempre';
+
+export type IaExecucaoStatus =
+  | 'em_andamento'
+  | 'aguardando_aprovacao'
+  | 'concluida'
+  | 'falhou'
+  | 'cancelada'
+  | 'limite_atingido';
+
+/** Agente configurável — instruções versionadas + allowlist de tools. */
+export interface IaAgente {
+  id: number;
+  nome: string;
+  descricao: string;
+  objetivo: string;
+  provedor: string;
+  modelo: string;
+  instrucoes: string;
+  ferramentas: string[];
+  limites: { max_passos?: number; max_tokens?: number; custo_max_usd?: number };
+  politica_aprovacao: IaPolitica;
+  ativo: boolean;
+  versao: number;
+  criado_em: string;
+  atualizado_em: string;
+}
+
+/** POST/PATCH /ia/agentes — `modelo: ''` usa o padrão da integração. */
+export interface IaAgenteInput {
+  nome: string;
+  descricao?: string;
+  objetivo?: string;
+  provedor: string;
+  modelo?: string;
+  instrucoes?: string;
+  ferramentas?: string[];
+  limites?: Record<string, unknown>;
+  politica_aprovacao?: IaPolitica;
+  ativo?: boolean;
+}
+
+/** GET /ia/tools — catálogo do Tool Registry (nome/risco/JSON Schema). */
+export interface IaToolCatalogo {
+  nome: string;
+  descricao: string;
+  risco: string;
+  schema: Record<string, unknown>;
+}
+
+export interface IaExecucao {
+  id: number;
+  idagente: number;
+  idconversa: number | null;
+  disparado_por: number | null;
+  status: IaExecucaoStatus;
+  entrada: string;
+  saida: string | null;
+  passos: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  custo_estimado_usd: string;
+  erro: string | null;
+  criado_em: string;
+  concluido_em: string | null;
+}
+
+export type IaToolCallStatus = 'proposta' | 'aprovada' | 'executada' | 'recusada' | 'falhou';
+
+/** Tool call auditável — proposta do modelo, validada/executada pelo backend. */
+export interface IaToolCall {
+  id: number;
+  idexecucao: number;
+  ferramenta: string;
+  argumentos: Record<string, unknown>;
+  resultado: unknown;
+  status: IaToolCallStatus;
+  risco: string;
+  erro: string | null;
+  criado_em: string;
+  executada_em: string | null;
+}
+
+/** Resposta de POST /ia/agentes/{id}/executar e GET /ia/execucoes/{id}. */
+export interface IaExecucaoView {
+  execucao: IaExecucao;
+  tool_calls: IaToolCall[];
+  aprovacao_pendente: number | null;
+}
+
+/** Item da central de aprovações — tool call enriquecida p/ decisão. */
+export interface IaAprovacao {
+  id: number;
+  id_tool_call: number;
+  status: 'pendente' | 'aprovada' | 'recusada' | 'expirada';
+  decidida_por: number | null;
+  decisao_em: string | null;
+  motivo: string | null;
+  expira_em: string;
+  criado_em: string;
+  ferramenta: string;
+  argumentos: Record<string, unknown>;
+}
+
+export interface IaDecisaoInput {
+  aprovar: boolean;
+  motivo?: string;
+}
+
+export interface IaConversa {
+  id: number;
+  idfuncionario: number;
+  titulo: string;
+  provedor: string;
+  modelo: string;
+  origem: string;
+  ativa: boolean;
+  criado_em: string;
+  atualizado_em: string;
+}
+
+export interface IaMensagem {
+  id: number;
+  idconversa: number;
+  papel: string;
+  conteudo: string;
+  tool_call: { nome?: string; argumentos?: unknown; resultado?: unknown } | null;
+  tokens: number | null;
+  criado_em: string;
+}

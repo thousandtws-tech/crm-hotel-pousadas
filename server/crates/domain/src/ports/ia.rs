@@ -7,8 +7,9 @@ use async_trait::async_trait;
 use std::sync::Arc;
 
 use crate::entities::ia::{
-    CredenciaisIa, IaConversa, IaGeracao, IaGeracaoInput, IaMensagemRow, IaModelo, IaModeloInfo,
-    IaUsoNovo, IaUsoResumo,
+    CredenciaisIa, IaAgente, IaAprovacaoView, IaConversa, IaExecucao, IaGeracao, IaGeracaoInput,
+    IaMensagemRow, IaModelo, IaModeloInfo, IaRisco, IaToolCallRow, IaToolSpec, IaUsoNovo,
+    IaUsoResumo,
 };
 use crate::entities::integracao::ProvedorIntegracao;
 use crate::error::DomainError;
@@ -99,6 +100,7 @@ pub trait IaConversaRepository: Send + Sync {
         provedor: &str,
         modelo: &str,
         titulo: &str,
+        origem: &str,
     ) -> Result<IaConversa, DomainError>;
     async fn do_funcionario(&self, idfuncionario: i64) -> Result<Vec<IaConversa>, DomainError>;
     async fn buscar(&self, id: i64) -> Result<Option<IaConversa>, DomainError>;
@@ -109,5 +111,142 @@ pub trait IaConversaRepository: Send + Sync {
         papel: &str,
         conteudo: &str,
         tokens: Option<i32>,
+        tool_call: Option<&serde_json::Value>,
     ) -> Result<i64, DomainError>;
+}
+
+// ---------------------------------------------------------------------------
+// Agent Runtime — fase 2. O modelo propõe; o backend valida, autoriza e
+// executa. Ferramentas são operações tipadas — nunca SQL/shell arbitrário.
+// ---------------------------------------------------------------------------
+
+/// Contexto de execução de uma ferramenta — o backend decide quem pode
+/// chamar; a ferramenta recebe a identidade pronta, não do modelo.
+#[derive(Debug, Clone)]
+pub struct IaToolCtx {
+    pub idfuncionario: i64,
+    pub admin: bool,
+    pub idexecucao: i64,
+}
+
+/// Ferramenta interna executável pelo runtime — contrato tipado com
+/// JSON Schema de entrada, risco e execução validada no backend.
+#[async_trait]
+pub trait IaTool: Send + Sync {
+    /// Nome canônico (`reservas.listar`) — identificador do registry.
+    fn nome(&self) -> &'static str;
+    fn descricao(&self) -> &'static str;
+    /// JSON Schema dos argumentos aceitos.
+    fn schema(&self) -> serde_json::Value;
+    fn risco(&self) -> IaRisco;
+    /// Executa com args já validados pelo schema — erros de validação de
+    /// entrada voltam como `DomainError::validacao` para o modelo corrigir.
+    async fn executar(
+        &self,
+        args: &serde_json::Value,
+        ctx: &IaToolCtx,
+    ) -> Result<serde_json::Value, DomainError>;
+}
+
+/// Catálogo de ferramentas — registra as implementações disponíveis e
+/// resolve por nome dentro da allowlist do agente.
+pub trait IaToolRegistry: Send + Sync {
+    fn tool(&self, nome: &str) -> Option<Arc<dyn IaTool>>;
+    /// Specs (nome+descrição+schema) das ferramentas permitidas — o que
+    /// vai no payload `tools` do provedor.
+    fn specs(&self, allowlist: &[String]) -> Vec<IaToolSpec>;
+    /// Catálogo completo pro admin — `{nome, descricao, risco, schema}`.
+    fn catalogo(&self) -> Vec<serde_json::Value>;
+}
+
+/// Novo/atualização de agente — admin define, nunca o próprio modelo.
+#[derive(Debug, Clone)]
+pub struct NovoIaAgente {
+    pub nome: String,
+    pub descricao: String,
+    pub objetivo: String,
+    pub provedor: String,
+    pub modelo: String,
+    pub instrucoes: String,
+    pub ferramentas: Vec<String>,
+    pub limites: serde_json::Value,
+    pub politica_aprovacao: String,
+    pub ativo: bool,
+    pub criado_por: Option<i64>,
+}
+
+#[async_trait]
+pub trait IaAgenteRepository: Send + Sync {
+    async fn criar(&self, a: &NovoIaAgente) -> Result<i64, DomainError>;
+    /// Update completo — bumpa `versao` (instruções versionadas).
+    async fn atualizar(&self, id: i64, a: &NovoIaAgente) -> Result<(), DomainError>;
+    async fn listar(&self) -> Result<Vec<IaAgente>, DomainError>;
+    async fn buscar(&self, id: i64) -> Result<Option<IaAgente>, DomainError>;
+    async fn definir_ativo(&self, id: i64, ativo: bool) -> Result<(), DomainError>;
+}
+
+#[async_trait]
+pub trait IaExecucaoRepository: Send + Sync {
+    /// Abre a execução (`em_andamento`) — retorna o id.
+    async fn abrir(
+        &self,
+        idagente: i64,
+        idconversa: Option<i64>,
+        disparado_por: Option<i64>,
+        entrada: &str,
+    ) -> Result<i64, DomainError>;
+    async fn buscar(&self, id: i64) -> Result<Option<IaExecucao>, DomainError>;
+    async fn listar(
+        &self,
+        idagente: Option<i64>,
+        limite: i64,
+    ) -> Result<Vec<IaExecucao>, DomainError>;
+    /// Acumula um passo: tokens do modelo + custo estimado da geração.
+    async fn registrar_passo(
+        &self,
+        id: i64,
+        prompt_tokens: i32,
+        completion_tokens: i32,
+        custo: rust_decimal::Decimal,
+    ) -> Result<(), DomainError>;
+    async fn mudar_status(&self, id: i64, status: &str) -> Result<(), DomainError>;
+    /// Fecha a execução — `concluido_em` + status final.
+    async fn fechar(
+        &self,
+        id: i64,
+        status: &str,
+        saida: Option<&str>,
+        erro: Option<&str>,
+    ) -> Result<(), DomainError>;
+
+    // -- tool calls -------------------------------------------------------
+    async fn tool_call_registrar(
+        &self,
+        idexecucao: i64,
+        ferramenta: &str,
+        argumentos: &serde_json::Value,
+        risco: &str,
+    ) -> Result<i64, DomainError>;
+    async fn tool_call_concluir(
+        &self,
+        id: i64,
+        status: &str,
+        resultado: Option<&serde_json::Value>,
+        erro: Option<&str>,
+    ) -> Result<(), DomainError>;
+    async fn tool_calls(&self, idexecucao: i64) -> Result<Vec<IaToolCallRow>, DomainError>;
+    async fn tool_call(&self, id: i64) -> Result<Option<IaToolCallRow>, DomainError>;
+
+    // -- aprovações -------------------------------------------------------
+    async fn aprovacao_criar(&self, id_tool_call: i64) -> Result<i64, DomainError>;
+    /// Aprovação pendente por tool_call — `None` se já decidida/expirada.
+    async fn aprovacao_pendente(&self, id_tool_call: i64) -> Result<Option<i64>, DomainError>;
+    async fn aprovacao_decidir(
+        &self,
+        id: i64,
+        status: &str,
+        decidida_por: i64,
+        motivo: Option<&str>,
+    ) -> Result<(), DomainError>;
+    async fn aprovacoes_pendentes(&self) -> Result<Vec<IaAprovacaoView>, DomainError>;
 }

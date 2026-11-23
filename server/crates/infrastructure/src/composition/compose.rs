@@ -321,6 +321,33 @@ pub fn build_services(settings: &Settings, pool: &PgPool, eventos: &EventBus) ->
                 as Arc<dyn clarituz_domain::ports::IaConversaRepository>,
         ))
     });
+
+    // Agent Runtime (fase 2) — Tool Registry com ferramentas reais do
+    // hotel + loop de execução com aprovações e telemetria.
+    let ia_agente_svc = ia_gw.clone().map(|gw| {
+        let tool_registry: Arc<dyn clarituz_domain::ports::IaToolRegistry> =
+            Arc::new(crate::integrations::ia_tools::PgIaToolRegistry::new(
+                reserva_repo.clone(),
+                clientes_repo.clone(),
+                Arc::new(PgGovernancaRepository::new(pool.clone())),
+            ));
+        Arc::new(clarituz_application::services::IaAgenteService::new(
+            Arc::new(crate::persistence::repositories::PgIaAgente::new(
+                pool.clone(),
+            )) as Arc<dyn clarituz_domain::ports::IaAgenteRepository>,
+            Arc::new(crate::persistence::repositories::PgIaExecucao::new(
+                pool.clone(),
+            )) as Arc<dyn clarituz_domain::ports::IaExecucaoRepository>,
+            Arc::new(PgIaConversa::new(pool.clone()))
+                as Arc<dyn clarituz_domain::ports::IaConversaRepository>,
+            Arc::new(PgIaUso::new(pool.clone()))
+                as Arc<dyn clarituz_domain::ports::IaUsoRepository>,
+            Arc::new(PgIaModelo::new(pool.clone()))
+                as Arc<dyn clarituz_domain::ports::IaModeloRepository>,
+            gw,
+            tool_registry,
+        ))
+    });
     // Google Hub — adapters sobre o Identity Core (token auto-renovado).
     let google_svc = integracoes_svc.clone().map(|i| {
         Arc::new(clarituz_application::services::google::GoogleService::new(
@@ -434,6 +461,7 @@ pub fn build_services(settings: &Settings, pool: &PgPool, eventos: &EventBus) ->
         pagamentos_online: pagamentos_online_svc,
         integracoes: integracoes_svc,
         ia: ia_svc,
+        ia_agente: ia_agente_svc,
         google: google_svc,
         estoque: Arc::new(
             EstoqueService::new(Arc::new(PgEstoqueRepository::new(pool.clone())))

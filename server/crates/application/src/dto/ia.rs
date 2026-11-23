@@ -42,3 +42,69 @@ pub struct IaConversaNova {
     #[serde(default)]
     pub titulo: String,
 }
+
+// ---------------------------------------------------------------------------
+// Agent Runtime — fase 2.
+// ---------------------------------------------------------------------------
+
+/// POST/PATCH `/ia/agentes` — o admin define o agente; o modelo nunca
+/// edita suas próprias permissões/ferramentas.
+#[derive(Debug, Deserialize)]
+pub struct IaAgenteInput {
+    pub nome: String,
+    #[serde(default)]
+    pub descricao: String,
+    #[serde(default)]
+    pub objetivo: String,
+    /// `openai` | `anthropic` | `xai`.
+    pub provedor: String,
+    /// Vazio = `modelo_padrao` da integração do provedor.
+    #[serde(default)]
+    pub modelo: String,
+    #[serde(default)]
+    pub instrucoes: String,
+    /// Allowlist de ferramentas (nomes do Tool Registry).
+    #[serde(default)]
+    pub ferramentas: Vec<String>,
+    /// `{"max_passos":12,"max_tokens":8000,"custo_max_usd":0.5}`.
+    #[serde(default)]
+    pub limites: serde_json::Value,
+    /// `nunca` | `leitura_livre` | `sempre`.
+    #[serde(default = "politica_default")]
+    pub politica_aprovacao: String,
+    #[serde(default = "sim")]
+    pub ativo: bool,
+}
+
+fn politica_default() -> String {
+    "leitura_livre".into()
+}
+fn sim() -> bool {
+    true
+}
+
+/// POST `/ia/agentes/{id}/executar` — mensagem do funcionário ao agente.
+#[derive(Debug, Deserialize)]
+pub struct IaExecutarInput {
+    pub mensagem: String,
+    /// Conversa existente do funcionário — vazio abre uma nova (`agente`).
+    #[serde(default)]
+    pub idconversa: Option<i64>,
+}
+
+/// Resposta do runtime — execução + tool calls auditáveis + aprovação
+/// pendente (quando o loop pausou na central).
+#[derive(Debug, serde::Serialize)]
+pub struct IaExecucaoView {
+    pub execucao: clarituz_domain::entities::ia::IaExecucao,
+    pub tool_calls: Vec<clarituz_domain::entities::ia::IaToolCallRow>,
+    pub aprovacao_pendente: Option<i64>,
+}
+
+/// POST `/ia/aprovacoes/{id}/decidir` — decisão do operador.
+#[derive(Debug, Deserialize)]
+pub struct IaDecisaoInput {
+    pub aprovar: bool,
+    #[serde(default)]
+    pub motivo: Option<String>,
+}

@@ -47,7 +47,7 @@ pub use contrato::PgContratoRepository;
 pub use distribuicao::PgDistribuicaoRepository;
 pub use estoque::PgEstoqueRepository;
 pub use fiscal::PgFiscalRepository;
-pub use ia::{PgIaConversa, PgIaModelo, PgIaUso};
+pub use ia::{PgIaAgente, PgIaConversa, PgIaExecucao, PgIaModelo, PgIaUso};
 pub use impressora::PgImpressoraRepository;
 pub use integracao::PgIntegracaoRepository;
 pub use notificacao::PgNotificacaoRepository;

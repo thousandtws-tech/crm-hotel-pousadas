@@ -272,4 +272,66 @@ export class IntegracoesApi extends ApiHttp {
   iaResumo(dias = 30) {
     return this.get<M.IaUsoResumo[]>('/ia/uso/resumo', { dias });
   }
+
+  // ---- Fase 2 — Agent Runtime -------------------------------------------
+
+  /** GET /ia/agentes — agentes configurados (inclui inativos). */
+  iaAgentes() {
+    return this.get<M.IaAgente[]>('/ia/agentes');
+  }
+
+  /** POST /ia/agentes — cria agente com allowlist de tools + política. */
+  iaAgenteCriar(input: M.IaAgenteInput) {
+    return this.post<M.IaAgente>('/ia/agentes', input);
+  }
+
+  /** PATCH /ia/agentes/{id} — edição (instruções/tools/política). */
+  iaAgenteAtualizar(id: number, input: M.IaAgenteInput) {
+    return this.patch<M.IaAgente>(`/ia/agentes/${id}`, input);
+  }
+
+  /** PATCH /ia/agentes/{id}/ativacao — liga/desliga o agente. */
+  iaAgenteAtivacao(id: number, ativo: boolean) {
+    return this.patch<M.IaAgente>(`/ia/agentes/${id}/ativacao`, { ativo });
+  }
+
+  /** GET /ia/tools — catálogo do Tool Registry (schemas + risco). */
+  iaTools() {
+    return this.get<M.IaToolCatalogo[]>('/ia/tools');
+  }
+
+  /** POST /ia/agentes/{id}/executar — mensagem → loop do runtime. */
+  iaExecutar(id: number, mensagem: string, idconversa?: number) {
+    return this.post<M.IaExecucaoView>(`/ia/agentes/${id}/executar`, { mensagem, idconversa });
+  }
+
+  /** GET /ia/execucoes — histórico de execuções (opcional por agente). */
+  iaExecucoes(idagente?: number) {
+    return this.get<M.IaExecucao[]>('/ia/execucoes', idagente ? { idagente } : {});
+  }
+
+  /** GET /ia/execucoes/{id} — execução + tool calls + aprovação pendente. */
+  iaExecucao(id: number) {
+    return this.get<M.IaExecucaoView>(`/ia/execucoes/${id}`);
+  }
+
+  /** GET /ia/aprovacoes?status=pendente — central de aprovações. */
+  iaAprovacoes(status = 'pendente') {
+    return this.get<M.IaAprovacao[]>('/ia/aprovacoes', { status });
+  }
+
+  /** POST /ia/aprovacoes/{id}/decidir — aprova/recusa e retoma o loop. */
+  iaDecidir(id: number, input: M.IaDecisaoInput) {
+    return this.post<M.IaExecucaoView>(`/ia/aprovacoes/${id}/decidir`, input);
+  }
+
+  /** GET /ia/conversas — threads do funcionário logado. */
+  iaConversas() {
+    return this.get<M.IaConversa[]>('/ia/conversas');
+  }
+
+  /** GET /ia/conversas/{id}/mensagens — histórico da thread. */
+  iaMensagens(id: number) {
+    return this.get<M.IaMensagem[]>(`/ia/conversas/${id}/mensagens`);
+  }
 }

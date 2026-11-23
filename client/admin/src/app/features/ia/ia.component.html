@@ -1,0 +1,295 @@
+<div class="ia">
+  <header class="ia-topo">
+    <h1><mat-icon>smart_toy</mat-icon> Assistente IA</h1>
+    <nav class="ia-abas" aria-label="Seções">
+      <button type="button" [class.ativa]="aba() === 'chat'" (click)="aba.set('chat')">
+        Chat
+      </button>
+      <button
+        type="button"
+        [class.ativa]="aba() === 'aprovacoes'"
+        (click)="aba.set('aprovacoes'); recarregarAprovacoes()"
+      >
+        Aprovações
+        @if (aprovacoes().length) {
+          <span class="badge">{{ aprovacoes().length }}</span>
+        }
+      </button>
+      <button type="button" [class.ativa]="aba() === 'agentes'" (click)="aba.set('agentes')">
+        Agentes
+      </button>
+    </nav>
+  </header>
+
+  <!-- ============================ CHAT ============================ -->
+  @if (aba() === 'chat') {
+    <section class="chat">
+      <aside class="chat-rail">
+        <label class="campo">
+          <span>Agente</span>
+          <select
+            [value]="agenteId()"
+            (change)="agenteId.set(+$any($event.target).value)"
+            aria-label="Agente ativo"
+          >
+            @for (a of agentesAtivos(); track a.id) {
+              <option [value]="a.id">{{ a.nome }} — {{ a.provedor }}</option>
+            }
+          </select>
+        </label>
+        @if (agenteSel(); as ag) {
+          <p class="agente-desc">{{ ag.descricao }}</p>
+        }
+        <div class="rail-topo">
+          <span>Conversas</span>
+          <button type="button" class="mini" (click)="selecionarConversa(null)">
+            <mat-icon>add</mat-icon> Nova
+          </button>
+        </div>
+        <ul class="conversas">
+          @for (c of conversas(); track c.id) {
+            <li>
+              <button
+                type="button"
+                [class.ativa]="conversaId() === c.id"
+                (click)="selecionarConversa(c.id)"
+              >
+                <span class="tit">{{ c.titulo }}</span>
+                <span class="sub">{{ c.atualizado_em | date: 'dd/MM HH:mm' }}</span>
+              </button>
+            </li>
+          } @empty {
+            <li class="vazio">Nenhuma conversa ainda.</li>
+          }
+        </ul>
+      </aside>
+
+      <div class="chat-main">
+        <div class="thread" aria-live="polite">
+          @if (carregandoMsgs()) {
+            <p class="aviso-thread">Carregando…</p>
+          }
+          @for (m of mensagens(); track m.id) {
+            @if (m.papel !== 'tool') {
+              <article class="msg" [class.eu]="m.papel === 'user'">
+                <p>{{ m.conteudo }}</p>
+                <footer>{{ m.criado_em | date: 'dd/MM HH:mm' }}</footer>
+              </article>
+            } @else if (m.tool_call; as tc) {
+              <details class="tool-msg">
+                <summary><mat-icon>handyman</mat-icon> {{ tc.nome ?? 'ferramenta' }}</summary>
+                <pre>{{ json(tc.argumentos) }}</pre>
+              </details>
+            }
+          } @empty {
+            @if (!carregandoMsgs()) {
+              <p class="aviso-thread">
+                Selecione um agente e converse — ele consulta dados reais do sistema.
+              </p>
+            }
+          }
+
+          @if (execucao(); as ex) {
+            @if (ex.execucao.status !== 'concluida') {
+              <div class="exec-card" [class.pendente]="ex.execucao.status === 'aguardando_aprovacao'">
+                <span class="status">{{ rotuloStatus(ex.execucao.status) }}</span>
+                <span class="meta">
+                  {{ ex.execucao.passos }} passos ·
+                  {{ ex.execucao.prompt_tokens + ex.execucao.completion_tokens }} tokens
+                </span>
+                @if (ex.execucao.erro) {
+                  <p class="erro">{{ ex.execucao.erro }}</p>
+                }
+                @for (t of ex.tool_calls; track t.id) {
+                  <details class="tool-msg">
+                    <summary>
+                      <mat-icon>handyman</mat-icon>
+                      {{ t.ferramenta }}
+                      <span class="risco">{{ riscoLabel(t.risco) }}</span>
+                      <span class="st">{{ t.status }}</span>
+                    </summary>
+                    <pre>{{ json(t.argumentos) }}</pre>
+                  </details>
+                }
+                @if (ex.aprovacao_pendente; as ap) {
+                  <div class="aprovacao">
+                    <p>O agente precisa da sua aprovação para continuar.</p>
+                    <div class="acoes">
+                      <button type="button" class="ok" (click)="decidir(ap, true)">Aprovar</button>
+                      <button type="button" class="nao" (click)="decidir(ap, false)">Recusar</button>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          }
+        </div>
+
+        <form class="composer" (ngSubmit)="enviar()">
+          <textarea
+            [formControl]="fMsg"
+            rows="2"
+            placeholder="Mensagem para o agente…"
+            aria-label="Mensagem para o agente"
+            (keydown.enter)="enterNoTexto($event)"
+          ></textarea>
+          <button type="submit" [disabled]="enviando() || !agenteId()" aria-label="Enviar">
+            <mat-icon>{{ enviando() ? 'hourglass_top' : 'send' }}</mat-icon>
+          </button>
+        </form>
+      </div>
+    </section>
+  }
+
+  <!-- ========================= APROVAÇÕES ========================= -->
+  @if (aba() === 'aprovacoes') {
+    <section class="lista">
+      @for (a of aprovacoes(); track a.id) {
+        <article class="card">
+          <header>
+            <strong>{{ a.ferramenta }}</strong>
+            <span class="meta">expira {{ a.expira_em | date: 'dd/MM HH:mm' }}</span>
+          </header>
+          <pre>{{ json(a.argumentos) }}</pre>
+          <label class="campo">
+            <span>Motivo (opcional)</span>
+            <input [formControl]="fMotivo" type="text" />
+          </label>
+          <div class="acoes">
+            <button
+              type="button"
+              class="ok"
+              [disabled]="decidindo() === a.id"
+              (click)="decidir(a.id, true)"
+            >
+              Aprovar
+            </button>
+            <button
+              type="button"
+              class="nao"
+              [disabled]="decidindo() === a.id"
+              (click)="decidir(a.id, false)"
+            >
+              Recusar
+            </button>
+          </div>
+        </article>
+      } @empty {
+        <p class="aviso-thread">Nenhuma aprovação pendente.</p>
+      }
+    </section>
+  }
+
+  <!-- ========================== AGENTES =========================== -->
+  @if (aba() === 'agentes') {
+    <section class="agentes">
+      <div class="agentes-lista">
+        <div class="rail-topo">
+          <span>Agentes</span>
+          <button type="button" class="mini" (click)="novoAgente()">
+            <mat-icon>add</mat-icon> Novo
+          </button>
+        </div>
+        @for (a of agentes(); track a.id) {
+          <article class="card agente" [class.inativo]="!a.ativo">
+            <header>
+              <strong>{{ a.nome }}</strong>
+              <span class="meta">v{{ a.versao }} · {{ a.provedor }}</span>
+            </header>
+            <p>{{ a.descricao }}</p>
+            <p class="meta">
+              {{ a.ferramentas.length }} ferramentas · {{ a.politica_aprovacao }}
+            </p>
+            <div class="acoes">
+              <button type="button" class="mini" (click)="editar(a)">Editar</button>
+              <button type="button" class="mini" (click)="alternarAtivo(a)">
+                {{ a.ativo ? 'Desabilitar' : 'Habilitar' }}
+              </button>
+            </div>
+          </article>
+        }
+      </div>
+
+      @if (editando() || criando()) {
+        <form class="agente-form" [formGroup]="form" (ngSubmit)="salvarAgente()">
+          <h2>{{ editando() ? 'Editar agente' : 'Novo agente' }}</h2>
+          <label class="campo">
+            <span>Nome</span>
+            <input formControlName="nome" type="text" required />
+          </label>
+          <label class="campo">
+            <span>Descrição</span>
+            <input formControlName="descricao" type="text" />
+          </label>
+          <label class="campo">
+            <span>Objetivo</span>
+            <textarea formControlName="objetivo" rows="2"></textarea>
+          </label>
+          <div class="dupla">
+            <label class="campo">
+              <span>Provedor</span>
+              <select formControlName="provedor">
+                <option value="openai">OpenAI</option>
+                <option value="anthropic">Anthropic</option>
+                <option value="xai">xAI</option>
+              </select>
+            </label>
+            <label class="campo">
+              <span>Modelo (vazio = padrão)</span>
+              <input formControlName="modelo" type="text" placeholder="ex.: gpt-4o-mini" />
+            </label>
+          </div>
+          <label class="campo">
+            <span>Instruções</span>
+            <textarea formControlName="instrucoes" rows="6"></textarea>
+          </label>
+          <fieldset class="campo">
+            <legend>Ferramentas autorizadas</legend>
+            @for (t of tools(); track t.nome) {
+              <label class="check">
+                <input
+                  type="checkbox"
+                  [checked]="form.controls.ferramentas.value.includes(t.nome)"
+                  (change)="alternarFerramenta(t.nome)"
+                />
+                <span>{{ t.nome }} <em>({{ riscoLabel(t.risco) }})</em> — {{ t.descricao }}</span>
+              </label>
+            }
+          </fieldset>
+          <label class="campo">
+            <span>Política de aprovação</span>
+            <select formControlName="politica_aprovacao">
+              @for (p of politicas; track p.v) {
+                <option [value]="p.v">{{ p.r }}</option>
+              }
+            </select>
+          </label>
+          <div class="tripla">
+            <label class="campo">
+              <span>Máx. passos</span>
+              <input formControlName="max_passos" type="number" min="1" max="30" />
+            </label>
+            <label class="campo">
+              <span>Máx. tokens</span>
+              <input formControlName="max_tokens" type="number" min="256" />
+            </label>
+            <label class="campo">
+              <span>Custo máx. USD</span>
+              <input formControlName="custo_max_usd" type="number" min="0" step="0.05" />
+            </label>
+          </div>
+          <label class="check">
+            <input formControlName="ativo" type="checkbox" />
+            <span>Ativo</span>
+          </label>
+          <div class="acoes">
+            <button type="submit" class="ok" [disabled]="form.invalid || salvando()">
+              {{ salvando() ? 'Salvando…' : 'Salvar' }}
+            </button>
+            <button type="button" class="mini" (click)="cancelarEdicao()">Cancelar</button>
+          </div>
+        </form>
+      }
+    </section>
+  }
+</div>

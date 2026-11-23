@@ -140,6 +140,7 @@ impl IaService {
             modelo: modelo.clone(),
             instrucoes: input.instrucoes.clone(),
             mensagens: input.mensagens.clone(),
+            ferramentas: vec![],
             max_tokens: input.max_tokens,
             temperatura: input.temperatura,
         };
@@ -209,7 +210,7 @@ impl IaService {
                 .unwrap_or_default();
             let _ = self
                 .conversas
-                .adicionar_mensagem(idconv, "user", &ultima, None)
+                .adicionar_mensagem(idconv, "user", &ultima, None, None)
                 .await;
             if let Some(g) = &geracao {
                 let _ = self
@@ -219,6 +220,7 @@ impl IaService {
                         "assistant",
                         &g.texto,
                         Some((g.prompt_tokens + g.completion_tokens) as i32),
+                        None,
                     )
                     .await;
             }
@@ -271,7 +273,7 @@ impl IaService {
         let provedor = Self::provedor_ia(provedor.as_str())?;
         Ok(self
             .conversas
-            .criar(ator.id, provedor.as_str(), modelo, titulo)
+            .criar(ator.id, provedor.as_str(), modelo, titulo, "chat")
             .await?)
     }
 

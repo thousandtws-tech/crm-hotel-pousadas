@@ -23,7 +23,8 @@ use reqwest::{header, Client};
 use tokio::sync::RwLock;
 
 use clarituz_domain::entities::ia::{
-    CredenciaisIa, IaGeracao, IaGeracaoInput, IaModeloInfo, PROVEDORES_IA,
+    CredenciaisIa, IaChamadaFerramenta, IaGeracao, IaGeracaoInput, IaModeloInfo, IaToolSpec,
+    PROVEDORES_IA,
 };
 use clarituz_domain::entities::integracao::ProvedorIntegracao;
 use clarituz_domain::entities::{AmbienteIntegracao, Integracao};
@@ -45,6 +46,21 @@ fn http(timeout: Duration) -> Client {
         .timeout(timeout)
         .build()
         .unwrap_or_default()
+}
+
+/// Nome de fio exigido pelos provedores (`[a-zA-Z0-9_-]{1,64}`) — o
+/// canônico `reservas.listar` viaja como `reservas_listar`.
+fn nome_fio(nome: &str) -> String {
+    nome.replace('.', "_")
+}
+
+/// Mapa fio→canônico das specs ofertadas — reverte o nome nas
+/// `tool_calls` da resposta pro identificador interno do registry.
+fn mapa_fio(ferramentas: &[IaToolSpec]) -> HashMap<String, String> {
+    ferramentas
+        .iter()
+        .map(|t| (nome_fio(&t.nome), t.nome.clone()))
+        .collect()
 }
 
 fn erro_http(ctx: &str, e: &reqwest::Error) -> DomainError {
@@ -141,28 +157,65 @@ impl IaProvedor for OpenAiAdapter {
     /// Responses API — `input` vira itens `{role, content: input_text}`;
     /// system prompt via `instructions`, nunca misturado ao conteúdo do
     /// usuário (separação contra prompt-injection por dados externos).
+    /// Ferramentas: `tools` no formato function; `function_call` e
+    /// `function_call_output` completam o ciclo de tool use.
     async fn gerar(&self, input: &IaGeracaoInput) -> Result<IaGeracao, DomainError> {
         let iniciar = Instant::now();
-        let itens: Vec<serde_json::Value> = input
-            .mensagens
-            .iter()
-            .map(|m| {
-                let tipo = if m.papel == "assistant" {
-                    "output_text"
-                } else {
-                    "input_text"
-                };
-                serde_json::json!({
-                    "role": m.papel,
-                    "content": [{"type": tipo, "text": m.conteudo}],
-                })
-            })
-            .collect();
+        let fio = mapa_fio(&input.ferramentas);
+        let mut itens: Vec<serde_json::Value> = Vec::new();
+        for m in &input.mensagens {
+            if m.papel == "tool" {
+                itens.push(serde_json::json!({
+                    "type": "function_call_output",
+                    "call_id": m.tool_call_id.clone().unwrap_or_default(),
+                    "output": m.conteudo,
+                }));
+                continue;
+            }
+            if m.papel == "assistant" && !m.tool_calls.is_empty() {
+                if !m.conteudo.is_empty() {
+                    itens.push(serde_json::json!({
+                        "role": "assistant",
+                        "content": [{"type": "output_text", "text": m.conteudo}],
+                    }));
+                }
+                for c in &m.tool_calls {
+                    itens.push(serde_json::json!({
+                        "type": "function_call",
+                        "call_id": c.id,
+                        "name": nome_fio(&c.nome),
+                        "arguments": c.argumentos.to_string(),
+                    }));
+                }
+                continue;
+            }
+            let tipo = if m.papel == "assistant" {
+                "output_text"
+            } else {
+                "input_text"
+            };
+            itens.push(serde_json::json!({
+                "role": m.papel,
+                "content": [{"type": tipo, "text": m.conteudo}],
+            }));
+        }
         let mut corpo = serde_json::json!({
             "model": input.modelo,
             "input": itens,
             "store": false,
         });
+        if !input.ferramentas.is_empty() {
+            corpo["tools"] = serde_json::json!(input
+                .ferramentas
+                .iter()
+                .map(|t| serde_json::json!({
+                    "type": "function",
+                    "name": nome_fio(&t.nome),
+                    "description": t.descricao,
+                    "parameters": t.schema,
+                }))
+                .collect::<Vec<_>>());
+        }
         if let Some(sys) = &input.instrucoes {
             corpo["instructions"] = serde_json::json!(sys);
         }
@@ -184,6 +237,24 @@ impl IaProvedor for OpenAiAdapter {
             return Err(erro_status("openai.responses", r).await);
         }
         let resp: serde_json::Value = r.json().await.map_err(|e| erro_http("openai.parse", &e))?;
+        let mut calls: Vec<IaChamadaFerramenta> = Vec::new();
+        for item in resp["output"].as_array().into_iter().flatten() {
+            if item["type"].as_str() == Some("function_call") {
+                let wire = item["name"].as_str().unwrap_or_default().to_string();
+                calls.push(IaChamadaFerramenta {
+                    id: item["call_id"]
+                        .as_str()
+                        .or_else(|| item["id"].as_str())
+                        .unwrap_or_default()
+                        .to_string(),
+                    nome: fio.get(&wire).cloned().unwrap_or(wire),
+                    argumentos: item["arguments"]
+                        .as_str()
+                        .and_then(|s| serde_json::from_str(s).ok())
+                        .unwrap_or_else(|| serde_json::json!({})),
+                });
+            }
+        }
         let texto = resp["output_text"]
             .as_str()
             .map(str::to_string)
@@ -198,7 +269,7 @@ impl IaProvedor for OpenAiAdapter {
                     .collect();
                 (!partes.is_empty()).then(|| partes.join(""))
             })
-            .ok_or_else(|| DomainError::regra("openai: resposta sem texto"))?;
+            .unwrap_or_default();
         Ok(IaGeracao {
             provedor: "openai".into(),
             modelo: input.modelo.clone(),
@@ -208,6 +279,7 @@ impl IaProvedor for OpenAiAdapter {
             completion_tokens: resp["usage"]["output_tokens"].as_i64().unwrap_or(0),
             latencia_ms: iniciar.elapsed().as_millis() as i64,
             finish_reason: resp["status"].as_str().map(str::to_string),
+            tool_calls: calls,
         })
     }
 
@@ -283,28 +355,51 @@ impl IaProvedor for AnthropicAdapter {
     }
 
     /// Messages API — `system` no campo próprio; mensagens restringidas
-    /// a user/assistant (o adapter converte `system` solto em `system`).
+    /// a user/assistant. Tool use: respostas trazem blocos `tool_use`;
+    /// resultados voltam como `tool_result` dentro de mensagem `user`.
     async fn gerar(&self, input: &IaGeracaoInput) -> Result<IaGeracao, DomainError> {
         let iniciar = Instant::now();
+        let fio = mapa_fio(&input.ferramentas);
         let mut sistema = input.instrucoes.clone();
-        let mensagens: Vec<serde_json::Value> = input
-            .mensagens
-            .iter()
-            .filter_map(|m| {
-                if m.papel == "system" {
+        let mut mensagens: Vec<serde_json::Value> = Vec::new();
+        for m in &input.mensagens {
+            match m.papel.as_str() {
+                "system" => {
                     if sistema.is_none() {
                         sistema = Some(m.conteudo.clone());
                     }
-                    return None;
                 }
-                let papel = if m.papel == "assistant" {
-                    "assistant"
-                } else {
-                    "user"
-                };
-                Some(serde_json::json!({"role": papel, "content": m.conteudo}))
-            })
-            .collect();
+                "assistant" => {
+                    let mut conteudo: Vec<serde_json::Value> = Vec::new();
+                    if !m.conteudo.is_empty() {
+                        conteudo.push(serde_json::json!({"type": "text", "text": m.conteudo}));
+                    }
+                    for c in &m.tool_calls {
+                        conteudo.push(serde_json::json!({
+                            "type": "tool_use",
+                            "id": c.id,
+                            "name": nome_fio(&c.nome),
+                            "input": c.argumentos,
+                        }));
+                    }
+                    if !conteudo.is_empty() {
+                        mensagens
+                            .push(serde_json::json!({"role": "assistant", "content": conteudo}));
+                    }
+                }
+                "tool" => {
+                    mensagens.push(serde_json::json!({
+                        "role": "user",
+                        "content": [{
+                            "type": "tool_result",
+                            "tool_use_id": m.tool_call_id.clone().unwrap_or_default(),
+                            "content": m.conteudo,
+                        }],
+                    }));
+                }
+                _ => mensagens.push(serde_json::json!({"role": "user", "content": m.conteudo})),
+            }
+        }
         if mensagens.is_empty() {
             return Err(DomainError::validacao(
                 "anthropic: ao menos uma mensagem de usuário é obrigatória.",
@@ -315,6 +410,17 @@ impl IaProvedor for AnthropicAdapter {
             "max_tokens": input.max_tokens.unwrap_or(1024),
             "messages": mensagens,
         });
+        if !input.ferramentas.is_empty() {
+            corpo["tools"] = serde_json::json!(input
+                .ferramentas
+                .iter()
+                .map(|t| serde_json::json!({
+                    "name": nome_fio(&t.nome),
+                    "description": t.descricao,
+                    "input_schema": t.schema,
+                }))
+                .collect::<Vec<_>>());
+        }
         if let Some(sys) = sistema {
             corpo["system"] = serde_json::json!(sys);
         }
@@ -338,15 +444,25 @@ impl IaProvedor for AnthropicAdapter {
             .json()
             .await
             .map_err(|e| erro_http("anthropic.parse", &e))?;
-        let texto: String = resp["content"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter(|b| b["type"].as_str() == Some("text"))
-            .filter_map(|b| b["text"].as_str())
-            .collect();
-        if texto.is_empty() {
-            return Err(DomainError::regra("anthropic: resposta sem texto"));
+        let mut texto = String::new();
+        let mut calls: Vec<IaChamadaFerramenta> = Vec::new();
+        for b in resp["content"].as_array().into_iter().flatten() {
+            match b["type"].as_str() {
+                Some("text") => {
+                    if let Some(t) = b["text"].as_str() {
+                        texto.push_str(t);
+                    }
+                }
+                Some("tool_use") => {
+                    let wire = b["name"].as_str().unwrap_or_default().to_string();
+                    calls.push(IaChamadaFerramenta {
+                        id: b["id"].as_str().unwrap_or_default().to_string(),
+                        nome: fio.get(&wire).cloned().unwrap_or(wire),
+                        argumentos: b["input"].clone(),
+                    });
+                }
+                _ => {}
+            }
         }
         Ok(IaGeracao {
             provedor: "anthropic".into(),
@@ -357,6 +473,7 @@ impl IaProvedor for AnthropicAdapter {
             completion_tokens: resp["usage"]["output_tokens"].as_i64().unwrap_or(0),
             latencia_ms: iniciar.elapsed().as_millis() as i64,
             finish_reason: resp["stop_reason"].as_str().map(str::to_string),
+            tool_calls: calls,
         })
     }
 
@@ -421,25 +538,64 @@ impl IaProvedor for XaiAdapter {
             .collect())
     }
 
-    /// Chat Completions — xAI é OpenAI-compatible (`api.x.ai/v1`).
+    /// Chat Completions — xAI é OpenAI-compatible (`api.x.ai/v1`):
+    /// `tools` function + `tool_calls` na resposta + `role:"tool"` de
+    /// volta — mesmo ciclo do Chat Completions clássico.
     async fn gerar(&self, input: &IaGeracaoInput) -> Result<IaGeracao, DomainError> {
         let iniciar = Instant::now();
+        let fio = mapa_fio(&input.ferramentas);
         let mut mensagens: Vec<serde_json::Value> = Vec::new();
         if let Some(sys) = &input.instrucoes {
             mensagens.push(serde_json::json!({"role": "system", "content": sys}));
         }
-        mensagens.extend(input.mensagens.iter().map(|m| {
-            let papel = match m.papel.as_str() {
-                "assistant" => "assistant",
-                "system" => "system",
-                _ => "user",
-            };
-            serde_json::json!({"role": papel, "content": m.conteudo})
-        }));
+        for m in &input.mensagens {
+            match m.papel.as_str() {
+                "tool" => mensagens.push(serde_json::json!({
+                    "role": "tool",
+                    "tool_call_id": m.tool_call_id.clone().unwrap_or_default(),
+                    "content": m.conteudo,
+                })),
+                "assistant" if !m.tool_calls.is_empty() => {
+                    mensagens.push(serde_json::json!({
+                        "role": "assistant",
+                        "content": if m.conteudo.is_empty() { None } else { Some(&m.conteudo) },
+                        "tool_calls": m.tool_calls.iter().map(|c| serde_json::json!({
+                            "id": c.id,
+                            "type": "function",
+                            "function": {
+                                "name": nome_fio(&c.nome),
+                                "arguments": c.argumentos.to_string(),
+                            },
+                        })).collect::<Vec<_>>(),
+                    }));
+                }
+                "assistant" => {
+                    mensagens.push(serde_json::json!({"role": "assistant", "content": m.conteudo}))
+                }
+                "system" => {
+                    mensagens.push(serde_json::json!({"role": "system", "content": m.conteudo}))
+                }
+                _ => mensagens.push(serde_json::json!({"role": "user", "content": m.conteudo})),
+            }
+        }
         let mut corpo = serde_json::json!({
             "model": input.modelo,
             "messages": mensagens,
         });
+        if !input.ferramentas.is_empty() {
+            corpo["tools"] = serde_json::json!(input
+                .ferramentas
+                .iter()
+                .map(|t| serde_json::json!({
+                    "type": "function",
+                    "function": {
+                        "name": nome_fio(&t.nome),
+                        "description": t.descricao,
+                        "parameters": t.schema,
+                    },
+                }))
+                .collect::<Vec<_>>());
+        }
         if let Some(mt) = input.max_tokens {
             corpo["max_tokens"] = serde_json::json!(mt);
         }
@@ -461,8 +617,27 @@ impl IaProvedor for XaiAdapter {
         let escolha = &resp["choices"][0];
         let texto = escolha["message"]["content"]
             .as_str()
-            .ok_or_else(|| DomainError::regra("xai: resposta sem texto"))?
+            .unwrap_or_default()
             .to_string();
+        let calls: Vec<IaChamadaFerramenta> = escolha["message"]["tool_calls"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|tc| {
+                let wire = tc["function"]["name"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_string();
+                IaChamadaFerramenta {
+                    id: tc["id"].as_str().unwrap_or_default().to_string(),
+                    nome: fio.get(&wire).cloned().unwrap_or(wire),
+                    argumentos: tc["function"]["arguments"]
+                        .as_str()
+                        .and_then(|s| serde_json::from_str(s).ok())
+                        .unwrap_or_else(|| serde_json::json!({})),
+                }
+            })
+            .collect();
         Ok(IaGeracao {
             provedor: "xai".into(),
             modelo: input.modelo.clone(),
@@ -472,6 +647,7 @@ impl IaProvedor for XaiAdapter {
             completion_tokens: resp["usage"]["completion_tokens"].as_i64().unwrap_or(0),
             latencia_ms: iniciar.elapsed().as_millis() as i64,
             finish_reason: escolha["finish_reason"].as_str().map(str::to_string),
+            tool_calls: calls,
         })
     }
 
