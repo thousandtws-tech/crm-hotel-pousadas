@@ -59,7 +59,7 @@
 /* ------------------------------- chat ------------------------------- */
 .chat {
   display: grid;
-  grid-template-columns: 280px 1fr;
+  grid-template-columns: 260px 1fr;
   gap: 12px;
   flex: 1;
   min-height: 0;
@@ -71,6 +71,7 @@
   gap: 10px;
   min-height: 0;
   overflow: auto;
+  padding-right: 2px;
 }
 
 .agente-desc {
@@ -93,7 +94,7 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 
   li > button {
     width: 100%;
@@ -102,14 +103,20 @@
     flex-direction: column;
     gap: 2px;
     padding: 8px 10px;
-    border: 1px solid var(--bd, #e4e7ec);
+    border: 0;
+    border-left: 3px solid transparent;
     border-radius: 8px;
-    background: var(--bg-card, #fff);
+    background: transparent;
     cursor: pointer;
     font: inherit;
+    color: inherit;
+
+    &:hover {
+      background: var(--bg-alt, #f2f4f7);
+    }
 
     &.ativa {
-      border-color: var(--brand-500, #6172f3);
+      border-left-color: var(--brand-500, #6172f3);
       background: var(--brand-50, #eef4ff);
     }
 
@@ -137,49 +144,66 @@
   flex-direction: column;
   min-height: 0;
   border: 1px solid var(--bd, #e4e7ec);
-  border-radius: 12px;
+  border-radius: 16px;
   background: var(--bg-card, #fff);
+  overflow: hidden;
 }
 
 .thread {
   flex: 1;
   overflow-y: auto;
-  padding: 16px;
+  padding: 20px 24px 8px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
+  scroll-behavior: smooth;
 }
 
-.aviso-thread {
-  color: var(--tx-sec, #667085);
-  text-align: center;
-  margin: auto;
-  max-width: 40ch;
-}
+.avatar {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--brand-50, #eef4ff);
+  color: var(--brand-600, #444ce7);
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--bd, #e4e7ec);
 
-.msg {
-  max-width: 78%;
-  padding: 10px 14px;
-  border-radius: 14px;
-  background: var(--bg-alt, #f2f4f7);
-  align-self: flex-start;
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
 
-  &.eu {
-    align-self: flex-end;
-    background: var(--brand-600, #444ce7);
-    color: #fff;
+  &.grande {
+    width: 52px;
+    height: 52px;
 
-    footer {
-      color: rgb(255 255 255 / 70%);
+    mat-icon {
+      font-size: 30px;
+      width: 30px;
+      height: 30px;
     }
   }
+}
+
+/* Mensagem do usuário — bolha sutil à direita (assistant-ui). */
+.msg.eu {
+  align-self: flex-end;
+  max-width: 72%;
+  background: var(--bg-alt, #f2f4f7);
+  border: 1px solid var(--bd, #e4e7ec);
+  border-radius: 18px 18px 4px;
+  padding: 10px 16px;
 
   p {
     margin: 0;
     white-space: pre-wrap;
   }
 
-  footer {
+  time {
+    display: block;
     font-size: 0.68rem;
     color: var(--tx-sec, #667085);
     margin-top: 4px;
@@ -187,41 +211,177 @@
   }
 }
 
-.tool-msg {
+/* Mensagem do assistente — prosa aberta com avatar, sem bolha. */
+.msg.ia {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 88%;
   align-self: flex-start;
-  max-width: 85%;
-  border: 1px dashed var(--bd, #e4e7ec);
-  border-radius: 10px;
-  padding: 6px 10px;
+
+  .corpo {
+    min-width: 0;
+
+    p {
+      margin: 0;
+      white-space: pre-wrap;
+      line-height: 1.55;
+    }
+
+    time {
+      display: block;
+      font-size: 0.68rem;
+      color: var(--tx-sec, #667085);
+      margin-top: 4px;
+    }
+  }
+}
+
+/* Indicador "pensando" — três pontos saltitantes. */
+.dots {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  padding: 10px 4px;
+
+  i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--tx-sec, #667085);
+    animation: pular 1.2s infinite ease-in-out;
+  }
+
+  i:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+
+  i:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+}
+
+@keyframes pular {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+
+  30% {
+    transform: translateY(-5px);
+    opacity: 1;
+  }
+}
+
+/* Estado vazio — saudação + sugestões clicáveis. */
+.boas-vindas {
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  max-width: 480px;
+
+  h2 {
+    margin: 4px 0 0;
+    font-size: 1.15rem;
+  }
+
+  p {
+    margin: 0;
+    color: var(--tx-sec, #667085);
+    font-size: 0.85rem;
+  }
+}
+
+.sugestoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.chip {
+  border: 1px solid var(--bd, #e4e7ec);
+  border-radius: 999px;
+  background: var(--bg-card, #fff);
+  padding: 7px 14px;
   font-size: 0.8rem;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+
+  &:hover {
+    background: var(--brand-50, #eef4ff);
+    border-color: var(--brand-500, #6172f3);
+    color: var(--brand-700, #3538cd);
+  }
+}
+
+/* Tool calls — card colapsável sutil, chevron gira ao abrir. */
+.tool-msg {
+  align-self: stretch;
+  margin-left: 42px;
+  max-width: calc(88% - 42px);
+  border: 1px solid var(--bd, #e4e7ec);
+  border-radius: 10px;
+  padding: 6px 12px;
+  font-size: 0.8rem;
+  background: var(--bg-alt, #f9fafb);
 
   summary {
     cursor: pointer;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     list-style: none;
+    color: var(--tx-sec, #667085);
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    mat-icon {
+      font-size: 16px;
+      width: 16px;
+      height: 16px;
+    }
+
+    .chevron {
+      margin-left: auto;
+      transition: transform 0.2s;
+    }
 
     .risco,
     .st {
       font-size: 0.68rem;
       padding: 1px 8px;
       border-radius: 999px;
-      background: var(--bg-alt, #f2f4f7);
-      color: var(--tx-sec, #667085);
+      background: var(--bg-card, #fff);
+      border: 1px solid var(--bd, #e4e7ec);
     }
   }
 
+  &[open] summary .chevron {
+    transform: rotate(180deg);
+  }
+
   pre {
-    margin: 8px 0 0;
+    margin: 8px 0 2px;
     font-size: 0.72rem;
     overflow-x: auto;
     white-space: pre-wrap;
+    color: var(--tx-sec, #667085);
   }
 }
 
 .exec-card {
   align-self: stretch;
+  margin-left: 42px;
   border: 1px solid var(--bd, #e4e7ec);
   border-left: 3px solid var(--brand-500, #6172f3);
   border-radius: 10px;
@@ -229,6 +389,11 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+
+  .tool-msg {
+    margin-left: 0;
+    max-width: none;
+  }
 
   &.pendente {
     border-left-color: var(--aviso-500, #f79009);
@@ -260,27 +425,50 @@
   }
 }
 
+/* Composer — pílula arredondada fixa no rodapé (assistant-ui). */
 .composer {
   display: flex;
-  gap: 8px;
-  padding: 10px;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 16px 8px;
   border-top: 1px solid var(--bd, #e4e7ec);
+}
+
+.composer-caixa {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  border: 1px solid var(--bd, #e4e7ec);
+  border-radius: 24px;
+  padding: 6px 6px 6px 18px;
+  background: var(--bg-card, #fff);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+
+  &:focus-within {
+    border-color: var(--brand-500, #6172f3);
+    box-shadow: 0 0 0 3px var(--brand-50, #eef4ff);
+  }
 
   textarea {
     flex: 1;
     resize: none;
-    border: 1px solid var(--bd, #e4e7ec);
-    border-radius: 10px;
-    padding: 10px;
+    border: 0;
+    outline: 0;
+    padding: 8px 0;
     font: inherit;
+    background: transparent;
+    field-sizing: content;
+    max-height: 160px;
   }
 
   button {
-    align-self: flex-end;
-    width: 42px;
-    height: 42px;
+    flex: none;
+    width: 38px;
+    height: 38px;
     border: 0;
-    border-radius: 10px;
+    border-radius: 50%;
     background: var(--brand-600, #444ce7);
     color: #fff;
     cursor: pointer;
@@ -288,10 +476,17 @@
     place-items: center;
 
     &:disabled {
-      opacity: 0.5;
+      opacity: 0.45;
       cursor: default;
     }
   }
+}
+
+.hint {
+  margin: 0;
+  text-align: center;
+  font-size: 0.68rem;
+  color: var(--tx-sec, #667085);
 }
 
 /* --------------------------- aprovações --------------------------- */

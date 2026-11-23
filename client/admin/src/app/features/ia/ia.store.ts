@@ -2,7 +2,7 @@
 // AI Hub fase 2: chat corporativo com seleção de agente, thread persistente,
 // tool calls visíveis, central de aprovações e painel de agentes.
 import { HttpErrorResponse } from '@angular/common/http';
-import { computed, inject, signal, Directive } from '@angular/core';
+import { computed, effect, inject, signal, Directive } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
 import { IntegracoesApi } from '@core/api/integracoes.api';
 import { NotifyService } from '@core/services/notify.service';
@@ -35,6 +35,26 @@ export abstract class IaStore {
   protected readonly enviando = signal(false);
   protected readonly carregandoMsgs = signal(false);
   protected readonly fMsg = this.fb.nonNullable.control('');
+
+  // Sugestões exibidas no estado vazio — estilo assistant-ui.
+  protected readonly sugestoes = [
+    'Quais são as chegadas e saídas de hoje?',
+    'Tem quarto livre para amanhã?',
+    'Mostre as tarefas de governança pendentes',
+    'Qual é a nossa política de cancelamento?',
+  ];
+
+  // Mantém a thread colada no fim a cada mensagem/execução/estado de envio.
+  private readonly rolarAoFim = effect(() => {
+    this.mensagens();
+    this.execucao();
+    this.enviando();
+    setTimeout(() => {
+      document
+        .querySelector<HTMLElement>('.chat .thread')
+        ?.scrollTo({ top: 10_000_000, behavior: 'smooth' });
+    });
+  });
 
   // ---- Aprovações ----------------------------------------------------------
   protected readonly aprovacoes = signal<M.IaAprovacao[]>([]);
@@ -158,12 +178,30 @@ export abstract class IaStore {
     this.enviar();
   }
 
+  usarSugestao(texto: string) {
+    this.fMsg.setValue(texto);
+    this.enviar();
+  }
+
   enviar() {
     const texto = this.fMsg.value.trim();
     const id = this.agenteId();
     if (!texto || !id || this.enviando()) return;
     this.enviando.set(true);
     this.fMsg.reset();
+    // Echo otimista: a pergunta aparece na hora, sem esperar a ida e volta.
+    this.mensagens.update((ms) => [
+      ...ms,
+      {
+        id: -Date.now(),
+        idconversa: this.conversaId() ?? 0,
+        papel: 'user',
+        conteudo: texto,
+        tool_call: null,
+        tokens: null,
+        criado_em: new Date().toISOString(),
+      },
+    ]);
     this.api.iaExecutar(id, texto, this.conversaId() ?? undefined).subscribe({
       next: (v) => {
         this.enviando.set(false);
@@ -180,6 +218,7 @@ export abstract class IaStore {
       },
       error: (e: HttpErrorResponse) => {
         this.enviando.set(false);
+        this.mensagens.update((ms) => ms.filter((m) => m.id > 0));
         this.notify.erro(e);
       },
     });

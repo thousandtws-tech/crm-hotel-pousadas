@@ -79,28 +79,64 @@
       </aside>
 
       <div class="chat-main">
-        <div class="thread" aria-live="polite">
+        <div class="thread" aria-live="polite" aria-label="Conversa">
           @if (carregandoMsgs()) {
-            <p class="aviso-thread">Carregando…</p>
+            <div class="msg ia">
+              <span class="avatar" aria-hidden="true"><mat-icon>smart_toy</mat-icon></span>
+              <div class="dots" aria-label="Carregando"><i></i><i></i><i></i></div>
+            </div>
           }
           @for (m of mensagens(); track m.id) {
-            @if (m.papel !== 'tool') {
-              <article class="msg" [class.eu]="m.papel === 'user'">
+            @if (m.papel === 'user') {
+              <article class="msg eu">
                 <p>{{ m.conteudo }}</p>
-                <footer>{{ m.criado_em | date: 'dd/MM HH:mm' }}</footer>
+                <time>{{ m.criado_em | date: 'HH:mm' }}</time>
               </article>
-            } @else if (m.tool_call; as tc) {
+            } @else if (m.papel === 'tool' && m.tool_call; as tc) {
               <details class="tool-msg">
-                <summary><mat-icon>handyman</mat-icon> {{ tc.nome ?? 'ferramenta' }}</summary>
+                <summary>
+                  <mat-icon>handyman</mat-icon>
+                  <span>{{ tc.nome ?? 'ferramenta' }}</span>
+                  <mat-icon class="chevron" aria-hidden="true">expand_more</mat-icon>
+                </summary>
                 <pre>{{ json(tc.argumentos) }}</pre>
               </details>
+            } @else {
+              <article class="msg ia">
+                <span class="avatar" aria-hidden="true"><mat-icon>smart_toy</mat-icon></span>
+                <div class="corpo">
+                  <p>{{ m.conteudo }}</p>
+                  <time>{{ m.criado_em | date: 'HH:mm' }}</time>
+                </div>
+              </article>
             }
           } @empty {
-            @if (!carregandoMsgs()) {
-              <p class="aviso-thread">
-                Selecione um agente e converse — ele consulta dados reais do sistema.
-              </p>
+            @if (!carregandoMsgs() && !enviando()) {
+              <div class="boas-vindas">
+                <span class="avatar grande" aria-hidden="true"
+                  ><mat-icon>smart_toy</mat-icon></span
+                >
+                <h2>{{ agenteSel()?.nome ?? 'Assistente' }}</h2>
+                <p>
+                  {{
+                    agenteSel()?.descricao ||
+                      'Converse — ele consulta dados reais do sistema e respeita aprovações.'
+                  }}
+                </p>
+                <div class="sugestoes">
+                  @for (s of sugestoes; track s) {
+                    <button type="button" class="chip" (click)="usarSugestao(s)">{{ s }}</button>
+                  }
+                </div>
+              </div>
             }
+          }
+
+          @if (enviando()) {
+            <div class="msg ia">
+              <span class="avatar" aria-hidden="true"><mat-icon>smart_toy</mat-icon></span>
+              <div class="dots" aria-label="Agente pensando"><i></i><i></i><i></i></div>
+            </div>
           }
 
           @if (execucao(); as ex) {
@@ -118,9 +154,10 @@
                   <details class="tool-msg">
                     <summary>
                       <mat-icon>handyman</mat-icon>
-                      {{ t.ferramenta }}
+                      <span>{{ t.ferramenta }}</span>
                       <span class="risco">{{ riscoLabel(t.risco) }}</span>
                       <span class="st">{{ t.status }}</span>
+                      <mat-icon class="chevron" aria-hidden="true">expand_more</mat-icon>
                     </summary>
                     <pre>{{ json(t.argumentos) }}</pre>
                   </details>
@@ -140,16 +177,23 @@
         </div>
 
         <form class="composer" (ngSubmit)="enviar()">
-          <textarea
-            [formControl]="fMsg"
-            rows="2"
-            placeholder="Mensagem para o agente…"
-            aria-label="Mensagem para o agente"
-            (keydown.enter)="enterNoTexto($event)"
-          ></textarea>
-          <button type="submit" [disabled]="enviando() || !agenteId()" aria-label="Enviar">
-            <mat-icon>{{ enviando() ? 'hourglass_top' : 'send' }}</mat-icon>
-          </button>
+          <div class="composer-caixa">
+            <textarea
+              [formControl]="fMsg"
+              rows="1"
+              placeholder="Pergunte algo ao agente…"
+              aria-label="Mensagem para o agente"
+              (keydown.enter)="enterNoTexto($event)"
+            ></textarea>
+            <button
+              type="submit"
+              [disabled]="enviando() || !agenteId() || !fMsg.value.trim()"
+              aria-label="Enviar mensagem"
+            >
+              <mat-icon>{{ enviando() ? 'hourglass_top' : 'arrow_upward' }}</mat-icon>
+            </button>
+          </div>
+          <p class="hint">Enter envia · Shift+Enter quebra linha</p>
         </form>
       </div>
     </section>
