@@ -158,13 +158,17 @@ test.describe('web — jornada de reserva', () => {
     });
 
     await page.goto('/');
-    await page.locator('#footer-newsletter').fill('e2e@example.com');
-    await page
-      .locator('form[aria-label*="newsletter"] button[type="submit"]')
-      .click();
-
-    await expect(page.locator('p[role="status"]')).toContainText(/confirmada/i, {
-      timeout: 10_000,
-    });
+    // SSR: a hidratação do form pode ainda não ter ligado os bindings do
+    // signal quando o fill acontece — repete fill+submit até o estado "ok".
+    await expect(async () => {
+      await page.locator('#footer-newsletter').fill('e2e@example.com');
+      await page
+        .locator('form[aria-label*="newsletter"] button[type="submit"]')
+        .click();
+      await expect(page.locator('p[role="status"]')).toContainText(
+        /confirmada/i,
+        { timeout: 3_000 }
+      );
+    }).toPass({ timeout: 15_000 });
   });
 });

@@ -256,8 +256,9 @@ export class TextoSubCell<T = unknown> implements ICellRendererAngularComp {
 }
 
 export interface DataAlertaParams<T> {
-  /** Data ISO (yyyy-MM-dd) — formatada p/ dd/MM/yy. */
-  data: (d: T) => string | null | undefined;
+  /** Data ISO (yyyy-MM-dd) — formatada p/ dd/MM/yy.
+   * (nome `iso`, não `data`: `cellRendererParams` sobrescreve params do grid). */
+  iso: (d: T) => string | null | undefined;
   /** true → texto vermelho + ícone de alerta (ex.: vencido). */
   alerta: (d: T) => boolean;
 }
@@ -284,7 +285,7 @@ export class DataAlertaCell<T = unknown> implements ICellRendererAngularComp {
 
   agInit(params: ICellRendererParams<T> & DataAlertaParams<T>): void {
     const d = params.data as T;
-    const iso = params.data(d);
+    const iso = params.iso(d);
     this.venc = params.alerta(d);
     if (!iso) {
       this.txt = '—';

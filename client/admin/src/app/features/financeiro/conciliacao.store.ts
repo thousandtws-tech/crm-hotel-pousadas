@@ -96,7 +96,7 @@ export abstract class FinConciliacaoStore implements OnInit {
       width: 115,
       cellRenderer: DataAlertaCell,
       cellRendererParams: {
-        data: (e: ExtratoView) => e.data,
+        iso: (e: ExtratoView) => e.data,
         alerta: () => false,
       },
     },

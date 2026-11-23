@@ -147,7 +147,7 @@ export abstract class FinContasStore implements OnInit {
       width: 130,
       cellRenderer: DataAlertaCell,
       cellRendererParams: {
-        data: (l: LancamentoView) => l.vencimento,
+        iso: (l: LancamentoView) => l.vencimento,
         alerta: (l: LancamentoView) => l.vencido,
       },
     },
