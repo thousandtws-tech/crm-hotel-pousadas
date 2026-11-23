@@ -29,7 +29,7 @@ type EstadoEnvio = 'ocioso' | 'enviando' | 'enviado' | 'erro';
         </div>
         <div class="flex items-start justify-between gap-4">
           <div class="min-w-0">
-            <p class="text-[11px] font-semibold uppercase tracking-widest text-[#8FBECB]">Portal do hóspede</p>
+            <p class="text-[11px] font-semibold uppercase tracking-widest text-white">Portal do hóspede</p>
             <h2 class="font-serif text-xl sm:text-2xl text-white leading-tight">Sua hospedagem</h2>
             @if (info(); as i) {
               <p class="mt-1 text-xs sm:text-sm text-white/80 truncate">
@@ -51,7 +51,7 @@ type EstadoEnvio = 'ocioso' | 'enviando' | 'enviado' | 'erro';
     } @else {
       <header class="pt-32 pb-10 bg-[#032B38] text-white">
         <div class="max-w-5xl mx-auto px-6">
-          <p class="text-xs font-medium text-[#8FBECB]">Portal do hóspede</p>
+          <p class="text-xs font-medium text-white">Portal do hóspede</p>
           <h1 class="mt-2 text-3xl sm:text-4xl font-semibold">Sua hospedagem</h1>
           @if (info(); as i) {
             <p class="mt-3 text-white/80">
