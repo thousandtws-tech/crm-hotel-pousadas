@@ -461,8 +461,8 @@ mod tests {
             quartos_total: 10,
             pavimento: Some("Pavimento superior".into()),
             modo_preco: modo.into(),
-            valor_unitario: Decimal::new(30000, 2),
-            total: Decimal::new(4500000, 2),
+            valor_unitario: Decimal::new(30_000, 2),
+            total: Decimal::new(4_500_000, 2),
             inclui_cafe: true,
             condicoes: None,
             nota_acomodacoes: Some(
@@ -566,9 +566,9 @@ mod tests {
     #[test]
     fn fmt_brl_milhares() {
         assert_eq!(fmt_brl(Decimal::ZERO), "R$ 0,00");
-        assert_eq!(fmt_brl(Decimal::new(150050, 2)), "R$ 1.500,50");
-        assert_eq!(fmt_brl(Decimal::new(45000, 0)), "R$ 45.000,00");
-        assert_eq!(fmt_brl(Decimal::new(123456789, 2)), "R$ 1.234.567,89");
+        assert_eq!(fmt_brl(Decimal::new(150_050, 2)), "R$ 1.500,50");
+        assert_eq!(fmt_brl(Decimal::new(45_000, 0)), "R$ 45.000,00");
+        assert_eq!(fmt_brl(Decimal::new(123_456_789, 2)), "R$ 1.234.567,89");
     }
 
     #[test]
