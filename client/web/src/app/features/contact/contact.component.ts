@@ -39,7 +39,7 @@ interface SelectOption {
       </div>
 
       <div class="relative z-10 container-editorial text-center flex flex-col items-center">
-        <h1 class="font-serif text-4xl sm:text-5xl lg:text-6xl text-white font-normal mb-4 leading-[1.08] max-w-3xl">
+        <h1 class="font-serif text-4xl sm:text-5xl lg:text-6xl text-white font-bold mb-4 leading-[1.08] max-w-3xl">
           Estamos à disposição para planejar sua estadia
         </h1>
         <p class="text-sm sm:text-base text-white/85 font-light max-w-2xl leading-relaxed">
@@ -63,7 +63,7 @@ interface SelectOption {
             </div>
             <div>
               <span class="type-eyebrow block text-xs text-[#8A5A1E] mb-1">Telefone da Recepção</span>
-              <span class="block font-serif text-xl text-[#054054] font-medium group-hover:text-[#1A6F8A] transition-colors">
+              <span class="block font-serif text-xl text-[#054054] font-bold group-hover:text-[#1A6F8A] transition-colors">
                 {{ hotelConfig.phone }}
               </span>
               <span class="type-caption block text-[#536B73] mt-0.5">
@@ -79,7 +79,7 @@ interface SelectOption {
             </div>
             <div>
               <span class="type-eyebrow block text-xs text-[#8A5A1E] mb-1">Localização</span>
-              <span class="block font-serif text-xl text-[#054054] font-medium">
+              <span class="block font-serif text-xl text-[#054054] font-bold">
                 Bairro Peró · Cabo Frio, RJ
               </span>
               <span class="type-caption block text-[#536B73] mt-0.5">
@@ -95,7 +95,7 @@ interface SelectOption {
             </div>
             <div>
               <span class="type-eyebrow block text-xs text-[#8A5A1E] mb-1">Horários de Referência</span>
-              <span class="block font-serif text-xl text-[#054054] font-medium">
+              <span class="block font-serif text-xl text-[#054054] font-bold">
                 Check-in 13h · Check-out 11h
               </span>
               <span class="type-caption block text-[#536B73] mt-0.5">
@@ -130,7 +130,7 @@ interface SelectOption {
                 <div class="flex items-start justify-between gap-4 mb-3">
                   <div>
                     <span class="type-eyebrow block text-xs text-[#8A5A1E] mb-1">Canal Preferencial</span>
-                    <h3 class="font-serif text-2xl text-[#054054] font-normal">Atendimento Telefônico</h3>
+                    <h3 class="font-serif text-2xl text-[#054054] font-bold">Atendimento Telefônico</h3>
                   </div>
                   <span class="w-9 h-9 rounded-lg bg-[#EEF4F6] text-[#054054] flex items-center justify-center shrink-0">
                     <app-icon name="phone" [size]="16"></app-icon>
@@ -153,7 +153,7 @@ interface SelectOption {
                 <div class="flex items-start justify-between gap-4 mb-2">
                   <div>
                     <span class="type-eyebrow block text-xs text-[#8A5A1E] mb-1">Endereço no Peró</span>
-                    <h3 class="font-serif text-2xl text-[#054054] font-normal">Como Chegar</h3>
+                    <h3 class="font-serif text-2xl text-[#054054] font-bold">Como Chegar</h3>
                   </div>
                   <span class="w-9 h-9 rounded-lg bg-[#EEF4F6] text-[#054054] flex items-center justify-center shrink-0">
                     <app-icon name="map-pin" [size]="16"></app-icon>
@@ -186,7 +186,7 @@ interface SelectOption {
             <div class="pb-6 mb-6 sm:mb-8 border-b border-[#DCE6EA] flex flex-col sm:flex-row sm:items-end justify-between gap-4">
               <div>
                 <span class="type-eyebrow text-[#8A5A1E] block mb-2">Formulário de Atendimento</span>
-                <h2 class="font-serif text-3xl sm:text-4xl text-[#054054] font-normal">
+                <h2 class="font-serif text-3xl sm:text-4xl text-[#054054] font-bold">
                   Envie uma mensagem à recepção
                 </h2>
               </div>
@@ -367,7 +367,7 @@ interface SelectOption {
                   <app-icon name="check" [size]="22"></app-icon>
                 </span>
                 <span class="type-eyebrow text-[#8A5A1E] block mb-1">Consulta preparada</span>
-                <h3 class="font-serif text-2xl sm:text-3xl text-[#054054] mb-3 font-normal">
+                <h3 class="font-serif text-2xl sm:text-3xl text-[#054054] mb-3 font-bold">
                   Ligue para a recepção com estes dados
                 </h3>
                 <p class="type-body text-sm text-[#536B73] mb-5 leading-relaxed">
@@ -460,7 +460,7 @@ interface SelectOption {
                       <span class="type-eyebrow text-[#8A5A1E] block mb-1 text-xs">
                         {{ faq.category }}
                       </span>
-                      <span class="font-serif text-xl sm:text-2xl text-[#054054] font-normal block">
+                      <span class="font-serif text-xl sm:text-2xl text-[#054054] font-bold block">
                         {{ faq.question }}
                       </span>
                     </div>

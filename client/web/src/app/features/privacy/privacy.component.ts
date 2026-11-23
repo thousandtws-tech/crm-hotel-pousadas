@@ -24,7 +24,7 @@ import { MotionService } from '../../core/services/motion.service';
         <span class="type-eyebrow text-[#8A5A1E] block mb-2 sm:mb-3">
           Transparência & Conformidade
         </span>
-        <h1 class="font-serif text-4xl sm:text-6xl text-white font-normal mb-3 sm:mb-4 leading-tight">
+        <h1 class="font-serif text-4xl sm:text-6xl text-white font-bold mb-3 sm:mb-4 leading-tight">
           Política de Privacidade & LGPD
         </h1>
         <p class="text-sm sm:text-base text-white/80 font-light max-w-2xl leading-relaxed">
@@ -83,28 +83,28 @@ import { MotionService } from '../../core/services/motion.service';
 
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
                 <div class="p-4 bg-[#FAF8F5] border border-[#DCE6EA]">
-                  <h3 class="font-serif text-base text-[#054054] mb-1 font-medium">Dados de Reserva & FNRH</h3>
+                  <h3 class="font-serif text-base text-[#054054] mb-1 font-bold">Dados de Reserva & FNRH</h3>
                   <p class="text-xs text-[#536B73] leading-relaxed">
                     Nome completo, CPF ou Passaporte, nacionalidade, data de nascimento, e-mail e telefone. Finalidade: formalização da reserva e preenchimento da Ficha Nacional de Registro de Hóspedes (FNRH), exigência legal do Ministério do Turismo.
                   </p>
                 </div>
 
                 <div class="p-4 bg-[#FAF8F5] border border-[#DCE6EA]">
-                  <h3 class="font-serif text-base text-[#054054] mb-1 font-medium">Dados Financeiros</h3>
+                  <h3 class="font-serif text-base text-[#054054] mb-1 font-bold">Dados Financeiros</h3>
                   <p class="text-xs text-[#536B73] leading-relaxed">
                     Comprovantes de pagamento necessários para confirmação de reservas. <strong>Importante:</strong> não solicitamos nem armazenamos senhas bancárias através deste website.
                   </p>
                 </div>
 
                 <div class="p-4 bg-[#FAF8F5] border border-[#DCE6EA]">
-                  <h3 class="font-serif text-base text-[#054054] mb-1 font-medium">Observações da Estadia</h3>
+                  <h3 class="font-serif text-base text-[#054054] mb-1 font-bold">Observações da Estadia</h3>
                   <p class="text-xs text-[#536B73] leading-relaxed">
                     Preferências de categoria de acomodação (como quarto com varanda), quantidade de hóspedes, horário previsto de chegada e dúvidas operacionais informadas voluntariamente no formulário de contato.
                   </p>
                 </div>
 
                 <div class="p-4 bg-[#FAF8F5] border border-[#DCE6EA]">
-                  <h3 class="font-serif text-base text-[#054054] mb-1 font-medium">Registros de Navegação</h3>
+                  <h3 class="font-serif text-base text-[#054054] mb-1 font-bold">Registros de Navegação</h3>
                   <p class="text-xs text-[#536B73] leading-relaxed">
                     Endereço IP, data e hora de acesso e dados técnicos necessários para manter a segurança e a integridade da plataforma web (Marco Civil da Internet, Lei nº 12.965/2014).
                   </p>

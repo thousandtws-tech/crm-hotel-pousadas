@@ -26,7 +26,7 @@ import { HOTEL_CONFIG } from '../../core/config/hotel-config';
           <span class="inline-flex items-center bg-[#DDA554] text-[#032B38] text-xs font-semibold px-3 py-1.5 rounded-lg mb-4">
             {{ p.categoria }}
           </span>
-          <h1 class="font-serif text-3xl sm:text-5xl text-white font-normal leading-tight mb-4">
+          <h1 class="font-serif text-3xl sm:text-5xl text-white font-bold leading-tight mb-4">
             {{ p.titulo }}
           </h1>
           <p class="text-xs text-white/70">

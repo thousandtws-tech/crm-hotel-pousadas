@@ -21,7 +21,7 @@ import { MotionService } from '../../../../core/services/motion.service';
 
       <!-- Center Minimalist Typography -->
       <div class="break-content relative z-10 container-editorial text-center flex flex-col items-center">
-        <h2 class="font-serif text-3xl sm:text-5xl lg:text-6xl text-white font-normal leading-[1.18] max-w-3xl mb-6">
+        <h2 class="font-serif text-3xl sm:text-5xl lg:text-6xl text-white font-bold leading-[1.18] max-w-3xl mb-6">
           “Tranquilidade, piscina e fácil acesso à Praia do Peró para aproveitar seus dias em Cabo Frio.”
         </h2>
 

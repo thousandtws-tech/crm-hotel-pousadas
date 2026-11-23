@@ -60,7 +60,7 @@ interface CategoriaAcomodacao {
       </div>
 
       <div class="relative z-10 container-editorial text-center flex flex-col items-center">
-        <h1 class="font-serif text-4xl sm:text-6xl text-white font-normal mb-3 sm:mb-4 leading-tight">
+        <h1 class="font-serif text-4xl sm:text-6xl text-white font-bold mb-3 sm:mb-4 leading-tight">
           Consultar Disponibilidade
         </h1>
         <p class="text-sm sm:text-base text-white/80 font-light max-w-xl leading-relaxed">
@@ -334,7 +334,7 @@ interface CategoriaAcomodacao {
                         }
                       </span>
                       <span class="pt-2.5 flex flex-col gap-0.5">
-                        <span class="font-serif text-base text-[#054054] font-medium leading-snug truncate">{{ acc.name }}</span>
+                        <span class="font-serif text-base text-[#054054] font-bold leading-snug truncate">{{ acc.name }}</span>
                         <span class="type-caption text-[#536B73] truncate">{{ acc.view }} · Até {{ acc.guests }}</span>
                         <span class="mt-1 text-sm">
                           @if (accTotal(acc); as total) {

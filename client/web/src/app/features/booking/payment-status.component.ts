@@ -30,7 +30,7 @@ type Estado = 'carregando' | 'confirmado' | 'processando' | 'nao_concluido' | 'e
         </span>
         @switch (estado()) {
           @case ('confirmado') {
-            <h1 class="font-serif text-3xl sm:text-5xl text-white font-normal leading-tight">
+            <h1 class="font-serif text-3xl sm:text-5xl text-white font-bold leading-tight">
               Sua reserva está confirmada!
             </h1>
             <p class="text-sm sm:text-base text-white/80 mt-2 max-w-2xl">
@@ -38,7 +38,7 @@ type Estado = 'carregando' | 'confirmado' | 'processando' | 'nao_concluido' | 'e
             </p>
           }
           @case ('processando') {
-            <h1 class="font-serif text-3xl sm:text-5xl text-white font-normal leading-tight">
+            <h1 class="font-serif text-3xl sm:text-5xl text-white font-bold leading-tight">
               Confirmando seu pagamento…
             </h1>
             <p class="text-sm sm:text-base text-white/80 mt-2 max-w-2xl">
@@ -46,7 +46,7 @@ type Estado = 'carregando' | 'confirmado' | 'processando' | 'nao_concluido' | 'e
             </p>
           }
           @case ('nao_concluido') {
-            <h1 class="font-serif text-3xl sm:text-5xl text-white font-normal leading-tight">
+            <h1 class="font-serif text-3xl sm:text-5xl text-white font-bold leading-tight">
               Pagamento ainda não concluído
             </h1>
             <p class="text-sm sm:text-base text-white/80 mt-2 max-w-2xl">
@@ -54,7 +54,7 @@ type Estado = 'carregando' | 'confirmado' | 'processando' | 'nao_concluido' | 'e
             </p>
           }
           @default {
-            <h1 class="font-serif text-3xl sm:text-5xl text-white font-normal leading-tight">
+            <h1 class="font-serif text-3xl sm:text-5xl text-white font-bold leading-tight">
               Status da sua reserva
             </h1>
           }

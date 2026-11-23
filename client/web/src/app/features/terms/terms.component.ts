@@ -24,7 +24,7 @@ import { MotionService } from '../../core/services/motion.service';
         <span class="type-eyebrow text-[#8A5A1E] block mb-2 sm:mb-3">
           Informações ao Hóspede
         </span>
-        <h1 class="font-serif text-4xl sm:text-6xl text-white font-normal mb-3 sm:mb-4 leading-tight">
+        <h1 class="font-serif text-4xl sm:text-6xl text-white font-bold mb-3 sm:mb-4 leading-tight">
           Informações & Condições de Hospedagem
         </h1>
         <p class="text-sm sm:text-base text-white/80 font-light max-w-2xl leading-relaxed">

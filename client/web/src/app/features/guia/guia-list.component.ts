@@ -22,7 +22,7 @@ import { IconComponent } from '../../shared/components/icons/icon.component';
       </div>
 
       <div class="relative z-10 container-editorial text-center flex flex-col items-center">
-        <h1 class="font-serif text-4xl sm:text-6xl text-white font-normal mb-3 sm:mb-4 leading-tight">
+        <h1 class="font-serif text-4xl sm:text-6xl text-white font-bold mb-3 sm:mb-4 leading-tight">
           Guia do Peró &amp; Cabo Frio
         </h1>
         <p class="text-sm sm:text-base text-white/80 font-light max-w-xl leading-relaxed">

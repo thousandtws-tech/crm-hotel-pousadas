@@ -162,7 +162,7 @@ import { MotionService } from '../../core/services/motion.service';
                 <div class="flex items-baseline justify-between mb-5 pb-5 border-b border-[#DCE6EA]">
                   <div>
                     <span class="type-caption block text-[#536B73]">Tarifas para o período</span>
-                    <span class="font-serif text-2xl text-[#054054] font-medium">
+                    <span class="font-serif text-2xl text-[#054054] font-bold">
                       {{ acc.priceLabel }}
                     </span>
                   </div>
@@ -225,7 +225,7 @@ import { MotionService } from '../../core/services/motion.service';
                   <!-- Summary Calc -->
                   <div class="py-3 border-y border-[#DCE6EA] flex justify-between items-center text-xs text-[#536B73] mb-4">
                     <span>Período selecionado</span>
-                    <span class="font-serif text-base text-[#054054] font-medium">
+                    <span class="font-serif text-base text-[#054054] font-bold">
                       @if (datesValid()) {
                         {{ nights() }} {{ nights() === 1 ? 'diária' : 'diárias' }}
                       } @else {
