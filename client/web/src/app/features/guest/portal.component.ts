@@ -61,7 +61,7 @@ type EstadoEnvio = 'ocioso' | 'enviando' | 'enviado' | 'erro';
               </div>
             </div>
 
-            <div class="h-[26rem] space-y-3 overflow-y-auto bg-[#F7F7F7] px-4 py-5" role="log" aria-live="polite" aria-label="Mensagens com a Maria">
+            <div class="h-[26rem] space-y-3 overflow-y-auto overscroll-contain bg-[#F7F7F7] px-4 py-5" data-lenis-prevent role="log" aria-live="polite" aria-label="Mensagens com a Maria">
               @if (!mensagens().length) {
                 <div class="flex h-full flex-col items-center justify-center text-center">
                   <span class="inline-flex h-14 w-14 items-center justify-center rounded-full border border-gray-200 bg-white p-2 shadow-sm">
