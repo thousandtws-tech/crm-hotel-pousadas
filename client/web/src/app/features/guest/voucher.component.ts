@@ -414,6 +414,401 @@ export class VoucherComponent implements OnInit {
   }
 
   imprimir(): void {
-    window.print();
+    const dados = this.v();
+    if (!dados || typeof document === 'undefined') {
+      return;
+    }
+
+    const esc = (s: unknown): string =>
+      String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    const brl = (v: number): string =>
+      new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v ?? 0);
+
+    const fmtData = (iso: string): string => {
+      const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? '');
+      return m ? `${m[3]}/${m[2]}/${m[1]}` : esc(iso);
+    };
+
+    const pousada = esc(dados.estabelecimento.nome ?? 'Pousada Espírito do Mar');
+    const cnpj = dados.estabelecimento.cnpj ? ` · CNPJ ${esc(dados.estabelecimento.cnpj)}` : '';
+    const acomNome = esc(dados.acomodacao.nome ?? 'Acomodação');
+    const quarto = dados.acomodacao.quarto ? `Quarto ${esc(dados.acomodacao.quarto)}` : 'Quarto a definir';
+    const noitesTxt = `${dados.reserva.noites} noite${dados.reserva.noites > 1 ? 's' : ''}`;
+    const hospTxt = `${dados.reserva.hospedes} hóspede${dados.reserva.hospedes > 1 ? 's' : ''}`;
+    const pagTxt = dados.reserva.metodo_pagamento
+      ? `${esc(dados.reserva.metodo_pagamento)} (${esc(dados.reserva.status_pagamento)})`
+      : esc(dados.reserva.status_pagamento);
+
+    const partesTitular: string[] = [`Titular: ${esc(dados.hospede.nome)}`];
+    if (dados.hospede.documento) partesTitular.push(`Documento: ${esc(dados.hospede.documento)}`);
+    if (dados.hospede.telefone) partesTitular.push(`Telefone: ${esc(dados.hospede.telefone)}`);
+    if (dados.hospede.email) partesTitular.push(`E-mail: ${esc(dados.hospede.email)}`);
+    if (dados.hospede.acompanhantes) partesTitular.push(`Acompanhantes: ${esc(dados.hospede.acompanhantes)}`);
+
+    const extrasPartes: string[] = [`${noitesTxt} × ${brl(dados.valores.diaria_media)}`];
+    if (dados.valores.taxas_horario > 0) extrasPartes.push(`+ ${brl(dados.valores.taxas_horario)} (horário)`);
+    if (dados.valores.extras > 0) extrasPartes.push(`+ ${brl(dados.valores.extras)} (extras)`);
+    if (dados.valores.desconto > 0) extrasPartes.push(`− ${brl(dados.valores.desconto)} (desconto)`);
+
+    const saldoLinha =
+      dados.valores.saldo > 0
+        ? `Saldo a pagar no check-in: ${brl(dados.valores.saldo)}`
+        : `Reserva 100% quitada · Status: ${esc(dados.reserva.status)}`;
+
+    const cafeHorarioPartes: string[] = [];
+    if (dados.condicoes.checkin || dados.condicoes.checkout) {
+      cafeHorarioPartes.push(
+        `Check-in a partir das ${esc(dados.condicoes.checkin ?? '14h')} · Check-out até as ${esc(dados.condicoes.checkout ?? '12h')}.`,
+      );
+    }
+    if (dados.condicoes.cafe) {
+      cafeHorarioPartes.push(`Café da manhã: ${esc(dados.condicoes.cafe)}.`);
+    }
+
+    const condPartes: string[] = [];
+    const pol = this.politicaTexto();
+    if (pol) condPartes.push(`Cancelamento: ${esc(pol)}.`);
+    if (dados.condicoes.info_servicos) condPartes.push(esc(dados.condicoes.info_servicos));
+    if (dados.reserva.observacoes) condPartes.push(`Observações: ${esc(dados.reserva.observacoes)}`);
+    if (!condPartes.length) {
+      condPartes.push(
+        `Reserva registrada pelo canal ${esc(dados.reserva.canal)} em ${fmtData(dados.reserva.criado_em)}. Apresente este voucher na recepção no momento do check-in.`,
+      );
+    }
+
+    const logoUrl = `${window.location.origin}/logo.svg`;
+
+    const html = `<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <title>Voucher #${dados.reserva.id} - ${pousada}</title>
+  <style>
+    @page {
+      size: A4 portrait;
+      margin: 0;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 210mm;
+      height: 297mm;
+      background: #ffffff;
+      font-family: Arial, Helvetica, sans-serif;
+      color: #183d47;
+    }
+    .page {
+      width: 210mm;
+      min-height: 297mm;
+      padding: 14mm 14.8mm 12mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 22pt;
+      padding-bottom: 14pt;
+      border-bottom: 2pt solid #f4b55b;
+    }
+    .logo {
+      width: 145pt;
+      height: 82pt;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+    .header-text {
+      flex: 1;
+    }
+    .eyebrow {
+      font-size: 9pt;
+      font-weight: 700;
+      color: #075167;
+      text-transform: uppercase;
+      letter-spacing: 0.4pt;
+      margin: 0 0 4pt;
+    }
+    .title {
+      font-size: 22pt;
+      font-weight: 700;
+      color: #075167;
+      margin: 0 0 6pt;
+      line-height: 1.15;
+    }
+    .para {
+      font-size: 12pt;
+      font-weight: 700;
+      color: #183d47;
+      margin: 0 0 3pt;
+    }
+    .sub {
+      font-size: 10pt;
+      color: #577079;
+      margin: 0;
+    }
+    .dates-box {
+      margin-top: 16pt;
+      background: #edf4f6;
+      border-radius: 10pt;
+      padding: 14pt 18pt;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 12pt;
+    }
+    .date-label {
+      font-size: 8.5pt;
+      font-weight: 700;
+      color: #577079;
+      text-transform: uppercase;
+      margin: 0 0 4pt;
+    }
+    .date-val {
+      font-size: 15pt;
+      font-weight: 700;
+      color: #075167;
+      margin: 0;
+    }
+    .summary-line {
+      margin: 14pt 0 0;
+      font-size: 11pt;
+      font-weight: 700;
+      color: #183d47;
+    }
+    .section-title {
+      margin: 18pt 0 8pt;
+      font-size: 10pt;
+      font-weight: 700;
+      color: #075167;
+      text-transform: uppercase;
+    }
+    .tbl-head {
+      background: #075067;
+      color: #ffffff;
+      border-radius: 5pt;
+      padding: 7pt 12pt;
+      display: grid;
+      grid-template-columns: 1fr 90pt 80pt;
+      font-size: 10pt;
+      font-weight: 700;
+    }
+    .tbl-row {
+      padding: 9pt 12pt;
+      border-bottom: 0.5pt solid #d8e4e6;
+      display: grid;
+      grid-template-columns: 1fr 90pt 80pt;
+      font-size: 11pt;
+      color: #183d47;
+    }
+    .text-right {
+      text-align: right;
+      font-weight: 700;
+    }
+    .tbl-note {
+      margin: 8pt 0 0;
+      font-size: 9.5pt;
+      color: #577079;
+      line-height: 1.45;
+    }
+    .price-box {
+      margin-top: 16pt;
+      background: #075067;
+      color: #ffffff;
+      border-radius: 10pt;
+      padding: 18pt 20pt;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20pt;
+    }
+    .price-col-left {
+      border-right: 0.5pt solid #448090;
+      padding-right: 18pt;
+    }
+    .price-label {
+      font-size: 8.5pt;
+      font-weight: 700;
+      color: #cde2e7;
+      text-transform: uppercase;
+      margin: 0 0 4pt;
+    }
+    .price-big {
+      font-size: 24pt;
+      font-weight: 700;
+      color: #ffffff;
+      margin: 0;
+    }
+    .price-sub-label {
+      font-size: 9.5pt;
+      color: #cde2e7;
+      margin: 12pt 0 3pt;
+    }
+    .price-mid {
+      font-size: 17pt;
+      font-weight: 700;
+      color: #ffffff;
+      margin: 0;
+    }
+    .price-calc {
+      font-size: 9pt;
+      color: #ffffff;
+      margin: 14pt 0 3pt;
+    }
+    .price-foot {
+      font-size: 8.5pt;
+      color: #cde2e7;
+      margin: 0;
+    }
+    .body-text {
+      margin: 0;
+      font-size: 10pt;
+      color: #577079;
+      line-height: 1.5;
+      white-space: pre-line;
+    }
+    .footer {
+      margin-top: 18pt;
+      padding-top: 8pt;
+      border-top: 0.5pt solid #d8e4e6;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .footer-left {
+      font-size: 9pt;
+      font-weight: 700;
+      color: #075167;
+      text-transform: uppercase;
+    }
+    .footer-right {
+      font-size: 8.5pt;
+      color: #577079;
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div>
+      <header class="header">
+        <img class="logo" src="${logoUrl}" alt="${pousada}" />
+        <div class="header-text">
+          <p class="eyebrow">Voucher de Hospedagem · ${esc(dados.reserva.status)}</p>
+          <h1 class="title">Reserva #${dados.reserva.id} · ${acomNome}</h1>
+          <p class="para">Para: ${esc(dados.hospede.nome)}</p>
+          <p class="sub">${pousada}${cnpj}</p>
+        </div>
+      </header>
+
+      <section class="dates-box">
+        <div>
+          <p class="date-label">Entrada</p>
+          <p class="date-val">${fmtData(dados.reserva.entrada)}</p>
+        </div>
+        <div>
+          <p class="date-label">Saída</p>
+          <p class="date-val">${fmtData(dados.reserva.saida)}</p>
+        </div>
+        <div>
+          <p class="date-label">Duração</p>
+          <p class="date-val">${noitesTxt}</p>
+        </div>
+      </section>
+
+      <p class="summary-line">${hospTxt} &nbsp;|&nbsp; ${acomNome} &nbsp;|&nbsp; ${quarto} &nbsp;|&nbsp; ${pagTxt}</p>
+
+      <h2 class="section-title">Acomodação da Reserva</h2>
+      <div class="tbl-head">
+        <span>Categoria e ocupação</span>
+        <span class="text-right">Quarto</span>
+        <span class="text-right">Pessoas</span>
+      </div>
+      <div class="tbl-row">
+        <span>${acomNome}</span>
+        <span class="text-right">${esc(dados.acomodacao.quarto ?? '1')}</span>
+        <span class="text-right">${dados.reserva.hospedes}</span>
+      </div>
+      <p class="tbl-note">${partesTitular.join('  ·  ')}</p>
+
+      <section class="price-box">
+        <div class="price-col-left">
+          <p class="price-label">Valor da diária média</p>
+          <p class="price-big">${brl(dados.valores.diaria_media)}</p>
+          <p class="price-sub-label">Total pago (${esc(dados.reserva.status_pagamento)})</p>
+          <p class="price-mid">${brl(dados.valores.total_pago)}</p>
+        </div>
+        <div>
+          <p class="price-label">Total da reserva</p>
+          <p class="price-big">${brl(dados.valores.total_reserva)}</p>
+          <p class="price-calc">${extrasPartes.join(' ')}</p>
+          <p class="price-foot">${saldoLinha}</p>
+        </div>
+      </section>
+
+      ${
+        cafeHorarioPartes.length
+          ? `<h2 class="section-title">Café da manhã e horários</h2>
+             <p class="body-text">${cafeHorarioPartes.join(' ')}</p>`
+          : ''
+      }
+
+      <h2 class="section-title">Condições da reserva</h2>
+      <p class="body-text">${condPartes.join('\n')}</p>
+    </div>
+
+    <footer class="footer">
+      <span class="footer-left">${pousada}</span>
+      <span class="footer-right">Voucher de hospedagem | 1/1</span>
+    </footer>
+  </div>
+</body>
+</html>`;
+
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    iframe.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument ?? iframe.contentWindow?.document;
+    if (!doc || !iframe.contentWindow) {
+      iframe.remove();
+      window.print();
+      return;
+    }
+
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    let disparado = false;
+    const disparar = () => {
+      if (disparado) return;
+      disparado = true;
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+      setTimeout(() => iframe.remove(), 1500);
+    };
+
+    const img = doc.querySelector('img');
+    if (img && !img.complete) {
+      img.addEventListener('load', disparar, { once: true });
+      img.addEventListener('error', disparar, { once: true });
+      setTimeout(disparar, 600);
+    } else {
+      setTimeout(disparar, 100);
+    }
   }
 }
