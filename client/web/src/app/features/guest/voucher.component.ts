@@ -2,18 +2,65 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Meta } from '@angular/platform-browser';
+import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { GuestService, VoucherInfo } from '../../core/services/guest.service';
 import { SeoService } from '../../core/services/seo.service';
+import { IconComponent } from '../../shared/components/icons/icon.component';
 
 type Estado = 'carregando' | 'ok' | 'erro';
 
 /** Voucher público da reserva — documento para o hóspede (link da recepção).
- *  Acesso por token opaco; imprime limpo via `print:hidden` nos controles. */
+ *  Funciona tanto como rota standalone (`/voucher/:token`) quanto dentro de um `MatBottomSheet`. */
 @Component({
   selector: 'app-voucher',
-  imports: [RouterLink, DatePipe, CurrencyPipe],
+  imports: [RouterLink, DatePipe, CurrencyPipe, IconComponent],
+  host: {
+    '[class]': 'emSheet ? "flex flex-col max-h-[92dvh] w-full bg-[#eef3f5]" : ""',
+    'data-lenis-prevent': '',
+  },
   template: `
-    <div class="min-h-screen bg-[#eef3f5] pt-28 pb-10 sm:pt-32 print:bg-white print:pt-0 print:pb-0">
+    @if (emSheet) {
+      <div class="shrink-0 bg-white border-b border-[#DCE6EA] px-5 sm:px-7 pt-2.5 pb-3">
+        <div class="flex justify-center pb-2" aria-hidden="true">
+          <span class="w-9 h-1 rounded-full bg-[#DCE6EA]"></span>
+        </div>
+        <div class="flex items-center justify-between gap-4">
+          <div class="min-w-0">
+            <span class="type-eyebrow text-[#8A5A1E] block text-[10px]">Comprovante Oficial</span>
+            <h2 class="font-serif text-lg sm:text-xl text-[#054054] leading-tight truncate">
+              Voucher da Reserva
+              @if (v(); as vx) { · #{{ vx.reserva.id }} }
+            </h2>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            @if (estado() === 'ok') {
+              <button
+                type="button"
+                (click)="imprimir()"
+                class="px-3.5 py-2 rounded-full bg-[#032B38] text-white text-xs font-semibold hover:bg-[#054054] transition cursor-pointer"
+              >
+                Imprimir / PDF
+              </button>
+            }
+            <button
+              type="button"
+              class="w-9 h-9 p-0 leading-none rounded-full bg-[#EEF3F5] text-[#054054] inline-flex items-center justify-center hover:bg-[#DCE6EA] cursor-pointer"
+              aria-label="Fechar voucher"
+              (click)="fechar()"
+            >
+              <app-icon name="x" [size]="16"></app-icon>
+            </button>
+          </div>
+        </div>
+      </div>
+    }
+
+    <div
+      [class]="emSheet
+        ? 'qt-corpo flex-1 min-h-0 overflow-y-auto overscroll-contain bg-[#eef3f5] py-5 sm:py-6 print:bg-white print:py-0'
+        : 'min-h-screen bg-[#eef3f5] pt-28 pb-10 sm:pt-32 print:bg-white print:pt-0 print:pb-0'"
+      data-lenis-prevent
+    >
       <main class="mx-auto max-w-5xl px-4 sm:px-6">
         @switch (estado()) {
           @case ('carregando') {
@@ -237,17 +284,19 @@ type Estado = 'carregando' | 'ok' | 'erro';
                 </footer>
               </article>
 
-              <div class="mt-6 flex justify-center gap-3 print:hidden">
-                <button type="button"
-                        class="rounded-lg bg-[#032B38] px-6 py-2.5 text-sm font-medium text-white hover:bg-[#043d4f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#032B38] focus-visible:ring-offset-2"
-                        (click)="imprimir()">
-                  Imprimir voucher
-                </button>
-                <a routerLink="/"
-                   class="rounded-lg border border-[#032B38]/20 bg-white px-6 py-2.5 text-sm font-medium text-[#032B38] hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#032B38] focus-visible:ring-offset-2">
-                  Voltar ao site
-                </a>
-              </div>
+              @if (!emSheet) {
+                <div class="mt-6 flex justify-center gap-3 print:hidden">
+                  <button type="button"
+                          class="rounded-lg bg-[#032B38] px-6 py-2.5 text-sm font-medium text-white hover:bg-[#043d4f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#032B38] focus-visible:ring-offset-2"
+                          (click)="imprimir()">
+                    Imprimir voucher
+                  </button>
+                  <a routerLink="/"
+                     class="rounded-lg border border-[#032B38]/20 bg-white px-6 py-2.5 text-sm font-medium text-[#032B38] hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#032B38] focus-visible:ring-offset-2">
+                    Voltar ao site
+                  </a>
+                </div>
+              }
             }
           }
         }
@@ -265,11 +314,14 @@ type Estado = 'carregando' | 'ok' | 'erro';
   `,
 })
 export class VoucherComponent implements OnInit {
-  private readonly route = inject(ActivatedRoute);
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly sheetRef = inject(MatBottomSheetRef<VoucherComponent>, { optional: true });
+  private readonly sheetToken = inject<string>(MAT_BOTTOM_SHEET_DATA, { optional: true });
   private readonly guest = inject(GuestService);
   private readonly seo = inject(SeoService);
   private readonly meta = inject(Meta);
 
+  protected readonly emSheet = !!this.sheetRef;
   protected readonly estado = signal<Estado>('carregando');
   protected readonly v = signal<VoucherInfo | null>(null);
 
@@ -284,9 +336,11 @@ export class VoucherComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    this.seo.updateSeo({ title: 'Voucher da reserva', description: 'Documento da sua reserva' });
-    this.meta.updateTag({ name: 'robots', content: 'noindex' });
-    const token = this.route.snapshot.paramMap.get('token') ?? '';
+    if (!this.emSheet) {
+      this.seo.updateSeo({ title: 'Voucher da reserva', description: 'Documento da sua reserva' });
+      this.meta.updateTag({ name: 'robots', content: 'noindex' });
+    }
+    const token = this.sheetToken || this.route?.snapshot.paramMap.get('token') || '';
     this.guest.voucher(token).subscribe({
       next: (v) => {
         this.v.set(v);
@@ -294,6 +348,10 @@ export class VoucherComponent implements OnInit {
       },
       error: () => this.estado.set('erro'),
     });
+  }
+
+  fechar(): void {
+    this.sheetRef?.dismiss();
   }
 
   imprimir(): void {

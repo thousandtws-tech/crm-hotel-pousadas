@@ -1,4 +1,15 @@
 import { Routes } from '@angular/router';
+import { GUEST_SHEET_LOADERS } from './core/services/guest.service';
+
+const guestSheetProviders = [
+  {
+    provide: GUEST_SHEET_LOADERS,
+    useValue: {
+      voucher: () => import('./features/guest/voucher.component').then((m) => m.VoucherComponent),
+      portal: () => import('./features/guest/portal.component').then((m) => m.PortalComponent),
+    },
+  },
+];
 
 export const routes: Routes = [
   {
@@ -8,6 +19,7 @@ export const routes: Routes = [
   {
     path: '',
     loadComponent: () => import('./layout/public-layout.component').then((m) => m.PublicLayoutComponent),
+    providers: guestSheetProviders,
     children: [
       {
         path: '',

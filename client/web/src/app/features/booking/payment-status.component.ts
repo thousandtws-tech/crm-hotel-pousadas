@@ -1,6 +1,8 @@
 import { Component, OnInit, OnDestroy, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { PaymentService, StatusReserva } from '../../core/services/payment.service';
+import { GuestService, GUEST_SHEET_LOADERS } from '../../core/services/guest.service';
 import { SeoService } from '../../core/services/seo.service';
 import { IconComponent } from '../../shared/components/icons/icon.component';
 import { HOTEL_CONFIG } from '../../core/config/hotel-config';
@@ -185,10 +187,10 @@ type Estado = 'carregando' | 'confirmado' | 'processando' | 'nao_concluido' | 'e
                     </p>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                      <a
-                        [routerLink]="['/voucher', tok]"
-                        target="_blank"
-                        class="p-4 rounded-xl border border-[#DCE6EA] hover:border-[#054054] hover:bg-[#F8FAFB] transition-all flex flex-col justify-between gap-2"
+                      <button
+                        type="button"
+                        (click)="abrirVoucher(tok)"
+                        class="text-left p-4 rounded-xl border border-[#DCE6EA] hover:border-[#054054] hover:bg-[#F8FAFB] transition-all flex flex-col justify-between gap-2 cursor-pointer"
                       >
                         <div>
                           <span class="block text-sm font-semibold text-[#054054]">Voucher da Reserva</span>
@@ -197,11 +199,12 @@ type Estado = 'carregando' | 'confirmado' | 'processando' | 'nao_concluido' | 'e
                           </span>
                         </div>
                         <span class="text-xs font-semibold text-[#8A5A1E]">Abrir voucher →</span>
-                      </a>
+                      </button>
 
-                      <a
-                        [routerLink]="['/portal', tok]"
-                        class="p-4 rounded-xl border border-[#DCE6EA] hover:border-[#054054] hover:bg-[#F8FAFB] transition-all flex flex-col justify-between gap-2"
+                      <button
+                        type="button"
+                        (click)="abrirPortal(tok)"
+                        class="text-left p-4 rounded-xl border border-[#DCE6EA] hover:border-[#054054] hover:bg-[#F8FAFB] transition-all flex flex-col justify-between gap-2 cursor-pointer"
                       >
                         <div>
                           <span class="block text-sm font-semibold text-[#054054]">Portal do Hóspede</span>
@@ -210,7 +213,7 @@ type Estado = 'carregando' | 'confirmado' | 'processando' | 'nao_concluido' | 'e
                           </span>
                         </div>
                         <span class="text-xs font-semibold text-[#8A5A1E]">Acessar portal →</span>
-                      </a>
+                      </button>
                     </div>
                   </div>
                 }
@@ -297,13 +300,13 @@ type Estado = 'carregando' | 'confirmado' | 'processando' | 'nao_concluido' | 'e
 
                   @if (tokenAtual(); as tok) {
                     <div class="pt-4">
-                      <a
-                        [routerLink]="['/voucher', tok]"
-                        target="_blank"
-                        class="btn-primary w-full py-3 text-sm font-semibold rounded-xl inline-flex items-center justify-center"
+                      <button
+                        type="button"
+                        (click)="abrirVoucher(tok)"
+                        class="btn-primary w-full py-3 text-sm font-semibold rounded-xl inline-flex items-center justify-center cursor-pointer"
                       >
                         Visualizar Voucher da Reserva
-                      </a>
+                      </button>
                     </div>
                   }
 
@@ -337,6 +340,9 @@ type Estado = 'carregando' | 'confirmado' | 'processando' | 'nao_concluido' | 'e
 export class PaymentStatusComponent implements OnInit, OnDestroy {
   public readonly hotelConfig = HOTEL_CONFIG;
   public readonly paymentService = inject(PaymentService);
+  private readonly guestService = inject(GuestService);
+  private readonly sheet = inject(MatBottomSheet);
+  private readonly loaders = inject(GUEST_SHEET_LOADERS, { optional: true });
   private readonly route = inject(ActivatedRoute);
   private readonly seoService = inject(SeoService);
 
@@ -345,6 +351,34 @@ export class PaymentStatusComponent implements OnInit, OnDestroy {
   public readonly tokenAtual = signal<string | null>(null);
   private timer: ReturnType<typeof setTimeout> | null = null;
   private tentativas = 0;
+
+  public async abrirVoucher(token: string): Promise<void> {
+    if (this.loaders) {
+      const cmp = await this.loaders.voucher();
+      this.sheet.open(cmp, {
+        data: token,
+        panelClass: ['qt-sheet-pane', 'qt-sheet-wide'],
+        disableClose: false,
+        ariaLabel: 'Voucher da Reserva',
+      });
+      return;
+    }
+    void this.guestService.abrirVoucherSheet(this.sheet, token);
+  }
+
+  public async abrirPortal(token: string): Promise<void> {
+    if (this.loaders) {
+      const cmp = await this.loaders.portal();
+      this.sheet.open(cmp, {
+        data: token,
+        panelClass: ['qt-sheet-pane', 'qt-sheet-wide'],
+        disableClose: false,
+        ariaLabel: 'Portal do Hóspede',
+      });
+      return;
+    }
+    void this.guestService.abrirPortalSheet(this.sheet, token);
+  }
 
   public pagamentosPagos() {
     return this.status()?.pagamentos.filter((p) => p.status === 'pago') ?? [];

@@ -18,6 +18,7 @@ import { CardSlideshowComponent } from '../../shared/components/card-slideshow/c
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { QuartoSheetComponent, QuartoSheetData } from './quarto-sheet.component';
 import { LegalSheetComponent, TipoLegal } from './legal-sheet.component';
+import { GuestService, GUEST_SHEET_LOADERS } from '../../core/services/guest.service';
 import { SearchStateService } from '../../core/services/search-state.service';
 
 /** Categoria de acomodação — o hóspede escolhe o tipo e o servidor
@@ -733,21 +734,22 @@ interface CategoriaAcomodacao {
                       Você já pode visualizar seu voucher ou acompanhar a reserva pelo portal:
                     </p>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <a
-                        [routerLink]="['/voucher', tok]"
-                        target="_blank"
-                        class="p-3.5 rounded-xl border border-[#DCE6EA] hover:border-[#054054] hover:bg-[#F8FAFB] transition-colors flex flex-col gap-1"
+                      <button
+                        type="button"
+                        (click)="abrirVoucher(tok)"
+                        class="text-left p-3.5 rounded-xl border border-[#DCE6EA] hover:border-[#054054] hover:bg-[#F8FAFB] transition-colors flex flex-col gap-1 cursor-pointer"
                       >
                         <span class="text-xs font-semibold text-[#054054]">Voucher da Reserva</span>
                         <span class="text-[11px] text-[#536B73]">Visualizar ou imprimir comprovante</span>
-                      </a>
-                      <a
-                        [routerLink]="['/portal', tok]"
-                        class="p-3.5 rounded-xl border border-[#DCE6EA] hover:border-[#054054] hover:bg-[#F8FAFB] transition-colors flex flex-col gap-1"
+                      </button>
+                      <button
+                        type="button"
+                        (click)="abrirPortal(tok)"
+                        class="text-left p-3.5 rounded-xl border border-[#DCE6EA] hover:border-[#054054] hover:bg-[#F8FAFB] transition-colors flex flex-col gap-1 cursor-pointer"
                       >
                         <span class="text-xs font-semibold text-[#054054]">Portal do Hóspede</span>
                         <span class="text-[11px] text-[#536B73]">Acompanhar status e serviços</span>
-                      </a>
+                      </button>
                     </div>
                   </div>
                 }
@@ -869,6 +871,8 @@ export class BookingComponent implements OnInit {
 
   // ---- detalhe do quarto (MatBottomSheet centralizado em todas as telas) ----
   private readonly sheet = inject(MatBottomSheet);
+  private readonly guestService = inject(GuestService);
+  private readonly loaders = inject(GUEST_SHEET_LOADERS, { optional: true });
 
   public readonly codigoCorporativo = signal<string>('');
   public readonly descontoCorporativo = signal<number | null>(null);
@@ -1136,6 +1140,34 @@ export class BookingComponent implements OnInit {
       disableClose: false,
       ariaLabel: tipo === 'privacidade' ? 'Política de Privacidade' : 'Termos de Reserva',
     });
+  }
+
+  public async abrirVoucher(token: string): Promise<void> {
+    if (this.loaders) {
+      const cmp = await this.loaders.voucher();
+      this.sheet.open(cmp, {
+        data: token,
+        panelClass: ['qt-sheet-pane', 'qt-sheet-wide'],
+        disableClose: false,
+        ariaLabel: 'Voucher da Reserva',
+      });
+      return;
+    }
+    void this.guestService.abrirVoucherSheet(this.sheet, token);
+  }
+
+  public async abrirPortal(token: string): Promise<void> {
+    if (this.loaders) {
+      const cmp = await this.loaders.portal();
+      this.sheet.open(cmp, {
+        data: token,
+        panelClass: ['qt-sheet-pane', 'qt-sheet-wide'],
+        disableClose: false,
+        ariaLabel: 'Portal do Hóspede',
+      });
+      return;
+    }
+    void this.guestService.abrirPortalSheet(this.sheet, token);
   }
 
   /** Aplica máscara 000.000.000-00 enquanto o usuário digita o CPF. */

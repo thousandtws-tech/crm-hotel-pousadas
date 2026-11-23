@@ -1,7 +1,15 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, InjectionToken, Type, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import type { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { Observable } from 'rxjs';
 import { API_URL } from '../config/api-url';
+
+export interface GuestSheetLoaders {
+  voucher: () => Promise<Type<unknown>>;
+  portal: () => Promise<Type<unknown>>;
+}
+
+export const GUEST_SHEET_LOADERS = new InjectionToken<GuestSheetLoaders>('GUEST_SHEET_LOADERS');
 
 export interface PreFichaInfo {
   cliente_nome: string;
@@ -138,7 +146,30 @@ export interface VoucherInfo {
 export class GuestService {
   private readonly http = inject(HttpClient);
   private readonly api = inject(API_URL);
+  private readonly loaders = inject(GUEST_SHEET_LOADERS, { optional: true });
   private readonly base = `${this.api}/publico`;
+
+  async abrirVoucherSheet(sheet: MatBottomSheet, token: string): Promise<void> {
+    if (!this.loaders) return;
+    const cmp = await this.loaders.voucher();
+    sheet.open(cmp, {
+      data: token,
+      panelClass: ['qt-sheet-pane', 'qt-sheet-wide'],
+      disableClose: false,
+      ariaLabel: 'Voucher da Reserva',
+    });
+  }
+
+  async abrirPortalSheet(sheet: MatBottomSheet, token: string): Promise<void> {
+    if (!this.loaders) return;
+    const cmp = await this.loaders.portal();
+    sheet.open(cmp, {
+      data: token,
+      panelClass: ['qt-sheet-pane', 'qt-sheet-wide'],
+      disableClose: false,
+      ariaLabel: 'Portal do Hóspede',
+    });
+  }
 
   preFicha(token: string): Observable<PreFichaInfo> {
     return this.http.get<PreFichaInfo>(`${this.base}/fnrh/${token}`);

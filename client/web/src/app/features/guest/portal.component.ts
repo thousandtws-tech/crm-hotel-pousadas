@@ -3,33 +3,71 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Meta } from '@angular/platform-browser';
+import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { GuestService, MensagemChat, OfertaUpsell, PortalInfo } from '../../core/services/guest.service';
 import { SeoService } from '../../core/services/seo.service';
+import { IconComponent } from '../../shared/components/icons/icon.component';
 
 type Estado = 'carregando' | 'ok' | 'erro';
 type CanalDados = 'email' | 'whatsapp';
 type EstadoEnvio = 'ocioso' | 'enviando' | 'enviado' | 'erro';
 
 /** Portal do hóspede — resumo da estadia + chat com a concierge Maria.
- *  Acesso pelo token opaco da reserva; o backend só expõe dados dela. */
+ *  Funciona tanto como rota standalone (`/portal/:token`) quanto dentro de um `MatBottomSheet`. */
 @Component({
   selector: 'app-portal',
-  imports: [RouterLink, DatePipe, FormsModule],
+  imports: [RouterLink, DatePipe, FormsModule, IconComponent],
+  host: {
+    '[class]': 'emSheet ? "flex flex-col max-h-[92dvh] w-full bg-white" : ""',
+    'data-lenis-prevent': '',
+  },
   template: `
-    <header class="pt-32 pb-10 bg-[#032B38] text-white">
-      <div class="max-w-5xl mx-auto px-6">
-        <p class="text-xs font-medium text-[#8FBECB]">Portal do hóspede</p>
-        <h1 class="mt-2 text-3xl sm:text-4xl font-semibold">Sua hospedagem</h1>
-        @if (info(); as i) {
-          <p class="mt-3 text-white/80">
-            {{ i.hospede }} · {{ i.acomodacao }} ·
-            {{ i.entrada | date: 'dd/MM/yyyy' }} → {{ i.saida | date: 'dd/MM/yyyy' }}
-          </p>
-        }
+    @if (emSheet) {
+      <div class="shrink-0 bg-[#032B38] text-white px-5 sm:px-7 pt-2.5 pb-4">
+        <div class="flex justify-center pb-2" aria-hidden="true">
+          <span class="w-9 h-1 rounded-full bg-white/30"></span>
+        </div>
+        <div class="flex items-start justify-between gap-4">
+          <div class="min-w-0">
+            <p class="text-[11px] font-semibold uppercase tracking-widest text-[#8FBECB]">Portal do hóspede</p>
+            <h2 class="font-serif text-xl sm:text-2xl text-white leading-tight">Sua hospedagem</h2>
+            @if (info(); as i) {
+              <p class="mt-1 text-xs sm:text-sm text-white/80 truncate">
+                {{ i.hospede }} · {{ i.acomodacao }} ·
+                {{ i.entrada | date: 'dd/MM/yyyy' }} → {{ i.saida | date: 'dd/MM/yyyy' }}
+              </p>
+            }
+          </div>
+          <button
+            type="button"
+            class="w-9 h-9 p-0 leading-none rounded-full bg-white/15 text-white inline-flex items-center justify-center hover:bg-white/25 cursor-pointer shrink-0"
+            aria-label="Fechar portal do hóspede"
+            (click)="fechar()"
+          >
+            <app-icon name="x" [size]="16"></app-icon>
+          </button>
+        </div>
       </div>
-    </header>
+    } @else {
+      <header class="pt-32 pb-10 bg-[#032B38] text-white">
+        <div class="max-w-5xl mx-auto px-6">
+          <p class="text-xs font-medium text-[#8FBECB]">Portal do hóspede</p>
+          <h1 class="mt-2 text-3xl sm:text-4xl font-semibold">Sua hospedagem</h1>
+          @if (info(); as i) {
+            <p class="mt-3 text-white/80">
+              {{ i.hospede }} · {{ i.acomodacao }} ·
+              {{ i.entrada | date: 'dd/MM/yyyy' }} → {{ i.saida | date: 'dd/MM/yyyy' }}
+            </p>
+          }
+        </div>
+      </header>
+    }
 
-    <main class="max-w-5xl mx-auto px-6 py-10">
+    <div
+      [class]="emSheet ? 'qt-corpo flex-1 min-h-0 overflow-y-auto overscroll-contain bg-[#F7FAFB]' : ''"
+      data-lenis-prevent
+    >
+    <main [class]="emSheet ? 'max-w-5xl mx-auto px-5 sm:px-7 py-6' : 'max-w-5xl mx-auto px-6 py-10'">
       @switch (estado()) {
         @case ('carregando') {
           <p class="py-16 text-center text-gray-600" role="status">Carregando sua reserva…</p>
@@ -252,14 +290,18 @@ type EstadoEnvio = 'ocioso' | 'enviando' | 'enviado' | 'erro';
         }
       }
     </main>
+    </div>
   `,
 })
 export class PortalComponent implements OnInit {
-  private readonly route = inject(ActivatedRoute);
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly sheetRef = inject(MatBottomSheetRef<PortalComponent>, { optional: true });
+  private readonly sheetToken = inject<string>(MAT_BOTTOM_SHEET_DATA, { optional: true });
   private readonly guest = inject(GuestService);
   private readonly seo = inject(SeoService);
   private readonly meta = inject(Meta);
 
+  protected readonly emSheet = !!this.sheetRef;
   readonly estado = signal<Estado>('carregando');
   readonly info = signal<PortalInfo | null>(null);
   readonly mensagens = signal<MensagemChat[]>([]);
@@ -287,9 +329,11 @@ export class PortalComponent implements OnInit {
   private token = '';
 
   ngOnInit(): void {
-    this.seo.updateSeo({ title: 'Portal do hóspede', description: 'Concierge digital da sua hospedagem' });
-    this.meta.updateTag({ name: 'robots', content: 'noindex' });
-    this.token = this.route.snapshot.paramMap.get('token') ?? '';
+    if (!this.emSheet) {
+      this.seo.updateSeo({ title: 'Portal do hóspede', description: 'Concierge digital da sua hospedagem' });
+      this.meta.updateTag({ name: 'robots', content: 'noindex' });
+    }
+    this.token = this.sheetToken || this.route?.snapshot.paramMap.get('token') || '';
     this.urlDadosPdf = this.guest.dadosPdfUrl(this.token);
     this.guest.portal(this.token).subscribe({
       next: (i) => {
@@ -300,6 +344,10 @@ export class PortalComponent implements OnInit {
       },
       error: () => this.estado.set('erro'),
     });
+  }
+
+  fechar(): void {
+    this.sheetRef?.dismiss();
   }
 
   /** Extras compráveis — preço e disponibilidade calculados no servidor. */

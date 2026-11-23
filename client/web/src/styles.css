@@ -691,3 +691,7 @@ footer a.bg-\[\#DDA554\] {
 .qt-sheet-pane .qt-corpo {
   -webkit-overflow-scrolling: touch;
 }
+.qt-sheet-wide .mat-bottom-sheet-container {
+  max-width: 1080px;
+  max-height: 92dvh;
+}
