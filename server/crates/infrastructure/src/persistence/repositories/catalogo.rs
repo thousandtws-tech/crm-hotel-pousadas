@@ -148,8 +148,27 @@ impl PgAcomodacaoRepository {
     }
 }
 
-pub(crate) const ACOMODACAO_COLS: &str = "id, idtipo_acomodacao, nome, numero, andar, valor,
+/// Colunas da tabela — usadas no RETURNING de INSERT/UPDATE, que não
+/// admite subconsulta a outras tabelas.
+const ACOMODACAO_COLS_BASE: &str = "id, idtipo_acomodacao, nome, numero, andar, valor,
     capacidade, descricao, cor, ativo, abrange_todas, version, criado_em, atualizado_em";
+
+/// Colunas-base + `diaria_vigente` ("a partir de" hoje): tarifa_periodo
+/// vigente > menor faixa de ocupação vigente em dia de semana > valor base.
+/// Só SELECT — RETURNING usa `ACOMODACAO_COLS_BASE`.
+pub(crate) const ACOMODACAO_COLS: &str = "id, idtipo_acomodacao, nome, numero, andar, valor,
+    capacidade, descricao, cor, ativo, abrange_todas, version, criado_em, atualizado_em,
+    COALESCE(
+        (SELECT tp.valor FROM tarifa_periodo tp
+          WHERE tp.idacomodacao = acomodacao.id
+            AND CURRENT_DATE BETWEEN tp.inicio AND tp.fim
+          ORDER BY tp.prioridade DESC, tp.id DESC LIMIT 1),
+        (SELECT t.valor FROM tarifa_ocupacao t
+          WHERE t.idtipo_acomodacao = acomodacao.idtipo_acomodacao
+            AND (t.inicio IS NULL OR CURRENT_DATE >= t.inicio)
+            AND (t.fim IS NULL OR CURRENT_DATE <= t.fim)
+          ORDER BY t.fim_semana ASC, t.hospedes ASC LIMIT 1),
+        acomodacao.valor) AS diaria_vigente";
 
 #[async_trait]
 impl AcomodacaoRepository for PgAcomodacaoRepository {
@@ -230,7 +249,7 @@ impl AcomodacaoRepository for PgAcomodacaoRepository {
             "INSERT INTO acomodacao
                 (idtipo_acomodacao, nome, numero, andar, valor, capacidade, descricao, cor)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-             RETURNING {ACOMODACAO_COLS}"
+             RETURNING {ACOMODACAO_COLS_BASE}"
         ))
         .bind(nova.idtipo_acomodacao)
         .bind(&nova.nome)
@@ -302,7 +321,7 @@ impl AcomodacaoRepository for PgAcomodacaoRepository {
                 andar = COALESCE($10, andar),
                 atualizado_em = now()
              WHERE id = $1 AND ($9::bigint IS NULL OR version = $9)
-             RETURNING {ACOMODACAO_COLS}"
+             RETURNING {ACOMODACAO_COLS_BASE}"
         ))
         .bind(id)
         .bind(d.idtipo_acomodacao)
@@ -362,7 +381,7 @@ impl AcomodacaoRepository for PgAcomodacaoRepository {
         let mut tx = self.pool.begin().await.map_err(map_db_err)?;
         let a = sqlx::query_as::<_, Acomodacao>(&format!(
             "UPDATE acomodacao SET ativo = $2, atualizado_em = now()
-             WHERE id = $1 RETURNING {ACOMODACAO_COLS}"
+             WHERE id = $1 RETURNING {ACOMODACAO_COLS_BASE}"
         ))
         .bind(id)
         .bind(ativo)
@@ -455,12 +474,16 @@ impl AcomodacaoRepository for PgAcomodacaoRepository {
             "SELECT COALESCE(
                  (SELECT t.valor FROM tarifa_ocupacao t
                    WHERE t.idtipo_acomodacao = $1 AND t.hospedes <= $2
-                   ORDER BY (t.inicio IS NULL) DESC,
+                     AND (t.inicio IS NULL OR CURRENT_DATE >= t.inicio)
+                     AND (t.fim IS NULL OR CURRENT_DATE <= t.fim)
+                   ORDER BY (t.inicio IS NOT NULL) DESC,
                             t.fim_semana ASC,
                             t.hospedes DESC LIMIT 1),
                  (SELECT t.valor FROM tarifa_ocupacao t
                    WHERE t.idtipo_acomodacao = $1
-                   ORDER BY (t.inicio IS NULL) DESC,
+                     AND (t.inicio IS NULL OR CURRENT_DATE >= t.inicio)
+                     AND (t.fim IS NULL OR CURRENT_DATE <= t.fim)
+                   ORDER BY (t.inicio IS NOT NULL) DESC,
                             t.fim_semana ASC,
                             t.hospedes ASC LIMIT 1))",
         )

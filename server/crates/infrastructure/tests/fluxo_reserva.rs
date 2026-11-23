@@ -299,3 +299,130 @@ async fn tarifa_por_ocupacao(pool: PgPool) {
         assert_eq!(unit.valor, esperado, "hospedes={h:?}");
     }
 }
+
+/// Janelas de tarifa_ocupacao: só a faixa cuja janela cobre hoje resolve a
+/// diária — janelas passadas e futuras são ignoradas (a escolha antes era
+/// indeterminada). A listagem traz `diaria_vigente` resolvida idem.
+#[sqlx::test(migrations = "../../migrations")]
+async fn diaria_respeita_janela_vigente(pool: PgPool) {
+    let c = cenario(pool.clone()).await;
+    let hoje = Utc::now().date_naive();
+
+    let idtipo = sqlx::query_scalar::<_, i64>(
+        "INSERT INTO tipo_acomodacao (nome) VALUES ('Tipo Janela') RETURNING id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    sqlx::query("UPDATE acomodacao SET idtipo_acomodacao = $1 WHERE id = $2")
+        .bind(idtipo)
+        .bind(c.idacomodacao)
+        .execute(&pool)
+        .await
+        .unwrap();
+    // janela vencida (999) / vigente (410) / futura (555) — todas mesma faixa
+    for (ini, fim, v) in [
+        (
+            Some(hoje - Duration::days(30)),
+            Some(hoje - Duration::days(20)),
+            "999.00",
+        ),
+        (
+            Some(hoje - Duration::days(1)),
+            Some(hoje + Duration::days(10)),
+            "410.00",
+        ),
+        (Some(hoje + Duration::days(30)), None, "555.00"),
+    ] {
+        sqlx::query(
+            "INSERT INTO tarifa_ocupacao
+                 (idtipo_acomodacao, hospedes, valor, inicio, fim, fim_semana)
+             VALUES ($1, 1, $3::numeric, $2, $4, false)",
+        )
+        .bind(idtipo)
+        .bind(ini)
+        .bind(v)
+        .bind(fim)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+
+    let acom = c
+        .services
+        .acomodacoes
+        .buscar(c.idacomodacao)
+        .await
+        .expect("acomodacao");
+    let diaria = c
+        .services
+        .reservas
+        .diaria_para(&acom, 2)
+        .await
+        .expect("diaria");
+    assert_eq!(diaria, dec!(410.00));
+    assert_eq!(acom.diaria_vigente, Some(dec!(410.00)));
+}
+
+/// Sobreposição de tarifa_periodo com a MESMA prioridade é rejeitada (o
+/// resolvedor desempataria pelo id, escondendo o conflito); prioridade
+/// diferente segue permitida como override legítimo.
+#[sqlx::test(migrations = "../../migrations")]
+async fn tarifa_periodo_overlap_mesma_prioridade(pool: PgPool) {
+    let c = cenario(pool.clone()).await;
+    let hoje = Utc::now().date_naive();
+    let input =
+        |ini: NaiveDate, fim: NaiveDate, prio: i16| clarituz_application::dto::TarifaPeriodoInput {
+            inicio: ini,
+            fim,
+            valor: dec!(500.00),
+            rotulo: None,
+            prioridade: Some(prio),
+        };
+
+    c.services
+        .acomodacoes
+        .criar_tarifa_periodo(
+            &c.ator,
+            c.idacomodacao,
+            input(hoje, hoje + Duration::days(5), 0),
+        )
+        .await
+        .expect("primeiro período");
+
+    // mesma prioridade sobreposta → rejeita
+    assert!(
+        c.services
+            .acomodacoes
+            .criar_tarifa_periodo(
+                &c.ator,
+                c.idacomodacao,
+                input(hoje + Duration::days(3), hoje + Duration::days(8), 0),
+            )
+            .await
+            .is_err(),
+        "overlap com mesma prioridade devia falhar"
+    );
+
+    // prioridade diferente sobreposta → override legítimo, aceita
+    c.services
+        .acomodacoes
+        .criar_tarifa_periodo(
+            &c.ator,
+            c.idacomodacao,
+            input(hoje + Duration::days(3), hoje + Duration::days(8), 5),
+        )
+        .await
+        .expect("override com prioridade maior");
+
+    // mesma prioridade sem overlap → aceita
+    c.services
+        .acomodacoes
+        .criar_tarifa_periodo(
+            &c.ator,
+            c.idacomodacao,
+            input(hoje + Duration::days(10), hoje + Duration::days(12), 0),
+        )
+        .await
+        .expect("mesma prioridade sem overlap");
+}

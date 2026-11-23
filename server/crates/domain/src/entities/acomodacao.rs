@@ -31,6 +31,12 @@ pub struct Acomodacao {
     pub version: i64,
     pub criado_em: DateTime<Utc>,
     pub atualizado_em: DateTime<Utc>,
+    /// Diária "a partir de" vigente hoje — tarifa_periodo > menor faixa de
+    /// ocupação vigente em dia de semana > `valor` base. Só populada nos
+    /// SELECTs (RETURNING não admite subconsulta); `valor` segue a base.
+    #[sqlx(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub diaria_vigente: Option<Decimal>,
 }
 
 #[derive(Debug, Clone, FromRow, Serialize)]

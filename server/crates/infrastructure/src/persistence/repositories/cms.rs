@@ -359,7 +359,19 @@ impl CmsRepository for PgCmsRepository {
 
     async fn listar_publicadas(&self) -> Result<Vec<AcomodacaoPublica>, DomainError> {
         let rows = sqlx::query(
-            "SELECT a.id, c.slug, a.nome, a.numero, a.valor, a.capacidade, a.cor,
+            "SELECT a.id, c.slug, a.nome, a.numero,
+                    COALESCE(
+                        (SELECT tp.valor FROM tarifa_periodo tp
+                          WHERE tp.idacomodacao = a.id
+                            AND CURRENT_DATE BETWEEN tp.inicio AND tp.fim
+                          ORDER BY tp.prioridade DESC, tp.id DESC LIMIT 1),
+                        (SELECT t.valor FROM tarifa_ocupacao t
+                          WHERE t.idtipo_acomodacao = a.idtipo_acomodacao
+                            AND (t.inicio IS NULL OR CURRENT_DATE >= t.inicio)
+                            AND (t.fim IS NULL OR CURRENT_DATE <= t.fim)
+                          ORDER BY t.fim_semana ASC, t.hospedes ASC LIMIT 1),
+                        a.valor) AS valor,
+                    a.capacidade, a.cor,
                     c.subtitulo, c.descricao_curta, c.descricao_longa, c.destaque_editorial,
                     c.camas, c.banheiros, c.metragem, c.vista, c.andar, c.comodidades,
                     c.destaque, c.ordem, a.id AS idacomodacao
@@ -409,7 +421,19 @@ impl CmsRepository for PgCmsRepository {
         use sqlx::Row;
 
         let r = sqlx::query(
-            "SELECT a.id, c.slug, a.nome, a.numero, a.valor, a.capacidade, a.cor,
+            "SELECT a.id, c.slug, a.nome, a.numero,
+                    COALESCE(
+                        (SELECT tp.valor FROM tarifa_periodo tp
+                          WHERE tp.idacomodacao = a.id
+                            AND CURRENT_DATE BETWEEN tp.inicio AND tp.fim
+                          ORDER BY tp.prioridade DESC, tp.id DESC LIMIT 1),
+                        (SELECT t.valor FROM tarifa_ocupacao t
+                          WHERE t.idtipo_acomodacao = a.idtipo_acomodacao
+                            AND (t.inicio IS NULL OR CURRENT_DATE >= t.inicio)
+                            AND (t.fim IS NULL OR CURRENT_DATE <= t.fim)
+                          ORDER BY t.fim_semana ASC, t.hospedes ASC LIMIT 1),
+                        a.valor) AS valor,
+                    a.capacidade, a.cor,
                     c.subtitulo, c.descricao_curta, c.descricao_longa, c.destaque_editorial,
                     c.camas, c.banheiros, c.metragem, c.vista, c.andar, c.comodidades,
                     c.destaque, c.ordem, a.id AS idacomodacao

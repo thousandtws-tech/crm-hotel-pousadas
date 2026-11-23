@@ -136,6 +136,24 @@ impl AcomodacaoService {
         if input.valor <= Decimal::ZERO {
             return Err(DomainError::validacao("A diária do período deve ser positiva.").into());
         }
+        // Sobreposição com a MESMA prioridade é ambígua — o resolvedor
+        // desempataria pelo registro mais recente, e o recepcionista não
+        // veria por que uma noite saiu com aquele preço. Com prioridade
+        // diferente a sobreposição é o override legítimo (feriado, evento).
+        let prioridade = input.prioridade.unwrap_or(0);
+        if let Some(t) = self
+            .acomodacoes
+            .tarifas_periodo(idacomodacao)
+            .await?
+            .into_iter()
+            .find(|t| t.prioridade == prioridade && t.inicio <= input.fim && t.fim >= input.inicio)
+        {
+            return Err(DomainError::validacao(format!(
+                "O período {} → {} sobrepõe a tarifa {} → {} com a mesma prioridade ({}) — ajuste as datas ou use prioridade diferente.",
+                input.inicio, input.fim, t.inicio, t.fim, t.prioridade
+            ))
+            .into());
+        }
         let nova = NovaTarifaPeriodo {
             idacomodacao,
             inicio: input.inicio,
@@ -145,7 +163,7 @@ impl AcomodacaoService {
                 .rotulo
                 .map(|r| r.trim().to_string())
                 .filter(|r| !r.is_empty()),
-            prioridade: input.prioridade.unwrap_or(0),
+            prioridade,
             idfuncionario: Some(ator.id),
         };
         let log = ator.log(

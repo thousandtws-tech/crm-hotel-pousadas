@@ -89,12 +89,13 @@ export abstract class AcomodacoesStore implements OnInit {
     },
     {
       headerName: 'Diária',
-      field: 'valor',
+      field: 'diaria_vigente',
       width: 120,
       type: 'rightAligned',
+      valueGetter: (p) => p.data?.diaria_vigente ?? p.data?.valor,
       valueFormatter: (p) =>
-        p.data?.valor !== null && p.data?.valor !== undefined
-          ? `R$ ${num(p.data.valor).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`
+        p.value !== null && p.value !== undefined
+          ? `R$ ${num(p.value).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`
           : '—',
     },
     {

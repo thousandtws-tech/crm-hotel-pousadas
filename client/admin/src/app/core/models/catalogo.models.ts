@@ -21,6 +21,8 @@ export interface Acomodacao {
   ativo: boolean;
   /** TRUE = unidade sintética que abrange todos os quartos (pousada inteira). */
   abrange_todas: boolean;
+  /** Diária "a partir de" vigente hoje (período > ocupação > base) — só leitura. */
+  diaria_vigente?: string;
   version: number;
   criado_em: string;
   atualizado_em: string;
