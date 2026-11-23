@@ -65,7 +65,7 @@ async function mockAdminApi(page: Page): Promise<void> {
     else if (url.includes('/cms/site')) body = [];
     else if (url.includes('/tipos-acomodacao')) body = TIPOS;
     else if (url.includes('/reservas/widget'))
-      body = { url: 'https://espiritodomar.com.br/reservar', qr_svg: '<svg/>', snippet: '<script/>' };
+      body = { url: 'https://espiritodomar.up.railway.app/reservar', qr_svg: '<svg/>', snippet: '<script/>' };
     else if (url.includes('/dashboard'))
       body = { cards: { total_acomodacoes: 1, acomodacoes_disponiveis: 1, acomodacoes_ocupadas: 0, hospedes_atuais: 0, checkins_hoje: 0, checkouts_hoje: 0, checkins_pendentes_hoje: 0, checkouts_pendentes_hoje: 0 }, checkins_pendentes: [], checkouts_pendentes: [], ultimas_reservas: [], acomodacoes_disponiveis: [], acomodacoes_ocupadas: [] };
     else if (url.includes('/series/') || url.includes('/eventos')) body = [];

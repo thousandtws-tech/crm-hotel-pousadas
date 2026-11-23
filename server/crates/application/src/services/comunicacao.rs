@@ -64,7 +64,7 @@ pub struct ComunicacaoService {
     automacao: Arc<dyn AutomacaoRepository>,
     emissores: Vec<Arc<dyn Emissor>>,
     eventos: Arc<dyn EventoPublisher>,
-    /// Base pública dos links de hóspede — ex.: https://espiritodomar.com.br
+    /// Base pública dos links de hóspede — ex.: https://espiritodomar.up.railway.app
     site_base: String,
     /// URL pública da API + segredo do link de descadastro (art. 8º LGPD).
     api_base: Option<String>,

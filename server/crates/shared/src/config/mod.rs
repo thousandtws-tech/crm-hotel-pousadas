@@ -161,10 +161,11 @@ impl Settings {
             stripe_secret_key: env_string("STRIPE_SECRET_KEY"),
             stripe_webhook_secret: env_string("STRIPE_WEBHOOK_SECRET"),
             integracoes_master_key: env_string("INTEGRACOES_MASTER_KEY"),
-            stripe_success_url: env_string("STRIPE_SUCCESS_URL")
-                .unwrap_or_else(|| "https://espiritodomar.com.br/reserva/pagamento/sucesso".into()),
+            stripe_success_url: env_string("STRIPE_SUCCESS_URL").unwrap_or_else(|| {
+                "https://espiritodomar.up.railway.app/reserva/pagamento/sucesso".into()
+            }),
             stripe_cancel_url: env_string("STRIPE_CANCEL_URL").unwrap_or_else(|| {
-                "https://espiritodomar.com.br/reserva/pagamento/cancelado".into()
+                "https://espiritodomar.up.railway.app/reserva/pagamento/cancelado".into()
             }),
             sinal_percentual: env_u32("SINAL_PERCENTUAL").unwrap_or(30).min(100),
             hold_minutos: env_i64("HOLD_MINUTOS").unwrap_or(30).clamp(30, 1440),
@@ -183,7 +184,7 @@ impl Settings {
             vapid_contato: env_string("VAPID_CONTATO")
                 .unwrap_or_else(|| "mailto:contato@espiritodomar.com.br".into()),
             site_base: env_string("SITE_BASE")
-                .unwrap_or_else(|| "https://espiritodomar.com.br".into()),
+                .unwrap_or_else(|| "https://espiritodomar.up.railway.app".into()),
             public_api_url: env_string("PUBLIC_API_URL"),
             pousada_nome: env_string("POUSADA_NOME")
                 .unwrap_or_else(|| "Pousada Espírito do Mar".into()),

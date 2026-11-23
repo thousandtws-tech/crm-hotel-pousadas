@@ -6,5 +6,5 @@ export const environment = {
   // Serviço MAR IA (FastAPI) — respostas IA de avaliações + tools MCP
   mariaUrl: 'https://maria-production-b5c4.up.railway.app',
   // Site público — base dos links de pagamento/portal enviados ao hóspede.
-  siteUrl: 'https://pousadaespiritodomar.com.br',
+  siteUrl: 'https://espiritodomar.up.railway.app',
 };
