@@ -235,11 +235,14 @@ fn dedup_fiscal(doc: &FiscalDocumento) -> String {
 }
 
 /// Erro legível para o staff — recorta o trecho útil do erro técnico.
+/// Remove ponto final para não gerar ".." quando a frase já termina em ponto.
 fn motivo_curto(erro: Option<&str>) -> String {
-    erro.map(str::trim).filter(|m| !m.is_empty()).map_or_else(
-        || "sem detalhe registrado".into(),
-        |m| m.chars().take(MOTIVO_MAX).collect::<String>(),
-    )
+    erro.map(|s| s.trim().trim_end_matches('.'))
+        .filter(|m| !m.is_empty())
+        .map_or_else(
+            || "sem detalhe registrado".into(),
+            |m| m.chars().take(MOTIVO_MAX).collect::<String>(),
+        )
 }
 
 #[cfg(test)]

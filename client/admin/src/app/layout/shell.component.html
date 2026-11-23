@@ -61,43 +61,130 @@
           tabindex="-1"
           aria-label="Fechar"
         ></div>
-        <div class="sino-painel" role="dialog" aria-label="Histórico de notificações">
-          <div class="sino-head">
-            <strong>Notificações</strong>
-            @if (notifs.naoLidas() > 0) {
-              <button type="button" class="sino-ler-todas" (click)="notifs.lerTodas()">
-                Marcar todas como lidas
+        <div
+          class="sino-painel"
+          role="dialog"
+          aria-label="Central de notificações"
+          (keydown.escape)="notifs.fecharPainel()"
+        >
+          <header class="sino-head">
+            <div class="sino-head-top">
+              <strong class="sino-titulo">Notificações</strong>
+              @if (notifs.naoLidas() > 0) {
+                <button type="button" class="sino-ler-todas" (click)="notifs.lerTodas()">
+                  <mat-icon>done_all</mat-icon> Marcar todas como lidas
+                </button>
+              }
+            </div>
+            <div class="sino-tabs" role="tablist" aria-label="Filtrar notificações">
+              <button
+                type="button"
+                role="tab"
+                class="sino-tab"
+                [class.on]="notifs.filtro() === 'todas'"
+                [attr.aria-selected]="notifs.filtro() === 'todas'"
+                (click)="notifs.filtro.set('todas')"
+              >
+                Todas
               </button>
-            }
-          </div>
+              <button
+                type="button"
+                role="tab"
+                class="sino-tab"
+                [class.on]="notifs.filtro() === 'nao_lidas'"
+                [attr.aria-selected]="notifs.filtro() === 'nao_lidas'"
+                (click)="notifs.filtro.set('nao_lidas')"
+              >
+                Não lidas
+                @if (notifs.naoLidas() > 0) {
+                  <span class="sino-tab-cnt">{{ notifs.naoLidas() }}</span>
+                }
+              </button>
+            </div>
+          </header>
+
           <div class="sino-lista">
             @if (notifs.carregando()) {
-              <p class="sino-vazio">Carregando…</p>
-            } @else {
-              @for (n of notifs.inbox(); track n.id) {
-                <div class="sino-item" [class.sino-nova]="!n.lida">
-                  <button type="button" class="sino-item-btn" (click)="abrirNotificacao(n)">
-                    <span class="sino-dot" [class.sino-dot-alerta]="n.tipo === 'alerta'"></span>
-                    <span class="sino-txt">
-                      <span>{{ n.titulo }}</span>
-                      <span>{{ n.mensagem }}</span>
+              <div class="sino-skel-list" aria-busy="true">
+                @for (s of [1, 2, 3]; track s) {
+                  <div class="sino-skel">
+                    <span class="sino-skel-ico"></span>
+                    <span class="sino-skel-linhas">
+                      <i class="w70"></i>
+                      <i class="w95"></i>
                     </span>
-                    <span class="sino-tempo">{{ notifs.tempoAtras(n.criado_em) }}</span>
-                  </button>
-                  @if (auth.isAdmin()) {
-                    <button
-                      type="button"
-                      class="sino-del"
-                      title="Remover do histórico"
-                      aria-label="Remover notificação"
-                      (click)="notifs.excluir(n)"
-                    >
-                      <mat-icon>delete</mat-icon>
+                  </div>
+                }
+              </div>
+            } @else {
+              @for (g of notifs.grupos(); track g.rotulo) {
+                <div class="sino-sec">{{ g.rotulo }}</div>
+                @for (n of g.itens; track n.id) {
+                  <div class="sino-item" [class.sino-nova]="!n.lida">
+                    <button type="button" class="sino-item-btn" (click)="abrirNotificacao(n)">
+                      <span
+                        class="sino-ico"
+                        [class]="'sino-ico tom-' + notifs.tom(n)"
+                        aria-hidden="true"
+                      >
+                        <mat-icon>{{ notifs.icone(n) }}</mat-icon>
+                      </span>
+                      <span class="sino-corpo">
+                        <span class="sino-linha1">
+                          <strong class="sino-item-t">{{ n.titulo }}</strong>
+                          <span class="sino-tempo">{{ notifs.tempoAtras(n.criado_em) }}</span>
+                        </span>
+                        <span class="sino-item-msg">{{ notifs.limparTexto(n.mensagem) }}</span>
+                        @if (n.dados?.idreserva || n.autor_nome) {
+                          <span class="sino-meta">
+                            @if (n.dados?.idreserva; as idr) {
+                              <span class="sino-chip">
+                                Reserva Nº {{ idr }} <mat-icon>chevron_right</mat-icon>
+                              </span>
+                            }
+                            @if (n.autor_nome; as aut) {
+                              <span class="sino-autor">por {{ aut }}</span>
+                            }
+                          </span>
+                        }
+                      </span>
+                      @if (!n.lida) {
+                        <span class="sino-ponto" aria-label="Não lida"></span>
+                      }
                     </button>
-                  }
-                </div>
+                    @if (auth.isAdmin()) {
+                      <button
+                        type="button"
+                        class="sino-del"
+                        title="Remover do histórico"
+                        aria-label="Remover notificação"
+                        (click)="notifs.excluir(n)"
+                      >
+                        <mat-icon>close</mat-icon>
+                      </button>
+                    }
+                  </div>
+                }
               } @empty {
-                <p class="sino-vazio">Nenhuma notificação ainda.</p>
+                <div class="sino-vazio">
+                  <span class="sino-vazio-ico" aria-hidden="true">
+                    <mat-icon>notifications_none</mat-icon>
+                  </span>
+                  <strong>
+                    {{
+                      notifs.filtro() === 'nao_lidas'
+                        ? 'Tudo em dia por aqui'
+                        : 'Nenhuma notificação ainda'
+                    }}
+                  </strong>
+                  <span>
+                    {{
+                      notifs.filtro() === 'nao_lidas'
+                        ? 'Você não tem avisos pendentes de leitura.'
+                        : 'Avisos de reservas, mensagens e fiscal aparecem aqui em tempo real.'
+                    }}
+                  </span>
+                </div>
               }
             }
           </div>

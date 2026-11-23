@@ -5,11 +5,20 @@
 //   incremento otimista quando um `aviso` chega pelo SSE,
 //   painel com histórico + read receipts (uma e "todas").
 
-import { Service, effect, inject, signal } from '@angular/core';
+import { Service, computed, effect, inject, signal } from '@angular/core';
 import { NotificacoesApi } from '@core/api/notificacoes.api';
 import { Notificacao } from '@core/models/notificacoes.models';
 import { AuthStore } from './auth.store';
 import { RealtimeService } from './realtime.service';
+
+export type FiltroNotificacao = 'todas' | 'nao_lidas';
+
+export type TomNotificacao = 'alerta' | 'sucesso' | 'info' | 'reserva';
+
+export interface GrupoNotificacao {
+  rotulo: string;
+  itens: Notificacao[];
+}
 
 @Service()
 export class NotificacoesService {
@@ -23,9 +32,39 @@ export class NotificacoesService {
   readonly aberto = signal(false);
   /** Inbox carregado sob demanda (ao abrir o painel). */
   readonly inbox = signal<Notificacao[]>([]);
+  /** Filtro ativo no painel (padrão Airbnb: Todas | Não lidas). */
+  readonly filtro = signal<FiltroNotificacao>('todas');
   /** true por ~900ms quando chega aviso — balanço do sino. */
   readonly tocando = signal(false);
   readonly carregando = signal(false);
+
+  /** Lista filtrada pela aba ativa. */
+  readonly visiveis = computed(() => {
+    const f = this.filtro();
+    const todas = this.inbox();
+    return f === 'nao_lidas' ? todas.filter((n) => !n.lida) : todas;
+  });
+
+  /** Agrupamento temporal — Hoje / Ontem / Anteriores. */
+  readonly grupos = computed<GrupoNotificacao[]>(() => {
+    const agora = new Date();
+    const inicioHoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate()).getTime();
+    const inicioOntem = inicioHoje - 86_400_000;
+    const hoje: Notificacao[] = [];
+    const ontem: Notificacao[] = [];
+    const anteriores: Notificacao[] = [];
+    for (const n of this.visiveis()) {
+      const t = new Date(n.criado_em).getTime();
+      if (t >= inicioHoje) hoje.push(n);
+      else if (t >= inicioOntem) ontem.push(n);
+      else anteriores.push(n);
+    }
+    const out: GrupoNotificacao[] = [];
+    if (hoje.length) out.push({ rotulo: 'Hoje', itens: hoje });
+    if (ontem.length) out.push({ rotulo: 'Ontem', itens: ontem });
+    if (anteriores.length) out.push({ rotulo: 'Anteriores', itens: anteriores });
+    return out;
+  });
 
   private timerRing: ReturnType<typeof setTimeout> | null = null;
 
@@ -110,14 +149,46 @@ export class NotificacoesService {
     this.notificacoesApi.excluirNotificacao(n.id).subscribe({ error: () => undefined });
   }
 
-  /** "agora", "5min", "2h", "3d" ou data. */
+  /** "agora", "5 min", "2 h", "3 d" ou data curta. */
   tempoAtras(iso: string): string {
     const seg = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
     if (seg < 60) return 'agora';
-    if (seg < 3600) return `${Math.floor(seg / 60)}min`;
-    if (seg < 86400) return `${Math.floor(seg / 3600)}h`;
+    if (seg < 3600) return `${Math.floor(seg / 60)} min`;
+    if (seg < 86400) return `${Math.floor(seg / 3600)} h`;
     const d = Math.floor(seg / 86400);
-    if (d < 30) return `${d}d`;
-    return new Date(iso).toLocaleDateString('pt-BR');
+    if (d < 30) return `${d} d`;
+    return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
+  }
+
+  /** Ícone semântico pelo assunto/tipo — dá leitura rápida sem ler o texto. */
+  icone(n: Notificacao): string {
+    const t = `${n.titulo} ${n.mensagem}`.toLowerCase();
+    if (t.includes('whatsapp')) return 'chat';
+    if (t.includes('e-mail') || t.includes('email')) return 'mail_outline';
+    if (t.includes('sms')) return 'sms_failed';
+    if (t.includes('nfs-e') || t.includes('nf-e') || t.includes('fiscal')) return 'receipt_long';
+    if (t.includes('lgpd') || t.includes('anonimiz')) return 'verified_user';
+    if (t.includes('avalia')) return 'star_outline';
+    if (t.includes('maria') || t.includes('protocolo') || t.includes('atendimento'))
+      return 'support_agent';
+    if (t.includes('ficha') || t.includes('fnrh') || t.includes('documento')) return 'badge';
+    if (t.includes('pagamento') || t.includes('sinal') || t.includes('pix')) return 'payments';
+    if (t.includes('reserva') || n.dados?.idreserva) return 'event_available';
+    if (n.tipo === 'alerta') return 'error_outline';
+    if (n.tipo === 'sucesso') return 'check_circle_outline';
+    return 'notifications_none';
+  }
+
+  /** Tom de cor do avatar circular. */
+  tom(n: Notificacao): TomNotificacao {
+    if (n.tipo === 'alerta') return 'alerta';
+    if (n.tipo === 'sucesso') return 'sucesso';
+    if (n.dados?.idreserva) return 'reserva';
+    return 'info';
+  }
+
+  /** Limpa pontuação duplicada ("provedor..") vinda de registros antigos. */
+  limparTexto(s: string): string {
+    return s.replace(/\.{2,}$/g, '.');
   }
 }

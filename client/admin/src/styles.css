@@ -907,7 +907,7 @@ body {
   border-radius: 8px;
 }
 
-/* ================= Sino de notificações (inbox) ================= */
+/* ================= Sino de notificações — padrão Airbnb ================= */
 .sino-wrap { position: relative;}
 .sino {
   position: relative;
@@ -927,66 +927,176 @@ body {
 }
 .sino-badge {
   position: absolute;top: -2px;right: -4px;
-  min-width: 17px;height: 17px;padding: 0 4px;
-  background: #dc3545;color: #fff;border-radius: 8px;
-  font-size: 0.75rem;font-weight: 600;line-height: 17px;
+  min-width: 18px;height: 18px;padding: 0 5px;
+  background: #e11d48;color: #fff;border-radius: 999px;
+  font-size: 0.6875rem;font-weight: 700;line-height: 18px;
   text-align: center;pointer-events: none;
 }
 .sino-fechar { position: fixed;inset: 0;z-index: 150;}
 .sino-painel {
-  position: absolute;top: calc(100% + 8px);right: 0;z-index: 151;
-  width: 340px;max-height: 420px;
-  background: #fff;border-radius: 0.25rem;
-  box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.18);
-  display: flex;flex-direction: column;
-  animation: sino-in 0.15s ease-out;
+  position: absolute;top: calc(100% + 10px);right: -6px;z-index: 151;
+  width: min(420px, calc(100vw - 24px));max-height: min(560px, calc(100dvh - 80px));
+  background: #fff;border-radius: 16px;
+  border: 1px solid rgba(5, 64, 84, 0.08);
+  box-shadow: 0 20px 48px rgba(4, 24, 34, 0.22), 0 4px 12px rgba(4, 24, 34, 0.08);
+  display: flex;flex-direction: column;overflow: hidden;
+  animation: sino-in 0.16s cubic-bezier(0.16, 1, 0.3, 1);
 }
-@keyframes sino-in { from { transform: translateY(-8px);opacity: 0;} }
+@keyframes sino-in { from { transform: translateY(-6px) scale(0.98);opacity: 0;} }
+
 .sino-head {
-  display: flex;align-items: center;justify-content: space-between;
-  padding: 0.75rem 1rem;border-bottom: 1px solid #eee;font-size: 0.875rem;
+  padding: 1rem 1.125rem 0.65rem;
+  border-bottom: 1px solid #eef2f5;
+  display: flex;flex-direction: column;gap: 0.65rem;
+}
+.sino-head-top {
+  display: flex;align-items: center;justify-content: space-between;gap: 0.5rem;
+}
+.sino-titulo {
+  font-size: 1.0625rem;font-weight: 700;color: #0f2530;letter-spacing: -0.01em;
 }
 .sino-ler-todas {
-  background: none;border: none;color: #2980b9;
-  font-size: 0.75rem;cursor: pointer;padding: 0;
+  display: inline-flex;align-items: center;gap: 4px;
+  background: none;border: none;color: #054054;
+  font-family: inherit;font-size: 0.75rem;font-weight: 600;
+  cursor: pointer;padding: 4px 8px;border-radius: 8px;
+  transition: background 0.15s;
 }
-.sino-ler-todas:hover { text-decoration: underline;}
-.sino-lista { overflow-y: auto;}
+.sino-ler-todas mat-icon { font-size: 15px;width: 15px;height: 15px;}
+.sino-ler-todas:hover { background: #eef4f7;}
+
+.sino-tabs { display: flex;gap: 6px;}
+.sino-tab {
+  display: inline-flex;align-items: center;gap: 6px;
+  padding: 5px 12px;border-radius: 999px;
+  border: 1px solid #dfe7ec;background: #fff;
+  font-family: inherit;font-size: 0.78rem;font-weight: 600;color: #4f636d;
+  cursor: pointer;transition: all 0.15s;
+}
+.sino-tab:hover:not(.on) { border-color: #054054;color: #054054;}
+.sino-tab.on { background: #054054;border-color: #054054;color: #fff;}
+.sino-tab-cnt {
+  min-width: 18px;height: 18px;padding: 0 5px;border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);font-size: 0.6875rem;font-weight: 700;
+  line-height: 18px;text-align: center;
+}
+.sino-tab:not(.on) .sino-tab-cnt { background: #fdecee;color: #c81e45;}
+
+.sino-lista { overflow-y: auto;overscroll-behavior: contain;padding: 4px 0 6px;}
+.sino-sec {
+  padding: 0.55rem 1.125rem 0.25rem;
+  font-size: 0.6875rem;font-weight: 700;letter-spacing: 0.04em;
+  text-transform: uppercase;color: #7d939e;
+}
+
 .sino-item {
-  display: flex;align-items: stretch;
-  border-bottom: 1px solid #f2f2f2;
+  position: relative;display: flex;align-items: flex-start;
+  margin: 2px 6px;border-radius: 12px;
+  transition: background 0.14s;
 }
+.sino-item:hover { background: #f5f8fa;}
+.sino-item.sino-nova { background: #f0f7fb;}
+.sino-item.sino-nova:hover { background: #e6f2f8;}
+
 .sino-item-btn {
   flex: 1;min-width: 0;
-  display: flex;align-items: flex-start;gap: 0.5rem;
-  text-align: left;padding: 0.75rem 0.4rem 0.75rem 1rem;
-  background: none;border: none;
-  cursor: pointer;font-family: inherit;
+  display: flex;align-items: flex-start;gap: 0.75rem;
+  text-align: left;padding: 0.75rem 2.25rem 0.75rem 0.75rem;
+  background: none;border: none;cursor: pointer;font-family: inherit;
 }
-.sino-item:hover { background: #f7fafb;}
-.sino-item.sino-nova { background: #eef6ff;}
-.sino-item.sino-nova:hover { background: #e3efff;}
-.sino-del {
-  flex: none;align-self: center;
-  width: 28px;height: 28px;margin-right: 0.5rem;
-  border: none;background: none;border-radius: 4px;
-  color: #adb5bd;cursor: pointer;
-  display: inline-flex;align-items: center;justify-content: center;
+
+/* Avatar circular por categoria */
+.sino-ico {
+  flex: none;width: 38px;height: 38px;border-radius: 50%;
+  display: grid;place-items: center;margin-top: 1px;
+  background: #eaf2f6;color: #054054;
 }
-.sino-del:hover { color: #dc3545;background: #fdecec;}
-.sino-del mat-icon { font-size: 16px;width: 16px;height: 16px;}
-.sino-dot {
+.sino-ico mat-icon { font-size: 19px;width: 19px;height: 19px;}
+.sino-ico.tom-alerta { background: #fdecee;color: #c81e45;}
+.sino-ico.tom-sucesso { background: #e7f6ee;color: #157347;}
+.sino-ico.tom-reserva { background: #fef4e2;color: #9a6700;}
+.sino-item:not(.sino-nova) .sino-ico { opacity: 0.72;}
+
+.sino-corpo {
+  flex: 1;min-width: 0;
+  display: flex;flex-direction: column;gap: 3px;
+}
+.sino-linha1 {
+  display: flex;align-items: baseline;justify-content: space-between;gap: 0.5rem;
+}
+.sino-item-t {
+  font-size: 0.84375rem;font-weight: 600;color: #1e333d;
+  line-height: 1.3;min-width: 0;
+}
+.sino-nova .sino-item-t { font-weight: 700;color: #0b1f28;}
+.sino-tempo {
+  flex: none;font-size: 0.71875rem;font-weight: 500;color: #7d939e;
+  white-space: nowrap;
+}
+.sino-item-msg {
+  display: block;font-size: 0.8rem;line-height: 1.42;color: #4f636d;
+  word-break: break-word;
+}
+.sino-item:not(.sino-nova) .sino-item-msg { color: #6c7f88;}
+
+.sino-meta {
+  display: flex;align-items: center;gap: 0.5rem;flex-wrap: wrap;margin-top: 3px;
+}
+.sino-chip {
+  display: inline-flex;align-items: center;gap: 1px;
+  padding: 2px 7px 2px 8px;border-radius: 6px;
+  background: rgba(5, 64, 84, 0.08);color: #054054;
+  font-size: 0.71875rem;font-weight: 600;
+}
+.sino-chip mat-icon { font-size: 14px;width: 14px;height: 14px;}
+.sino-autor { font-size: 0.71875rem;color: #7d939e;}
+
+.sino-ponto {
   flex: none;width: 8px;height: 8px;border-radius: 50%;
-  margin-top: 6px;background: #198754;
+  background: #0ea5e9;margin-top: 6px;
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.16);
 }
-.sino-item:not(.sino-nova) .sino-dot { background: #d7e0e6;}
-.sino-dot-alerta { background: #dc3545;}
-.sino-item:not(.sino-nova) .sino-dot-alerta { background: #f0b7bd;}
-.sino-txt { flex: 1;min-width: 0;font-size: 0.8125rem;line-height: 1.3;color: #333;}
-.sino-txt b { display: block;color: #222;}
-.sino-txt span { color: #666;}
-.sino-tempo { flex: none;font-size: 0.75rem;color: #999;margin-top: 3px;}
-.sino-vazio { padding: 1.5rem;text-align: center;color: #999;font-size: 0.875rem;margin: 0;}
+
+/* Botão remover: discreto, aparece no hover/focus da linha */
+.sino-del {
+  position: absolute;top: 8px;right: 8px;
+  width: 26px;height: 26px;
+  border: none;background: transparent;border-radius: 50%;
+  color: #8fa3ab;cursor: pointer;
+  display: inline-flex;align-items: center;justify-content: center;
+  opacity: 0;transition: opacity 0.12s, background 0.12s, color 0.12s;
+}
+.sino-item:hover .sino-del,
+.sino-del:focus-visible { opacity: 1;}
+.sino-del:hover { color: #c81e45;background: #fdecee;}
+.sino-del mat-icon { font-size: 15px;width: 15px;height: 15px;}
+
+/* Estado vazio elegante */
+.sino-vazio {
+  padding: 2.5rem 1.5rem;text-align: center;
+  display: flex;flex-direction: column;align-items: center;gap: 0.35rem;
+}
+.sino-vazio-ico {
+  width: 48px;height: 48px;border-radius: 50%;
+  background: #f0f5f8;color: #5d7682;
+  display: grid;place-items: center;margin-bottom: 0.35rem;
+}
+.sino-vazio-ico mat-icon { font-size: 24px;width: 24px;height: 24px;}
+.sino-vazio strong { font-size: 0.9rem;font-weight: 700;color: #14303c;}
+.sino-vazio span { font-size: 0.8rem;color: #6c7f88;max-width: 240px;line-height: 1.4;}
+
+/* Skeleton durante carregamento */
+.sino-skel-list { padding: 0.5rem 0.75rem;display: flex;flex-direction: column;gap: 0.5rem;}
+.sino-skel { display: flex;align-items: center;gap: 0.75rem;padding: 0.5rem;}
+.sino-skel-ico {
+  width: 38px;height: 38px;border-radius: 50%;background: #eef3f6;flex: none;
+}
+.sino-skel-linhas { flex: 1;display: flex;flex-direction: column;gap: 6px;}
+.sino-skel-linhas i {
+  display: block;height: 10px;border-radius: 6px;background: #eef3f6;
+}
+.sino-skel-linhas i.w70 { width: 70%;}
+.sino-skel-linhas i.w95 { width: 95%;}
 
 /* ================= Busca global (header, padrão Ctrl+K) ================= */
 .busca-wrap {
