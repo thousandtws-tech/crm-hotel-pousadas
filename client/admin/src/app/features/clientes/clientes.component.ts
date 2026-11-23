@@ -5,6 +5,7 @@ import { MatPaginatorModule } from '@angular/material/paginator';
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatDividerModule } from '@angular/material/divider';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { Cliente } from '@core/models/clientes.models';
 import { DateInputComponent } from '@shared/components/date-input/date-input.component';
 import { FotoCaptureComponent } from '@shared/components/foto-capture/foto-capture.component';
@@ -20,6 +21,7 @@ import { ClientesStore } from './clientes.store';
     MatIconModule,
     MatMenuModule,
     MatDividerModule,
+    MatAutocompleteModule,
     ReactiveFormsModule,
     DateInputComponent,
     FotoCaptureComponent,

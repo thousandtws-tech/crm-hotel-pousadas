@@ -408,9 +408,14 @@
                   class="input-inn"
                   type="text"
                   formControlName="naturalidade"
-                  list="cli-cidades"
+                  [matAutocomplete]="natuAuto"
                   placeholder="Cidade de origem"
                 />
+                <mat-autocomplete #natuAuto="matAutocomplete">
+                  @for (m of municipiosNatu(); track m) {
+                    <mat-option [value]="m">{{ m }}</mat-option>
+                  }
+                </mat-autocomplete>
               </div>
               <div class="campo full">
                 <label class="lbl" for="cli-prof">Profissão</label>
@@ -419,9 +424,14 @@
                   class="input-inn"
                   type="text"
                   formControlName="profissao"
-                  list="cli-profissoes"
+                  [matAutocomplete]="profAuto"
                   placeholder="Digite ou escolha"
                 />
+                <mat-autocomplete #profAuto="matAutocomplete">
+                  @for (p of profissoesFiltradas(); track p) {
+                    <mat-option [value]="p">{{ p }}</mat-option>
+                  }
+                </mat-autocomplete>
               </div>
               <div class="campo">
                 <label class="lbl" for="cli-cep">CEP</label>
@@ -551,19 +561,14 @@
                   class="input-inn"
                   type="text"
                   formControlName="cidade"
-                  list="cli-cidades"
+                  [matAutocomplete]="cidAuto"
                   placeholder="Digite ou escolha"
                 />
-                <datalist id="cli-cidades">
-                  @for (m of municipios(); track m) {
-                    <option [value]="m"></option>
+                <mat-autocomplete #cidAuto="matAutocomplete">
+                  @for (m of municipiosCidade(); track m) {
+                    <mat-option [value]="m">{{ m }}</mat-option>
                   }
-                </datalist>
-                <datalist id="cli-profissoes">
-                  @for (p of profissoes; track p) {
-                    <option [value]="p"></option>
-                  }
-                </datalist>
+                </mat-autocomplete>
               </div>
             </div>
           </section>

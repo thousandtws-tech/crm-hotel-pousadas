@@ -237,6 +237,31 @@ export abstract class ClientesStore implements OnInit, OnDestroy {
       : [...this.nacionalidades];
   });
 
+  // -- mat-autocomplete: cada campo filtra a propria lista pelo texto digitado
+  protected readonly profValor = toSignal(this.form.controls.profissao.valueChanges, {
+    initialValue: '',
+  });
+  protected readonly cidadeValor = toSignal(this.form.controls.cidade.valueChanges, {
+    initialValue: '',
+  });
+  protected readonly natuValor = toSignal(this.form.controls.naturalidade.valueChanges, {
+    initialValue: '',
+  });
+  protected readonly profissoesFiltradas = computed(() => {
+    const t = normPais(this.profValor());
+    return t ? this.profissoes.filter((p) => normPais(p).includes(t)) : [...this.profissoes];
+  });
+  protected readonly municipiosCidade = computed(() => {
+    const t = normPais(this.cidadeValor());
+    const all = this.municipios();
+    return t ? all.filter((m) => normPais(m).includes(t)) : all;
+  });
+  protected readonly municipiosNatu = computed(() => {
+    const t = normPais(this.natuValor());
+    const all = this.municipios();
+    return t ? all.filter((m) => normPais(m).includes(t)) : all;
+  });
+
   ngOnInit(): void {
     this.carregar();
     // UF escolhida -> municípios do IBGE alimentam o datalist de cidade.

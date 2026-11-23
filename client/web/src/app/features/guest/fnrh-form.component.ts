@@ -1,8 +1,8 @@
-import { Component, DestroyRef, ElementRef, OnInit, inject, signal, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DatePipe } from '@angular/common';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { distinctUntilChanged } from 'rxjs';
 import { GuestService, PreFichaInfo } from '../../core/services/guest.service';
 import { GeoService, PROFISSOES, UfGeo } from '../../core/services/geo.service';
@@ -10,6 +10,10 @@ import { Meta } from '@angular/platform-browser';
 import { SeoService } from '../../core/services/seo.service';
 
 type Estado = 'carregando' | 'form' | 'enviando' | 'enviado' | 'erro';
+type CampoSug = 'prof' | 'cidade';
+
+const normSug = (s: string): string =>
+  (s ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
 
 /** Pré-ficha FNRH digital — link único por reserva, recebido pelo hóspede. */
 @Component({
@@ -70,15 +74,27 @@ type Estado = 'carregando' | 'form' | 'enviando' | 'enviado' | 'erro';
                   <span class="text-sm font-medium">Nacionalidade *</span>
                   <input formControlName="nacionalidade" required class="mt-1 w-full" />
                 </label>
-                <label class="block">
+                <label class="block relative">
                   <span class="text-sm font-medium">Profissão</span>
-                  <input formControlName="profissao" list="fnrh-profissoes"
-                    placeholder="Digite ou escolha" class="mt-1 w-full" />
-                  <datalist id="fnrh-profissoes">
-                    @for (p of profissoes; track p) {
-                      <option [value]="p"></option>
-                    }
-                  </datalist>
+                  <input formControlName="profissao" autocomplete="off" role="combobox"
+                    aria-expanded="false" [attr.aria-expanded]="sugAberta() === 'prof'"
+                    aria-controls="fnrh-prof-list" [attr.aria-activedescendant]="ariaDesc('prof')"
+                    placeholder="Digite ou escolha" class="mt-1 w-full"
+                    (focus)="abrirSug('prof')" (blur)="fecharSug()"
+                    (keydown)="navegarSug($event, 'prof')" />
+                  @if (sugAberta() === 'prof' && profSug().length) {
+                    <ul id="fnrh-prof-list" role="listbox" aria-label="Profissões"
+                      class="absolute left-0 right-0 top-full z-30 mt-1 max-h-56 overflow-auto rounded-xl border border-gray-200 bg-white py-1 shadow-xl">
+                      @for (p of profSug(); track p; let i = $index) {
+                        <li [id]="'prof-op-' + i" role="option" [attr.aria-selected]="sugIdx() === i"
+                          class="cursor-pointer px-3 py-2 text-sm hover:bg-slate-100"
+                          [class.bg-slate-100]="sugIdx() === i"
+                          (mousedown)="escolherSug('prof', p)" (mouseenter)="sugIdx.set(i)">
+                          {{ p }}
+                        </li>
+                      }
+                    </ul>
+                  }
                 </label>
                 <label class="block">
                   <span class="text-sm font-medium">Telefone *</span>
@@ -196,14 +212,27 @@ type Estado = 'carregando' | 'form' | 'enviando' | 'enviado' | 'erro';
                     }
                   </select>
                 </label>
-                <label class="block sm:col-span-2">
+                <label class="block sm:col-span-2 relative">
                   <span class="text-sm font-medium">Cidade *</span>
-                  <input formControlName="cidade" required list="fnrh-cidades" class="mt-1 w-full" />
-                  <datalist id="fnrh-cidades">
-                    @for (m of municipios(); track m) {
-                      <option [value]="m"></option>
-                    }
-                  </datalist>
+                  <input formControlName="cidade" required autocomplete="off" role="combobox"
+                    aria-expanded="false" [attr.aria-expanded]="sugAberta() === 'cidade'"
+                    aria-controls="fnrh-cid-list" [attr.aria-activedescendant]="ariaDesc('cidade')"
+                    class="mt-1 w-full"
+                    (focus)="abrirSug('cidade')" (blur)="fecharSug()"
+                    (keydown)="navegarSug($event, 'cidade')" />
+                  @if (sugAberta() === 'cidade' && cidSug().length) {
+                    <ul id="fnrh-cid-list" role="listbox" aria-label="Municípios"
+                      class="absolute left-0 right-0 top-full z-30 mt-1 max-h-56 overflow-auto rounded-xl border border-gray-200 bg-white py-1 shadow-xl">
+                      @for (m of cidSug(); track m; let i = $index) {
+                        <li [id]="'cid-op-' + i" role="option" [attr.aria-selected]="sugIdx() === i"
+                          class="cursor-pointer px-3 py-2 text-sm hover:bg-slate-100"
+                          [class.bg-slate-100]="sugIdx() === i"
+                          (mousedown)="escolherSug('cidade', m)" (mouseenter)="sugIdx.set(i)">
+                          {{ m }}
+                        </li>
+                      }
+                    </ul>
+                  }
                 </label>
               </div>
             </fieldset>
@@ -283,6 +312,9 @@ export class FnrhFormComponent implements OnInit {
   // IBGE/ViaCEP: UF vira select oficial e cidade ganha datalist do estado.
   readonly profissoes = PROFISSOES;
   readonly estados = signal<UfGeo[]>([]);
+  // combobox custom (datalist nativo nao e estilizavel): filtra ao digitar.
+  readonly sugAberta = signal<'' | CampoSug>('');
+  readonly sugIdx = signal(-1);
   readonly municipios = signal<string[]>([]);
   readonly cepBuscando = signal(false);
   private ufMunicipios = '';
@@ -317,6 +349,23 @@ export class FnrhFormComponent implements OnInit {
     observacoes: [''],
   });
 
+  // listas filtradas do combobox (dependem do form — declaradas apos ele)
+  private readonly profValor = toSignal(this.form.controls.profissao.valueChanges, {
+    initialValue: '',
+  });
+  private readonly cidadeValor = toSignal(this.form.controls.cidade.valueChanges, {
+    initialValue: '',
+  });
+  readonly profSug = computed(() => {
+    const t = normSug(this.profValor());
+    return t ? this.profissoes.filter((p) => normSug(p).includes(t)) : [...this.profissoes];
+  });
+  readonly cidSug = computed(() => {
+    const t = normSug(this.cidadeValor());
+    const all = this.municipios();
+    return t ? all.filter((m) => normSug(m).includes(t)) : all;
+  });
+
   ngOnInit(): void {
     this.seo.updateSeo({ title: 'Check-in online', description: 'Ficha digital de hospedagem' });
     this.meta.updateTag({ name: 'robots', content: 'noindex' });
@@ -327,6 +376,13 @@ export class FnrhFormComponent implements OnInit {
     this.form.controls.uf.valueChanges
       .pipe(distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
       .subscribe((uf) => this.carregarMunicipios(uf));
+    // digitar no campo aberto reseta o destaque do combobox
+    this.form.controls.profissao.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.sugIdx.set(-1));
+    this.form.controls.cidade.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.sugIdx.set(-1));
     const token = this.route.snapshot.paramMap.get('token') ?? '';
     this.guest.preFicha(token).subscribe({
       next: (i) => {
@@ -335,6 +391,47 @@ export class FnrhFormComponent implements OnInit {
       },
       error: () => this.estado.set('erro'),
     });
+  }
+
+  // -- combobox custom: foco abre, blur/mousedown fecha, setas+Enter escolhem --
+  abrirSug(campo: CampoSug): void {
+    this.sugAberta.set(campo);
+    this.sugIdx.set(-1);
+  }
+
+  fecharSug(): void {
+    this.sugAberta.set('');
+  }
+
+  escolherSug(campo: CampoSug, valor: string): void {
+    this.form.controls[campo === 'prof' ? 'profissao' : 'cidade'].setValue(valor);
+    this.sugAberta.set('');
+    this.sugIdx.set(-1);
+  }
+
+  navegarSug(ev: KeyboardEvent, campo: CampoSug): void {
+    const itens = campo === 'prof' ? this.profSug() : this.cidSug();
+    if (!itens.length) return;
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+      ev.preventDefault();
+      if (this.sugAberta() !== campo) {
+        this.sugAberta.set(campo);
+        return;
+      }
+      const d = ev.key === 'ArrowDown' ? 1 : -1;
+      this.sugIdx.update((i) => (i + d + itens.length) % itens.length);
+    } else if (ev.key === 'Enter' && this.sugAberta() === campo && this.sugIdx() >= 0) {
+      ev.preventDefault();
+      this.escolherSug(campo, itens[this.sugIdx()]);
+    } else if (ev.key === 'Escape') {
+      this.sugAberta.set('');
+    }
+  }
+
+  ariaDesc(campo: CampoSug): string | null {
+    return this.sugAberta() === campo && this.sugIdx() >= 0
+      ? `${campo === 'prof' ? 'prof' : 'cid'}-op-${this.sugIdx()}`
+      : null;
   }
 
   /** Foto do documento — envia no ato da escolha (substitui a anterior). */
