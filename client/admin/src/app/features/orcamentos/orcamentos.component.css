@@ -111,7 +111,11 @@ td.livres { white-space: nowrap; }
 .total-v { font-size: 1.5rem; font-weight: 800; }
 .total-det { font-size: 0.78rem; color: #b3d1db; }
 .acoes { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-.barra .btn-ghost { color: #fff; border-color: rgba(255, 255, 255, 0.35); }
+.barra .btn-ghost {
+  background: transparent;
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.35);
+}
 .barra .btn-ghost:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); }
 .barra .btn-dark-blue { background: #dda554; color: #032b38; }
 .barra .btn-dark-blue:hover:not(:disabled) { background: #e9b96a; }
