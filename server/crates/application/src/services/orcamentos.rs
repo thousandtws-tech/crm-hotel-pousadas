@@ -14,38 +14,41 @@ use rust_decimal::Decimal;
 use crate::actor::Ator;
 use crate::dto::{
     CategoriaLivre, DisponibilidadeCategoria, OrcamentoCotacaoQuery, OrcamentoCotacaoResponse,
-    OrcamentoInput, OrcamentoStatusInput,
+    OrcamentoInput, OrcamentoStatusInput, UnidadeCotacao,
 };
 use crate::error::AppResult;
 use crate::services::orcamento_pdf;
 use clarituz_domain::entities::{Orcamento, OrcamentoItem};
 use clarituz_domain::error::DomainError;
 use clarituz_domain::ports::{
-    NovoOrcamento, NovoOrcamentoItem, OrcamentoRepository, ReservaRepository,
+    AcomodacaoRepository, NovoOrcamento, NovoOrcamentoItem, OrcamentoRepository, ReservaRepository,
     TipoAcomodacaoRepository,
 };
 use clarituz_domain::value_objects::PeriodoEstadia;
-use clarituz_shared::{Page, PageParams};
+use clarituz_shared::{money, Page, PageParams};
 
 pub struct OrcamentoService {
     repo: Arc<dyn OrcamentoRepository>,
     reservas: Arc<dyn ReservaRepository>,
     tipos: Arc<dyn TipoAcomodacaoRepository>,
+    acomodacoes: Arc<dyn AcomodacaoRepository>,
 }
 
 const STATUS_VALIDOS: &[&str] = &["rascunho", "enviado", "aceito", "expirado", "cancelado"];
-const MODOS: &[&str] = &["pessoa_noite", "quarto_noite"];
+const MODOS: &[&str] = &["pessoa_noite", "quarto_noite", "por_unidade"];
 
 impl OrcamentoService {
     pub fn new(
         repo: Arc<dyn OrcamentoRepository>,
         reservas: Arc<dyn ReservaRepository>,
         tipos: Arc<dyn TipoAcomodacaoRepository>,
+        acomodacoes: Arc<dyn AcomodacaoRepository>,
     ) -> Self {
         Self {
             repo,
             reservas,
             tipos,
+            acomodacoes,
         }
     }
 
@@ -97,13 +100,91 @@ impl OrcamentoService {
             })
             .collect();
 
+        let unidades = self.unidades_cotacao(periodo, &livres, &tipos).await?;
+
         Ok(OrcamentoCotacaoResponse {
             inicio: q.inicio,
             fim: q.fim,
             noites: (q.fim - q.inicio).num_days() as i32,
             categorias_livres,
             verificacao,
+            unidades,
         })
+    }
+
+    /// Todas as unidades ativas com flag `livre` no período e preço de
+    /// estadia resolvido na capacidade cheia — pré-vínculo do formulário
+    /// (`por_unidade`). Leitura pura; nada é reservado.
+    async fn unidades_cotacao(
+        &self,
+        periodo: PeriodoEstadia,
+        livres: &[clarituz_domain::queries::AcomodacaoDisponivel],
+        tipos: &[clarituz_domain::entities::TipoAcomodacao],
+    ) -> AppResult<Vec<UnidadeCotacao>> {
+        let page = self
+            .acomodacoes
+            .listar(
+                true,
+                PageParams {
+                    page: 1,
+                    per_page: 200,
+                },
+            )
+            .await?;
+        let livres_ids: std::collections::HashSet<i64> = livres.iter().map(|a| a.id).collect();
+        let noites = (periodo.saida - periodo.entrada).num_days().max(1);
+
+        // precos_estadia resolve UM número de hóspedes por chamada —
+        // agrupa unidades por capacidade (poucos valores distintos) e mescla.
+        let mut por_capacidade: HashMap<i32, Vec<i64>> = HashMap::new();
+        for a in &page.items {
+            por_capacidade.entry(a.capacidade).or_default().push(a.id);
+        }
+        let mut precos: HashMap<i64, Decimal> = HashMap::new();
+        for (hospedes, ids) in por_capacidade {
+            precos.extend(
+                self.reservas
+                    .precos_estadia(periodo, hospedes, &ids)
+                    .await?,
+            );
+        }
+
+        let mut unidades: Vec<UnidadeCotacao> = page
+            .items
+            .iter()
+            .map(|a| {
+                let valor_estadia = money::round2(
+                    precos
+                        .get(&a.id)
+                        .copied()
+                        .unwrap_or_else(|| a.valor * Decimal::from(noites)),
+                );
+                UnidadeCotacao {
+                    acomodacao_id: a.id,
+                    nome: a.nome.clone(),
+                    numero: a.numero,
+                    andar: a.andar,
+                    capacidade: a.capacidade,
+                    tipo_acomodacao_id: a.idtipo_acomodacao,
+                    categoria: a
+                        .idtipo_acomodacao
+                        .and_then(|t| tipos.iter().find(|x| x.id == t))
+                        .map_or_else(|| "—".into(), |t| t.nome.clone()),
+                    livre: livres_ids.contains(&a.id),
+                    valor_estadia,
+                    diaria: money::round2(valor_estadia / Decimal::from(noites)),
+                }
+            })
+            .collect();
+        // Livres primeiro, depois por andar/número — a recepção vê o que
+        // pode vender em cima.
+        unidades.sort_by(|a, b| {
+            b.livre
+                .cmp(&a.livre)
+                .then(a.andar.cmp(&b.andar))
+                .then(a.numero.cmp(&b.numero))
+        });
+        Ok(unidades)
     }
 
     /// Cria a proposta — snapshot dos valores cotados.
@@ -117,15 +198,16 @@ impl OrcamentoService {
         if input.itens.is_empty() {
             return Err(DomainError::validacao("Adicione ao menos uma acomodação.").into());
         }
-        if input.valor_unitario <= Decimal::ZERO {
-            return Err(DomainError::validacao("Informe o valor unitário.").into());
-        }
         let modo = input
             .modo_preco
             .clone()
             .unwrap_or_else(|| "pessoa_noite".into());
         if !MODOS.contains(&modo.as_str()) {
             return Err(DomainError::validacao("Modo de preço inválido.").into());
+        }
+        let por_unidade = modo == "por_unidade";
+        if !por_unidade && input.valor_unitario <= Decimal::ZERO {
+            return Err(DomainError::validacao("Informe o valor unitário.").into());
         }
         let noites = (input.fim - input.inicio).num_days() as i32;
         if noites > 365 {
@@ -145,14 +227,32 @@ impl OrcamentoService {
                     DomainError::validacao("Quantidade e pessoas devem ser positivas.").into(),
                 );
             }
+            if por_unidade && it.valor.unwrap_or(Decimal::ZERO) <= Decimal::ZERO {
+                return Err(DomainError::validacao(
+                    "Informe o valor de cada acomodação selecionada.",
+                )
+                .into());
+            }
         }
+        // por_unidade: total = soma dos itens; `valor_unitario` grava a
+        // soma das diárias por noite (exibida como "diárias/noite").
         let total = input.total.unwrap_or_else(|| match modo.as_str() {
+            "por_unidade" => input
+                .itens
+                .iter()
+                .map(|i| i.valor.unwrap_or(Decimal::ZERO))
+                .sum(),
             "quarto_noite" => input.valor_unitario * Decimal::from(quartos_total * noites),
             _ => input.valor_unitario * Decimal::from(hospedes_total * noites),
         });
         if total <= Decimal::ZERO {
             return Err(DomainError::validacao("Total inválido.").into());
         }
+        let valor_unitario = if por_unidade {
+            money::round2(total / Decimal::from(noites))
+        } else {
+            input.valor_unitario
+        };
 
         let numero = self.repo.proximo_numero().await?;
         let novo = NovoOrcamento {
@@ -166,7 +266,7 @@ impl OrcamentoService {
             quartos_total,
             pavimento: input.pavimento,
             modo_preco: modo,
-            valor_unitario: input.valor_unitario,
+            valor_unitario,
             total,
             inclui_cafe: input.inclui_cafe.unwrap_or(true),
             condicoes: input.condicoes,
@@ -184,6 +284,8 @@ impl OrcamentoService {
                     quantidade: it.quantidade,
                     pessoas: it.pessoas,
                     ordem: i as i32,
+                    idacomodacao: it.idacomodacao,
+                    valor: it.valor,
                 })
                 .collect(),
         };

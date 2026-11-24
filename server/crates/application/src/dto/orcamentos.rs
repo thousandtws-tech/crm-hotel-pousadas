@@ -15,6 +15,10 @@ pub struct OrcamentoItemInput {
     pub ocupacao: Option<String>,
     pub quantidade: i32,
     pub pessoas: i32,
+    /// Unidade física vinculada (modo `por_unidade`) — snapshot, não bloqueio.
+    pub idacomodacao: Option<i64>,
+    /// Total da estadia da linha (modo `por_unidade`) — valor por unidade.
+    pub valor: Option<Decimal>,
 }
 
 /// Consulta read-only de vagas por categoria no período.
@@ -53,6 +57,29 @@ pub struct OrcamentoCotacaoResponse {
     pub categorias_livres: Vec<CategoriaLivre>,
     /// Verificação dos itens pedidos (quando informados).
     pub verificacao: Vec<DisponibilidadeCategoria>,
+    /// Todas as unidades ativas da pousada com preço resolvido no
+    /// período — pré-vínculo do modo `por_unidade` (soma automática).
+    pub unidades: Vec<UnidadeCotacao>,
+}
+
+/// Unidade física cotável — `livre` vem da engine de disponibilidade e
+/// `valor_estadia` da resolução noite a noite (tarifa_periodo >
+/// tarifa_ocupacao > tarifa base) na capacidade máxima da unidade.
+#[derive(Debug, Clone, Serialize)]
+pub struct UnidadeCotacao {
+    pub acomodacao_id: i64,
+    pub nome: String,
+    pub numero: i32,
+    pub andar: i32,
+    pub capacidade: i32,
+    pub tipo_acomodacao_id: Option<i64>,
+    pub categoria: String,
+    /// Unidade sem reserva/bloqueio no período consultado.
+    pub livre: bool,
+    /// Total da estadia pela tarifa vigente (capacidade cheia).
+    pub valor_estadia: Decimal,
+    /// Diária média = `valor_estadia / noites` (exibição por linha).
+    pub diaria: Decimal,
 }
 
 #[derive(Debug, Clone, Serialize)]
