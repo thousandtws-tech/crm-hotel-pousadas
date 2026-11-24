@@ -17,7 +17,6 @@ import {
   OrcamentoModoPreco,
   OrcamentoStatus,
   TipoAcomodacao,
-  UnidadeCotacao,
 } from '@core/models';
 
 interface Linha {
@@ -25,29 +24,6 @@ interface Linha {
   ocupacao: string;
   quantidade: number;
   pessoas: number;
-}
-
-/** Unidade física no checklist — vínculo snapshot + preço resolvido
- *  pela tarifa do período (soma automática do modo `por_unidade`). */
-interface UnidadeLinha {
-  acomodacao_id: number;
-  /** Nome da unidade — ex.: "Quarto 02" (sai no PDF). */
-  nome: string;
-  /** Categoria/tipo — ex.: "Suíte Casal". */
-  categoria: string;
-  tipo_acomodacao_id: number | null;
-  capacidade: number;
-  pessoas: number;
-  /** Livre no período consultado (read-only — orçamento não bloqueia). */
-  livre: boolean;
-  /** Marcada para entrar na proposta. */
-  incluida: boolean;
-  /** Diária resolvida pela tarifa vigente. */
-  diaria: number;
-  /** Total da estadia da linha — editável (condição comercial). */
-  valor: number;
-  /** `true` quando a recepção editou o valor — não sobrescrever no refresh. */
-  manual: boolean;
 }
 
 export const STATUS_ROTULO: Record<OrcamentoStatus, string> = {
@@ -92,17 +68,12 @@ export abstract class OrcamentosStore implements OnInit {
   readonly fim = signal(this.iso(this.hoje(12)));
   readonly pavimento = signal('');
   readonly validoAte = signal(this.iso(this.hoje(2)));
-  readonly modoPreco = signal<OrcamentoModoPreco>('por_unidade');
+  readonly modoPreco = signal<OrcamentoModoPreco>('pessoa_noite');
   readonly valorUnitario = signal<number | null>(null);
   readonly incluiCafe = signal(true);
   readonly notaAcomodacoes = signal('');
   readonly condicoes = signal(CONDICAO_PADRAO);
   readonly linhas = signal<Linha[]>([this.linhaVazia()]);
-
-  // ---------- Checklist de unidades (modo por_unidade) ----------
-  readonly unidades = signal<UnidadeLinha[]>([]);
-  readonly carregandoUnidades = signal(false);
-  private timerUnidades: ReturnType<typeof setTimeout> | null = null;
 
   // ---------- Cotação (read-only) ----------
   readonly verificando = signal(false);
@@ -123,24 +94,13 @@ export abstract class OrcamentosStore implements OnInit {
     const d = Date.parse(this.fim()) - Date.parse(this.inicio());
     return Number.isFinite(d) && d > 0 ? Math.round(d / 86_400_000) : 0;
   });
-  readonly porUnidade = computed(() => this.modoPreco() === 'por_unidade');
-  readonly unidadesIncluidas = computed(() =>
-    this.unidades().filter((u) => u.incluida && u.pessoas > 0),
-  );
   readonly hospedesTotal = computed(() =>
-    this.porUnidade()
-      ? this.unidadesIncluidas().reduce((s, u) => s + u.pessoas, 0)
-      : this.linhas().reduce((s, l) => s + (l.pessoas || 0), 0),
+    this.linhas().reduce((s, l) => s + (l.pessoas || 0), 0),
   );
   readonly quartosTotal = computed(() =>
-    this.porUnidade()
-      ? this.unidadesIncluidas().length
-      : this.linhas().reduce((s, l) => s + (l.quantidade || 0), 0),
+    this.linhas().reduce((s, l) => s + (l.quantidade || 0), 0),
   );
   readonly total = computed(() => {
-    if (this.porUnidade()) {
-      return this.unidadesIncluidas().reduce((s, u) => s + (u.valor || 0), 0);
-    }
     const v = this.valorUnitario() ?? 0;
     const base =
       this.modoPreco() === 'quarto_noite' ? this.quartosTotal() : this.hospedesTotal();
@@ -149,20 +109,14 @@ export abstract class OrcamentosStore implements OnInit {
   readonly linhasValidas = computed(() =>
     this.linhas().filter((l) => l.tipo_acomodacao_id && l.quantidade > 0 && l.pessoas > 0),
   );
-  readonly podeSalvar = computed(() => {
-    const baseOk = this.titulo().trim().length > 0 && this.noites() > 0;
-    if (this.porUnidade()) {
-      return baseOk && this.unidadesIncluidas().length > 0;
-    }
-    return (
-      baseOk && this.linhasValidas().length > 0 && (this.valorUnitario() ?? 0) > 0
-    );
-  });
-  readonly faltamVagas = computed(() =>
-    this.porUnidade()
-      ? this.unidadesIncluidas().some((u) => !u.livre)
-      : this.verificacao().some((v) => !v.atende),
+  readonly podeSalvar = computed(
+    () =>
+      this.titulo().trim().length > 0 &&
+      this.noites() > 0 &&
+      this.linhasValidas().length > 0 &&
+      (this.valorUnitario() ?? 0) > 0,
   );
+  readonly faltamVagas = computed(() => this.verificacao().some((v) => !v.atende));
 
   ngOnInit(): void {
     this.acomApi.listarTipos(true).subscribe({
@@ -170,7 +124,6 @@ export abstract class OrcamentosStore implements OnInit {
       error: (e) => this.notify.erro(e),
     });
     this.carregarLista();
-    this.carregarUnidades();
   }
 
   // ---------- Linhas de acomodação ----------
@@ -209,144 +162,11 @@ export abstract class OrcamentosStore implements OnInit {
     return this.livres()[id];
   }
 
-  // ---------- Checklist de unidades ----------
-  /** Período mudou → recarrega unidades e preços (debounce leve). */
-  periodoMudou(): void {
-    if (this.timerUnidades) clearTimeout(this.timerUnidades);
-    this.timerUnidades = setTimeout(() => this.carregarUnidades(), 350);
-  }
-
-  /** Todas as unidades da pousada com preço resolvido no período —
-   *  preserva marcação/pessoas/valor manual pelo `acomodacao_id`. */
-  carregarUnidades(): void {
-    if (this.noites() <= 0) return;
-    const prev = new Map(this.unidades().map((u) => [u.acomodacao_id, u]));
-    this.carregandoUnidades.set(true);
-    this.api
-      .cotacao({ inicio: this.inicio(), fim: this.fim(), itens: [] })
-      .subscribe({
-        next: (r) => {
-          this.carregandoUnidades.set(false);
-          this.unidades.set(
-            r.unidades.map((u) => this.mesclarUnidade(u, prev.get(u.acomodacao_id))),
-          );
-          // Também alimenta os chips "Livres" das linhas manuais.
-          const mapa: Record<number, number> = {};
-          for (const c of r.categorias_livres) mapa[c.tipo_acomodacao_id] = c.livres;
-          this.livres.set(mapa);
-        },
-        error: (e) => {
-          this.carregandoUnidades.set(false);
-          this.notify.erro(e);
-        },
-      });
-  }
-
-  private mesclarUnidade(u: UnidadeCotacao, prev?: UnidadeLinha): UnidadeLinha {
-    const valor = parseFloat(u.valor_estadia);
-    const diaria = parseFloat(u.diaria);
-    if (!prev) {
-      return {
-        acomodacao_id: u.acomodacao_id,
-        nome: u.nome,
-        categoria: u.categoria,
-        tipo_acomodacao_id: u.tipo_acomodacao_id,
-        capacidade: u.capacidade,
-        pessoas: u.capacidade,
-        livre: u.livre,
-        incluida: u.livre,
-        diaria: Number.isFinite(diaria) ? diaria : 0,
-        valor: Number.isFinite(valor) ? valor : 0,
-        manual: false,
-      };
-    }
-    // Preserva escolhas da recepção; atualiza preço só se não foi manual.
-    return {
-      ...prev,
-      livre: u.livre,
-      diaria: Number.isFinite(diaria) ? diaria : prev.diaria,
-      valor:
-        prev.manual || !Number.isFinite(valor)
-          ? prev.valor
-          : valor,
-    };
-  }
-
-  toggleUnidade(i: number, marcada: boolean): void {
-    this.unidades.update((us) =>
-      us.map((u, x) => (x === i ? { ...u, incluida: marcada } : u)),
-    );
-  }
-
-  /** Atalho: marca todas as unidades livres no período. */
-  selecionarLivres(): void {
-    this.unidades.update((us) => us.map((u) => ({ ...u, incluida: u.livre })));
-  }
-
-  /** Atalho: desmarca tudo. */
-  limparSelecao(): void {
-    this.unidades.update((us) => us.map((u) => ({ ...u, incluida: false })));
-  }
-
-  pessoasUnidade(i: number, pessoas: number): void {
-    this.unidades.update((us) =>
-      us.map((u, x) => (x === i ? { ...u, pessoas: Math.max(0, pessoas) } : u)),
-    );
-  }
-
-  /** Override comercial da linha — não é sobrescrito pelo refresh. */
-  valorUnidade(i: number, ev: Event): void {
-    const raw = (ev.target as HTMLInputElement).value;
-    // pt-BR: "1.234,56" → 1234.56; sem vírgula deixa o parseFloat decidir.
-    const norm = raw.includes(',')
-      ? raw.replace(/\./g, '').replace(',', '.')
-      : raw;
-    const v = parseFloat(norm);
-    this.unidades.update((us) =>
-      us.map((u, x) =>
-        x === i
-          ? { ...u, valor: Number.isFinite(v) ? v : 0, manual: Number.isFinite(v) }
-          : u,
-      ),
-    );
-  }
-
-  readonly selecionadas = computed(() => this.unidadesIncluidas().length);
-
   // ---------- Ações ----------
   /** Verificação de vagas — leitura pura, nunca reserva. */
   verificar(): void {
     if (this.noites() <= 0) {
       this.notify.aviso('Informe entrada e saída válidas.');
-      return;
-    }
-    if (this.porUnidade()) {
-      // O checklist já traz livre/ocupado por unidade — recarrega e
-      // avisa quando algo marcado está ocupado no período.
-      this.verificando.set(true);
-      this.api
-        .cotacao({ inicio: this.inicio(), fim: this.fim(), itens: [] })
-        .subscribe({
-          next: (r) => {
-            this.verificando.set(false);
-            const prev = new Map(this.unidades().map((u) => [u.acomodacao_id, u]));
-            this.unidades.set(
-              r.unidades.map((u) => this.mesclarUnidade(u, prev.get(u.acomodacao_id))),
-            );
-            const ocupadas = this.unidadesIncluidas().filter((u) => !u.livre).length;
-            if (ocupadas > 0) {
-              this.notify.aviso(
-                `${ocupadas} acomodação(ões) marcada(s) está(ão) ocupada(s) no período.`,
-              );
-            } else {
-              this.notify.ok('Disponibilidade confirmada para o período.');
-            }
-          },
-          error: (e) => {
-            this.verificando.set(false);
-            this.notify.erro(e);
-          },
-        });
       return;
     }
     const itens = this.linhasValidas()
@@ -439,7 +259,6 @@ export abstract class OrcamentosStore implements OnInit {
     this.condicoes.set(CONDICAO_PADRAO);
     this.linhas.set([this.linhaVazia()]);
     this.verificacao.set([]);
-    this.carregarUnidades();
   }
 
   // ---------- Helpers ----------
@@ -465,27 +284,6 @@ export abstract class OrcamentosStore implements OnInit {
   }
 
   private montarInput(): OrcamentoInput {
-    const itens: OrcamentoItemInput[] = this.porUnidade()
-      ? this.unidadesIncluidas().map(
-          (u): OrcamentoItemInput => ({
-            tipo_acomodacao_id: u.tipo_acomodacao_id,
-            categoria: u.nome,
-            ocupacao: u.categoria === '—' ? null : u.categoria,
-            quantidade: 1,
-            pessoas: u.pessoas,
-            idacomodacao: u.acomodacao_id,
-            valor: u.valor,
-          }),
-        )
-      : this.linhasValidas().map(
-          (l): OrcamentoItemInput => ({
-            tipo_acomodacao_id: l.tipo_acomodacao_id,
-            categoria: this.nomeTipo(l.tipo_acomodacao_id),
-            ocupacao: l.ocupacao || null,
-            quantidade: l.quantidade,
-            pessoas: l.pessoas,
-          }),
-        );
     return {
       titulo: this.titulo().trim(),
       destinatario: this.destinatario().trim() || null,
@@ -494,12 +292,20 @@ export abstract class OrcamentosStore implements OnInit {
       pavimento: this.pavimento().trim() || null,
       modo_preco: this.modoPreco(),
       valor_unitario: this.valorUnitario() ?? 0,
-      total: this.porUnidade() ? this.total() : null,
+      total: null,
       inclui_cafe: this.incluiCafe(),
       condicoes: this.condicoes().trim() || null,
       nota_acomodacoes: this.notaAcomodacoes().trim() || null,
       valido_ate: this.validoAte() || null,
-      itens,
+      itens: this.linhasValidas().map(
+        (l): OrcamentoItemInput => ({
+          tipo_acomodacao_id: l.tipo_acomodacao_id,
+          categoria: this.nomeTipo(l.tipo_acomodacao_id),
+          ocupacao: l.ocupacao || null,
+          quantidade: l.quantidade,
+          pessoas: l.pessoas,
+        }),
+      ),
     };
   }
 
@@ -548,10 +354,8 @@ export abstract class OrcamentosStore implements OnInit {
         popover: {
           title: 'Acomodações do grupo',
           description:
-            '<b>Todos os quartos da pousada já vêm vinculados</b>, com a diária resolvida ' +
-            'pela tarifa do período — livres em cima, ocupados embaixo. Marque os quartos ' +
-            'do grupo, ajuste pessoas e o total soma sozinho. No modo por pessoa/quarto a ' +
-            'tabela clássica de categorias continua disponível.',
+            'Uma linha por combinação <b>categoria + ocupação</b>: quantos quartos e quantas ' +
+            'pessoas em cada uma. É essa tabela que sai no PDF — igual à proposta de grupos.',
         },
       },
       {
@@ -568,10 +372,9 @@ export abstract class OrcamentosStore implements OnInit {
         popover: {
           title: 'Preço e condições',
           description:
-            '<b>Por acomodação</b>: soma automática das diárias da tarifa — cada linha ' +
-            'pode ser ajustada para a condição comercial do grupo. Ou negocie valor fechado ' +
-            '<b>por pessoa/noite</b> ou <b>por quarto/noite</b>. O valor fica congelado ' +
-            'no orçamento — mudança de tarifa depois não altera a proposta emitida.',
+            'Cobrança <b>por pessoa/noite</b> (condição comercial de grupo) ou ' +
+            '<b>por quarto/noite</b>. O valor fica congelado no orçamento — mudança ' +
+            'de tarifa depois não altera a proposta emitida.',
         },
       },
       {

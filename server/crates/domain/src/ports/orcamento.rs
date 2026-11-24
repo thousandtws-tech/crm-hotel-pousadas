@@ -19,10 +19,6 @@ pub struct NovoOrcamentoItem {
     pub quantidade: i32,
     pub pessoas: i32,
     pub ordem: i32,
-    /// Unidade física vinculada (modo `por_unidade`).
-    pub idacomodacao: Option<i64>,
-    /// Total da estadia da linha (modo `por_unidade`).
-    pub valor: Option<Decimal>,
 }
 
 #[derive(Debug, Clone)]

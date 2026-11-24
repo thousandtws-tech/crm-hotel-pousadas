@@ -27,8 +27,7 @@ const COLS: &str = "id, numero, titulo, destinatario, inicio, fim, noites,
                     nota_acomodacoes, valido_ate, status, usuario_id,
                     criado_em, atualizado_em, version";
 const ITEM_COLS: &str = "id, orcamento_id, tipo_acomodacao_id, categoria,
-                         ocupacao, quantidade, pessoas, ordem, idacomodacao,
-                         valor";
+                         ocupacao, quantidade, pessoas, ordem";
 
 #[async_trait]
 impl OrcamentoRepository for PgOrcamentoRepository {
@@ -76,8 +75,8 @@ impl OrcamentoRepository for PgOrcamentoRepository {
             sqlx::query(
                 "INSERT INTO orcamento_item
                     (orcamento_id, tipo_acomodacao_id, categoria, ocupacao,
-                     quantidade, pessoas, ordem, idacomodacao, valor)
-                 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+                     quantidade, pessoas, ordem)
+                 VALUES ($1,$2,$3,$4,$5,$6,$7)",
             )
             .bind(orc.id)
             .bind(it.tipo_acomodacao_id)
@@ -86,8 +85,6 @@ impl OrcamentoRepository for PgOrcamentoRepository {
             .bind(it.quantidade)
             .bind(it.pessoas)
             .bind(it.ordem)
-            .bind(it.idacomodacao)
-            .bind(it.valor)
             .execute(&mut *tx)
             .await
             .map_err(map_db_err)?;

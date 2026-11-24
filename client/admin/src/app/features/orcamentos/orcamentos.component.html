@@ -39,11 +39,11 @@
           </label>
           <div class="campo">
             <span class="lbl">Entrada <b class="req">*</b></span>
-            <app-date [value]="inicio()" (alterar)="inicio.set($event); periodoMudou()" rotulo="Entrada" />
+            <app-date [value]="inicio()" (alterar)="inicio.set($event)" rotulo="Entrada" />
           </div>
           <div class="campo">
             <span class="lbl">Saída <b class="req">*</b></span>
-            <app-date [value]="fim()" (alterar)="fim.set($event); periodoMudou()" rotulo="Saída" />
+            <app-date [value]="fim()" (alterar)="fim.set($event)" rotulo="Saída" />
           </div>
           <label class="campo">
             <span class="lbl">Localização / pavimento</span>
@@ -63,81 +63,10 @@
       <div class="card" id="tour-acomodacoes">
         <div class="card-t-row">
           <h3 class="card-t">Acomodações do grupo</h3>
-          @if (porUnidade()) {
-            <div class="un-acoes">
-              <button class="btn-ghost sm" type="button" (click)="selecionarLivres()">
-                <mat-icon>done_all</mat-icon> Selecionar livres
-              </button>
-              <button class="btn-ghost sm" type="button" (click)="limparSelecao()">
-                <mat-icon>remove_done</mat-icon> Limpar
-              </button>
-            </div>
-          } @else {
-            <button class="btn-ghost sm" type="button" (click)="adicionarLinha()">
-              <mat-icon>add</mat-icon> Adicionar
-            </button>
-          }
+          <button class="btn-ghost sm" type="button" (click)="adicionarLinha()">
+            <mat-icon>add</mat-icon> Adicionar
+          </button>
         </div>
-
-        @if (porUnidade()) {
-          @if (carregandoUnidades()) {
-            <p class="mut">Carregando acomodações e tarifas do período…</p>
-          } @else {
-            <table class="plain">
-              <thead>
-                <tr>
-                  <th><span class="sr-only">Incluir</span></th>
-                  <th>Acomodação</th>
-                  <th class="num">Pessoas</th>
-                  <th class="num">Diária</th>
-                  <th class="num">Total</th>
-                  <th class="num">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (u of unidades(); track u.acomodacao_id; let i = $index) {
-                  <tr [class.off]="!u.incluida">
-                    <td class="num">
-                      <input type="checkbox" class="un-check" [checked]="u.incluida"
-                             (change)="toggleUnidade(i, $any($event.target).checked)"
-                             [attr.aria-label]="'Incluir ' + u.nome" />
-                    </td>
-                    <td class="cat">
-                      <div class="un">
-                        <strong class="un-nome">{{ u.nome }}</strong>
-                        <span class="un-cat">{{ u.categoria }} · até {{ u.capacidade }} pessoas</span>
-                      </div>
-                    </td>
-                    <td class="num">
-                      <input class="input-inn num" type="number" min="1" [max]="u.capacidade"
-                             [value]="u.pessoas"
-                             (input)="pessoasUnidade(i, +pe.value || 0)" #pe
-                             [disabled]="!u.incluida"
-                             [attr.aria-label]="'Pessoas em ' + u.nome" />
-                    </td>
-                    <td class="num diaria">{{ fmtBrl(u.diaria) }}</td>
-                    <td class="num">
-                      <input class="input-inn num valor" type="text" inputmode="decimal"
-                             [value]="u.valor ? u.valor.toFixed(2) : ''"
-                             (input)="valorUnidade(i, $event)"
-                             [disabled]="!u.incluida"
-                             [attr.aria-label]="'Valor total de ' + u.nome" />
-                    </td>
-                    <td class="num livres">
-                      <span class="chip-vagas" [class.falta]="!u.livre">
-                        {{ u.livre ? 'Livre' : 'Ocupado' }}
-                      </span>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-            <p class="mut det-un">
-              {{ selecionadas() }} de {{ unidades().length }} acomodações marcadas —
-              o total soma automaticamente pelas tarifas do período.
-            </p>
-          }
-        } @else {
         <table class="plain">
           <thead>
             <tr>
@@ -198,7 +127,6 @@
             }
           </tbody>
         </table>
-        }
         <label class="campo" style="margin-top: 0.6rem">
           <span class="lbl">Nota das acomodações</span>
           <input class="input-inn" type="text"
@@ -213,26 +141,17 @@
           <div class="campo">
             <span class="lbl">Modo de cobrança</span>
             <div class="seg" role="radiogroup" aria-label="Modo de cobrança">
-              <button type="button" class="seg-b" [class.on]="modoPreco() === 'por_unidade'"
-                      (click)="modoPreco.set('por_unidade')">Por acomodação</button>
               <button type="button" class="seg-b" [class.on]="modoPreco() === 'pessoa_noite'"
                       (click)="modoPreco.set('pessoa_noite')">Por pessoa / noite</button>
               <button type="button" class="seg-b" [class.on]="modoPreco() === 'quarto_noite'"
                       (click)="modoPreco.set('quarto_noite')">Por quarto / noite</button>
             </div>
           </div>
-          @if (!porUnidade()) {
-            <label class="campo">
-              <span class="lbl">{{ modoPreco() === 'quarto_noite' ? 'Valor por quarto / noite' : 'Valor por pessoa / noite' }} <b class="req">*</b></span>
-              <input class="input-inn" type="number" min="0" step="0.01" placeholder="300,00"
-                     [value]="valorUnitario() ?? ''" (input)="onValor($event)" />
-            </label>
-          } @else {
-            <p class="mut auto-preco">
-              <mat-icon>calculate</mat-icon>
-              Total = soma das acomodações marcadas — tarifa do período já aplicada.
-            </p>
-          }
+          <label class="campo">
+            <span class="lbl">{{ modoPreco() === 'quarto_noite' ? 'Valor por quarto / noite' : 'Valor por pessoa / noite' }} <b class="req">*</b></span>
+            <input class="input-inn" type="number" min="0" step="0.01" placeholder="300,00"
+                   [value]="valorUnitario() ?? ''" (input)="onValor($event)" />
+          </label>
           <label class="check-inn campo-check">
             <input type="checkbox" [checked]="incluiCafe()"
                    (change)="incluiCafe.set($any($event.target).checked)" />
@@ -251,12 +170,8 @@
           <span class="total-lbl">Total da proposta</span>
           <strong class="total-v">{{ fmtBrl(total()) }}</strong>
           <span class="total-det">
-            @if (porUnidade()) {
-              {{ quartosTotal() }} acomodações × {{ noites() }} noites
-            } @else {
-              {{ modoPreco() === 'quarto_noite' ? quartosTotal() + ' quartos' : hospedesTotal() + ' pessoas' }}
-              × {{ noites() }} noites
-            }
+            {{ modoPreco() === 'quarto_noite' ? quartosTotal() + ' quartos' : hospedesTotal() + ' pessoas' }}
+            × {{ noites() }} noites
           </span>
         </div>
         <div class="acoes">
@@ -269,11 +184,7 @@
         </div>
       </footer>
       @if (faltamVagas()) {
-        <p class="aviso"><mat-icon>warning</mat-icon>
-          {{ porUnidade()
-             ? 'Uma ou mais acomodações marcadas estão ocupadas no período — a proposta pode ser salva mesmo assim (orçamento não bloqueia inventário).'
-             : 'Algumas categorias não têm vagas suficientes no período — a proposta pode ser salva mesmo assim (orçamento não bloqueia inventário).' }}
-        </p>
+        <p class="aviso"><mat-icon>warning</mat-icon> Algumas categorias não têm vagas suficientes no período — a proposta pode ser salva mesmo assim (orçamento não bloqueia inventário).</p>
       }
     </div>
 

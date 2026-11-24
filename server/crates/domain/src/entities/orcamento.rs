@@ -55,13 +55,4 @@ pub struct OrcamentoItem {
     pub quantidade: i32,
     pub pessoas: i32,
     pub ordem: i32,
-    /// Vínculo snapshot com a unidade física (modo `por_unidade`) —
-    /// referência para a proposta, nunca bloqueio de inventário.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[sqlx(default)]
-    pub idacomodacao: Option<i64>,
-    /// Total da estadia da linha (modo `por_unidade`) — snapshot.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[sqlx(default)]
-    pub valor: Option<Decimal>,
 }

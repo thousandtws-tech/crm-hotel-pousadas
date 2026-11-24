@@ -66,26 +66,8 @@ td.livres { white-space: nowrap; }
   color: #1e7e34;
   font-weight: 700;
   font-size: 0.8rem;
-  white-space: nowrap;
 }
 .chip-vagas.falta { background: #fdecea; color: #c62828; }
-
-/* ---------- checklist de unidades (por_unidade) ---------- */
-.un { display: flex; flex-direction: column; gap: 1px; }
-.un-nome { font-size: 0.875rem; color: #032b38; font-weight: 700; }
-.un-cat { font-size: 0.75rem; color: #667; }
-.un-check { width: 16px; height: 16px; accent-color: #054054; cursor: pointer; }
-tr.off .un, tr.off td.diaria { opacity: 0.45; }
-input.input-inn.num.valor { width: 92px; text-align: right; }
-td.diaria { white-space: nowrap; color: #33424c; font-size: 0.85rem; }
-.un-acoes { display: flex; gap: 0.4rem; flex-wrap: wrap; }
-.det-un { margin: 0.5rem 0 0; }
-.auto-preco {
-  display: flex; align-items: center; gap: 0.4rem;
-  margin: 0; align-self: flex-end;
-  padding-bottom: 0.4rem; font-size: 0.8125rem;
-}
-.auto-preco mat-icon { font-size: 1.05rem; width: 1.05rem; height: 1.05rem; color: #054054; }
 
 .btn-ico {
   background: none; border: none; cursor: pointer;

@@ -14,7 +14,6 @@ use rust_decimal::Decimal;
 use super::lgpd_pdf::{esc, montar_com};
 use crate::error::AppResult;
 use clarituz_domain::entities::{Orcamento, OrcamentoItem};
-use clarituz_shared::money;
 
 type Cmd = String;
 
@@ -234,7 +233,6 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem]) -> AppResult<Vec<u8
     y -= 26.0;
 
     // ---------- Acomodações do grupo ----------
-    let por_unidade = o.modo_preco == "por_unidade";
     txt(&mut p, NAVY, "F2", 9.0, MX, y, "ACOMODAÇÕES DO GRUPO");
     y -= 10.0;
     // header da tabela — barra navy de cantos arredondados
@@ -246,60 +244,26 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem]) -> AppResult<Vec<u8
         8.0,
         MX + 14.0,
         y - 13.5,
-        if por_unidade {
-            "Acomodação"
-        } else {
-            "Categoria e ocupação"
-        },
+        "Categoria e ocupação",
     );
-    if por_unidade {
-        txt(
-            &mut p,
-            "1 1 1",
-            "F2",
-            8.0,
-            MX + LARG - 250.0,
-            y - 13.5,
-            "Pessoas",
-        );
-        txt(
-            &mut p,
-            "1 1 1",
-            "F2",
-            8.0,
-            MX + LARG - 168.0,
-            y - 13.5,
-            "Diária",
-        );
-        txt(
-            &mut p,
-            "1 1 1",
-            "F2",
-            8.0,
-            MX + LARG - 78.0,
-            y - 13.5,
-            "Total",
-        );
-    } else {
-        txt(
-            &mut p,
-            "1 1 1",
-            "F2",
-            8.0,
-            MX + LARG - 168.0,
-            y - 13.5,
-            "Quartos",
-        );
-        txt(
-            &mut p,
-            "1 1 1",
-            "F2",
-            8.0,
-            MX + LARG - 78.0,
-            y - 13.5,
-            "Pessoas",
-        );
-    }
+    txt(
+        &mut p,
+        "1 1 1",
+        "F2",
+        8.0,
+        MX + LARG - 168.0,
+        y - 13.5,
+        "Quartos",
+    );
+    txt(
+        &mut p,
+        "1 1 1",
+        "F2",
+        8.0,
+        MX + LARG - 78.0,
+        y - 13.5,
+        "Pessoas",
+    );
     y -= 20.0;
     // Guarda de página única: acima de 12 linhas o resto vira resumo.
     let max_linhas = 12;
@@ -309,60 +273,26 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem]) -> AppResult<Vec<u8
             _ => it.categoria.clone(),
         };
         txt(&mut p, INK, "F1", 9.5, MX + 14.0, y - 14.0, &label);
+        let q = it.quantidade.to_string();
         let pe = it.pessoas.to_string();
-        if por_unidade {
-            let diaria = it
-                .valor
-                .map_or(Decimal::ZERO, |v| v / Decimal::from(o.noites.max(1)));
-            txt(
-                &mut p,
-                INK,
-                "F1",
-                9.0,
-                MX + LARG - 250.0 + 24.0 - largura_texto(&pe, 9.0) / 2.0,
-                y - 14.0,
-                &pe,
-            );
-            txt(
-                &mut p,
-                INK,
-                "F1",
-                9.0,
-                MX + LARG - 168.0,
-                y - 14.0,
-                &fmt_brl(money::round2(diaria)),
-            );
-            let total_it = it.valor.unwrap_or(Decimal::ZERO);
-            txt(
-                &mut p,
-                INK,
-                "F1",
-                9.0,
-                MX + LARG - 78.0,
-                y - 14.0,
-                &fmt_brl(total_it),
-            );
-        } else {
-            let q = it.quantidade.to_string();
-            txt(
-                &mut p,
-                INK,
-                "F1",
-                9.0,
-                MX + LARG - 168.0 + 24.0 - largura_texto(&q, 9.0) / 2.0,
-                y - 14.0,
-                &q,
-            );
-            txt(
-                &mut p,
-                INK,
-                "F1",
-                9.0,
-                MX + LARG - 78.0 + 24.0 - largura_texto(&pe, 9.0) / 2.0,
-                y - 14.0,
-                &pe,
-            );
-        }
+        txt(
+            &mut p,
+            INK,
+            "F1",
+            9.0,
+            MX + LARG - 168.0 + 24.0 - largura_texto(&q, 9.0) / 2.0,
+            y - 14.0,
+            &q,
+        );
+        txt(
+            &mut p,
+            INK,
+            "F1",
+            9.0,
+            MX + LARG - 78.0 + 24.0 - largura_texto(&pe, 9.0) / 2.0,
+            y - 14.0,
+            &pe,
+        );
         linha_cinza(&mut p, y - 21.0);
         y -= 22.0;
     }
@@ -391,10 +321,10 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem]) -> AppResult<Vec<u8
     // ---------- Card navy de totais ----------
     let card_h = 92.0;
     rrect(&mut p, NAVY, MX, y - card_h, LARG, card_h, 10.0);
-    let (rot_esq, rot_dir) = match o.modo_preco.as_str() {
-        "quarto_noite" => ("VALOR POR QUARTO / NOITE", "TOTAL DA PROPOSTA"),
-        "por_unidade" => ("SOMA DAS DIÁRIAS / NOITE", "TOTAL DA PROPOSTA"),
-        _ => ("VALOR POR PESSOA / NOITE", "TOTAL DO GRUPO"),
+    let (rot_esq, rot_dir) = if o.modo_preco == "quarto_noite" {
+        ("VALOR POR QUARTO / NOITE", "TOTAL DA PROPOSTA")
+    } else {
+        ("VALOR POR PESSOA / NOITE", "TOTAL DO GRUPO")
     };
     txt(
         &mut p,
@@ -414,10 +344,10 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem]) -> AppResult<Vec<u8
         y - 44.0,
         &fmt_brl(o.valor_unitario),
     );
-    let sub_esq = match o.modo_preco.as_str() {
-        "quarto_noite" => format!("Por quarto, pelas {} noites", o.noites),
-        "por_unidade" => format!("Todas as acomodações, pelas {} noites", o.noites),
-        _ => format!("Por pessoa, pelas {} noites", o.noites),
+    let sub_esq = if o.modo_preco == "quarto_noite" {
+        format!("Por quarto, pelas {} noites", o.noites)
+    } else {
+        format!("Por pessoa, pelas {} noites", o.noites)
     };
     txt(
         &mut p,
@@ -450,15 +380,15 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem]) -> AppResult<Vec<u8
     let rx = MX + LARG / 2.0 + 22.0;
     txt(&mut p, "0.70 0.82 0.86", "F2", 7.0, rx, y - 20.0, rot_dir);
     txt(&mut p, "1 1 1", "F2", 22.0, rx, y - 46.0, &fmt_brl(o.total));
-    let formula = match o.modo_preco.as_str() {
-        "quarto_noite" => format!("{} quartos × {} noites", o.quartos_total, o.noites),
-        "por_unidade" => format!("{} acomodações × {} noites", o.quartos_total, o.noites),
-        _ => format!(
+    let formula = if o.modo_preco == "quarto_noite" {
+        format!("{} quartos × {} noites", o.quartos_total, o.noites)
+    } else {
+        format!(
             "{} pessoas × {} noites × {}",
             o.hospedes_total,
             o.noites,
             fmt_brl(o.valor_unitario)
-        ),
+        )
     };
     txt(&mut p, "0.70 0.82 0.86", "F1", 8.0, rx, y - 62.0, &formula);
     txt(
@@ -589,8 +519,6 @@ mod tests {
                 quantidade: 7,
                 pessoas: 21,
                 ordem: 0,
-                idacomodacao: None,
-                valor: None,
             },
             OrcamentoItem {
                 id: 2,
@@ -601,8 +529,6 @@ mod tests {
                 quantidade: 3,
                 pessoas: 9,
                 ordem: 1,
-                idacomodacao: None,
-                valor: None,
             },
         ]
     }
@@ -676,48 +602,6 @@ mod tests {
         assert!(s.contains("TOTAL DA PROPOSTA"));
         assert!(s.contains("10 quartos"), "fórmula por quarto");
         assert!(!s.contains("CAF"), "sem seção de café quando desmarcado");
-    }
-
-    #[test]
-    fn pdf_modo_por_unidade() {
-        let mut o = orc_fake("por_unidade");
-        o.valor_unitario = Decimal::new(82_000, 2); // soma das diárias/noite
-        o.total = Decimal::new(410_000, 2);
-        o.hospedes_total = 6;
-        o.quartos_total = 2;
-        let itens = vec![
-            OrcamentoItem {
-                id: 1,
-                orcamento_id: 7,
-                tipo_acomodacao_id: Some(1),
-                categoria: "Quarto 02".into(),
-                ocupacao: Some("Suíte Casal".into()),
-                quantidade: 1,
-                pessoas: 2,
-                ordem: 0,
-                idacomodacao: Some(42),
-                valor: Some(Decimal::new(205_000, 2)),
-            },
-            OrcamentoItem {
-                id: 2,
-                orcamento_id: 7,
-                tipo_acomodacao_id: Some(2),
-                categoria: "Chalé 04".into(),
-                ocupacao: Some("Família".into()),
-                quantidade: 1,
-                pessoas: 4,
-                ordem: 1,
-                idacomodacao: Some(43),
-                valor: Some(Decimal::new(205_000, 2)),
-            },
-        ];
-        let pdf = orcamento_pdf(&o, &itens).unwrap();
-        let s = String::from_utf8_lossy(&pdf);
-        assert!(s.contains("SOMA DAS DI"), "rótulo diárias/noite");
-        assert!(s.contains("acomoda"), "fórmula por acomodações");
-        assert!(s.contains("Quarto 02 - Su"), "linha da unidade");
-        assert!(s.contains("R$ 2.050,00"), "total da linha");
-        assert!(s.contains("R$ 410,00"), "diária da linha");
     }
 
     #[test]
