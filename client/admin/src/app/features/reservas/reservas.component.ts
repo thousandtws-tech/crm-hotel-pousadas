@@ -14,6 +14,7 @@ import { num } from '@core/utils/num.utils';
 import { NovaReservaDialogComponent } from '@shared/components/nova-reserva-dialog/nova-reserva-dialog.component';
 import { TapeChartComponent } from '../../shared/components/tape-chart/tape-chart.component';
 import { ReservaDetailComponent } from './reserva-detail.component';
+import { ButtonLoadingDirective, PullToRefreshDirective } from '@shared/loaders';
 import { ReservasStore } from './reservas.store';
 
 @Component({
@@ -32,6 +33,8 @@ import { ReservasStore } from './reservas.store';
     TapeChartComponent,
     DataGridComponent,
     ReservaDetailComponent,
+    ButtonLoadingDirective,
+    PullToRefreshDirective,
   ],
   templateUrl: './reservas.component.html',
   styleUrls: ['./reservas.component.css', './reservas.extra.css'],

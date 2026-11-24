@@ -2,9 +2,13 @@
 import { Component } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { DatePipe, JsonPipe } from '@angular/common';
-import { MatPaginatorModule } from '@angular/material/paginator';
 import { MatIconModule } from '@angular/material/icon';
 import { DateInputComponent } from '@shared/components/date-input/date-input.component';
+import {
+  InfiniteScrollDirective,
+  LoaderComponent,
+  PullToRefreshDirective,
+} from '@shared/loaders';
 import { AuditoriaStore } from './auditoria.store';
 
 @Component({
@@ -13,9 +17,11 @@ import { AuditoriaStore } from './auditoria.store';
     DatePipe,
     JsonPipe,
     ReactiveFormsModule,
-    MatPaginatorModule,
     MatIconModule,
     DateInputComponent,
+    InfiniteScrollDirective,
+    LoaderComponent,
+    PullToRefreshDirective,
   ],
   templateUrl: './auditoria.component.html',
   styleUrl: './auditoria.component.css',

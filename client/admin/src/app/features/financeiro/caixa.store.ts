@@ -181,6 +181,7 @@ export abstract class FinCaixaStore implements OnInit {
     },
   ];
   private histPagina = 1;
+  readonly carregandoHist = signal(false);
 
   readonly selGaveta = new FormControl<number | null>(null);
 
@@ -353,14 +354,20 @@ export abstract class FinCaixaStore implements OnInit {
 
   maisHistorico(): void {
     const g = this.gavetaSel();
-    if (!g) return;
+    if (!g || this.carregandoHist()) return;
     this.histPagina++;
+    this.carregandoHist.set(true);
     this.caixaApi
       .listarTurnos({ idconta_financeira: g, page: this.histPagina, porPagina: 10 })
       .subscribe({
-        next: (p) =>
-          this.historico.update((h) => ({ items: [...h.items, ...p.items], total: p.total })),
-        error: (e) => this.notify.erro(e),
+        next: (p) => {
+          this.carregandoHist.set(false);
+          this.historico.update((h) => ({ items: [...h.items, ...p.items], total: p.total }));
+        },
+        error: (e) => {
+          this.carregandoHist.set(false);
+          this.notify.erro(e);
+        },
       });
   }
 

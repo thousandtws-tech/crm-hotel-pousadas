@@ -242,8 +242,7 @@
                     </div>
                   } @else {
                     <div class="vazio">
-                      <mat-icon>hourglass_top</mat-icon>
-                      <p>Carregando pedidos…</p>
+                      <app-loader rotulo="Carregando pedidos…" />
                     </div>
                   }
                 </td>
@@ -489,8 +488,12 @@
         <form class="modal-body np-body" [formGroup]="pedForm" (ngSubmit)="criarPedido()">
           @if (abrindoNovo()) {
             <div class="aviso">
-              <mat-icon>hourglass_top</mat-icon>
-              <span>Carregando fornecedores e catálogo de insumos…</span>
+              <app-loader
+                tamanho="sm"
+                [bloco]="false"
+                rotulo="Carregando fornecedores e catálogo de insumos…"
+                [mostrarTexto]="true"
+              />
             </div>
           }
 

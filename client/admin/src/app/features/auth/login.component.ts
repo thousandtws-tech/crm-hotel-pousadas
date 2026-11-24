@@ -2,12 +2,12 @@
 import { Component } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { ButtonLoadingDirective } from '@shared/loaders';
 import { LoginStore } from './login.store';
 
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule, MatIconModule, MatProgressSpinnerModule],
+  imports: [ReactiveFormsModule, MatIconModule, ButtonLoadingDirective],
   templateUrl: './login.component.html',
   styleUrl: './login.component.css',
 })

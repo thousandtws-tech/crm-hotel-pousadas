@@ -2,11 +2,12 @@
 import { Component } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { DateInputComponent } from '@shared/components/date-input/date-input.component';
+import { LoaderComponent } from '@shared/loaders';
 import { CafeStore } from './cafe.store';
 
 @Component({
   selector: 'app-cafe',
-  imports: [MatIconModule, DateInputComponent],
+  imports: [MatIconModule, DateInputComponent, LoaderComponent],
   templateUrl: './cafe.component.html',
   styleUrl: './cafe.component.css',
 })

@@ -1,4 +1,4 @@
-<div class="page">
+<div class="page" appPullToRefresh [ptrDesativado]="carregando()" (ptr)="recarregar()">
   <div class="cli-head">
     <div class="cli-titulo-grupo">
       <p class="eyebrow">Cadastro</p>
@@ -205,13 +205,19 @@
       />
     </div>
 
-    <mat-paginator
-      id="tour-pag"
-      [length]="total()"
-      [pageSize]="20"
-      [pageIndex]="pagina() - 1"
-      (page)="mudouPagina($event)"
-    />
+    <div
+      class="lista-mais"
+      appInfiniteScroll
+      [infinitoDesativado]="fimLista() || carregando() || carregandoMais()"
+      (pertoDoFim)="carregarMais()"
+    >
+      @if (carregandoMais()) {
+        <app-loader rotulo="Carregando mais hóspedes…" />
+      }
+    </div>
+    @if (fimLista() && total() > 20) {
+      <p class="lista-fim">Mostrando os {{ items().length }} hóspedes cadastrados</p>
+    }
   </div>
 </div>
 

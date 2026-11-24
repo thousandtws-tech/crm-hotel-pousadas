@@ -1,4 +1,9 @@
-<div class="page">
+<div
+  class="page"
+  appPullToRefresh
+  [ptrDesativado]="carregandoOps() || carregandoFin()"
+  (ptr)="carregarOps(); carregarFin()"
+>
   <!-- ================= Cabeçalho ================= -->
   <div class="d-head">
     <div>

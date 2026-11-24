@@ -1,17 +1,34 @@
 import { Component, inject, signal } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import {
+  NavigationCancel,
+  NavigationEnd,
+  NavigationError,
+  Router,
+  RouterOutlet,
+} from '@angular/router';
 import { SwUpdate } from '@angular/service-worker';
-import { filter } from 'rxjs';
+import { filter, first } from 'rxjs';
 import { ConfirmDialogComponent } from '@shared/components/confirm-dialog/confirm-dialog.component';
 import { ToastContainerComponent } from '@shared/components/toast-container/toast-container.component';
+import { FullscreenLoaderComponent } from '@shared/loaders/fullscreen-loader.component';
+import { ProgressBarComponent } from '@shared/loaders/progress-bar.component';
+import { LoadingService } from '@core/services/loading.service';
 
 @Component({
-  imports: [RouterOutlet, ToastContainerComponent, ConfirmDialogComponent],
+  imports: [
+    RouterOutlet,
+    ToastContainerComponent,
+    ConfirmDialogComponent,
+    FullscreenLoaderComponent,
+    ProgressBarComponent,
+  ],
   selector: 'app-root',
   template: `
+    <app-progress-bar />
     <router-outlet />
     <app-toasts />
     <app-confirm />
+    <app-fullscreen-loader />
     @if (atualizacao()) {
       <div class="sw-update" role="status">
         <span>Nova versão disponível.</span>
@@ -61,8 +78,27 @@ export class App {
   // quando atualizar (nunca no meio de um check-in ou lançamento).
   protected readonly atualizacao = signal(false);
   private readonly sw = inject(SwUpdate);
+  private readonly loading = inject(LoadingService);
 
   constructor() {
+    // Splash de boot: cobre o primeiro paint + restauração de sessão
+    // até a primeira navegação resolver (sucesso, cancel ou erro).
+    this.loading.mostrar('Preparando seu painel…');
+    inject(Router)
+      .events.pipe(
+        filter(
+          (e) =>
+            e instanceof NavigationEnd ||
+            e instanceof NavigationCancel ||
+            e instanceof NavigationError,
+        ),
+        first(),
+      )
+      .subscribe(() => this.loading.ocultar());
+    // Failsafe: se a primeira navegação travar (API fora do ar, guard
+    // esperando refresh), o splash sai sozinho em vez de travar o app.
+    setTimeout(() => this.loading.ocultarTudo(), 9000);
+
     if (!this.sw.isEnabled) return;
 
     this.sw.versionUpdates

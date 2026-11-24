@@ -705,7 +705,7 @@
 
             @if (enviando()) {
               <div class="loading-bar">
-                <mat-spinner diameter="18" />
+                <app-loader tamanho="sm" [bloco]="false" rotulo="Carregando…" />
                 <span>Enviando arquivos para o armazenamento…</span>
               </div>
             }

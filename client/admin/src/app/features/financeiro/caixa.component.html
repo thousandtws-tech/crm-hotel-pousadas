@@ -332,9 +332,20 @@
       />
     </div>
     @if (historico().total > historico().items.length) {
-      <button class="btn-ghost" (click)="maisHistorico()">
-        <mat-icon>expand_more</mat-icon> Carregar mais
-      </button>
+      <div
+        class="lista-mais"
+        appInfiniteScroll
+        [infinitoDesativado]="carregandoHist()"
+        (pertoDoFim)="maisHistorico()"
+      >
+        @if (carregandoHist()) {
+          <app-loader rotulo="Carregando turnos anteriores…" />
+        } @else {
+          <button class="btn-ghost" type="button" (click)="maisHistorico()">
+            <mat-icon>expand_more</mat-icon> Carregar mais
+          </button>
+        }
+      </div>
     }
   </section>
 </div>

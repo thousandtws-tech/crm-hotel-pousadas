@@ -22,7 +22,7 @@
             <div class="mira-doc" aria-hidden="true"></div>
           }
           @if (estado() === 'iniciando') {
-            <div class="cam-loading"><mat-spinner diameter="36" /></div>
+            <div class="cam-loading"><app-loader tamanho="lg" rotulo="Abrindo câmera…" /></div>
           }
         </div>
         @if (modo() === 'documento' && estado() === 'ativa') {

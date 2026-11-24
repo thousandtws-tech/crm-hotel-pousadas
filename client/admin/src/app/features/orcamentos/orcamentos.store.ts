@@ -309,6 +309,11 @@ export abstract class OrcamentosStore implements OnInit {
     };
   }
 
+  /** Pull-to-refresh / recarga manual da lista de recentes. */
+  recarregar(): void {
+    this.carregarLista();
+  }
+
   private carregarLista(): void {
     this.carregandoLista.set(true);
     this.api.listar(1, 15).subscribe({

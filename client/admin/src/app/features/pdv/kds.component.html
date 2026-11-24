@@ -87,8 +87,7 @@
 
   @if (carregando() && ticketsTotal() === 0) {
     <div class="quadro-vazio">
-      <mat-icon>hourglass_top</mat-icon>
-      <p>Carregando pedidos…</p>
+      <app-loader rotulo="Carregando pedidos…" />
     </div>
   } @else if (ticketsTotal() === 0) {
     <div class="quadro-vazio">

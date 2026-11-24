@@ -19,6 +19,7 @@ import { registerLocaleData } from '@angular/common';
 import localePt from '@angular/common/locales/pt';
 import { routes } from './app.routes';
 import { authInterceptor } from '@core/interceptors/auth.interceptor';
+import { loadingInterceptor } from '@core/interceptors/loading.interceptor';
 import { PaginatorIntlPtBr } from '@core/services/paginator-intl';
 import { ChunkReloadErrorHandler } from '@core/services/chunk-reload.error-handler';
 import { PreloadService } from '@core/services/preload.service';
@@ -35,7 +36,7 @@ export const appConfig: ApplicationConfig = {
       withInMemoryScrolling({ scrollPositionRestoration: 'enabled' }),
     ),
     provideAnimationsAsync(),
-    provideHttpClient(withInterceptors([authInterceptor])),
+    provideHttpClient(withInterceptors([loadingInterceptor, authInterceptor])),
     { provide: LOCALE_ID, useValue: 'pt-BR' },
     { provide: MatPaginatorIntl, useClass: PaginatorIntlPtBr },
     { provide: ErrorHandler, useClass: ChunkReloadErrorHandler },

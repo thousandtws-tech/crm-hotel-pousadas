@@ -46,13 +46,15 @@
             autocomplete="current-password"
           />
         </label>
-        <button class="btn-entrar" type="submit" [disabled]="form.invalid || carregando()">
-          @if (carregando()) {
-            <mat-spinner diameter="18" />
-          } @else {
-            Acessar
-            <mat-icon class="btn-ico" aria-hidden="true">arrow_forward</mat-icon>
-          }
+        <button
+          class="btn-entrar"
+          type="submit"
+          [disabled]="form.invalid"
+          appBtnLoading
+          [appBtnLoading]="carregando()"
+        >
+          Acessar
+          <mat-icon class="btn-ico" aria-hidden="true">arrow_forward</mat-icon>
         </button>
       </form>
     </div>

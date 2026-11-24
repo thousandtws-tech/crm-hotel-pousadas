@@ -1,4 +1,4 @@
-<div class="fd">
+<div class="fd" appPullToRefresh [ptrDesativado]="carregando()" (ptr)="recarregar()">
   <!-- ============================ cabeçalho ============================ -->
   <header class="fd-head">
     <div>

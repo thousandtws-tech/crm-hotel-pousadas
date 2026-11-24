@@ -1,4 +1,4 @@
-<div class="rv">
+<div class="rv" appPullToRefresh [ptrDesativado]="carregando()" (ptr)="recarregar()">
   <!-- ============================ cabeçalho ============================ -->
   <header class="rv-head">
     <div>
@@ -20,7 +20,7 @@
         class="btn-ghost"
         type="button"
         (click)="atualizar()"
-        [disabled]="carregando()"
+        appBtnLoading [appBtnLoading]="carregando()"
         title="Atualizar"
         aria-label="Atualizar"
       >

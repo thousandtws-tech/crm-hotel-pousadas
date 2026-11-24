@@ -101,7 +101,7 @@
     </header>
 
     @if (carregando()) {
-      <div class="q-vazio"><mat-icon>hourglass_top</mat-icon>Carregando…</div>
+      <div class="q-vazio"><app-loader rotulo="Carregando café da manhã…" /></div>
     } @else if (quadro().length === 0) {
       <div class="q-vazio">
         <mat-icon>king_bed</mat-icon> Nenhuma reserva em estadia em {{ diaFormatado() }}.

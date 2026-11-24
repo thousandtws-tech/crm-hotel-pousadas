@@ -4,10 +4,10 @@ import { DecimalPipe } from '@angular/common';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { DataGridComponent } from '@shared/data-grid/data-grid.component';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { num } from '@core/utils/num.utils';
 import * as M from '@core/models';
 import { CmsStore } from './cms.store';
+import { LoaderComponent } from '@shared/loaders';
 
 @Component({
   selector: 'app-cms',
@@ -16,7 +16,7 @@ import { CmsStore } from './cms.store';
     '(document:keydown.arrowleft)': 'onSeta(-1)',
     '(document:keydown.arrowright)': 'onSeta(1)',
   },
-  imports: [ReactiveFormsModule, MatIconModule, MatProgressSpinnerModule, DataGridComponent],
+  imports: [ReactiveFormsModule, MatIconModule, LoaderComponent, DataGridComponent],
   templateUrl: './cms.component.html',
   styleUrls: ['./cms.component.css', './cms.extra.css'],
 })

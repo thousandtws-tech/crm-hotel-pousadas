@@ -1,4 +1,4 @@
-<div class="page">
+<div class="page" appPullToRefresh [ptrDesativado]="carregando()" (ptr)="recarregar()">
   <div class="aud-head">
     <div>
       <p class="eyebrow">Configurações</p>
@@ -104,11 +104,18 @@
       }
     </div>
 
-    <mat-paginator
-      [length]="total()"
-      [pageSize]="50"
-      [pageIndex]="pagina() - 1"
-      (page)="mudouPagina($event)"
-    />
+    <div
+      class="lista-mais"
+      appInfiniteScroll
+      [infinitoDesativado]="fimLista() || carregando() || carregandoMais()"
+      (pertoDoFim)="carregarMais()"
+    >
+      @if (carregandoMais()) {
+        <app-loader rotulo="Carregando registros anteriores…" />
+      }
+    </div>
+    @if (fimLista() && total() > 50) {
+      <p class="lista-fim">Mostrando os {{ items().length }} registros encontrados</p>
+    }
   </div>
 </div>

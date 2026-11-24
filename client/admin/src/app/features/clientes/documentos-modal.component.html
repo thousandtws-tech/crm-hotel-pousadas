@@ -8,7 +8,7 @@
     </div>
     <div class="modal-body">
       @if (carregando()) {
-        <div class="center"><mat-spinner diameter="36" /></div>
+        <div class="center"><app-loader tamanho="lg" rotulo="Carregando documentos…" /></div>
       } @else {
         <!-- ============ lista de documentos ============ -->
         @if (!docs().length) {

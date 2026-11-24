@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { AgGridAngular } from 'ag-grid-angular';
 import { MatIconModule } from '@angular/material/icon';
+import { GridLoadingOverlayComponent } from '../loaders/grid-loading-overlay.component';
 import {
   AllCommunityModule,
   ColDef,
@@ -82,6 +83,7 @@ export class GridVazioOverlay {
       [paginationPageSize]="tamanhoPagina()"
       [paginationPageSizeSelector]="[20, 50, 100]"
       [loading]="carregando()"
+      [loadingOverlayComponent]="carregandoComp"
       [noRowsOverlayComponent]="vazioComp"
       [noRowsOverlayComponentParams]="vazioParams()"
       [getRowId]="rowId"
@@ -122,6 +124,7 @@ export class DataGridComponent<T = unknown> {
   protected readonly tema = TEMA;
   protected readonly locale = AG_GRID_LOCALE_BR;
   protected readonly vazioComp = GridVazioOverlay;
+  protected readonly carregandoComp = GridLoadingOverlayComponent;
   protected readonly vazioParams = computed(() => ({
     icone: this.vazioIcone(),
     texto: this.vazioTexto(),

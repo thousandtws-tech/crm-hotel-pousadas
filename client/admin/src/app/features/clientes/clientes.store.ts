@@ -14,7 +14,6 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, Validators } from '@angular/forms';
 import { Observable } from 'rxjs';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
-import { PageEvent } from '@angular/material/paginator';
 import { ClientesApi } from '@core/api/clientes.api';
 import { GeoApi } from '@core/api/geo.api';
 import { Cliente, ClienteInput } from '@core/models/clientes.models';
@@ -74,6 +73,11 @@ export abstract class ClientesStore implements OnInit, OnDestroy {
   protected readonly pagina = signal(1);
   protected readonly apenasAtivos = signal(false);
   protected readonly carregando = signal(false);
+  protected readonly carregandoMais = signal(false);
+  /** Lista esgotada — tudo que o servidor tem já está na tela. */
+  protected readonly fimLista = computed(
+    () => this.items().length >= this.total() && this.total() > 0,
+  );
   protected readonly exportando = signal(false);
   protected readonly busca = this.fb.nonNullable.control('');
   protected readonly buscaFoco = signal(false);
@@ -421,9 +425,25 @@ export abstract class ClientesStore implements OnInit, OnDestroy {
     this.recarregar();
   }
 
-  mudouPagina(e: PageEvent): void {
-    this.pagina.set(e.pageIndex + 1);
-    this.carregar();
+  /** Scroll infinito — acrescenta a próxima página ao fim da lista. */
+  carregarMais(): void {
+    if (this.carregando() || this.carregandoMais() || this.fimLista()) return;
+    this.pagina.update((p) => p + 1);
+    this.carregandoMais.set(true);
+    this.clientesApi
+      .listarClientes(this.busca.value || null, this.pagina(), 20, this.apenasAtivos())
+      .subscribe({
+        next: (p) => {
+          this.items.update((atual) => [...atual, ...p.items]);
+          this.total.set(p.total);
+          this.carregandoMais.set(false);
+          this.carregarFotos(p.items);
+        },
+        error: (e) => {
+          this.carregandoMais.set(false);
+          this.notify.erro(e);
+        },
+      });
   }
 
   toggleStatus(c: Cliente, ativo: boolean): void {

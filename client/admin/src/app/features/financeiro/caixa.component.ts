@@ -8,6 +8,7 @@ import { num } from '@core/utils/num.utils';
 import { FinNavComponent } from './fin-nav.component';
 import { RouterLink } from '@angular/router';
 import { DecimalPipe } from '@angular/common';
+import { InfiniteScrollDirective, LoaderComponent } from '@shared/loaders';
 import { FinCaixaStore } from './caixa.store';
 
 @Component({
@@ -20,6 +21,8 @@ import { FinCaixaStore } from './caixa.store';
     MatIconModule,
     RouterLink,
     DataGridComponent,
+    InfiniteScrollDirective,
+    LoaderComponent,
   ],
   templateUrl: './caixa.component.html',
   styleUrl: './caixa.component.css',

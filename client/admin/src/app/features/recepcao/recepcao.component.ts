@@ -11,6 +11,7 @@ import { TapeChartComponent } from '../../shared/components/tape-chart/tape-char
 import { NovaReservaDialogComponent } from '@shared/components/nova-reserva-dialog/nova-reserva-dialog.component';
 import { DataGridComponent } from '@shared/data-grid/data-grid.component';
 import { FinPagamentosOnlineComponent } from './pagamentos-online.component';
+import { PullToRefreshDirective } from '@shared/loaders';
 import { RecepcaoStore } from './recepcao.store';
 
 @Component({
@@ -27,6 +28,7 @@ import { RecepcaoStore } from './recepcao.store';
     NovaReservaDialogComponent,
     DataGridComponent,
     FinPagamentosOnlineComponent,
+    PullToRefreshDirective,
   ],
   templateUrl: './recepcao.component.html',
   styleUrls: ['./recepcao.component.css', './recepcao.extra.css'],

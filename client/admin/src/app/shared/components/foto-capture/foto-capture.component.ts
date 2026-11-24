@@ -1,12 +1,12 @@
 // UI de foto-capture — template, estilos e bindings. A lógica vive em foto-capture.store.ts.
 import { Component, ElementRef, input, output, viewChild } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { FotoCaptureStore, type ModoCaptura } from './foto-capture.store';
+import { LoaderComponent } from '@shared/loaders';
 
 @Component({
   selector: 'app-foto-capture',
-  imports: [MatIconModule, MatProgressSpinnerModule],
+  imports: [MatIconModule, LoaderComponent],
   templateUrl: './foto-capture.component.html',
   styleUrl: './foto-capture.component.css',
 })

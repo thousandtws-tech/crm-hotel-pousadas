@@ -10,7 +10,7 @@
   </div>
   <div class="inner-card-body">
     @if (carregando()) {
-      <p class="vazio">Carregando…</p>
+      <app-loader rotulo="Carregando notas fiscais…" />
     } @else if (docs().length === 0 && !previa()) {
       <p class="vazio">
         Nenhuma nota fiscal para esta reserva.

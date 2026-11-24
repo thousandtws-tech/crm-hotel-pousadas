@@ -22,7 +22,7 @@
   </div>
 
   @if (carregando()) {
-    <p class="vazio">Carregando…</p>
+    <app-loader rotulo="Carregando operadoras…" />
   } @else {
     @if (operadoras().length) {
       <div class="kpis">

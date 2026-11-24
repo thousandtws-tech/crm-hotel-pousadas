@@ -1287,3 +1287,105 @@ body {
     transition: none;
   }
 }
+
+/* =========================================================================
+ * Loaders globais (shared/loaders) — skeleton utilitário, botão em
+ * carregamento e indicador de pull-to-refresh. Os componentes
+ * app-loader/app-skeleton têm estilos próprios; aqui ficam os ganchos
+ * globais que as diretivas e templates usam.
+ * ========================================================================= */
+
+/* Skeleton utilitário — para blocos avulsos fora do app-skeleton. */
+.skel {
+  display: block;
+  background: linear-gradient(90deg, #e6edf2 25%, #f2f7fa 50%, #e6edf2 75%);
+  background-size: 200% 100%;
+  animation: skel-shimmer 1.3s ease-in-out infinite;
+  border-radius: 6px;
+}
+@keyframes skel-shimmer {
+  0% { background-position: 180% 0; }
+  100% { background-position: -20% 0; }
+}
+
+/* Botão em carregamento — aplicado pela diretiva appBtnLoading. */
+.is-loading {
+  position: relative;
+  pointer-events: none;
+}
+.is-loading > * {
+  opacity: 0;
+}
+.is-loading::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 1.05em;
+  height: 1.05em;
+  margin: -0.525em 0 0 -0.525em;
+  border-radius: 50%;
+  border: 2.5px solid rgb(255 255 255 / 35%);
+  border-top-color: #fff;
+  animation: is-loading-girar 0.7s linear infinite;
+}
+/* Variantes claras: anel escuro sobre fundo claro. */
+.btn-ghost.is-loading::after,
+.btn-gray.is-loading::after {
+  border-color: rgb(5 64 84 / 22%);
+  border-top-color: var(--inn-darkblue, #054054);
+}
+@keyframes is-loading-girar {
+  to { transform: rotate(360deg); }
+}
+
+/* Indicador de pull-to-refresh — criado por appPullToRefresh. */
+.app-ptr-ind {
+  position: fixed;
+  top: calc(var(--header-height) + 1rem + 6px);
+  left: 50%;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-left: -20px;
+  border-radius: 50%;
+  background: #fff;
+  border: 1px solid #e3eaef;
+  box-shadow: 0 6px 18px rgb(5 64 84 / 18%);
+  transform: translateY(calc(-100% + var(--ptr-y, 0px) - 10px));
+  transition: transform 0.18s ease-out;
+}
+.app-ptr-anel {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2.5px solid rgb(75 149 171 / 25%);
+  border-top-color: var(--inn-blue1, #4b95ab);
+  animation: is-loading-girar 0.7s linear infinite;
+}
+.app-ptr-ind.pronto {
+  border-color: var(--inn-blue1, #4b95ab);
+  box-shadow: 0 6px 22px rgb(23 162 184 / 30%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skel,
+  .is-loading::after,
+  .app-ptr-anel {
+    animation-duration: 1.8s;
+  }
+  .app-ptr-ind {
+    transition: none;
+  }
+}
+
+/* Rodapé de listas com scroll infinito — sentinela + "fim da lista". */
+.lista-mais { min-height: 12px; }
+.lista-fim {
+  margin: 10px 0 4px;
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--inn-link, #a9c4cf);
+}

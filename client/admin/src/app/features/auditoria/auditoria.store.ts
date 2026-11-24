@@ -1,8 +1,7 @@
 // Lógica e estado de auditoria — separada da camada de UI (auditoria.component.ts).
 // O componente herda os membros; templates e comportamento não mudam.
-import { inject, signal, OnInit, effect, Directive } from '@angular/core';
+import { inject, signal, OnInit, effect, Directive, computed } from '@angular/core';
 import { FormBuilder } from '@angular/forms';
-import { PageEvent } from '@angular/material/paginator';
 import { RelatoriosApi } from '@core/api/relatorios.api';
 import { RegistroLog } from '@core/models/relatorios.models';
 import { NotifyService } from '@core/services/notify.service';
@@ -21,6 +20,10 @@ export abstract class AuditoriaStore implements OnInit {
   protected readonly total = signal(0);
   protected readonly pagina = signal(1);
   protected readonly carregando = signal(true);
+  protected readonly carregandoMais = signal(false);
+  protected readonly fimLista = computed(
+    () => this.items().length >= this.total() && this.total() > 0,
+  );
   protected readonly aberto = signal<number | null>(null);
   protected readonly skel = [0, 1, 2, 3, 4, 5];
 
@@ -81,9 +84,31 @@ export abstract class AuditoriaStore implements OnInit {
     this.carregar();
   }
 
-  mudouPagina(e: PageEvent): void {
-    this.pagina.set(e.pageIndex + 1);
-    this.carregar();
+  /** Scroll infinito — acrescenta a próxima página de logs ao fim. */
+  carregarMais(): void {
+    if (this.carregando() || this.carregandoMais() || this.fimLista()) return;
+    this.pagina.update((p) => p + 1);
+    this.carregandoMais.set(true);
+    this.relatoriosApi
+      .logs({
+        tabela: this.fTabela.value || null,
+        acao: this.fAcao.value || null,
+        desde: this.fDesde.value,
+        ate: this.fAte.value,
+        page: this.pagina(),
+        porPagina: 50,
+      })
+      .subscribe({
+        next: (p) => {
+          this.items.update((atual) => [...atual, ...p.items]);
+          this.total.set(p.total);
+          this.carregandoMais.set(false);
+        },
+        error: (e) => {
+          this.carregandoMais.set(false);
+          this.notify.erro(e);
+        },
+      });
   }
 
   iniciarTour(): void {

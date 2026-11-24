@@ -2,11 +2,12 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
+import { LoaderComponent } from '@shared/loaders';
 import { ReservaFiscalStore } from './reserva-fiscal.store';
 
 @Component({
   selector: 'app-reserva-fiscal',
-  imports: [DatePipe, DecimalPipe, MatIconModule],
+  imports: [DatePipe, DecimalPipe, MatIconModule, LoaderComponent],
   templateUrl: './reserva-fiscal.component.html',
   styleUrl: './reserva-fiscal.component.css',
 })

@@ -5,11 +5,12 @@ import { ReactiveFormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { DateInputComponent } from '@shared/components/date-input/date-input.component';
 import { Fornecedor } from '@core/models/compras.models';
+import { LoaderComponent } from '@shared/loaders';
 import { ComprasStore } from './compras.store';
 
 @Component({
   selector: 'app-compras',
-  imports: [ReactiveFormsModule, MatIconModule, DatePipe, DateInputComponent],
+  imports: [ReactiveFormsModule, MatIconModule, DatePipe, DateInputComponent, LoaderComponent],
   host: { '(document:keydown.escape)': 'fecharModais()' },
   templateUrl: './compras.component.html',
   styleUrl: './compras.component.css',

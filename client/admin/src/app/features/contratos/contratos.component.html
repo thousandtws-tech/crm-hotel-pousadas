@@ -24,7 +24,7 @@
   </div>
 
   @if (carregando()) {
-    <p class="vazio">Carregando…</p>
+    <app-loader rotulo="Carregando contratos…" />
   } @else {
     @if (contratos().length) {
       <div class="kpis" id="tour-kpis">

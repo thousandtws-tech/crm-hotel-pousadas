@@ -1,4 +1,4 @@
-<section class="pg">
+<section class="pg" appPullToRefresh [ptrDesativado]="carregandoLista()" (ptr)="recarregar()">
   <header class="pg-head">
     <div>
       <h2 class="pg-titulo">Orçamentos</h2>
@@ -175,10 +175,12 @@
           </span>
         </div>
         <div class="acoes">
-          <button class="btn-ghost" id="tour-verificar" type="button" (click)="verificar()" [disabled]="verificando()">
+          <button class="btn-ghost" id="tour-verificar" type="button" (click)="verificar()"
+                  appBtnLoading [appBtnLoading]="verificando()">
             <mat-icon>fact_check</mat-icon> {{ verificando() ? 'Verificando…' : 'Verificar disponibilidade' }}
           </button>
-          <button class="btn-dark-blue" type="button" (click)="salvarEGerarPdf()" [disabled]="!podeSalvar() || salvando()">
+          <button class="btn-dark-blue" type="button" (click)="salvarEGerarPdf()" [disabled]="!podeSalvar()"
+                  appBtnLoading [appBtnLoading]="salvando()">
             <mat-icon>picture_as_pdf</mat-icon> {{ salvando() ? 'Salvando…' : 'Salvar e gerar PDF' }}
           </button>
         </div>
@@ -192,7 +194,7 @@
     <aside class="col-lista" id="tour-recentes">
       <h3 class="card-t">Recentes</h3>
       @if (carregandoLista()) {
-        <p class="mut">Carregando…</p>
+        <app-loader rotulo="Carregando orçamentos…" />
       } @else if (lista().length === 0) {
         <p class="mut">Nenhum orçamento emitido ainda.</p>
       } @else {
@@ -207,7 +209,8 @@
               <span class="item-d">{{ fmtData(o.inicio) }} → {{ fmtData(o.fim) }} · {{ o.hospedes_total }} hóspedes</span>
               <span class="item-total">{{ fmtBrl(o.total) }}</span>
               <div class="item-acoes">
-                <button class="btn-mini" type="button" (click)="baixarPdf(o)" [disabled]="baixandoId() === o.id">
+                <button class="btn-mini" type="button" (click)="baixarPdf(o)"
+                        appBtnLoading [appBtnLoading]="baixandoId() === o.id">
                   <mat-icon>picture_as_pdf</mat-icon> PDF
                 </button>
                 @if (o.status === 'enviado') {
