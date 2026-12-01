@@ -249,60 +249,81 @@
         }
 
         <form [formGroup]="recebForm" (ngSubmit)="registrarRecebimento()" class="receb-form">
-          <div class="fg2">
-            <label class="lbl2">Valor recebido (R$)</label>
-            <input class="input-inn" type="number" step="0.01" min="0.01" formControlName="valor" placeholder="0,00" />
-          </div>
-          @if (pixDados(); as pix) {
-            <div class="pix-bloco">
-              <div class="pix-info">
-                <span class="pix-titulo"><mat-icon>qr_code</mat-icon> Pix direto da pousada</span>
-                <span class="muted">Beneficiário: {{ pix.beneficiario }}</span>
-                <span class="muted pix-chave">{{ pix.chave }}</span>
-                <button class="btn-ghost" type="button" (click)="copiarPixCopiaCola()">
-                  <mat-icon>{{ pixCopiado() ? 'check' : 'content_copy' }}</mat-icon>
-                  {{ pixCopiado() ? 'Copiado!' : 'Copiar copia-e-cola' }}
-                </button>
+          <div class="receb-grid">
+            <div class="receb-col-form">
+              <h5 class="receb-passo-titulo"><mat-icon>payments</mat-icon> Registrar recebimento</h5>
+
+              <div class="receb-linha-2col">
+                <div class="fg2">
+                  <label class="lbl2">Valor recebido (R$)</label>
+                  <input class="input-inn receb-valor-input" type="number" step="0.01" min="0.01" formControlName="valor" placeholder="0,00" />
+                </div>
+                <div class="fg2">
+                  <label class="lbl2">Forma de pagamento</label>
+                  <select class="input-inn" formControlName="idforma_pagamento">
+                    <option [ngValue]="null">Não informada</option>
+                    @for (p of pagamentos(); track p.id) {
+                      <option [ngValue]="p.id">{{ p.nome }}</option>
+                    }
+                  </select>
+                </div>
               </div>
-              <img class="pix-qr" [src]="pixSrc()" alt="QR Code Pix com o valor do recebimento" width="150" height="150" />
+
+              <div class="fg2">
+                <label class="lbl2">Conta de destino</label>
+                <select class="input-inn" formControlName="idconta_financeira">
+                  <option [ngValue]="0">Selecione a conta</option>
+                  @for (c of contas(); track c.id) {
+                    <option [ngValue]="c.id">{{ c.nome }}</option>
+                  }
+                </select>
+              </div>
+
+              <div class="fg2">
+                <label class="lbl2">Comprovante (opcional)</label>
+                <label class="receb-drop" [class.receb-drop-cheio]="recebArquivo()">
+                  <mat-icon>{{ recebArquivo() ? 'description' : 'upload_file' }}</mat-icon>
+                  <span class="receb-drop-texto">
+                    {{ recebArquivo()?.name || 'Clique para anexar o comprovante — PDF ou imagem' }}
+                  </span>
+                  @if (recebArquivo()) {
+                    <mat-icon class="receb-drop-ok">check_circle</mat-icon>
+                  }
+                  <input
+                    class="receb-file-hidden"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,application/pdf"
+                    aria-label="Anexar comprovante de pagamento"
+                    (change)="recebArquivoSelecionado($event)"
+                  />
+                </label>
+              </div>
+
+              <div class="fg2">
+                <label class="lbl2">Observação</label>
+                <input class="input-inn" formControlName="observacao" placeholder="Ex.: Pix do hóspede — sinal da reserva" />
+              </div>
+
+              <button class="btn-primary receb-submit" type="submit" [disabled]="recebForm.invalid || enviando()">
+                <mat-icon>check_circle</mat-icon>
+                {{ enviando() ? 'Registrando…' : 'Registrar recebimento' }}
+              </button>
             </div>
-          }
-          <div class="fg2">
-            <label class="lbl2">Conta de destino</label>
-            <select class="input-inn" formControlName="idconta_financeira">
-              <option [ngValue]="0">Selecione a conta</option>
-              @for (c of contas(); track c.id) {
-                <option [ngValue]="c.id">{{ c.nome }}</option>
-              }
-            </select>
-          </div>
-          <div class="fg2">
-            <label class="lbl2">Forma de pagamento</label>
-            <select class="input-inn" formControlName="idforma_pagamento">
-              <option [ngValue]="null">Não informada</option>
-              @for (p of pagamentos(); track p.id) {
-                <option [ngValue]="p.id">{{ p.nome }}</option>
-              }
-            </select>
-          </div>
-          <div class="fg2">
-            <label class="lbl2">Comprovante (opcional)</label>
-            <input
-              class="input-inn receb-file"
-              type="file"
-              accept="image/png,image/jpeg,image/webp,application/pdf"
-              aria-label="Anexar comprovante de pagamento"
-              (change)="recebArquivoSelecionado($event)"
-            />
-          </div>
-          <div class="fg2 receb-obs">
-            <label class="lbl2">Observação</label>
-            <input class="input-inn" formControlName="observacao" placeholder="Ex.: Pix do hóspede — sinal da reserva" />
-          </div>
-          <div class="receb-acao">
-            <button class="btn-primary" type="submit" [disabled]="recebForm.invalid || enviando()">
-              {{ enviando() ? 'Registrando…' : 'Registrar recebimento' }}
-            </button>
+
+            @if (pixDados(); as pix) {
+              <aside class="receb-col-pix">
+                <div class="pix-card">
+                  <span class="pix-card-titulo"><mat-icon>qr_code</mat-icon> Cobrar agora via Pix</span>
+                  <span class="pix-card-sub">QR acompanha o valor digitado — mostre ao hóspede</span>
+                  <img class="pix-qr" [src]="pixSrc()" alt="QR Code Pix com o valor do recebimento" width="150" height="150" />
+                  <span class="pix-card-benef">Beneficiário: {{ pix.beneficiario }}</span>
+                  <button class="btn-ghost pix-copy" type="button" (click)="copiarPixCopiaCola()">
+                    <mat-icon>{{ pixCopiado() ? 'check' : 'content_copy' }}</mat-icon>
+                    {{ pixCopiado() ? 'Copiado!' : 'Copiar copia-e-cola' }}
+                  </button>
+                </div>
+              </aside>
+            }
           </div>
         </form>
       </div>

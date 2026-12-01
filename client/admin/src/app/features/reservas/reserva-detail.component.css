@@ -770,3 +770,83 @@ table.plain td {
   flex-shrink: 0;
   border-radius: 6px;
 }
+
+/* ===== Redesign profissional do recebimento manual ===== */
+.receb-grid {
+  display: grid;
+  grid-template-columns: 1fr 240px;
+  gap: 20px;
+  align-items: start;
+}
+@media (max-width: 720px) {
+  .receb-grid { grid-template-columns: 1fr; }
+}
+.receb-passo-titulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--pri, #054054);
+}
+.receb-passo-titulo mat-icon { font-size: 20px; width: 20px; height: 20px; }
+.receb-linha-2col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.receb-col-form { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.receb-valor-input { font-size: 16px; font-weight: 600; }
+.receb-drop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1.5px dashed var(--borda, #c8d4da);
+  border-radius: 10px;
+  cursor: pointer;
+  color: var(--mut, #5a6b73);
+  font-size: 13px;
+  transition: border-color 0.15s, background 0.15s;
+}
+.receb-drop:hover { border-color: var(--pri, #054054); background: rgba(5, 64, 84, 0.04); }
+.receb-drop-cheio { border-style: solid; border-color: #2e7d32; color: #2e7d32; }
+.receb-drop-texto { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.receb-drop-ok { color: #2e7d32; font-size: 18px; width: 18px; height: 18px; }
+.receb-file-hidden { display: none; }
+.receb-submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px;
+  font-size: 14px;
+  margin-top: 4px;
+}
+.receb-submit mat-icon { font-size: 18px; width: 18px; height: 18px; }
+.pix-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--borda, #dce6ea);
+  border-radius: 12px;
+  background: var(--bg-suave, #f6f9fa);
+  text-align: center;
+}
+.pix-card-titulo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--pri, #054054);
+}
+.pix-card-titulo mat-icon { font-size: 18px; width: 18px; height: 18px; }
+.pix-card-sub { font-size: 11px; color: var(--mut, #5a6b73); line-height: 1.3; }
+.pix-card .pix-qr { border-radius: 8px; border: 1px solid var(--borda, #dce6ea); background: #fff; padding: 6px; }
+.pix-card-benef { font-size: 11px; color: var(--mut, #5a6b73); }
+.pix-copy { font-size: 12px; }
