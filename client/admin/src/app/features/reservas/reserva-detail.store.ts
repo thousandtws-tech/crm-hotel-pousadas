@@ -372,7 +372,8 @@ export abstract class ReservaDetailStore implements OnInit {
     if (this.recebForm.controls.valor.value) return;
     const r = this.r();
     if (!r) return;
-    const total = Number((r as { valor_total?: string }).valor_total ?? 0) || 0;
+    const total =
+      Number(r.consumo?.valor_estadia ?? (r as { valor_total?: string }).valor_total ?? 0) || 0;
     const recebido = this.recebimentos().reduce((s, b) => s + Number(b.valor), 0);
     const saldo = Math.max(0, Math.round((total - recebido) * 100) / 100);
     if (saldo > 0) this.recebForm.controls.valor.setValue(saldo);
@@ -413,7 +414,14 @@ export abstract class ReservaDetailStore implements OnInit {
         .subscribe({
           next: () => {
             this.notify.ok('Recebimento registrado — já consta no financeiro.');
-            this.recebForm.reset({ valor: null, idconta_financeira: 0 });
+            const contaAtual = this.recebForm.controls.idconta_financeira.value || 0;
+            const formaAtual = this.recebForm.controls.idforma_pagamento.value ?? null;
+            this.recebForm.reset({
+              valor: null,
+              idconta_financeira: contaAtual,
+              idforma_pagamento: formaAtual,
+              observacao: '',
+            });
             this.recebArquivo.set(null);
             this.recarregarRecebimentos();
             this.enviando.set(false);
