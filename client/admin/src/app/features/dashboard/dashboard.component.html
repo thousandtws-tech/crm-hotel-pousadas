@@ -122,16 +122,21 @@
           <span class="kpi-lbl">Recebido</span>
           <mat-icon class="kpi-ic">payments</mat-icon>
         </div>
-        <span class="kpi-num kpi-din">{{ fmt(num(resumo()?.recebido)) }}</span>
-        <span class="kpi-sub">
-          faturado no período
-          @if (num(resumo()?.recebido_online) > 0) {
-            ·
-            <strong class="kpi-online"
-              >{{ fmt(num(resumo()?.recebido_online)) }} já caído online</strong
-            >
-          }
-        </span>
+        @if (resumo(); as res) {
+          <span class="kpi-num kpi-din">{{ fmt(num(res.recebido)) }}</span>
+          <span class="kpi-sub">
+            faturado no período
+            @if (num(res.recebido_online) > 0) {
+              ·
+              <strong class="kpi-online"
+                >{{ fmt(num(res.recebido_online)) }} já caído online</strong
+              >
+            }
+          </span>
+        } @else {
+          <span class="kpi-num kpi-din">—</span>
+          <span class="kpi-sub">falha ao carregar — tente atualizar</span>
+        }
       </div>
 
       <div class="kpi">
@@ -139,8 +144,13 @@
           <span class="kpi-lbl">Previsto</span>
           <mat-icon class="kpi-ic">event_available</mat-icon>
         </div>
-        <span class="kpi-num kpi-din kpi-prev">{{ fmt(num(resumo()?.previsto)) }}</span>
-        <span class="kpi-sub">a receber no período</span>
+        @if (resumo(); as res) {
+          <span class="kpi-num kpi-din kpi-prev">{{ fmt(num(res.previsto)) }}</span>
+          <span class="kpi-sub">a receber no período</span>
+        } @else {
+          <span class="kpi-num kpi-din kpi-prev">—</span>
+          <span class="kpi-sub">falha ao carregar — tente atualizar</span>
+        }
       </div>
       </div>
     } @else {

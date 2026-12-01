@@ -310,7 +310,7 @@
             type="date"
             class="inp inp-dt"
             [value]="fInicio"
-            (change)="fInicio = $any($event.target).value; recarregar()"
+            (change)="fInicio = $any($event.target).value; mudouRange()"
             aria-label="Entrada a partir de"
           />
           <mat-icon>arrow_forward</mat-icon>
@@ -318,7 +318,7 @@
             type="date"
             class="inp inp-dt"
             [value]="fFim"
-            (change)="fFim = $any($event.target).value; recarregar()"
+            (change)="fFim = $any($event.target).value; mudouRange()"
             aria-label="Saída até"
           />
           @if (rangeAtiva()) {

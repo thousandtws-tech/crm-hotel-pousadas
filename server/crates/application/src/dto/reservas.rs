@@ -193,6 +193,8 @@ pub struct ReservaFiltroQuery {
     #[serde(default, deserialize_with = "de_i64_opt")]
     pub idcliente: Option<i64>,
     pub busca: Option<String>,
+    /// Saída prevista exata (YYYY-MM-DD) — filtro "saídas de hoje" da recepção.
+    pub saida_em: Option<NaiveDate>,
 }
 
 #[derive(Debug, Serialize)]

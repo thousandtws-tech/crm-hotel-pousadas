@@ -19,6 +19,13 @@ import {
   StatusPagOnline,
 } from '@core/models/pagamentos.models';
 
+/** ISO local — toISOString() em UTC vira o dia às 21h no horário de Brasília. */
+const isoLocal = (d: Date): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(
+    2,
+    '0',
+  )}`;
+
 // Pagamentos online (Stripe): cartão/Pix recebidos pelo site, com resumo,
 // filtros e reembolso restrito à permissão `financeiro`.
 @Directive()
@@ -163,20 +170,43 @@ export abstract class FinPagamentosOnlineStore implements OnInit {
 
   ngOnInit(): void {
     const hoje = new Date();
-    this.ate = hoje.toISOString().slice(0, 10);
-    this.de = new Date(hoje.getTime() - 30 * 86400000).toISOString().slice(0, 10);
+    this.ate = isoLocal(hoje);
+    this.de = isoLocal(new Date(hoje.getTime() - 30 * 86400000));
     this.carregar();
   }
 
+  // sequencial — resposta de um carregar() antigo (delta realtime +
+  // clique em filtro) não sobrescreve a leitura mais nova.
+  private seq = 0;
+
   protected carregar(): void {
     this.carregando.set(true);
+    const seq = ++this.seq;
+    // o skeleton cobre resumo + lista — cada um desconta ao terminar.
+    let pendentes = 2;
+    const concluiu = () => {
+      if (seq === this.seq && --pendentes <= 0) this.carregando.set(false);
+    };
     this.pagamentosApi.resumoFinanceiroOnline(this.de, this.ate).subscribe({
-      next: (r) => this.resumo.set(r),
-      error: () => this.notify.erro('Não foi possível carregar o resumo financeiro.'),
+      next: (r) => {
+        if (seq !== this.seq) return;
+        this.resumo.set(r);
+        concluiu();
+      },
+      error: () => {
+        if (seq !== this.seq) return;
+        this.notify.erro('Não foi possível carregar o resumo financeiro.');
+        concluiu();
+      },
     });
     this.pagamentosApi.receitaPorAcomodacao(this.de, this.ate).subscribe({
-      next: (r) => this.porAcomodacao.set(r),
-      error: () => undefined,
+      next: (r) => {
+        if (seq === this.seq) this.porAcomodacao.set(r);
+      },
+      error: () => {
+        if (seq === this.seq)
+          this.notify.erro('Não foi possível carregar a receita por acomodação.');
+      },
     });
     this.pagamentosApi
       .pagamentosOnline({
@@ -187,12 +217,14 @@ export abstract class FinPagamentosOnlineStore implements OnInit {
       })
       .subscribe({
         next: (p) => {
+          if (seq !== this.seq) return;
           this.lista.set(p.items);
-          this.carregando.set(false);
+          concluiu();
         },
         error: () => {
-          this.carregando.set(false);
+          if (seq !== this.seq) return;
           this.notify.erro('Não foi possível listar os pagamentos.');
+          concluiu();
         },
       });
   }

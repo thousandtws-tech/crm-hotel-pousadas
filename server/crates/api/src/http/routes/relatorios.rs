@@ -45,6 +45,18 @@ pub async fn painel_financeiro(
     _ator: Ator,
     Query(q): Query<PeriodoQuery>,
 ) -> Result<Json<serde_json::Value>, AppError> {
+    // mesmo contrato de `painel_completo`: inicio/fim vêm aos pares.
+    match (q.inicio, q.fim) {
+        (Some(i), Some(f)) => {
+            PeriodoEstadia::new(i, f)?;
+        }
+        (None, None) => {}
+        _ => {
+            return Err(
+                clarituz_domain::DomainError::validacao("Informe inicio e fim juntos.").into(),
+            )
+        }
+    }
     let fin = &s.services.financeiro;
     let (resumo, recebido, reservas, pagamento, acomodacao) = tokio::join!(
         fin.resumo(q.inicio, q.fim),
@@ -88,6 +100,7 @@ pub async fn painel_completo(
         idacomodacao: None,
         idcliente: None,
         busca: None,
+        saida_em: None,
     };
     let (
         resumo,

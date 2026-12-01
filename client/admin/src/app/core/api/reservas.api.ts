@@ -104,12 +104,13 @@ export class ReservasApi extends ApiHttp {
   listarReservas(f: {
     inicio?: string | null; fim?: string | null; status?: string | null;
     idacomodacao?: number | null; idcliente?: number | null;
-    busca?: string | null;
+    busca?: string | null; saidaEm?: string | null;
     page?: number; porPagina?: number;
   }) {
     return this.get<M.Page<M.ReservaResumo>>('/reservas', {
       inicio: f.inicio, fim: f.fim, status: f.status,
       idacomodacao: f.idacomodacao, idcliente: f.idcliente, busca: f.busca,
+      saida_em: f.saidaEm,
       page: f.page ?? 1, por_pagina: f.porPagina ?? 20,
     });
   }

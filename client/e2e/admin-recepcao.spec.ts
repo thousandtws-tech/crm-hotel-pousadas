@@ -1,9 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 
 const API = '**/api/v1';
-const HOJE = new Date().toISOString().slice(0, 10);
-const AMANHA = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
-const DEPOIS = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10);
+// data local (não toISOString/UTC): entre 21h–23h59 em Brasília o painel
+// filtra o dia local — o mock precisa bater com o `hoje` da tela.
+const isoLocal = (t: number): string => {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const HOJE = isoLocal(Date.now());
+const AMANHA = isoLocal(Date.now() + 864e5);
+const DEPOIS = isoLocal(Date.now() + 3 * 864e5);
 
 const CHEGADA = (id: number, nome: string) => ({
   id, cliente_nome: nome, acomodacao_nome: 'Suíte', acomodacao_numero: id,
@@ -78,6 +84,24 @@ test('recepção — visual minimalista', async ({ page }) => {
 
   await page.goto('/recepcao');
   await expect(page.locator('h2.titulo')).toContainText('Recepção', { timeout: 15_000 });
+
+  // KPIs do turno batem com a fixture: 2 chegadas, 1 saída, 2 na casa,
+  // 2 quartos em atenção (1 limpeza + 1 manutenção), ocupação 25% (1/4).
+  const stats = page.locator('#tour-stats .stat');
+  await expect(stats.nth(0)).toContainText('25%');
+  await expect(stats.nth(1)).toContainText('2');
+  await expect(stats.nth(2)).toContainText('1');
+  await expect(stats.nth(3)).toContainText('2');
+  await expect(stats.nth(4)).toContainText('2');
+
+  // fila do turno: chegadas com botão de check-in, saída marcada "sai hoje"
+  const cards = page.locator('.fd-turnos .fd-card');
+  await expect(cards.nth(0).locator('.row')).toHaveCount(2);
+  await expect(cards.nth(0).locator('.btn-ck')).toHaveCount(2);
+  await expect(cards.nth(1).locator('.row')).toHaveCount(1);
+  await expect(cards.nth(1)).toContainText('sai hoje');
+  await expect(cards.nth(2).locator('.row')).toHaveCount(2);
+
   await expect(page.locator('#tape')).toBeVisible();
   await expect(page.locator('#tape .tape-row').first()).toBeVisible();
 

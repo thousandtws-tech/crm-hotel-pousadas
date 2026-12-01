@@ -168,6 +168,7 @@ pub async fn listar_reservas(
         idacomodacao: q.filtro.idacomodacao,
         idcliente: q.filtro.idcliente,
         busca: q.filtro.busca.filter(|b| !b.trim().is_empty()),
+        saida_em: q.filtro.saida_em,
     };
     Ok(Json(s.services.reservas.listar(filtro, q.page).await?))
 }
@@ -691,6 +692,7 @@ pub async fn painel_recepcao(
         idacomodacao: None,
         idcliente: None,
         busca: None,
+        saida_em: None,
     };
     let pag = |n: u32| PageParams {
         page: 1,

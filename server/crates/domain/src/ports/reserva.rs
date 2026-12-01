@@ -93,6 +93,9 @@ pub struct FiltroReserva {
     /// Busca livre: nome/CPF do cliente, nome/número da acomodação
     /// ou nº da reserva (legado: select `filtro` + `buscafiltro`).
     pub busca: Option<String>,
+    /// Restringe a saída prevista ao dia exato — "saídas de hoje" da
+    /// recepção (overlap de período não expressa esse caso).
+    pub saida_em: Option<NaiveDate>,
 }
 
 #[async_trait]

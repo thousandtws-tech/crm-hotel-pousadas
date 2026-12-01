@@ -44,7 +44,11 @@ export abstract class RecepcaoStore implements OnInit {
   protected readonly rt = inject(RealtimeService);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly hoje = new Date();
+  // getter (não campo): a recepção fica aberta o turno todo — após a
+  // meia-noite, painel/atalhos/saídas precisam seguir o novo dia.
+  protected get hoje(): Date {
+    return new Date();
+  }
   protected readonly chegadas = signal<ReservaResumo[]>([]);
   protected readonly saidas = signal<ReservaResumo[]>([]);
   protected readonly naCasa = signal<ReservaResumo[]>([]);
@@ -157,10 +161,14 @@ export abstract class RecepcaoStore implements OnInit {
     entrada: string;
     saida: string;
   } | null>(null);
-  protected readonly hojeIso = this.isoLocal(new Date());
+  protected get hojeIso(): string {
+    return this.isoLocal(this.hoje);
+  }
   /** Filtro de período da lista — inputs `date` nativos (mesmo padrão do modal de bloqueio). */
   protected fInicio = '';
   protected fFim = '';
+  /** Saída prevista exata — preenchida pelo atalho "Saídas hoje". */
+  protected fSaidaEm = '';
 
   // ---- grupos / eventos ---------------------------------------------------------
   protected readonly grupos = signal<Grupo[]>([]);
@@ -235,7 +243,16 @@ export abstract class RecepcaoStore implements OnInit {
   constructor() {
     let ultimo = -1;
     effect(() => {
-      const v = this.rt.mudanca('reserva', 'consumo', 'acomodacao', 'bloqueio');
+      // limpeza/manutenção alimentam os chips do mapa — sem elas o quadro
+      // só refresca no F5 (mesmo conjunto do dashboard).
+      const v = this.rt.mudanca(
+        'reserva',
+        'consumo',
+        'acomodacao',
+        'bloqueio',
+        'governanca_tarefa',
+        'manutencao_ordem',
+      );
       if (ultimo < 0) {
         ultimo = v;
         return;
@@ -268,19 +285,30 @@ export abstract class RecepcaoStore implements OnInit {
     this.carregarGrupos();
   }
 
+  // sequenciais — resposta de um carregar() mais antigo não sobrescreve
+  // a leitura mais nova (rajada de deltas realtime dispara várias).
+  private seqPainel = 0;
+  private seqLista = 0;
+
   carregar(): void {
     this.carregando.set(true);
+    const seq = ++this.seqPainel;
     // Data local (não UTC): toISOString vira o dia às 21h no horário de
     // Brasília — a recepção via chegadas do dia errado no turno da noite.
     const d = this.hoje;
-    const hoje = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const hoje = this.isoLocal(d);
     // 1 request consolidada — backend resolve as 3 leituras em paralelo.
     this.reservasApi.bloqueios().subscribe({
-      next: (b) => this.bloqueios.set(b),
-      error: () => undefined,
+      next: (b) => {
+        if (seq === this.seqPainel) this.bloqueios.set(b);
+      },
+      error: (e) => {
+        if (seq === this.seqPainel) this.notify.erro(e);
+      },
     });
     this.reservasApi.painelRecepcao(hoje).subscribe({
       next: (p) => {
+        if (seq !== this.seqPainel) return;
         this.chegadas.set(p.chegadas);
         this.naCasa.set(p.na_casa);
         this.saidas.set(p.na_casa.filter((r) => r.saidaprevista === hoje));
@@ -288,6 +316,7 @@ export abstract class RecepcaoStore implements OnInit {
         this.carregando.set(false);
       },
       error: (e) => {
+        if (seq !== this.seqPainel) return;
         this.carregando.set(false);
         this.notify.erro(e);
       },
@@ -298,22 +327,26 @@ export abstract class RecepcaoStore implements OnInit {
 
   carregarLista(): void {
     this.carregandoLista.set(true);
+    const seq = ++this.seqLista;
     this.reservasApi
       .listarReservas({
         busca: this.fBusca.value?.trim() || null,
         status: this.fStatus() || null,
         inicio: this.fInicio || null,
         fim: this.fFim || null,
+        saidaEm: this.fSaidaEm || null,
         page: this.pagina(),
         porPagina: 10,
       })
       .subscribe({
         next: (p) => {
+          if (seq !== this.seqLista) return;
           this.items.set(p.items);
           this.total.set(p.total);
           this.carregandoLista.set(false);
         },
         error: (e) => {
+          if (seq !== this.seqLista) return;
           this.carregandoLista.set(false);
           this.notify.erro(e);
         },
@@ -332,12 +365,20 @@ export abstract class RecepcaoStore implements OnInit {
 
   filtrarStatus(s: StatusReserva | ''): void {
     this.fStatus.set(s);
+    this.fSaidaEm = '';
+    this.recarregar();
+  }
+
+  /** Range manual de datas — substitui o filtro exato de saída do atalho. */
+  mudouRange(): void {
+    this.fSaidaEm = '';
     this.recarregar();
   }
 
   limparRange(): void {
     this.fInicio = '';
     this.fFim = '';
+    this.fSaidaEm = '';
     this.recarregar();
   }
 
@@ -352,10 +393,18 @@ export abstract class RecepcaoStore implements OnInit {
   /** Atalhos dos cartões de KPI — aplicam o filtro correspondente na lista. */
   atalho(k: 'chegadas' | 'saidas' | 'hospedados' | 'pendentes'): void {
     this.fBusca.setValue('', { emitEvent: false });
-    if (k === 'chegadas' || k === 'saidas') {
-      this.fStatus.set(k === 'chegadas' ? 'p' : 'i');
+    this.fSaidaEm = '';
+    if (k === 'chegadas') {
+      // mesmo conjunto do painel: pendentes cuja estadia cobre hoje
+      this.fStatus.set('p');
       this.fInicio = this.hojeIso;
       this.fFim = this.hojeIso;
+    } else if (k === 'saidas') {
+      // mesmo conjunto do card: saída prevista hoje (não "todos na casa")
+      this.fStatus.set('i');
+      this.fInicio = '';
+      this.fFim = '';
+      this.fSaidaEm = this.hojeIso;
     } else {
       this.fStatus.set(k === 'hospedados' ? 'i' : 'p');
       this.fInicio = '';
@@ -367,20 +416,21 @@ export abstract class RecepcaoStore implements OnInit {
   // ---- grupos / eventos ---------------------------------------------------------
 
   carregarGrupos(): void {
-    this.reservasApi
-      .grupos()
-      .subscribe({ next: (g) => this.grupos.set(g), error: () => undefined });
+    this.reservasApi.grupos().subscribe({
+      next: (g) => this.grupos.set(g),
+      error: (e) => this.notify.erro(e),
+    });
     this.operadorasApi.listarOperadoras().subscribe({
       next: (l) =>
         this.operadoras.set(
           l.filter((o) => o.ativa).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
         ),
-      error: () => undefined,
+      error: (e) => this.notify.erro(e),
     });
     if (!this.acomodacoes().length) {
       this.acomodacoesApi.listarAcomodacoes(1, 200, true).subscribe({
         next: (p) => this.acomodacoes.set(p.items),
-        error: () => undefined,
+        error: (e) => this.notify.erro(e),
       });
     }
   }
@@ -427,6 +477,11 @@ export abstract class RecepcaoStore implements OnInit {
   criarGrupo(): void {
     if (!this.gNome.trim() || !this.gInicio || !this.gFim || this.gSel().size === 0) {
       this.notify.aviso('Nome, período e ao menos uma unidade são obrigatórios.');
+      return;
+    }
+    // daterange(inicio,fim) vazio quando iguais — mesma regra do bloqueio.
+    if (this.gFim <= this.gInicio) {
+      this.notify.aviso('O fim do período do grupo deve ser após o início.');
       return;
     }
     this.salvandoGrupo.set(true);
@@ -709,7 +764,8 @@ export abstract class RecepcaoStore implements OnInit {
   emCurso(r: ReservaResumo): boolean {
     const ini = r.entradaprevista.slice(0, 10);
     const fim = r.saidaprevista.slice(0, 10);
-    return r.status === 'i' && ini <= this.hojeIso && fim > this.hojeIso;
+    // fim >= hoje: quem sai hoje ainda está na casa durante o dia.
+    return r.status === 'i' && ini <= this.hojeIso && fim >= this.hojeIso;
   }
 
   chegaHoje(r: ReservaResumo): boolean {

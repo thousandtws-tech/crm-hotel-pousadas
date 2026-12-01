@@ -88,7 +88,10 @@ export abstract class DashboardStore implements OnInit {
   private readonly notify = inject(NotifyService);
   private readonly tour = inject(TourService);
 
-  protected readonly hoje = new Date();
+  // getter (não campo): sessão aberta após a meia-noite mostra o novo dia.
+  protected get hoje(): Date {
+    return new Date();
+  }
   protected readonly carregandoOps = signal(true);
   protected readonly carregandoFin = signal(true);
   protected readonly dados = signal<DashboardResponse | null>(null);
@@ -169,13 +172,19 @@ export abstract class DashboardStore implements OnInit {
     });
   }
 
+  // sequencial — dois presets clicados rápido ou rajada realtime: a
+  // resposta mais lenta (período errado) não sobrescreve a mais nova.
+  private seqFin = 0;
+
   carregarFin(): void {
     this.carregandoFin.set(true);
+    const seq = ++this.seqFin;
     const i = isoLocal(this.ini());
     const f = isoLocal(this.fim());
     // 1 request consolidada — o backend resolve as 5 leituras em paralelo.
     this.relatoriosApi.painelFinanceiro(i, f).subscribe({
       next: (p) => {
+        if (seq !== this.seqFin) return;
         this.resumo.set(p.resumo);
         this.serieRecebido.set(p.serie_recebido);
         this.serieReservas.set(p.serie_reservas);
@@ -184,6 +193,8 @@ export abstract class DashboardStore implements OnInit {
         this.carregandoFin.set(false);
       },
       error: (e) => {
+        if (seq !== this.seqFin) return;
+        this.resumo.set(null);
         this.notify.erro(e);
         this.carregandoFin.set(false);
       },

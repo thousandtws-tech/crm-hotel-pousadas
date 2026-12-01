@@ -119,7 +119,8 @@ impl ReservaRepository for PgReservaRepository {
                    OR c.cpf ILIKE '%' || $6 || '%'
                    OR a.nome ILIKE '%' || $6 || '%'
                    OR a.numero::text ILIKE '%' || $6 || '%'
-                   OR r.id::text = $6)";
+                   OR r.id::text = $6)
+              AND ($7::date IS NULL OR r.saidaprevista = $7)";
 
         let status = filtro.status;
         let ini = filtro.periodo.map(|p| p.entrada);
@@ -133,13 +134,14 @@ impl ReservaRepository for PgReservaRepository {
             .bind(ini)
             .bind(fim)
             .bind(busca)
+            .bind(filtro.saida_em)
             .fetch_one(&self.pool)
             .await
             .map_err(map_db_err)?;
 
         let items = sqlx::query_as::<_, ReservaResumo>(&format!(
             "SELECT {RESUMO_SEL} {RESUMO_FROM} {WHERE}
-             ORDER BY r.entradaprevista DESC, r.id DESC LIMIT $7 OFFSET $8"
+             ORDER BY r.entradaprevista DESC, r.id DESC LIMIT $8 OFFSET $9"
         ))
         .bind(filtro.idacomodacao)
         .bind(filtro.idcliente)
@@ -147,6 +149,7 @@ impl ReservaRepository for PgReservaRepository {
         .bind(ini)
         .bind(fim)
         .bind(busca)
+        .bind(filtro.saida_em)
         .bind(page.limit())
         .bind(page.offset())
         .fetch_all(&self.pool)
@@ -329,13 +332,13 @@ impl ReservaRepository for PgReservaRepository {
                       WHERE (r.idacomodacao = a.id OR ra.abrange_todas OR a.abrange_todas)
                         AND r.status IN ('p','i')
                         AND r.periodo && daterange(CURRENT_DATE, CURRENT_DATE + 1, '[]')
-                      LIMIT 1) AS idreserva_hoje,
+                      ORDER BY r.status DESC LIMIT 1) AS idreserva_hoje,
                     (SELECT r.status::text FROM reserva r
                       JOIN acomodacao ra ON ra.id = r.idacomodacao
                       WHERE (r.idacomodacao = a.id OR ra.abrange_todas OR a.abrange_todas)
                         AND r.status IN ('p','i')
                         AND r.periodo && daterange(CURRENT_DATE, CURRENT_DATE + 1, '[]')
-                      LIMIT 1) AS status_hoje,
+                      ORDER BY r.status DESC LIMIT 1) AS status_hoje,
                     EXISTS(SELECT 1 FROM bloqueio b
                       JOIN acomodacao ba ON ba.id = b.idacomodacao
                       WHERE (b.idacomodacao = a.id OR ba.abrange_todas OR a.abrange_todas)

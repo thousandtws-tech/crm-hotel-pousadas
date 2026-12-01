@@ -104,8 +104,11 @@ impl DashboardRepository for PgDashboardRepository {
             "SELECT
                 (SELECT COUNT(*) FROM acomodacao WHERE ativo) AS total_acomodacoes,
                 (SELECT COUNT(*) FROM acomodacao a WHERE a.ativo AND NOT EXISTS (
-                    SELECT 1 FROM reserva r WHERE r.idacomodacao = a.id
-                      AND (r.status = 'i' OR (r.status = 'p' AND r.entradaprevista <= $1 AND r.saidaprevista >= $1))
+                    SELECT 1 FROM reserva r
+                    JOIN acomodacao ra ON ra.id = r.idacomodacao
+                    WHERE (r.idacomodacao = a.id OR ra.abrange_todas OR a.abrange_todas)
+                      AND r.status IN ('p','i')
+                      AND r.periodo && daterange($1, $1, '[]')
                 )) AS acomodacoes_disponiveis,
                 (SELECT COUNT(DISTINCT idacomodacao) FROM reserva WHERE status = 'i')
                     AS acomodacoes_ocupadas,
@@ -113,9 +116,9 @@ impl DashboardRepository for PgDashboardRepository {
                     AS hospedes_atuais,
                 (SELECT COUNT(*) FROM reserva WHERE checkin_em::date = $1) AS checkins_hoje,
                 (SELECT COUNT(*) FROM reserva WHERE checkout_em::date = $1) AS checkouts_hoje,
-                (SELECT COUNT(*) FROM reserva WHERE entradaprevista = $1 AND status = 'p')
+                (SELECT COUNT(*) FROM reserva WHERE entradaprevista <= $1 AND status = 'p')
                     AS checkins_pendentes_hoje,
-                (SELECT COUNT(*) FROM reserva WHERE saidaprevista = $1 AND status = 'i')
+                (SELECT COUNT(*) FROM reserva WHERE saidaprevista <= $1 AND status = 'i')
                     AS checkouts_pendentes_hoje",
         )
         .bind(hoje)

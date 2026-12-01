@@ -253,11 +253,11 @@ pub fn build(state: AppState) -> Router {
             get(routes::reservas::grupo_unidades),
         )
         .route("/grupos/{id}", delete(routes::reservas::remover_grupo))
+        // sem cache_curto: a recepção lista operadoras na hora — cache de
+        // 60s esconderia empresa recém-cadastrada por outro colega.
         .route(
             "/operadoras",
-            get(routes::operadoras::listar)
-                .post(routes::operadoras::criar)
-                .route_layer(from_fn(middleware::cache_curto)),
+            get(routes::operadoras::listar).post(routes::operadoras::criar),
         )
         .route("/operadoras/{id}", put(routes::operadoras::atualizar))
         .route(
@@ -1128,10 +1128,11 @@ pub fn build(state: AppState) -> Router {
             "/financeiro/resumo",
             get(routes::relatorios::resumo_financeiro),
         )
+        // sem cache_curto: o realtime da Home dispara reload a cada
+        // delta — max-age=60 servia resposta velha por até um minuto.
         .route(
             "/financeiro/painel",
-            get(routes::relatorios::painel_financeiro)
-                .route_layer(from_fn(middleware::cache_curto)),
+            get(routes::relatorios::painel_financeiro),
         )
         .route(
             "/financeiro/painel-completo",

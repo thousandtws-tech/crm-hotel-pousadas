@@ -121,6 +121,7 @@ impl IaTool for ReservasListar {
             idacomodacao: None,
             idcliente: None,
             busca: a.busca.filter(|b| !b.trim().is_empty()),
+            saida_em: None,
         };
         let page = self
             .repo
