@@ -77,6 +77,7 @@ const iso = (d: Date): string =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 const HOJE = iso(new Date());
+const ONTEM = iso(new Date(Date.now() - 864e5));
 const AMANHA = iso(new Date(Date.now() + 864e5));
 const DEPOIS = iso(new Date(Date.now() + 3 * 864e5));
 
@@ -435,9 +436,13 @@ describe('RecepcaoStore', () => {
     expect(store.bloqueioAlvoS()).not.toBeNull();
   });
 
-  it('desbloquearQuarto resolve o bloqueio vigente e chama DELETE /bloqueios/{id}', () => {
+  it('desbloquearQuarto respeita o cancelamento e confirma com DELETE', async () => {
     boot();
-    store.desbloquearQuarto(PAINEL.mapa[3]); // quarto 4 → bloqueio id 5
+    confirm.perguntar.mockResolvedValueOnce(false);
+    await store.desbloquearQuarto(PAINEL.mapa[3]); // quarto 4 → bloqueio id 5
+    http.expectNone(`${API}/bloqueios/5`);
+
+    await store.desbloquearQuarto(PAINEL.mapa[3]);
     const req = http.expectOne(`${API}/bloqueios/5`);
     expect(req.request.method).toBe('DELETE');
     req.flush(null);
@@ -606,6 +611,10 @@ describe('RecepcaoStore', () => {
     expect(store.emCurso(RES(90, 'i', HOJE, HOJE))).toBe(true);
     expect(store.chegaHoje(RES(42, 'p', HOJE, DEPOIS))).toBe(true);
     expect(store.chegaHoje(RES(42, 'p', AMANHA, DEPOIS))).toBe(false);
+    // pendente atrasada (chegou ontem, ainda não fez check-in) — mesmo
+    // critério da coluna Chegadas e do tape chart: segue precisando.
+    expect(store.chegaHoje(RES(42, 'p', ONTEM, AMANHA))).toBe(true);
+    expect(store.chegaHoje(RES(42, 'p', ONTEM, HOJE))).toBe(false);
     expect(store.st('i').rotulo).toBe('Hospedado');
   });
 });

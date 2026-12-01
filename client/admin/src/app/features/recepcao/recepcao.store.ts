@@ -614,10 +614,15 @@ export abstract class RecepcaoStore implements OnInit {
     });
   }
 
-  desbloquearQuarto(q: MapaQuarto, ev?: Event): void {
+  async desbloquearQuarto(q: MapaQuarto, ev?: Event): Promise<void> {
     ev?.stopPropagation();
     const b = this.bloqueioDe(q);
     if (!b) return;
+    const ok = await this.confirm.perguntar(
+      `Desbloquear ${q.nome} (${b.motivo})? O período volta à venda.`,
+      { titulo: 'Desbloquear quarto', confirmar: 'Desbloquear' },
+    );
+    if (!ok) return;
     this.reservasApi.desbloquear(b.id).subscribe({
       next: () => {
         this.notify.ok(`${q.nome} desbloqueado.`);
@@ -728,7 +733,7 @@ export abstract class RecepcaoStore implements OnInit {
         this.abrirBloqueio(e.q);
         break;
       case 'desbloquear':
-        this.desbloquearQuarto(e.q);
+        void this.desbloquearQuarto(e.q);
         break;
       case 'limpar':
         this.marcarLimpa(e.q);
@@ -775,7 +780,13 @@ export abstract class RecepcaoStore implements OnInit {
   }
 
   chegaHoje(r: ReservaResumo): boolean {
-    return r.status === 'p' && r.entradaprevista.slice(0, 10) === this.hojeIso;
+    // mesmo critério da coluna Chegadas e do tape chart: chega hoje ou está
+    // atrasado — pendente que chegou ontem continua precisando de check-in.
+    return (
+      r.status === 'p' &&
+      r.entradaprevista.slice(0, 10) <= this.hojeIso &&
+      this.hojeIso < r.saidaprevista.slice(0, 10)
+    );
   }
 
   protected readonly num = num;

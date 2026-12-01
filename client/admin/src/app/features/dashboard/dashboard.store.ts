@@ -3,7 +3,12 @@
 import { computed, inject, signal, OnInit, effect, Directive } from '@angular/core';
 import { RelatoriosApi } from '@core/api/relatorios.api';
 import type { StatusReserva } from '@core/models/comum.models';
-import { DashboardResponse, PontoSerie, ResumoFinanceiro } from '@core/models/relatorios.models';
+import {
+  DashboardCards,
+  DashboardResponse,
+  PontoSerie,
+  ResumoFinanceiro,
+} from '@core/models/relatorios.models';
 import { NotifyService } from '@core/services/notify.service';
 import { RealtimeService } from '@core/services/realtime.service';
 import { TourService } from '@core/services/tour.service';
@@ -162,7 +167,15 @@ export abstract class DashboardStore implements OnInit {
     this.carregandoOps.set(true);
     this.relatoriosApi.dashboard().subscribe({
       next: (d) => {
-        this.dados.set(d);
+        // normalização na borda: payload parcial (mock/seção ausente)
+        // não pode envenenar o signal e derrubar a view inteira.
+        this.dados.set({
+          ...d,
+          cards: d.cards ?? ({} as DashboardCards),
+          checkins_pendentes: d.checkins_pendentes ?? [],
+          checkouts_pendentes: d.checkouts_pendentes ?? [],
+          ultimas_reservas: d.ultimas_reservas ?? [],
+        });
         this.carregandoOps.set(false);
       },
       error: (e) => {

@@ -251,7 +251,7 @@
                           ') · clique para desbloquear'
                         "
                         [attr.aria-label]="'Desbloquear ' + a.nome + ' — ' + b.motivo"
-                        (click)="$event.stopPropagation(); desbloquear(b)"
+                        (click)="$event.stopPropagation(); desbloquear(b, a.nome)"
                       >
                         <mat-icon>lock</mat-icon>
                         @if (geo.w >= 60) {

@@ -189,6 +189,17 @@ pub trait ReservaRepository: Send + Sync {
         &self,
     ) -> Result<crate::queries::PendenciasFechamento, DomainError>;
 
+    /// Reservas ativas ('p'/'i') ocupando `idacomodacao` no período —
+    /// usado antes de criar bloqueio: bloquear uma unidade com reserva
+    /// esconderia o hóspede no mapa. `alvo_abrange` = true quando a unidade
+    /// bloqueada é do tipo "pousada inteira" (conflita com qualquer quarto).
+    async fn reservas_conflitantes(
+        &self,
+        idacomodacao: i64,
+        alvo_abrange: bool,
+        periodo: &PeriodoEstadia,
+    ) -> Result<Vec<ReservaResumo>, DomainError>;
+
     /// Bloqueio formal — tira a unidade de toda disponibilidade.
     async fn bloqueio_criar(
         &self,

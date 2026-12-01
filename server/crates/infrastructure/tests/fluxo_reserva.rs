@@ -426,3 +426,39 @@ async fn tarifa_periodo_overlap_mesma_prioridade(pool: PgPool) {
         .await
         .expect("mesma prioridade sem overlap");
 }
+
+/// Bloquear um período com reserva ativa esconde o hóspede no mapa — o
+/// service rejeita apontando a reserva em conflito; sem reserva, cria.
+#[sqlx::test(migrations = "../../migrations")]
+async fn bloqueio_sobre_reserva_rejeitado(pool: PgPool) {
+    let c = cenario(pool).await;
+    let (entrada, saida) = datas();
+
+    c.services
+        .reservas
+        .criar(&c.ator, input_reserva(&c, entrada, saida))
+        .await
+        .expect("reserva");
+
+    let err = c
+        .services
+        .reservas
+        .bloquear(&c.ator, c.idacomodacao, entrada, saida, "pintura")
+        .await
+        .expect_err("bloqueio sobre reserva deve falhar");
+    assert_eq!(err.code(), "CONFLITO");
+    assert!(err.to_string().contains("reserva"));
+
+    // período livre — mesma unidade, dias seguintes → aceita
+    c.services
+        .reservas
+        .bloquear(
+            &c.ator,
+            c.idacomodacao,
+            saida + Duration::days(1),
+            saida + Duration::days(3),
+            "pintura",
+        )
+        .await
+        .expect("bloqueio em período livre");
+}

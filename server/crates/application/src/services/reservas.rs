@@ -2192,7 +2192,32 @@ impl ReservaService {
         if motivo.len() < 3 {
             return Err(DomainError::validacao("Informe o motivo do bloqueio.").into());
         }
-        PeriodoEstadia::new(inicio, fim)?;
+        let periodo = PeriodoEstadia::new(inicio, fim)?;
+        // Bloqueio sobre reserva ativa esconde o hóspede no mapa (o chip
+        // 'bloqueado' tem precedência) e tira o quarto de disponibilidade
+        // no meio da estadia — rejeita e aponta a reserva em conflito.
+        let alvo = self.acomodacoes.buscar(idacomodacao).await?;
+        let conflitos = self
+            .reservas
+            .reservas_conflitantes(
+                idacomodacao,
+                alvo.as_ref().is_some_and(|a| a.abrange_todas),
+                &periodo,
+            )
+            .await?;
+        if let Some(r) = conflitos.first() {
+            let extra = if conflitos.len() > 1 {
+                format!(" e mais {} reserva(s)", conflitos.len() - 1)
+            } else {
+                String::new()
+            };
+            return Err(DomainError::conflito(format!(
+                "O período conflita com a reserva Nº{} ({}, {} a {}){extra} — \
+                 remaneje ou cancele antes de bloquear.",
+                r.id, r.cliente_nome, r.entradaprevista, r.saidaprevista
+            ))
+            .into());
+        }
         let bloqueio = self
             .reservas
             .bloqueio_criar(idacomodacao, inicio, fim, motivo, ator.id)
@@ -2232,7 +2257,42 @@ impl ReservaService {
                 DomainError::validacao("Selecione ao menos uma unidade (rooming list).").into(),
             );
         }
-        PeriodoEstadia::new(input.inicio, input.fim)?;
+        let periodo = PeriodoEstadia::new(input.inicio, input.fim)?;
+        // Mesmo cuidado do bloqueio avulso: grupo com `bloquear` tira as
+        // unidades de venda no período — reserva ativa nelas é conflito.
+        if input.bloquear.unwrap_or(true) {
+            let ativas = self
+                .acomodacoes
+                .listar(
+                    true,
+                    PageParams {
+                        page: 1,
+                        per_page: 200,
+                    },
+                )
+                .await?;
+            let abrange = |id: i64| {
+                ativas
+                    .items
+                    .iter()
+                    .find(|a| a.id == id)
+                    .is_some_and(|a| a.abrange_todas)
+            };
+            for &ida in &input.unidades {
+                let conflitos = self
+                    .reservas
+                    .reservas_conflitantes(ida, abrange(ida), &periodo)
+                    .await?;
+                if let Some(r) = conflitos.first() {
+                    return Err(DomainError::conflito(format!(
+                        "Uma unidade do grupo já tem a reserva Nº{} ({}, {} a {}) no período — \
+                         remaneje ou cancele antes de bloquear.",
+                        r.id, r.cliente_nome, r.entradaprevista, r.saidaprevista
+                    ))
+                    .into());
+                }
+            }
+        }
         Ok(self
             .reservas
             .grupo_criar(

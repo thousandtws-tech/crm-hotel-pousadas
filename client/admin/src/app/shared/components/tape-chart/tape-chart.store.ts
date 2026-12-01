@@ -18,6 +18,7 @@ import { ReservasApi } from '@core/api/reservas.api';
 import { Acomodacao } from '@core/models/catalogo.models';
 import { StatusReserva } from '@core/models/comum.models';
 import { Bloqueio, MapaQuarto, ReservaResumo } from '@core/models/reservas.models';
+import { ConfirmService } from '@core/services/confirm.service';
 import { NotifyService } from '@core/services/notify.service';
 import { RealtimeService } from '@core/services/realtime.service';
 
@@ -36,6 +37,7 @@ export abstract class TapeChartStore implements OnInit {
   private readonly acomodacoesApi = inject(AcomodacoesApi);
   private readonly reservasApi = inject(ReservasApi);
   private readonly notify = inject(NotifyService);
+  private readonly confirm = inject(ConfirmService);
   private readonly router = inject(Router);
   protected readonly rt = inject(RealtimeService);
   private readonly destroyRef = inject(DestroyRef);
@@ -328,7 +330,7 @@ export abstract class TapeChartStore implements OnInit {
   ngOnInit(): void {
     this.acomodacoesApi.listarAcomodacoes(1, 200, true).subscribe({
       next: (p) => this.acomodacoes.set(p.items),
-      error: () => undefined,
+      error: (e) => this.notify.erro(e),
     });
     this.carregarEventos();
   }
@@ -509,8 +511,14 @@ export abstract class TapeChartStore implements OnInit {
     this.quartoAcao.emit({ q, acao });
   }
 
-  /** Clicar na faixa hachurada remove o bloqueio daquele quarto. */
-  desbloquear(b: Bloqueio): void {
+  /** Clicar na faixa hachurada remove o bloqueio daquele quarto — com
+      confirmação, igual às demais ações destrutivas da recepção. */
+  async desbloquear(b: Bloqueio, nomeQuarto?: string): Promise<void> {
+    const ok = await this.confirm.perguntar(
+      `Remover o bloqueio${nomeQuarto ? ` de ${nomeQuarto}` : ''} (${b.motivo})? O período volta à venda.`,
+      { titulo: 'Desbloquear quarto', confirmar: 'Desbloquear' },
+    );
+    if (!ok) return;
     this.reservasApi.desbloquear(b.id).subscribe({
       next: () => {
         this.notify.ok('Bloqueio removido.');

@@ -413,6 +413,28 @@ impl ReservaRepository for PgReservaRepository {
         })
     }
 
+    async fn reservas_conflitantes(
+        &self,
+        idacomodacao: i64,
+        alvo_abrange: bool,
+        periodo: &PeriodoEstadia,
+    ) -> Result<Vec<ReservaResumo>, DomainError> {
+        sqlx::query_as::<_, ReservaResumo>(&format!(
+            "SELECT {RESUMO_SEL} {RESUMO_FROM}
+             WHERE r.status IN ('p','i')
+               AND r.periodo && daterange($2::date, $3::date, '[]')
+               AND ($4::bool OR r.idacomodacao = $1 OR a.abrange_todas)
+             ORDER BY r.entradaprevista"
+        ))
+        .bind(idacomodacao)
+        .bind(periodo.entrada)
+        .bind(periodo.saida)
+        .bind(alvo_abrange)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(map_db_err)
+    }
+
     async fn bloqueio_criar(
         &self,
         idacomodacao: i64,
