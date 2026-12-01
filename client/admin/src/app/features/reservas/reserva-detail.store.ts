@@ -323,7 +323,18 @@ export abstract class ReservaDetailStore implements OnInit {
     if (!this.contasCarregadas) {
       this.contasCarregadas = true;
       this.financeiroApi.listarContasFinanceiras(false).subscribe({
-        next: (c) => this.contas.set(c),
+        next: (c) => {
+          this.contas.set(c);
+          // Pix cai no banco — pré-seleciona a conta bancária (recepção só
+          // confirma); sem bancária cadastrada, cai na primeira conta.
+          if (!this.recebForm.controls.idconta_financeira.value && c.length) {
+            const banco =
+              c.find((x) => String(x.tipo).includes('banc')) ??
+              c.find((x) => /banc/i.test(x.nome)) ??
+              c[0];
+            this.recebForm.controls.idconta_financeira.setValue(banco.id);
+          }
+        },
         error: () => {
           this.contasCarregadas = false;
         },
@@ -354,9 +365,25 @@ export abstract class ReservaDetailStore implements OnInit {
     this.carregando.set(false);
   }
 
+  /** Preenche o valor com o saldo restante (total − já recebido) — o caso
+   *  comum é quitar ou receber o sinal exato; a recepção ajusta se divergir.
+   *  Só preenche se o campo estiver vazio para não atropelar digitação. */
+  private preencherValorSugerido(): void {
+    if (this.recebForm.controls.valor.value) return;
+    const r = this.r();
+    if (!r) return;
+    const total = Number((r as { valor_total?: string }).valor_total ?? 0) || 0;
+    const recebido = this.recebimentos().reduce((s, b) => s + Number(b.valor), 0);
+    const saldo = Math.max(0, Math.round((total - recebido) * 100) / 100);
+    if (saldo > 0) this.recebForm.controls.valor.setValue(saldo);
+  }
+
   private recarregarRecebimentos(): void {
     this.reservasApi.listarRecebimentos(this.id()).subscribe({
-      next: (b) => this.recebimentos.set(b),
+      next: (b) => {
+        this.recebimentos.set(b);
+        this.preencherValorSugerido();
+      },
       error: () => undefined,
     });
   }
