@@ -57,7 +57,7 @@ WITH quartos(numero, tipo, cap, camas, cor) AS (VALUES
 INSERT INTO acomodacao (idtipo_acomodacao, nome, numero, valor, capacidade,
                         descricao, cor, andar)
 SELECT t.id,
-       'Quarto ' || lpad(q.numero::text, 2, '0'),
+       q.tipo,
        q.numero,
        CASE WHEN q.tipo = 'King' THEN 400.00 ELSE 350.00 END,
        q.cap,
