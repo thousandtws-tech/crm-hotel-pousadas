@@ -10,7 +10,6 @@ mod common;
 
 use async_trait::async_trait;
 use chrono::Utc;
-use rust_decimal::Decimal;
 use clarituz_application::dto::{
     CheckoutPublicoInput, RecebimentoReservaInput, ReembolsarPagamentoInput,
 };
@@ -24,6 +23,7 @@ use clarituz_domain::DomainError;
 use clarituz_infrastructure::repositories::{PgPagamentoRepository, PgReservaRepository};
 use clarituz_infrastructure::EventBus;
 use common::{cenario, input_reserva};
+use rust_decimal::Decimal;
 use sqlx::PgPool;
 use std::sync::Arc;
 use uuid::Uuid;
@@ -523,4 +523,89 @@ async fn quitacao_manual_integral_bloqueia_novo_checkout(pool: PgPool) {
         .await
         .unwrap_err();
     assert!(err.to_string().contains("saldo"), "erro inesperado: {err}");
+}
+
+/// Regressão do cenário crítico: hóspede pagou no Pix direto, recepção
+/// registrou — o sweeper NÃO pode cancelar a reserva no vencimento do
+/// hold. Sem a guarda de baixas manuais, toda reserva paga no Pix era
+/// cancelada 30 min após a criação.
+#[sqlx::test(migrations = "../../migrations")]
+async fn hold_expirado_nao_cancela_reserva_com_recebimento_manual(pool: PgPool) {
+    let c = cenario(pool.clone()).await;
+    let (idreserva, _token) = reserva_do_site(&c, &pool).await;
+    let svc = service(&pool);
+
+    c.services
+        .tesouraria
+        .receber_em_reserva(
+            &c.ator,
+            idreserva,
+            RecebimentoReservaInput {
+                idconta_financeira: c.idconta_financeira,
+                valor: Decimal::new(21000, 2),
+                data: None,
+                idforma_pagamento: Some(c.idforma_pagamento),
+                observacao: None,
+                comprovante: None,
+            },
+        )
+        .await
+        .expect("recebimento manual");
+
+    sqlx::query("UPDATE reserva SET expira_em = now() - interval '1 minute' WHERE id = $1")
+        .bind(idreserva)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    svc.conciliar().await.unwrap();
+
+    let st: String = sqlx::query_scalar("SELECT status::text FROM reserva WHERE id = $1")
+        .bind(idreserva)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(st, "p", "reserva com dinheiro recebido NÃO pode expirar");
+}
+
+/// Mesma blindagem no trilho online: pagamento confirmado pelo gateway
+/// protege a reserva do sweeper mesmo com hold vencido.
+#[sqlx::test(migrations = "../../migrations")]
+async fn hold_expirado_nao_cancela_reserva_paga_online(pool: PgPool) {
+    let c = cenario(pool.clone()).await;
+    let (idreserva, token) = reserva_do_site(&c, &pool).await;
+    let svc = service(&pool);
+
+    svc.criar_checkout_publico(CheckoutPublicoInput {
+        token,
+        tipo: TipoPagamento::Integral,
+    })
+    .await
+    .unwrap();
+
+    let p = sqlx::query_scalar::<_, i64>("SELECT id FROM pagamento LIMIT 1")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let ev = evento_session(
+        &format!("cs_fake_{p}"),
+        &format!("pi_fake_{p}"),
+        "checkout.session.completed",
+    );
+    svc.processar_evento(&ev).await.unwrap();
+
+    sqlx::query("UPDATE reserva SET expira_em = now() - interval '1 minute' WHERE id = $1")
+        .bind(idreserva)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    svc.conciliar().await.unwrap();
+
+    let st: String = sqlx::query_scalar("SELECT status::text FROM reserva WHERE id = $1")
+        .bind(idreserva)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(st, "p", "reserva paga online NÃO pode expirar");
 }

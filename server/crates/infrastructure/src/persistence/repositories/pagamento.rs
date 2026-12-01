@@ -622,6 +622,19 @@ impl PagamentoRepository for PgPagamentoRepository {
                 ORDER BY p.criado_em DESC LIMIT 1)
              FROM reserva r
              WHERE r.status = 'p' AND r.expira_em IS NOT NULL AND r.expira_em < now()
+               -- Dinheiro liquidado blinda o hold: pagamento online confirmado
+               -- ou recebimento manual (Pix direto/dinheiro) na tesouraria.
+               -- Sem essa guarda o sweeper cancelava reserva PAGA 30 min após
+               -- a criação — o pior cenário operacional possível. Em dúvida,
+               -- não cancela: um humano sempre pode cancelar manualmente,
+               -- mas ninguém desfaz um cancelamento automático indevido.
+               AND NOT EXISTS (SELECT 1 FROM pagamento pg
+                               WHERE pg.idreserva = r.id
+                                 AND pg.status IN ('pago', 'reembolso_parcial', 'reembolsado'))
+               AND NOT EXISTS (SELECT 1 FROM baixa_lancamento b
+                               JOIN lancamento l ON l.id = b.idlancamento
+                               WHERE l.idreserva = r.id AND l.tipo = 'receber'
+                                 AND l.status <> 'cancelado')
              LIMIT $1",
         )
         .bind(limite)
