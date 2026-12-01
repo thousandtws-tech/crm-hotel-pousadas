@@ -306,7 +306,10 @@ export class PagarReservaComponent implements OnInit {
 
   /** WhatsApp da recepção para envio do comprovante — confirmação manual. */
   public whatsappComprovante(): string {
-    const msg = 'Olá! Acabei de pagar o Pix da minha reserva e vou enviar o comprovante.';
+    const nome = this.st()?.hospede?.trim();
+    const msg = nome
+      ? `Olá, sou ${nome}! Acabei de concluir o pagamento da minha reserva e vou enviar o comprovante.`
+      : 'Olá! Acabei de concluir o pagamento da minha reserva e vou enviar o comprovante.';
     return `https://wa.me/${HOTEL_CONFIG.whatsapp}?text=${encodeURIComponent(msg)}`;
   }
 
