@@ -15,6 +15,14 @@ export interface CheckoutOutput {
   idpagamento: number;
 }
 
+export interface PixDireto {
+  chave: string;
+  beneficiario: string;
+  valor_centavos: number;
+  copia_cola: string;
+  qr_svg: string;
+}
+
 export interface PagamentoResumo {
   tipo: TipoPagamento;
   status: StatusPagamento;
@@ -66,6 +74,21 @@ export class PaymentService {
     try {
       return await firstValueFrom(
         this.http.post<CheckoutOutput>(`${this.api}/checkout`, { token, tipo })
+      );
+    } catch {
+      return null;
+    }
+  }
+
+  /** Pix DIRETO à pousada (fora do gateway): copia-e-cola/QR com o valor
+   *  calculado no servidor pela mesma regra do checkout. `null` = chave não
+   *  configurada — a UI esconde a opção. A confirmação é manual na recepção. */
+  public async pixDireto(token: string, tipo: TipoPagamento): Promise<PixDireto | null> {
+    try {
+      return await firstValueFrom(
+        this.http.get<PixDireto>(`${this.api}/pix`, {
+          params: new HttpParams().set('token', token).set('tipo', tipo)
+        })
       );
     } catch {
       return null;

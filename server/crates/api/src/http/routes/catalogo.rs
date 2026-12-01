@@ -524,6 +524,55 @@ pub async fn obter_estabelecimento(
     Ok(Json(s.services.estabelecimento.obter().await?))
 }
 
+#[derive(Debug, Deserialize)]
+pub struct PixQuery {
+    /// Centavos — ausente = payload aberto (pagador digita o valor).
+    pub valor_centavos: Option<i64>,
+    /// Identificador no extrato do dono (ex.: RES42) — alfanumérico ≤25.
+    pub txid: Option<String>,
+}
+
+/// GET /estabelecimento/pix — chave Pix de recebimento direto com
+/// copia-e-cola BR Code + QR em SVG para o balcão. 404 sem chave
+/// configurada — a UI esconde o bloco nesse caso.
+pub async fn pix_estabelecimento(
+    State(s): State<AppState>,
+    _ator: Ator,
+    Query(q): Query<PixQuery>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let dados = s
+        .services
+        .pix
+        .dados()
+        .await?
+        .ok_or_else(|| DomainError::nao_encontrado("Chave Pix não configurada."))?;
+    let txid = q.txid.unwrap_or_else(|| {
+        format!(
+            "PIX{}",
+            chrono::Utc::now().timestamp().unsigned_abs() % 1_000_000
+        )
+    });
+    let copia = clarituz_application::services::pix::PixService::copia_cola(
+        &dados,
+        q.valor_centavos,
+        &txid,
+    )?;
+    let qr = qrcode::QrCode::new(copia.as_bytes())
+        .map_err(|e| DomainError::regra(format!("QR inválido: {e}")))?;
+    let svg = qr
+        .render::<qrcode::render::svg::Color>()
+        .min_dimensions(280, 280)
+        .quiet_zone(true)
+        .build();
+    Ok(Json(serde_json::json!({
+        "chave": dados.chave,
+        "beneficiario": dados.beneficiario,
+        "cidade": dados.cidade,
+        "copia_cola": copia,
+        "qr_svg": svg,
+    })))
+}
+
 pub async fn obter_endereco(
     State(s): State<AppState>,
     _ator: Ator,

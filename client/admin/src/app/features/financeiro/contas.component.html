@@ -303,6 +303,7 @@
                     <th>Pagamento</th>
                     <th>Por</th>
                     <th class="tr">Valor</th>
+                    <th>Comprovante</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -313,6 +314,21 @@
                       <td>{{ b.forma_pagamento ?? '—' }}</td>
                       <td>{{ b.funcionario ?? '—' }}</td>
                       <td class="tr">{{ fmt(b.valor) }}</td>
+                      <td>
+                        @if (b.comprovante) {
+                          <button
+                            type="button"
+                            class="btn-icone"
+                            title="Ver comprovante anexado"
+                            aria-label="Ver comprovante anexado"
+                            (click)="abrirComprovanteBaixa(b)"
+                          >
+                            <mat-icon>receipt_long</mat-icon>
+                          </button>
+                        } @else {
+                          <span class="muted">—</span>
+                        }
+                      </td>
                     </tr>
                   }
                 </tbody>

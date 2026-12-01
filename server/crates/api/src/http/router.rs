@@ -1077,6 +1077,10 @@ pub fn build(state: AppState) -> Router {
                 .route_layer(from_fn(middleware::cache_curto)),
         )
         .route(
+            "/estabelecimento/pix",
+            get(routes::catalogo::pix_estabelecimento),
+        )
+        .route(
             "/estabelecimento/endereco",
             get(routes::catalogo::obter_endereco)
                 .put(routes::catalogo::salvar_endereco)
@@ -1464,6 +1468,13 @@ pub fn build(state: AppState) -> Router {
             "/api/v1/publico/pagamentos/checkout",
             post(routes::pagamentos_online::checkout_publico).route_layer(from_fn_with_state(
                 IpRateLimit::novo(10, Duration::from_secs(60)),
+                IpRateLimit::middleware,
+            )),
+        )
+        .route(
+            "/api/v1/publico/pagamentos/pix",
+            get(routes::pagamentos_online::pix_publico).route_layer(from_fn_with_state(
+                IpRateLimit::novo(60, Duration::from_secs(60)),
                 IpRateLimit::middleware,
             )),
         )

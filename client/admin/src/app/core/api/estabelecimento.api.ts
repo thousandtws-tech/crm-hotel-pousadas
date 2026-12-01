@@ -15,6 +15,16 @@ export class EstabelecimentoApi extends ApiHttp {
     return this.put<M.Estabelecimento>('/estabelecimento', input);
   }
 
+  /** Pix direto da pousada com copia-e-cola/QR — 404 quando a chave não
+   *  está configurada (a UI esconde o bloco nesse caso). */
+  pix(valorCentavos?: number, txid?: string) {
+    const qs: string[] = [];
+    if (valorCentavos && valorCentavos > 0) qs.push(`valor_centavos=${Math.round(valorCentavos)}`);
+    if (txid) qs.push(`txid=${encodeURIComponent(txid)}`);
+    const q = qs.length ? `?${qs.join('&')}` : '';
+    return this.get<M.PixEstabelecimento>(`/estabelecimento/pix${q}`);
+  }
+
   obterEndereco() {
     return this.get<M.EnderecoEstabelecimento>('/estabelecimento/endereco');
   }

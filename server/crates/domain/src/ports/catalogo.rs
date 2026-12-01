@@ -276,6 +276,11 @@ pub struct DadosEstabelecimento {
     pub pin_fechamento: Option<String>,
     /// Janelas de alta temporada — bloqueiam early/late check-in.
     pub temporada_alta: Option<serde_json::Value>,
+    /// Pix de recebimento direto — chave/tipo/beneficiario/banco.
+    pub pix_chave: Option<String>,
+    pub pix_tipo: Option<String>,
+    pub pix_beneficiario: Option<String>,
+    pub pix_banco: Option<String>,
     /// Concorrência otimista — divergência → 409.
     pub version: Option<i64>,
 }

@@ -1,6 +1,7 @@
 // Lógica e estado de reserva-detail — separada da camada de UI (reserva-detail.component.ts).
 // O componente herda os membros; templates e comportamento não mudam.
-import { inject, signal, computed, input, output, OnInit, effect, Directive } from '@angular/core';
+import { inject, signal, computed, input, output, OnInit, effect, Directive, DestroyRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, Validators } from '@angular/forms';
 import { EstabelecimentoApi } from '@core/api/estabelecimento.api';
@@ -12,6 +13,7 @@ import { RelatoriosApi } from '@core/api/relatorios.api';
 import { ReservasApi } from '@core/api/reservas.api';
 import { ComunicacaoApi } from '@core/api/comunicacao.api';
 import { ItemFila } from '@core/models/comunicacao.models';
+import { PixEstabelecimento } from '@core/models/estabelecimento.models';
 import { STATUS_RESERVA } from '@core/models/reservas.models';
 import { num } from '@core/utils/num.utils';
 import {
@@ -37,7 +39,7 @@ import { RealtimeService } from '@core/services/realtime.service';
 import { TourService } from '@core/services/tour.service';
 import { AuthStore } from '@core/services/auth.store';
 import { imprimirFnrh } from '@shared/utils/fnrh-print';
-import { switchMap } from 'rxjs';
+import { switchMap, debounceTime } from 'rxjs';
 
 type Modal =
   'checkin' | 'checkout' | 'dados-checkin' | 'dados-checkout' | 'cancelar' | 'fnrh' | 'qr' | null;
@@ -103,6 +105,7 @@ export abstract class ReservaDetailStore implements OnInit {
     });
   }
   private readonly estabelecimentoApi = inject(EstabelecimentoApi);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly financeiroApi = inject(FinanceiroApi);
   private readonly frigobaresApi = inject(FrigobaresApi);
   private readonly impressorasApi = inject(ImpressorasApi);
@@ -272,12 +275,16 @@ export abstract class ReservaDetailStore implements OnInit {
         this.id.set(r.id);
         this.r.set(r);
         this.carregarExtras(r);
+        this.carregarPix();
       },
       error: (e) => {
         this.carregando.set(false);
         this.notify.erro(e);
       },
     });
+    this.recebForm.controls.valor.valueChanges
+      .pipe(debounceTime(500), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.carregarPix());
   }
 
   /** Volta: embutido por input emite `fechou`; embutido por rota-filha sobe um
@@ -435,6 +442,39 @@ export abstract class ReservaDetailStore implements OnInit {
     const svg = this.qrFnrh()?.qr_svg;
     return svg ? `data:image/svg+xml;utf8,${encodeURIComponent(svg)}` : '';
   });
+
+  /** Pix direto da pousada no recebimento manual — copia-e-cola/QR com o
+   *  valor digitado; sem chave configurada o bloco some silenciosamente. */
+  protected readonly pixDados = signal<PixEstabelecimento | null>(null);
+  protected readonly pixSrc = computed(() => {
+    const svg = this.pixDados()?.qr_svg;
+    return svg ? `data:image/svg+xml;utf8,${encodeURIComponent(svg)}` : '';
+  });
+  protected readonly pixCopiado = signal(false);
+
+  /** Recarrega o copia-e-cola/QR — o valor digitado no form entra no payload,
+   *  então o hóspede não precisa digitar nada no app do banco. */
+  carregarPix(): void {
+    const res = this.r();
+    if (!res) return;
+    const valor = Number(this.recebForm.controls.valor.value) || 0;
+    const centavos = Math.round(valor * 100);
+    this.estabelecimentoApi
+      .pix(centavos > 0 ? centavos : undefined, `RES${res.id}`)
+      .subscribe({
+        next: (d) => this.pixDados.set(d),
+        error: () => this.pixDados.set(null),
+      });
+  }
+
+  copiarPixCopiaCola(): void {
+    const copia = this.pixDados()?.copia_cola;
+    if (!copia) return;
+    void navigator.clipboard.writeText(copia).then(() => {
+      this.pixCopiado.set(true);
+      setTimeout(() => this.pixCopiado.set(false), 2000);
+    });
+  }
 
   abrirQrFnrh(): void {
     const res = this.r();

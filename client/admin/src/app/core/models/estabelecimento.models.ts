@@ -24,6 +24,10 @@ export interface Estabelecimento {
   retencao_dados_anos?: number;
   dpo_email?: string | null;
   google_review_url?: string | null;
+  pix_chave?: string | null;
+  pix_tipo?: string | null;
+  pix_beneficiario?: string | null;
+  pix_banco?: string | null;
   fnrh_assinatura?: boolean;
   temporada_alta?: JanelaTemporada[] | null;
   version?: number;
@@ -77,3 +81,11 @@ export interface ImpressoraDescoberta {
 }
 
 // ---- Pagamentos online (Stripe) -------------------------------------------
+
+/** Pix de recebimento direto — copia-e-cola BR Code + QR pronto para exibição. */
+export interface PixEstabelecimento {
+  chave: string;
+  beneficiario: string;
+  copia_cola: string;
+  qr_svg: string;
+}

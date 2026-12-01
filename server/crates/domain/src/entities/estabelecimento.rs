@@ -33,6 +33,12 @@ pub struct Estabelecimento {
     pub pin_fechamento: Option<String>,
     /// Janelas de alta temporada — bloqueiam early/late check-in.
     pub temporada_alta: Option<serde_json::Value>,
+    /// Pix de recebimento direto (sem gateway) — copia-e-cola no link de
+    /// pagamento e QR no balcão; confirmação é sempre manual.
+    pub pix_chave: Option<String>,
+    pub pix_tipo: Option<String>,
+    pub pix_beneficiario: Option<String>,
+    pub pix_banco: Option<String>,
     pub version: i64,
     pub criado_em: DateTime<Utc>,
     pub atualizado_em: DateTime<Utc>,

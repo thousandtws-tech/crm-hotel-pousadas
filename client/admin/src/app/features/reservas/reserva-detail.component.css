@@ -729,3 +729,44 @@ table.plain td {
     grid-template-columns: 1fr;
   }
 }
+
+/* Pix direto no recebimento manual — QR à direita, dados à esquerda. */
+.pix-bloco {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 12px;
+  margin: 4px 0 8px;
+  border: 1px dashed var(--borda, #d9d2c4);
+  border-radius: 10px;
+  background: var(--fundo-suave, #faf8f3);
+}
+
+.pix-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.pix-titulo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.pix-chave {
+  word-break: break-all;
+  font-size: 0.85rem;
+}
+
+.pix-info .btn-ghost {
+  align-self: flex-start;
+}
+
+.pix-qr {
+  flex-shrink: 0;
+  border-radius: 6px;
+}

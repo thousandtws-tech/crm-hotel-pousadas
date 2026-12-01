@@ -253,6 +253,20 @@
             <label class="lbl2">Valor recebido (R$)</label>
             <input class="input-inn" type="number" step="0.01" min="0.01" formControlName="valor" placeholder="0,00" />
           </div>
+          @if (pixDados(); as pix) {
+            <div class="pix-bloco">
+              <div class="pix-info">
+                <span class="pix-titulo"><mat-icon>qr_code</mat-icon> Pix direto da pousada</span>
+                <span class="muted">Beneficiário: {{ pix.beneficiario }}</span>
+                <span class="muted pix-chave">{{ pix.chave }}</span>
+                <button class="btn-ghost" type="button" (click)="copiarPixCopiaCola()">
+                  <mat-icon>{{ pixCopiado() ? 'check' : 'content_copy' }}</mat-icon>
+                  {{ pixCopiado() ? 'Copiado!' : 'Copiar copia-e-cola' }}
+                </button>
+              </div>
+              <img class="pix-qr" [src]="pixSrc()" alt="QR Code Pix com o valor do recebimento" width="150" height="150" />
+            </div>
+          }
           <div class="fg2">
             <label class="lbl2">Conta de destino</label>
             <select class="input-inn" formControlName="idconta_financeira">

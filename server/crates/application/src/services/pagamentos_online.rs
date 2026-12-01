@@ -277,6 +277,60 @@ impl PagamentosOnlineService {
 
     // -- fluxo público (site) --------------------------------------------------
 
+    /// Valor de uma cobrança pública SEM efeito colateral — mesma regra do
+    /// checkout (status, hold, total − pago, sinal%), para o Pix direto
+    /// exibir QR/copia-e-cola com o número exato que o hóspede verá.
+    pub async fn valor_cobranca_publico(
+        &self,
+        token: Uuid,
+        tipo: TipoPagamento,
+    ) -> AppResult<(i64, i64)> {
+        let idreserva = self
+            .pagamentos
+            .reserva_por_token(token)
+            .await?
+            .ok_or_else(|| DomainError::nao_encontrado("Reserva não encontrada."))?;
+        let reserva = self
+            .reservas
+            .buscar_detalhe(idreserva)
+            .await?
+            .ok_or_else(|| DomainError::nao_encontrado("Reserva não encontrada."))?;
+        if reserva.status != clarituz_domain::enums::StatusReserva::Pendente {
+            return Err(
+                DomainError::conflito("Esta reserva não está aguardando pagamento.").into(),
+            );
+        }
+        if let Some(exp) = reserva_expira(&reserva) {
+            if exp < chrono::Utc::now() {
+                return Err(DomainError::conflito(
+                    "O prazo de pagamento desta reserva expirou. Faça uma nova reserva.",
+                )
+                .into());
+            }
+        }
+        let total = reserva
+            .consumo
+            .as_ref()
+            .map(|c| c.valor_estadia)
+            .filter(|v| *v > Decimal::ZERO)
+            .ok_or_else(|| DomainError::regra("Reserva sem valor de estadia."))?;
+        let total_centavos = centavos(total)?;
+        let ja_pago = self.centavos_pagos(idreserva).await?;
+        let valor_centavos = match tipo {
+            // Integral e Saldo quitam o restante — integral só é oferecido
+            // quando nada foi pago, então convergem para o mesmo valor.
+            TipoPagamento::Integral | TipoPagamento::Saldo => total_centavos - ja_pago,
+            TipoPagamento::Sinal => total_centavos * i64::from(self.sinal_percentual) / 100,
+            TipoPagamento::Extra => {
+                return Err(DomainError::validacao("Tipo de pagamento inválido.").into())
+            }
+        };
+        if valor_centavos <= 0 {
+            return Err(DomainError::regra("Não há saldo a pagar nesta reserva.").into());
+        }
+        Ok((idreserva, valor_centavos))
+    }
+
     /// Cria sessão de checkout para a reserva identificada pelo token
     /// público opaco. Recalcula o valor no servidor — o corpo da request
     /// nunca traz dinheiro.

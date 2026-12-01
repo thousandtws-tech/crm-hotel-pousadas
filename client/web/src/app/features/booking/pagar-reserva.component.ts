@@ -1,7 +1,7 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Meta } from '@angular/platform-browser';
-import { PaymentService, StatusReserva, TipoPagamento } from '../../core/services/payment.service';
+import { PaymentService, PixDireto, StatusReserva, TipoPagamento } from '../../core/services/payment.service';
 import { SeoService } from '../../core/services/seo.service';
 import { HOTEL_CONFIG } from '../../core/config/hotel-config';
 
@@ -94,7 +94,7 @@ type Estado = 'carregando' | 'erro' | 'expirada' | 'encerrada' | 'ok';
                 <label class="flex items-start gap-3 p-3 border rounded-lg cursor-pointer"
                   [class]="tipo() === 'integral' ? 'border-[#054054] bg-white' : 'border-gray-200'">
                   <input type="radio" name="tipoPag" value="integral"
-                    [checked]="tipo() === 'integral'" (change)="tipo.set('integral')" class="mt-0.5" />
+                    [checked]="tipo() === 'integral'" (change)="escolherTipo('integral')" class="mt-0.5" />
                   <span class="flex-1">
                     <span class="block text-sm font-medium text-[#032B38]">Pagamento integral</span>
                     <span class="block text-xs text-gray-500">{{ reais(s.valor_total_centavos) }} — reserva garantida</span>
@@ -103,7 +103,7 @@ type Estado = 'carregando' | 'erro' | 'expirada' | 'encerrada' | 'ok';
                 <label class="flex items-start gap-3 p-3 border rounded-lg cursor-pointer"
                   [class]="tipo() === 'sinal' ? 'border-[#054054] bg-white' : 'border-gray-200'">
                   <input type="radio" name="tipoPag" value="sinal"
-                    [checked]="tipo() === 'sinal'" (change)="tipo.set('sinal')" class="mt-0.5" />
+                    [checked]="tipo() === 'sinal'" (change)="escolherTipo('sinal')" class="mt-0.5" />
                   <span class="flex-1">
                     <span class="block text-sm font-medium text-[#032B38]">Sinal de {{ s.sinal_percentual }}% agora</span>
                     <span class="block text-xs text-gray-500">
@@ -150,6 +150,56 @@ type Estado = 'carregando' | 'erro' | 'expirada' | 'encerrada' | 'ok';
               </p>
             </div>
             }
+
+            @if (pixDados(); as pix) {
+              <div class="rounded-xl border border-emerald-200 bg-emerald-50/40 p-6 mt-6 space-y-4">
+                <h2 class="text-lg font-semibold text-[#032B38]">Ou pague direto no Pix da pousada</h2>
+                <p class="text-xs text-gray-600">
+                  Sem taxa de gateway — o valor vai integralmente para a pousada.
+                </p>
+
+                @if (payment.online() !== true) {
+                  <div class="flex flex-wrap gap-2">
+                    @if (st()!.pago_centavos === 0) {
+                      <button type="button" (click)="escolherTipo('integral')"
+                        class="px-3 py-1.5 text-xs rounded-full border cursor-pointer"
+                        [class]="tipo() === 'integral' ? 'border-[#054054] bg-white font-semibold' : 'border-gray-300 text-gray-600'">
+                        Integral — {{ reais(st()!.valor_total_centavos) }}
+                      </button>
+                      <button type="button" (click)="escolherTipo('sinal')"
+                        class="px-3 py-1.5 text-xs rounded-full border cursor-pointer"
+                        [class]="tipo() === 'sinal' ? 'border-[#054054] bg-white font-semibold' : 'border-gray-300 text-gray-600'">
+                        Sinal de {{ st()!.sinal_percentual }}%
+                      </button>
+                    }
+                  </div>
+                }
+
+                <div class="flex flex-col sm:flex-row items-center gap-5">
+                  <img [src]="pixSrc()" alt="QR Code Pix com o valor do pagamento"
+                    class="w-44 h-44 rounded-lg border border-gray-200 bg-white p-2" width="176" height="176" />
+                  <div class="flex-1 space-y-2 text-center sm:text-left">
+                    <p class="text-2xl font-semibold text-[#032B38]">{{ reais(pix.valor_centavos) }}</p>
+                    <p class="text-xs text-gray-600">Beneficiário: <strong>{{ pix.beneficiario }}</strong></p>
+                    <button type="button" (click)="copiarPix()"
+                      class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#054054] text-white text-sm cursor-pointer">
+                      {{ pixCopiado() ? '✓ Copiado!' : 'Copiar código Pix' }}
+                    </button>
+                  </div>
+                </div>
+
+                <div class="border-t border-emerald-200 pt-3 text-xs text-gray-700 space-y-1">
+                  <p>
+                    <strong>Importante:</strong> o Pix direto é confirmado manualmente pela recepção.
+                    Após pagar, envie o comprovante pelo WhatsApp para agilizar a confirmação:
+                  </p>
+                  <a [href]="whatsappComprovante()" target="_blank" rel="noopener"
+                    class="inline-flex items-center gap-1 font-semibold text-emerald-700 underline">
+                    Enviar comprovante por WhatsApp
+                  </a>
+                </div>
+              </div>
+            }
           }
         }
       }
@@ -168,6 +218,13 @@ export class PagarReservaComponent implements OnInit {
   public readonly tipo = signal<TipoPagamento>('integral');
   public readonly pagando = signal<boolean>(false);
   public readonly erroPag = signal<string>('');
+  /** Pix direto à pousada — null = chave não configurada (bloco some). */
+  public readonly pixDados = signal<PixDireto | null>(null);
+  public readonly pixCopiado = signal<boolean>(false);
+  public readonly pixSrc = computed(() => {
+    const svg = this.pixDados()?.qr_svg;
+    return svg ? `data:image/svg+xml;utf8,${encodeURIComponent(svg)}` : '';
+  });
 
   public readonly restante = computed(() => {
     const s = this.st();
@@ -203,12 +260,43 @@ export class PagarReservaComponent implements OnInit {
         }
         if (s.pago_centavos > 0) this.tipo.set('saldo');
         this.estado.set('ok');
+        void this.carregarPix();
       })
       .catch(() => this.estado.set('erro'));
   }
 
   private restanteCalc(s: StatusReserva): number {
     return Math.max(0, s.valor_total_centavos - s.pago_centavos);
+  }
+
+  /** Recarrega o copia-e-cola/QR do Pix direto para o tipo escolhido —
+   *  o valor é calculado no servidor pela mesma regra do checkout online. */
+  public async carregarPix(): Promise<void> {
+    const token = this.route.snapshot.paramMap.get('token') ?? '';
+    if (!token) return;
+    this.pixDados.set(await this.payment.pixDireto(token, this.tipo()));
+  }
+
+  /** Troca o tipo de pagamento e re-gera o Pix com o novo valor. */
+  public escolherTipo(t: TipoPagamento): void {
+    if (this.tipo() === t) return;
+    this.tipo.set(t);
+    void this.carregarPix();
+  }
+
+  public copiarPix(): void {
+    const copia = this.pixDados()?.copia_cola;
+    if (!copia) return;
+    void navigator.clipboard.writeText(copia).then(() => {
+      this.pixCopiado.set(true);
+      setTimeout(() => this.pixCopiado.set(false), 2000);
+    });
+  }
+
+  /** WhatsApp da recepção para envio do comprovante — confirmação manual. */
+  public whatsappComprovante(): string {
+    const msg = 'Olá! Acabei de pagar o Pix da minha reserva e vou enviar o comprovante.';
+    return `https://wa.me/${HOTEL_CONFIG.whatsapp}?text=${encodeURIComponent(msg)}`;
   }
 
   public async pagar(): Promise<void> {

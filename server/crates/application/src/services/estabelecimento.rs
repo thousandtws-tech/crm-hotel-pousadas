@@ -37,6 +37,48 @@ impl EstabelecimentoService {
             Some(v) => Some(sanitizar_temporada_alta(&v)),
             None => self.repo.obter().await?.and_then(|e| e.temporada_alta),
         };
+        // Pix: campo ausente no payload preserva o gravado (cliente antigo
+        // não apaga a chave); string vazia limpa o campo de propósito.
+        let atual = if input.pix_chave.is_none()
+            || input.pix_tipo.is_none()
+            || input.pix_beneficiario.is_none()
+            || input.pix_banco.is_none()
+        {
+            self.repo.obter().await?
+        } else {
+            None
+        };
+        let pix = |novo: Option<String>, gravado: Option<String>| -> Option<String> {
+            match novo {
+                Some(s) => {
+                    let t = s.trim().to_string();
+                    if t.is_empty() {
+                        None
+                    } else {
+                        Some(t)
+                    }
+                }
+                None => gravado,
+            }
+        };
+        let pix_tipo = match input.pix_tipo.as_deref() {
+            Some(t) if !t.trim().is_empty() => {
+                let t = t.trim().to_lowercase();
+                if !matches!(
+                    t.as_str(),
+                    "cpf" | "cnpj" | "email" | "telefone" | "aleatoria"
+                ) {
+                    return Err(crate::error::AppError::from(
+                        clarituz_domain::error::DomainError::validacao(
+                            "Tipo de chave Pix inválido — use cpf, cnpj, email, telefone ou aleatoria.",
+                        ),
+                    ));
+                }
+                Some(t)
+            }
+            Some(_) => None,
+            None => atual.as_ref().and_then(|e| e.pix_tipo.clone()),
+        };
         let dados = DadosEstabelecimento {
             cnpj: input.cnpj,
             razao_social: input.razao_social,
@@ -93,6 +135,19 @@ impl EstabelecimentoService {
                 .pin_fechamento
                 .map(|s| s.trim().to_string())
                 .filter(|s| s.len() >= 4),
+            pix_chave: pix(
+                input.pix_chave,
+                atual.as_ref().and_then(|e| e.pix_chave.clone()),
+            ),
+            pix_tipo,
+            pix_beneficiario: pix(
+                input.pix_beneficiario,
+                atual.as_ref().and_then(|e| e.pix_beneficiario.clone()),
+            ),
+            pix_banco: pix(
+                input.pix_banco,
+                atual.as_ref().and_then(|e| e.pix_banco.clone()),
+            ),
             temporada_alta,
             version: input.version,
         };

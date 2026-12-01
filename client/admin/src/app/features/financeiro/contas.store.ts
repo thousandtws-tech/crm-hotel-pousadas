@@ -4,6 +4,7 @@ import { computed, effect, inject, signal, OnInit, Directive } from '@angular/co
 import { RealtimeService } from '@core/services/realtime.service';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { FinanceiroApi } from '@core/api/financeiro.api';
+import { ReservasApi } from '@core/api/reservas.api';
 import { PagamentosApi } from '@core/api/pagamentos.api';
 import { num } from '@core/utils/num.utils';
 import {
@@ -64,6 +65,7 @@ export abstract class FinContasStore implements OnInit {
   }
 
   private readonly financeiroApi = inject(FinanceiroApi);
+  private readonly reservasApi = inject(ReservasApi);
   private readonly pagamentosApi = inject(PagamentosApi);
   private readonly notify = inject(NotifyService);
   private readonly tour = inject(TourService);
@@ -401,6 +403,19 @@ export abstract class FinContasStore implements OnInit {
       this.contas().find((c) => c.ativo && c.tipo === 'banco') ??
       this.contas().find((c) => c.ativo);
     this.baixaForm.patchValue({ idconta_financeira: conta?.id ?? null });
+  }
+
+  /** Abre o comprovante da baixa em nova aba — blob autenticado. */
+  protected abrirComprovanteBaixa(b: BaixaView): void {
+    if (!b.comprovante) return;
+    this.reservasApi.comprovanteRecebimento(b.id).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        window.open(url, '_blank');
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      },
+      error: (e) => this.notify.erro(e),
+    });
   }
 
   fecharBaixa(): void {

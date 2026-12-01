@@ -51,6 +51,10 @@ fn dados(wifi: &str, version: Option<i64>) -> DadosEstabelecimento {
         retencao_dados_anos: Some(5),
         temporada_alta: Some(serde_json::json!([])),
         fnrh_assinatura: true,
+        pix_chave: Some("pix@espiritomar.com.br".into()),
+        pix_tipo: Some("email".into()),
+        pix_beneficiario: Some("Pousada Espirito do Mar".into()),
+        pix_banco: Some("Banco do Brasil".into()),
         version,
         ..Default::default()
     }
@@ -76,6 +80,14 @@ async fn primeiro_save_insere_e_obter_retorna_concierge(pool: PgPool) {
         lido.info_servicos.as_deref(),
         Some("Piscina, café da manhã, estacionamento")
     );
+    // pix de recebimento direto faz o round-trip completo
+    assert_eq!(lido.pix_chave.as_deref(), Some("pix@espiritomar.com.br"));
+    assert_eq!(lido.pix_tipo.as_deref(), Some("email"));
+    assert_eq!(
+        lido.pix_beneficiario.as_deref(),
+        Some("Pousada Espirito do Mar")
+    );
+    assert_eq!(lido.pix_banco.as_deref(), Some("Banco do Brasil"));
 }
 
 #[sqlx::test(migrations = "../../migrations")]

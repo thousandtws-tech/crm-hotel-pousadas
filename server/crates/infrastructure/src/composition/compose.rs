@@ -503,6 +503,9 @@ pub fn build_services(settings: &Settings, pool: &PgPool, eventos: &EventBus) ->
         estabelecimento: Arc::new(EstabelecimentoService::new(Arc::new(
             PgEstabelecimentoRepository::new(pool.clone()),
         ))),
+        pix: Arc::new(clarituz_application::services::pix::PixService::new(
+            Arc::new(PgEstabelecimentoRepository::new(pool.clone())),
+        )),
         impressoras: Arc::new(ImpressoraService::new(impressora_repo, impressora_gw)),
         financeiro: Arc::new(FinanceiroService::new(Arc::new(
             PgFinanceiroRepository::new(pool.clone()),

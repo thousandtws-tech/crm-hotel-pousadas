@@ -213,6 +213,56 @@
           </button>
         </fieldset>
         <fieldset class="fld">
+          <legend>Pix de recebimento direto — sem taxa de gateway</legend>
+          <p class="muted" style="margin: 0 0 8px">
+            A chave aparece no link de pagamento do hóspede (QR + copia-e-cola com valor
+            preenchido) e no balcão para a recepção. A confirmação é manual: o recebimento
+            é registrado na reserva com o comprovante.
+          </p>
+          <div class="duo">
+            <label class="lbl">
+              Tipo da chave
+              <select class="input-inn" formControlName="pix_tipo">
+                <option value="">—</option>
+                <option value="cpf">CPF</option>
+                <option value="cnpj">CNPJ</option>
+                <option value="email">E-mail</option>
+                <option value="telefone">Telefone</option>
+                <option value="aleatoria">Aleatória (EVP)</option>
+              </select>
+            </label>
+            <label class="lbl">
+              Chave Pix
+              <input
+                class="input-inn"
+                type="text"
+                formControlName="pix_chave"
+                placeholder="email@pousada.com.br ou UUID aleatório"
+              />
+            </label>
+          </div>
+          <div class="duo">
+            <label class="lbl">
+              Nome do beneficiário (como aparece no app do banco)
+              <input
+                class="input-inn"
+                type="text"
+                formControlName="pix_beneficiario"
+                placeholder="Pousada Espírito do Mar"
+              />
+            </label>
+            <label class="lbl">
+              Banco (referência interna)
+              <input
+                class="input-inn"
+                type="text"
+                formControlName="pix_banco"
+                placeholder="Banco do Brasil, Nubank…"
+              />
+            </label>
+          </div>
+        </fieldset>
+        <fieldset class="fld">
           <legend>Concierge Maria — o que a IA pode responder ao hóspede</legend>
           <div class="duo">
             <label class="lbl">

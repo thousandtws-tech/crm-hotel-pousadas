@@ -42,6 +42,12 @@ pub struct EstabelecimentoInput {
     pub pin_fechamento: Option<String>,
     /// Janelas de alta temporada `[{inicio,fim,rotulo}]` — bloqueiam early/late.
     pub temporada_alta: Option<serde_json::Value>,
+    /// Pix de recebimento direto: chave + tipo (cpf|cnpj|email|telefone|
+    /// aleatoria) + beneficiário + banco. Ausente no payload = preserva.
+    pub pix_chave: Option<String>,
+    pub pix_tipo: Option<String>,
+    pub pix_beneficiario: Option<String>,
+    pub pix_banco: Option<String>,
     /// Concorrência otimista.
     pub version: Option<i64>,
 }

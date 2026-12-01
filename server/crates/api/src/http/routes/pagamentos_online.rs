@@ -67,6 +67,54 @@ pub async fn status_publico(
     ))
 }
 
+#[derive(Debug, Deserialize)]
+pub struct PixPublicoQuery {
+    pub token: Uuid,
+    pub tipo: clarituz_domain::enums::TipoPagamento,
+}
+
+/// GET /api/v1/publico/pagamentos/pix — Pix DIRETO à pousada (fora do
+/// gateway): o valor é calculado no servidor pela mesma regra do checkout
+/// e o copia-e-cola/QR já vão preenchidos. A confirmação é manual — a
+/// recepção registra o recebimento com comprovante; a reserva NÃO confirma
+/// sozinha. 404 sem chave configurada — o site esconde a opção.
+pub async fn pix_publico(
+    State(s): State<AppState>,
+    Query(q): Query<PixPublicoQuery>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    let dados = s
+        .services
+        .pix
+        .dados()
+        .await?
+        .ok_or_else(|| DomainError::nao_encontrado("Pix direto indisponível."))?;
+    let (idreserva, valor_centavos) = s
+        .services
+        .pagamentos_online
+        .valor_cobranca_publico(q.token, q.tipo)
+        .await?;
+    let txid = format!("RES{idreserva}");
+    let copia = clarituz_application::services::pix::PixService::copia_cola(
+        &dados,
+        Some(valor_centavos),
+        &txid,
+    )?;
+    let qr = qrcode::QrCode::new(copia.as_bytes())
+        .map_err(|e| DomainError::regra(format!("QR inválido: {e}")))?;
+    let svg = qr
+        .render::<qrcode::render::svg::Color>()
+        .min_dimensions(280, 280)
+        .quiet_zone(true)
+        .build();
+    Ok(Json(serde_json::json!({
+        "chave": dados.chave,
+        "beneficiario": dados.beneficiario,
+        "valor_centavos": valor_centavos,
+        "copia_cola": copia,
+        "qr_svg": svg,
+    })))
+}
+
 // ---------------------------------------------------------------------------
 // upsell do portal — token opaco da reserva (mesmo escopo do concierge)
 // ---------------------------------------------------------------------------

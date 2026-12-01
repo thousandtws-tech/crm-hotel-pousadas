@@ -44,6 +44,7 @@ pub mod orcamentos;
 pub mod pagamentos;
 pub mod pagamentos_online;
 pub mod pdv;
+pub mod pix;
 pub mod pre_reserva;
 pub mod preditivo;
 pub mod resend;
@@ -122,6 +123,9 @@ pub struct Services {
     pub funcionarios: Arc<FuncionarioService>,
     pub cargos: Arc<CargosService>,
     pub estabelecimento: Arc<EstabelecimentoService>,
+    /// Pix de recebimento direto — copia-e-cola BR Code a partir da chave
+    /// cadastrada; confirmação sempre manual (sem gateway).
+    pub pix: Arc<crate::services::pix::PixService>,
     pub impressoras: Arc<ImpressoraService>,
     /// `None` sem `INTEGRACOES_MASTER_KEY` — rotas respondem 503
     /// explícito (nunca cofre improvisado).
