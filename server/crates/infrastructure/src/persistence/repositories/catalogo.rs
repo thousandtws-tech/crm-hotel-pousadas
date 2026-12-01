@@ -1236,6 +1236,7 @@ impl EstabelecimentoRepository for PgEstabelecimentoRepository {
                     cadastur, politica_cancelamento, retencao_dados_anos, dpo_email, google_review_url,
                     fnrh_assinatura, pin_fechamento, temporada_alta,
                     pix_chave, pix_tipo, pix_beneficiario, pix_banco,
+                    pagamento_recepcao_ativo, pagamento_recepcao_msg,
                     version, criado_em, atualizado_em
              FROM estabelecimento ORDER BY id LIMIT 1",
         )
@@ -1278,6 +1279,7 @@ impl EstabelecimentoRepository for PgEstabelecimentoRepository {
                 fnrh_assinatura = $23, pin_fechamento = $24,
                 temporada_alta = $26,
                 pix_chave = $27, pix_tipo = $28, pix_beneficiario = $29, pix_banco = $30,
+                pagamento_recepcao_ativo = $31, pagamento_recepcao_msg = $32,
                 version = version + 1,
                 atualizado_em = now()
              WHERE id = (SELECT id FROM estabelecimento ORDER BY id LIMIT 1)
@@ -1288,6 +1290,7 @@ impl EstabelecimentoRepository for PgEstabelecimentoRepository {
                        cadastur, politica_cancelamento, retencao_dados_anos, dpo_email, google_review_url,
                        fnrh_assinatura, pin_fechamento, temporada_alta,
                        pix_chave, pix_tipo, pix_beneficiario, pix_banco,
+                       pagamento_recepcao_ativo, pagamento_recepcao_msg,
                        version, criado_em, atualizado_em",
         )
         .bind(&d.cnpj)
@@ -1320,6 +1323,8 @@ impl EstabelecimentoRepository for PgEstabelecimentoRepository {
         .bind(&d.pix_tipo)
         .bind(&d.pix_beneficiario)
         .bind(&d.pix_banco)
+        .bind(d.pagamento_recepcao_ativo)
+        .bind(&d.pagamento_recepcao_msg)
         .fetch_optional(&mut *tx)
         .await
         .map_err(map_db_err)?;
@@ -1346,17 +1351,19 @@ impl EstabelecimentoRepository for PgEstabelecimentoRepository {
                      wifi_nome, wifi_senha, horario_checkin, horario_checkout, horario_cafe, info_servicos,
                      cadastur, politica_cancelamento, retencao_dados_anos, dpo_email,
                      fnrh_assinatura, pin_fechamento, google_review_url, temporada_alta,
-                     pix_chave, pix_tipo, pix_beneficiario, pix_banco)
+                     pix_chave, pix_tipo, pix_beneficiario, pix_banco,
+                     pagamento_recepcao_ativo, pagamento_recepcao_msg)
                  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
                          $12, $13, $14, $15, $16, $17,
                          $18, $19, $20, $21, $22, $23, $24, $25,
-                         $26, $27, $28, $29)
+                         $26, $27, $28, $29, $30, $31)
                  RETURNING id, cnpj, razao_social, site, email, telefone, celular,
                            impressora_ip, impressora_porta, impressora_ativa, taxa_early, taxa_late,
                            wifi_nome, wifi_senha, horario_checkin, horario_checkout, horario_cafe, info_servicos,
                            cadastur, politica_cancelamento, retencao_dados_anos, dpo_email, google_review_url,
                            fnrh_assinatura, pin_fechamento, temporada_alta,
                            pix_chave, pix_tipo, pix_beneficiario, pix_banco,
+                           pagamento_recepcao_ativo, pagamento_recepcao_msg,
                            version, criado_em, atualizado_em",
             )
             .bind(&d.cnpj)
@@ -1388,6 +1395,8 @@ impl EstabelecimentoRepository for PgEstabelecimentoRepository {
             .bind(&d.pix_tipo)
             .bind(&d.pix_beneficiario)
             .bind(&d.pix_banco)
+            .bind(d.pagamento_recepcao_ativo)
+            .bind(&d.pagamento_recepcao_msg)
             .fetch_one(&mut *tx)
             .await
             .map_err(map_db_err)?

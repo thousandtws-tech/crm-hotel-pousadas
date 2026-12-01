@@ -28,6 +28,8 @@ export interface Estabelecimento {
   pix_tipo?: string | null;
   pix_beneficiario?: string | null;
   pix_banco?: string | null;
+  pagamento_recepcao_ativo?: boolean | null;
+  pagamento_recepcao_msg?: string | null;
   fnrh_assinatura?: boolean;
   temporada_alta?: JanelaTemporada[] | null;
   version?: number;

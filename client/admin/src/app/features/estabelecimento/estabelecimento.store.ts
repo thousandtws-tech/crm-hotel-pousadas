@@ -159,6 +159,8 @@ export abstract class EstabelecimentoStore implements OnInit {
     pix_tipo: [''],
     pix_beneficiario: [''],
     pix_banco: [''],
+    pagamento_recepcao_ativo: [true],
+    pagamento_recepcao_msg: [''],
     retencao_dados_anos: [5],
     fnrh_assinatura: [false],
     // CDC — faixas escalonadas: reembolso integral, parcial e nenhum.
@@ -310,6 +312,8 @@ export abstract class EstabelecimentoStore implements OnInit {
           pix_tipo: e.pix_tipo ?? '',
           pix_beneficiario: e.pix_beneficiario ?? '',
           pix_banco: e.pix_banco ?? '',
+          pagamento_recepcao_ativo: e.pagamento_recepcao_ativo ?? true,
+          pagamento_recepcao_msg: e.pagamento_recepcao_msg ?? '',
           retencao_dados_anos: e.retencao_dados_anos ?? 5,
           fnrh_assinatura: e.fnrh_assinatura ?? false,
           pol1_dias: fx(0)?.ate_dias ?? 15,
@@ -385,6 +389,8 @@ export abstract class EstabelecimentoStore implements OnInit {
         pix_tipo: empty(v.pix_tipo),
         pix_beneficiario: empty(v.pix_beneficiario),
         pix_banco: empty(v.pix_banco),
+        pagamento_recepcao_ativo: !!v.pagamento_recepcao_ativo,
+        pagamento_recepcao_msg: empty(v.pagamento_recepcao_msg),
         retencao_dados_anos: Number(v.retencao_dados_anos) || 5,
         fnrh_assinatura: !!v.fnrh_assinatura,
         politica_cancelamento: {

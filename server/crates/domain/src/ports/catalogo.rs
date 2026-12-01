@@ -281,6 +281,8 @@ pub struct DadosEstabelecimento {
     pub pix_tipo: Option<String>,
     pub pix_beneficiario: Option<String>,
     pub pix_banco: Option<String>,
+    pub pagamento_recepcao_ativo: bool,
+    pub pagamento_recepcao_msg: Option<String>,
     /// Concorrência otimista — divergência → 409.
     pub version: Option<i64>,
 }

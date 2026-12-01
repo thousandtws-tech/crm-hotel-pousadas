@@ -55,6 +55,8 @@ fn dados(wifi: &str, version: Option<i64>) -> DadosEstabelecimento {
         pix_tipo: Some("email".into()),
         pix_beneficiario: Some("Pousada Espirito do Mar".into()),
         pix_banco: Some("Banco do Brasil".into()),
+        pagamento_recepcao_ativo: false,
+        pagamento_recepcao_msg: Some("Quite no check-in — fale com a recepção.".into()),
         version,
         ..Default::default()
     }
@@ -88,6 +90,11 @@ async fn primeiro_save_insere_e_obter_retorna_concierge(pool: PgPool) {
         Some("Pousada Espirito do Mar")
     );
     assert_eq!(lido.pix_banco.as_deref(), Some("Banco do Brasil"));
+    assert!(!lido.pagamento_recepcao_ativo);
+    assert_eq!(
+        lido.pagamento_recepcao_msg.as_deref(),
+        Some("Quite no check-in — fale com a recepção.")
+    );
 }
 
 #[sqlx::test(migrations = "../../migrations")]

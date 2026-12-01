@@ -48,6 +48,8 @@ pub struct EstabelecimentoInput {
     pub pix_tipo: Option<String>,
     pub pix_beneficiario: Option<String>,
     pub pix_banco: Option<String>,
+    pub pagamento_recepcao_ativo: Option<bool>,
+    pub pagamento_recepcao_msg: Option<String>,
     /// Concorrência otimista.
     pub version: Option<i64>,
 }

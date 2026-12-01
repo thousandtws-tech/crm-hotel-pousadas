@@ -59,11 +59,28 @@ export class PaymentService {
   private readonly onlineState = signal<boolean | null>(null);
   public readonly online = this.onlineState.asReadonly();
 
+  /** Aviso de "pagamento na recepção" — editável/desativável nas
+   *  configurações da pousada. Chega no mesmo response do config. */
+  private readonly recepcaoState = signal<{ ativo: boolean; msg: string | null } | null>(null);
+  public readonly recepcao = this.recepcaoState.asReadonly();
+
   public constructor() {
-    this.http.get<{ pagamento_online: boolean }>(`${this.api}/config`).subscribe({
-      next: (c) => this.onlineState.set(Boolean(c?.pagamento_online)),
-      error: () => this.onlineState.set(false),
-    });
+    this.http
+      .get<{
+        pagamento_online: boolean;
+        pagamento_recepcao_ativo?: boolean;
+        pagamento_recepcao_msg?: string | null;
+      }>(`${this.api}/config`)
+      .subscribe({
+        next: (c) => {
+          this.onlineState.set(Boolean(c?.pagamento_online));
+          this.recepcaoState.set({
+            ativo: c?.pagamento_recepcao_ativo !== false,
+            msg: c?.pagamento_recepcao_msg ?? null,
+          });
+        },
+        error: () => this.onlineState.set(false),
+      });
   }
 
   /**

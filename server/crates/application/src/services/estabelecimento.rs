@@ -43,6 +43,8 @@ impl EstabelecimentoService {
             || input.pix_tipo.is_none()
             || input.pix_beneficiario.is_none()
             || input.pix_banco.is_none()
+            || input.pagamento_recepcao_ativo.is_none()
+            || input.pagamento_recepcao_msg.is_none()
         {
             self.repo.obter().await?
         } else {
@@ -147,6 +149,18 @@ impl EstabelecimentoService {
             pix_banco: pix(
                 input.pix_banco,
                 atual.as_ref().and_then(|e| e.pix_banco.clone()),
+            ),
+            // checkbox do admin sempre vem; update parcial preserva o gravado
+            pagamento_recepcao_ativo: input
+                .pagamento_recepcao_ativo
+                .or_else(|| atual.as_ref().map(|e| e.pagamento_recepcao_ativo))
+                .unwrap_or(true),
+            // mesma semântica do pix: vazio limpa (volta ao padrão do site)
+            pagamento_recepcao_msg: pix(
+                input.pagamento_recepcao_msg,
+                atual
+                    .as_ref()
+                    .and_then(|e| e.pagamento_recepcao_msg.clone()),
             ),
             temporada_alta,
             version: input.version,

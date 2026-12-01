@@ -263,6 +263,28 @@
           </div>
         </fieldset>
         <fieldset class="fld">
+          <legend>Aviso de pagamento na recepção — link de pagamento do hóspede</legend>
+          <p class="muted" style="margin: 0 0 8px">
+            Exibido no link de pagamento quando o checkout online (cartão/Pix via gateway)
+            está indisponível. Desative para não mostrar nada, ou personalize o texto —
+            em branco usa o padrão: "O pagamento online está temporariamente indisponível.
+            Sua reserva segue registrada — quite na chegada com Pix, cartão ou dinheiro."
+          </p>
+          <label class="lbl lbl-check">
+            <input type="checkbox" formControlName="pagamento_recepcao_ativo" />
+            Exibir o aviso no link de pagamento
+          </label>
+          <label class="lbl">
+            Texto personalizado do aviso
+            <textarea
+              class="input-inn"
+              rows="3"
+              formControlName="pagamento_recepcao_msg"
+              placeholder="Em branco usa o texto padrão do site"
+            ></textarea>
+          </label>
+        </fieldset>
+        <fieldset class="fld">
           <legend>Concierge Maria — o que a IA pode responder ao hóspede</legend>
           <div class="duo">
             <label class="lbl">

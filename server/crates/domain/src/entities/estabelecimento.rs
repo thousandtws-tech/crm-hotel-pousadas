@@ -39,6 +39,11 @@ pub struct Estabelecimento {
     pub pix_tipo: Option<String>,
     pub pix_beneficiario: Option<String>,
     pub pix_banco: Option<String>,
+    /// Exibe o aviso de pagamento na recepção no link público quando o
+    /// checkout online está indisponível.
+    pub pagamento_recepcao_ativo: bool,
+    /// Texto personalizado do aviso — None usa o padrão do site.
+    pub pagamento_recepcao_msg: Option<String>,
     pub version: i64,
     pub criado_em: DateTime<Utc>,
     pub atualizado_em: DateTime<Utc>,

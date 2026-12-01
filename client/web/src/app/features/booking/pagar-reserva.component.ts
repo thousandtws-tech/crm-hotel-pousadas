@@ -141,14 +141,15 @@ type Estado = 'carregando' | 'erro' | 'expirada' | 'encerrada' | 'ok';
               </p>
             </div>
             } @else {
+            @if (payment.online() === false && recepcaoVisivel()) {
             <div class="rounded-xl border border-gray-200 p-6 mt-6 text-center">
               <h2 class="text-lg font-semibold text-[#032B38]">Pagamento na recepção</h2>
-              <p class="mt-2 text-sm text-gray-600">
-                O pagamento online está temporariamente indisponível. Sua reserva segue
-                registrada — quite na chegada com Pix, cartão ou dinheiro. Dúvidas?
+              <p class="mt-2 text-sm text-gray-600 whitespace-pre-line">
+                {{ recepcaoMsg() }} Dúvidas?
                 <a [href]="'tel:' + hotelConfig.phoneHref" class="underline font-semibold">{{ hotelConfig.phone }}</a>
               </p>
             </div>
+            }
             }
 
             @if (pixDados(); as pix) {
@@ -237,6 +238,17 @@ export class PagarReservaComponent implements OnInit {
     if (!s) return 0;
     return Math.round((s.valor_total_centavos * s.sinal_percentual) / 100);
   });
+
+  private static readonly MSG_RECEPCAO_PADRAO =
+    'O pagamento online está temporariamente indisponível. Sua reserva segue
+registrada — quite na chegada com Pix, cartão ou dinheiro.';
+
+  /** Visível salvo quando o dono desativa nas configurações da pousada. */
+  public readonly recepcaoVisivel = computed(() => this.payment.recepcao()?.ativo !== false);
+  /** Texto personalizado do dono ou o padrão do site. */
+  public readonly recepcaoMsg = computed(
+    () => this.payment.recepcao()?.msg?.trim() || PagarReservaComponent.MSG_RECEPCAO_PADRAO
+  );
 
   public ngOnInit(): void {
     this.seo.updateSeo({ title: 'Pagamento da reserva', description: 'Pagamento seguro da sua reserva' });
