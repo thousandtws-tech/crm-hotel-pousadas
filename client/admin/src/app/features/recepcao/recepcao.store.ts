@@ -168,7 +168,7 @@ export abstract class RecepcaoStore implements OnInit {
   protected fInicio = '';
   protected fFim = '';
   /** Saída prevista exata — preenchida pelo atalho "Saídas hoje". */
-  protected fSaidaEm = '';
+  protected fSaidaAte = '';
 
   // ---- grupos / eventos ---------------------------------------------------------
   protected readonly grupos = signal<Grupo[]>([]);
@@ -241,6 +241,9 @@ export abstract class RecepcaoStore implements OnInit {
   });
 
   constructor() {
+    this.destroyRef.onDestroy(() => {
+      if (this.rtTimer) clearTimeout(this.rtTimer);
+    });
     let ultimo = -1;
     effect(() => {
       // limpeza/manutenção alimentam os chips do mapa — sem elas o quadro
@@ -259,8 +262,9 @@ export abstract class RecepcaoStore implements OnInit {
       }
       if (v !== ultimo) {
         ultimo = v;
-        this.carregar();
-        this.carregarLista();
+        // debounce — rajada de deltas (check-in + consumo + tarefa do mesmo
+        // hóspede) vira 1 ciclo de reload em vez de um por tabela.
+        this.agendarRecarga();
       }
     });
     // Presença contextual — publica modal aberto + quarto; a rota volta a
@@ -290,6 +294,18 @@ export abstract class RecepcaoStore implements OnInit {
   private seqPainel = 0;
   private seqLista = 0;
 
+  /** Debounce do realtime — deltas em rajada viram 1 ciclo de recarga. */
+  private rtTimer: ReturnType<typeof setTimeout> | null = null;
+
+  private agendarRecarga(): void {
+    if (this.rtTimer) clearTimeout(this.rtTimer);
+    this.rtTimer = setTimeout(() => {
+      this.rtTimer = null;
+      this.carregar();
+      this.carregarLista();
+    }, 400);
+  }
+
   carregar(): void {
     this.carregando.set(true);
     const seq = ++this.seqPainel;
@@ -311,7 +327,9 @@ export abstract class RecepcaoStore implements OnInit {
         if (seq !== this.seqPainel) return;
         this.chegadas.set(p.chegadas);
         this.naCasa.set(p.na_casa);
-        this.saidas.set(p.na_casa.filter((r) => r.saidaprevista === hoje));
+        // <= hoje: saída vencida (check-out não processado) é a mais
+        // urgente — hóspede continua na casa e não pode sumir da coluna.
+        this.saidas.set(p.na_casa.filter((r) => r.saidaprevista <= hoje));
         this.mapa.set(p.mapa);
         this.carregando.set(false);
       },
@@ -334,7 +352,7 @@ export abstract class RecepcaoStore implements OnInit {
         status: this.fStatus() || null,
         inicio: this.fInicio || null,
         fim: this.fFim || null,
-        saidaEm: this.fSaidaEm || null,
+        saidaAte: this.fSaidaAte || null,
         page: this.pagina(),
         porPagina: 10,
       })
@@ -365,20 +383,20 @@ export abstract class RecepcaoStore implements OnInit {
 
   filtrarStatus(s: StatusReserva | ''): void {
     this.fStatus.set(s);
-    this.fSaidaEm = '';
+    this.fSaidaAte = '';
     this.recarregar();
   }
 
   /** Range manual de datas — substitui o filtro exato de saída do atalho. */
   mudouRange(): void {
-    this.fSaidaEm = '';
+    this.fSaidaAte = '';
     this.recarregar();
   }
 
   limparRange(): void {
     this.fInicio = '';
     this.fFim = '';
-    this.fSaidaEm = '';
+    this.fSaidaAte = '';
     this.recarregar();
   }
 
@@ -393,18 +411,19 @@ export abstract class RecepcaoStore implements OnInit {
   /** Atalhos dos cartões de KPI — aplicam o filtro correspondente na lista. */
   atalho(k: 'chegadas' | 'saidas' | 'hospedados' | 'pendentes'): void {
     this.fBusca.setValue('', { emitEvent: false });
-    this.fSaidaEm = '';
+    this.fSaidaAte = '';
     if (k === 'chegadas') {
       // mesmo conjunto do painel: pendentes cuja estadia cobre hoje
       this.fStatus.set('p');
       this.fInicio = this.hojeIso;
       this.fFim = this.hojeIso;
     } else if (k === 'saidas') {
-      // mesmo conjunto do card: saída prevista hoje (não "todos na casa")
+      // mesmo conjunto do card: saída prevista hoje ou vencida — check-out
+      // não processado continua pendente até ser resolvido na recepção.
       this.fStatus.set('i');
       this.fInicio = '';
       this.fFim = '';
-      this.fSaidaEm = this.hojeIso;
+      this.fSaidaAte = this.hojeIso;
     } else {
       this.fStatus.set(k === 'hospedados' ? 'i' : 'p');
       this.fInicio = '';

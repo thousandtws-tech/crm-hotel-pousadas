@@ -462,3 +462,46 @@ async fn bloqueio_sobre_reserva_rejeitado(pool: PgPool) {
         .await
         .expect("bloqueio em período livre");
 }
+
+/// 'i' com check-out vencido segue hóspede na casa: o mapa não pode
+/// mostrar o quarto livre enquanto a reserva não foi finalizada —
+/// mesmo com o período da estadia já encerrado.
+#[sqlx::test(migrations = "../../migrations")]
+async fn hospede_sem_checkout_nao_some_do_mapa(pool: PgPool) {
+    let c = cenario(pool.clone()).await;
+    let (entrada, saida) = datas();
+
+    let reserva = c
+        .services
+        .reservas
+        .criar(&c.ator, input_reserva(&c, entrada, saida))
+        .await
+        .expect("reserva");
+    c.services
+        .reservas
+        .checkin(&c.ator, reserva.id, Utc::now())
+        .await
+        .expect("check-in");
+
+    // simula o passar do checkout sem finalizar: período inteiro no passado
+    sqlx::query(
+        "UPDATE reserva SET entradaprevista = CURRENT_DATE - 3, saidaprevista = CURRENT_DATE - 1
+         WHERE id = $1",
+    )
+    .bind(reserva.id)
+    .execute(&pool)
+    .await
+    .expect("mover período para o passado");
+
+    let mapa = c.services.reservas.mapa_quartos().await.expect("mapa");
+    let quarto = mapa
+        .iter()
+        .find(|q| q.id == c.idacomodacao)
+        .expect("quarto no mapa");
+    assert_eq!(
+        quarto.status_hoje.as_deref(),
+        Some("i"),
+        "hóspede sem check-out deve ocupar o quarto no mapa"
+    );
+    assert_eq!(quarto.idreserva_hoje, Some(reserva.id));
+}

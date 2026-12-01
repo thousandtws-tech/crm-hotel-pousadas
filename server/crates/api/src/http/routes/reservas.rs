@@ -169,6 +169,7 @@ pub async fn listar_reservas(
         idcliente: q.filtro.idcliente,
         busca: q.filtro.busca.filter(|b| !b.trim().is_empty()),
         saida_em: q.filtro.saida_em,
+        saida_ate: q.filtro.saida_ate,
     };
     Ok(Json(s.services.reservas.listar(filtro, q.page).await?))
 }
@@ -684,7 +685,9 @@ pub async fn painel_recepcao(
     _ator: Ator,
     Query(q): Query<PainelRecepcaoQuery>,
 ) -> Result<Json<Value>, AppError> {
-    let hoje = q.data.unwrap_or_else(|| chrono::Utc::now().date_naive());
+    // Sem ?data= cai no dia de negócio (São Paulo), não no dia UTC —
+    // entre 21h–23h59 locais o painel mostrava a janela de amanhã.
+    let hoje = q.data.unwrap_or_else(clarituz_shared::time::hoje);
     let periodo = Some(PeriodoEstadia::new(hoje, hoje)?);
     let filtro = |status: StatusReserva| FiltroReserva {
         periodo,
@@ -693,18 +696,23 @@ pub async fn painel_recepcao(
         idcliente: None,
         busca: None,
         saida_em: None,
+        saida_ate: None,
     };
     let pag = |n: u32| PageParams {
         page: 1,
         per_page: n,
     };
+    // 'i' está na casa por definição — sem filtro de período: hóspede com
+    // check-out vencido (saida < hoje) segue ocupando e não pode sumir.
+    let na_casa_filtro = FiltroReserva {
+        periodo: None,
+        ..filtro(StatusReserva::Iniciada)
+    };
     let (chegadas, na_casa, mapa) = tokio::join!(
         s.services
             .reservas
             .listar(filtro(StatusReserva::Pendente), pag(50)),
-        s.services
-            .reservas
-            .listar(filtro(StatusReserva::Iniciada), pag(100)),
+        s.services.reservas.listar(na_casa_filtro, pag(100)),
         s.services.reservas.mapa_quartos(),
     );
     Ok(Json(json!({

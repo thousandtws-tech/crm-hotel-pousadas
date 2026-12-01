@@ -101,6 +101,7 @@ pub async fn painel_completo(
         idcliente: None,
         busca: None,
         saida_em: None,
+        saida_ate: None,
     };
     let (
         resumo,

@@ -138,6 +138,7 @@ pub async fn painel_pdv(
                 idcliente: None,
                 busca: None,
                 saida_em: None,
+                saida_ate: None,
             },
             pag(100),
         ),

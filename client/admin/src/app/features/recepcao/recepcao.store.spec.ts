@@ -268,7 +268,7 @@ describe('RecepcaoStore', () => {
     void painel;
     expect(store.chegadasS().map((r) => r.id)).toEqual([42, 43]);
     expect(store.naCasaS().map((r) => r.id)).toEqual([90, 91]);
-    // saídas = na_casa filtrado por saidaprevista === hoje
+    // saídas = na_casa filtrado por saidaprevista <= hoje
     expect(store.saidasS().map((r) => r.id)).toEqual([90]);
     expect(store.mapaS()).toHaveLength(4);
     expect(store.bloqueiosS()).toEqual([BLOQUEIO]);
@@ -329,9 +329,9 @@ describe('RecepcaoStore', () => {
 
     store.atalho('saidas');
     req = reqLista();
-    // saída prevista exata — o card conta só saidaprevista = hoje
+    // saída prevista até hoje — inclui check-out vencido (hóspede fantasma)
     expect(req.request.params.get('status')).toBe('i');
-    expect(req.request.params.get('saida_em')).toBe(HOJE);
+    expect(req.request.params.get('saida_ate')).toBe(HOJE);
     expect(req.request.params.get('inicio')).toBeNull();
     expect(req.request.params.get('fim')).toBeNull();
     req.flush({ items: [], total: 0 });
@@ -340,7 +340,7 @@ describe('RecepcaoStore', () => {
     req = reqLista();
     expect(req.request.params.get('status')).toBe('i');
     expect(req.request.params.get('inicio')).toBeNull();
-    expect(req.request.params.get('saida_em')).toBeNull();
+    expect(req.request.params.get('saida_ate')).toBeNull();
     req.flush({ items: [], total: 0 });
     expect(store.getFInicio()).toBe('');
     expect(store.getFFim()).toBe('');
@@ -353,14 +353,14 @@ describe('RecepcaoStore', () => {
 
     store.limparRange();
     let req = reqLista();
-    expect(req.request.params.get('saida_em')).toBeNull();
+    expect(req.request.params.get('saida_ate')).toBeNull();
     req.flush({ items: [], total: 0 });
 
     store.atalho('saidas');
     reqLista().flush({ items: [], total: 0 });
     store.filtrarStatus('f');
     req = reqLista();
-    expect(req.request.params.get('saida_em')).toBeNull();
+    expect(req.request.params.get('saida_ate')).toBeNull();
     req.flush({ items: [], total: 0 });
   });
 
@@ -542,13 +542,25 @@ describe('RecepcaoStore', () => {
     flushLista();
   });
 
-  it('delta realtime recarrega painel e lista de reservas', () => {
+  it('saídas inclui check-out vencido — hóspede fantasma não some da coluna', () => {
+    boot({
+      ...PAINEL,
+      // 'i' com saída ontem: o backend manda na_casa sem filtro de período;
+      // a coluna Saídas deve expor o check-out pendente como o mais urgente.
+      na_casa: [RES(90, 'i', HOJE, HOJE), RES(92, 'i', ONTEM, ONTEM), RES(91, 'i', HOJE, DEPOIS)],
+    });
+    expect(store.saidasS().map((r) => r.id)).toEqual([90, 92]);
+  });
+
+  it('delta realtime recarrega painel e lista de reservas (com debounce)', async () => {
     boot();
     TestBed.tick();
 
     tick.set(1);
     TestBed.tick();
 
+    // debounce de 400ms agrupa a rajada antes de disparar os requests.
+    await new Promise((r) => setTimeout(r, 450));
     flushRecarga();
     flushLista();
   });

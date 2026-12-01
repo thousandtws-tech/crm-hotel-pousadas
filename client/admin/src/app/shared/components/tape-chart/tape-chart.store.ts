@@ -123,6 +123,13 @@ export abstract class TapeChartStore implements OnInit {
   /** Chegadas/saídas do dia — badges da visão mensal. */
   chegadasEm(d: Date): number {
     const iso = this.isoLocal(d);
+    // Hoje inclui pendentes atrasadas (entrada <= hoje, saída não passou) —
+    // mesmo critério do podeCheckin; outros dias contam a chegada exata.
+    if (iso === this.hojeIso) {
+      return this.eventos().filter(
+        (e) => e.status === 'p' && e.entradaprevista <= iso && iso < e.saidaprevista,
+      ).length;
+    }
     return this.eventos().filter((e) => e.status !== 'c' && e.entradaprevista === iso).length;
   }
 
@@ -218,7 +225,9 @@ export abstract class TapeChartStore implements OnInit {
     let saidas = 0;
     for (const e of this.eventos()) {
       if (e.status === 'c' || e.status === 'f') continue;
-      if (e.entradaprevista === hoje && e.status === 'p') chegadas++;
+      // <= hoje: pendente atrasada segue precisando de check-in — mesmo
+      // critério do podeCheckin e da coluna Chegadas do painel.
+      if (e.entradaprevista <= hoje && e.status === 'p' && hoje < e.saidaprevista) chegadas++;
       if (e.saidaprevista === hoje && e.status === 'i') saidas++;
     }
     const total = this.fisicos().length;
@@ -310,9 +319,22 @@ export abstract class TapeChartStore implements OnInit {
   /** Remove os listeners de window do arraste/resize em andamento — sem ele
       um destroy no meio do drag deixa handlers vivos até o próximo mouseup. */
   private dragCleanup: (() => void) | null = null;
+  /** Timer do debounce realtime — cancelado no destroy com o drag. */
+  private rtTimer: ReturnType<typeof setTimeout> | null = null;
+
+  private agendarRecarga(): void {
+    if (this.rtTimer) clearTimeout(this.rtTimer);
+    this.rtTimer = setTimeout(() => {
+      this.rtTimer = null;
+      this.carregarEventos();
+    }, 400);
+  }
 
   constructor() {
-    this.destroyRef.onDestroy(() => this.dragCleanup?.());
+    this.destroyRef.onDestroy(() => {
+      this.dragCleanup?.();
+      if (this.rtTimer) clearTimeout(this.rtTimer);
+    });
     let ultimo = -1;
     effect(() => {
       const v = this.rt.mudanca('reserva', 'acomodacao', 'bloqueio');
@@ -322,7 +344,9 @@ export abstract class TapeChartStore implements OnInit {
       }
       if (v !== ultimo) {
         ultimo = v;
-        this.carregarEventos();
+        // debounce — rajada de deltas (sync do channel manager, vários
+        // check-ins) vira 1 reload em vez de 3 requests por delta.
+        this.agendarRecarga();
       }
     });
   }

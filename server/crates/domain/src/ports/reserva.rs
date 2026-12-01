@@ -96,6 +96,9 @@ pub struct FiltroReserva {
     /// Restringe a saída prevista ao dia exato — "saídas de hoje" da
     /// recepção (overlap de período não expressa esse caso).
     pub saida_em: Option<NaiveDate>,
+    /// Saída prevista até o dia (inclusive) — cobre check-out vencido:
+    /// 'i' com saída no passado segue hóspede na casa até o check-out.
+    pub saida_ate: Option<NaiveDate>,
 }
 
 #[async_trait]

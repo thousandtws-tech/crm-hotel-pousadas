@@ -200,6 +200,8 @@ pub struct ReservaFiltroQuery {
     pub busca: Option<String>,
     /// Saída prevista exata (YYYY-MM-DD) — filtro "saídas de hoje" da recepção.
     pub saida_em: Option<NaiveDate>,
+    /// Saída prevista até o dia (inclusive) — inclui check-out vencido.
+    pub saida_ate: Option<NaiveDate>,
 }
 
 #[derive(Debug, Serialize)]
