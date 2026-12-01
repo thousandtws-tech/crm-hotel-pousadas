@@ -247,6 +247,20 @@ impl PagamentoRepository for PgPagamentoRepository {
         .await
         .map_err(map_db_err)
     }
+    async fn centavos_manuais_reserva(&self, idreserva: i64) -> Result<i64, DomainError> {
+        sqlx::query_scalar::<_, i64>(
+            "SELECT COALESCE(SUM(b.valor * 100), 0)::bigint
+             FROM baixa_lancamento b
+             JOIN lancamento l ON l.id = b.idlancamento
+             WHERE l.idreserva = $1 AND l.tipo = 'receber'
+               AND l.status <> 'cancelado'
+               AND (l.documento IS NULL OR l.documento NOT LIKE 'pagamento-%')",
+        )
+        .bind(idreserva)
+        .fetch_one(&self.pool)
+        .await
+        .map_err(map_db_err)
+    }
 
     async fn criar(&self, novo: &NovoPagamento) -> Result<PagamentoOnline, DomainError> {
         let mut tx = self.pool.begin().await.map_err(map_db_err)?;

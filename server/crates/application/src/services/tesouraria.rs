@@ -30,6 +30,9 @@ use std::sync::Arc;
 
 pub struct TesourariaService {
     repo: Arc<dyn TesourariaRepository>,
+    /// Confirmação transacional ao hóspede — Pix direto/dinheiro confirmado
+    /// manualmente vale tanto quanto o webhook do gateway.
+    comunicacao: Option<Arc<crate::services::comunicacao::ComunicacaoService>>,
 }
 
 fn periodo_ou_mes(inicio: Option<NaiveDate>, fim: Option<NaiveDate>) -> AppResult<PeriodoEstadia> {
@@ -51,8 +54,11 @@ fn periodo_ou_mes(inicio: Option<NaiveDate>, fim: Option<NaiveDate>) -> AppResul
 }
 
 impl TesourariaService {
-    pub fn new(repo: Arc<dyn TesourariaRepository>) -> Self {
-        Self { repo }
+    pub fn new(
+        repo: Arc<dyn TesourariaRepository>,
+        comunicacao: Option<Arc<crate::services::comunicacao::ComunicacaoService>>,
+    ) -> Self {
+        Self { repo, comunicacao }
     }
 
     // -- plano de contas ------------------------------------------------------
@@ -444,6 +450,16 @@ impl TesourariaService {
             None,
         );
         let (b, _l) = self.repo.baixar(&nova, ator.id, log).await?;
+        // Dinheiro manual confirmado na reserva vale como evidência de
+        // confirmação — o hóspede que pagou no Pix direto recebe a mesma
+        // comunicação de quem pagou no gateway. O dedup por reserva torna
+        // recebimentos parciais seguintes inofensivos; falha de envio nunca
+        // desfaz a baixa já gravada.
+        if let Some(c) = &self.comunicacao {
+            if let Err(e) = c.sinalizar_reserva_confirmada(idreserva).await {
+                tracing::warn!(idreserva, erro = %e, "pós-recebimento: confirmação falhou");
+            }
+        }
         Ok(b)
     }
 

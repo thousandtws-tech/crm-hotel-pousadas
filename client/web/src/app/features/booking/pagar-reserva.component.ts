@@ -240,8 +240,7 @@ export class PagarReservaComponent implements OnInit {
   });
 
   private static readonly MSG_RECEPCAO_PADRAO =
-    'O pagamento online está temporariamente indisponível. Sua reserva segue
-registrada — quite na chegada com Pix, cartão ou dinheiro.';
+    'O pagamento online está temporariamente indisponível. Sua reserva segue registrada — quite na chegada com Pix, cartão ou dinheiro.';
 
   /** Visível salvo quando o dono desativa nas configurações da pousada. */
   public readonly recepcaoVisivel = computed(() => this.payment.recepcao()?.ativo !== false);

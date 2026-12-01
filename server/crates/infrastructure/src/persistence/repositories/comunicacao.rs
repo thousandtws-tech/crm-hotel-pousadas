@@ -928,8 +928,14 @@ impl AutomacaoRepository for PgAutomacaoRepository {
                     r.entradaprevista, r.saidaprevista, r.status,
                     (r.valordiaria * (r.saidaprevista - r.entradaprevista)) AS valor_total,
                     r.token_publico, r.expira_em,
-                    COALESCE(SUM(p.valor_centavos)
-                             FILTER (WHERE p.status = 'pago'), 0)::bigint AS pago_centavos,
+                    -- online 'pago' + recebimentos manuais (Pix direto etc.) —
+                    -- mesma união de centavos_pagos do checkout público
+                    (COALESCE(SUM(p.valor_centavos)
+                             FILTER (WHERE p.status = 'pago'), 0)
+                   + (SELECT COALESCE(SUM(b.valor * 100), 0)::bigint
+                      FROM baixa_lancamento b JOIN lancamento l ON l.id = b.idlancamento
+                      WHERE l.idreserva = r.id AND l.tipo = 'receber' AND l.status <> 'cancelado'
+                        AND (l.documento IS NULL OR l.documento NOT LIKE 'pagamento-%')))::bigint AS pago_centavos,
                     COALESCE(SUM(p.valor_centavos)
                              FILTER (WHERE p.status = 'pendente'), 0)::bigint AS pendente_centavos
              FROM reserva r
@@ -973,8 +979,12 @@ impl AutomacaoRepository for PgAutomacaoRepository {
                     o.nome AS operadora_nome,
                     co.valor_estadia, co.valor_itens, co.valor_adicional,
                     co.total_desconto, co.valor_final,
-                    coalesce((SELECT sum(p.valor_centavos) FROM pagamento p
-                              WHERE p.idreserva = r.id AND p.status = 'pago'), 0)::bigint AS pago_centavos,
+                    (coalesce((SELECT sum(p.valor_centavos) FROM pagamento p
+                              WHERE p.idreserva = r.id AND p.status = 'pago'), 0)
+                   + (SELECT COALESCE(SUM(b.valor * 100), 0)::bigint
+                      FROM baixa_lancamento b JOIN lancamento l ON l.id = b.idlancamento
+                      WHERE l.idreserva = r.id AND l.tipo = 'receber' AND l.status <> 'cancelado'
+                        AND (l.documento IS NULL OR l.documento NOT LIKE 'pagamento-%')))::bigint AS pago_centavos,
                     (SELECT p.metodo FROM pagamento p
                      WHERE p.idreserva = r.id AND p.metodo IS NOT NULL
                      ORDER BY p.paid_em DESC NULLS LAST, p.id DESC LIMIT 1) AS metodo_pagamento,

@@ -1413,16 +1413,21 @@ impl PagamentosOnlineService {
 
     // -- internos ---------------------------------------------------------------
 
-    /// Soma centavos dos pagamentos já liquidados na reserva (saldo restante).
+    /// Soma centavos liquidados na reserva (saldo restante) — online via
+    /// gateway + recebimentos manuais (Pix direto/dinheiro) registrados na
+    /// tesouraria. Sem essa união o link público cobraria o valor cheio de
+    /// quem já pagou parte no Pix direto.
     async fn centavos_pagos(&self, idreserva: i64) -> AppResult<i64> {
-        Ok(self
+        let online = self
             .pagamentos
             .listar_da_reserva(idreserva)
             .await?
             .iter()
             .filter(|p| p.status.liquidado())
             .map(|p| p.valor_centavos)
-            .sum())
+            .sum::<i64>();
+        let manual = self.pagamentos.centavos_manuais_reserva(idreserva).await?;
+        Ok(online + manual)
     }
 }
 

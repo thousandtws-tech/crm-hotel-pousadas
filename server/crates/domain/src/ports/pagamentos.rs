@@ -230,6 +230,12 @@ pub trait PagamentoRepository: Send + Sync {
     ) -> Result<Option<PagamentoOnline>, DomainError>;
     async fn listar_da_reserva(&self, idreserva: i64) -> Result<Vec<PagamentoOnline>, DomainError>;
 
+    /// Centavos recebidos MANUALMENTE na reserva (Pix direto, dinheiro,
+    /// transferência — baixas dos títulos a receber), excluindo os espelhos
+    /// automáticos de pagamento online (`documento 'pagamento-%'`) para não
+    /// contar dobrado. Títulos cancelados não entram.
+    async fn centavos_manuais_reserva(&self, idreserva: i64) -> Result<i64, DomainError>;
+
     /// Cria pagamento + auditoria ('criado') num commit.
     async fn criar(&self, novo: &NovoPagamento) -> Result<PagamentoOnline, DomainError>;
 

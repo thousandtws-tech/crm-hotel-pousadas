@@ -10,7 +10,10 @@ mod common;
 
 use async_trait::async_trait;
 use chrono::Utc;
-use clarituz_application::dto::{CheckoutPublicoInput, ReembolsarPagamentoInput};
+use rust_decimal::Decimal;
+use clarituz_application::dto::{
+    CheckoutPublicoInput, RecebimentoReservaInput, ReembolsarPagamentoInput,
+};
 use clarituz_application::services::PagamentosOnlineService;
 use clarituz_domain::enums::{StatusProcWebhook, TipoPagamento};
 use clarituz_domain::ports::{
@@ -446,4 +449,78 @@ async fn inbox_dedup_e_por_provedor(pool: PgPool) {
     // Mesmo event_id de outro provedor NÃO colide — dedup é (provedor, event_id).
     assert!(repo.registrar_evento(&novo("mercadopago")).await.unwrap());
     assert!(!repo.registrar_evento(&novo("stripe")).await.unwrap());
+}
+
+/// Regressão do Pix direto: recebimento manual registrado na tesouraria
+/// reduz o saldo cobrado pelo link público — sem esta união, o hóspede
+/// que pagou parte no Pix direto seria cobrado pelo valor cheio de novo.
+#[sqlx::test(migrations = "../../migrations")]
+async fn recebimento_manual_reduz_saldo_do_link(pool: PgPool) {
+    let c = cenario(pool.clone()).await;
+    let (idreserva, token) = reserva_do_site(&c, &pool).await;
+
+    // Recepção confirma Pix direto de R$300,00 — fluxo manual do balcão.
+    c.services
+        .tesouraria
+        .receber_em_reserva(
+            &c.ator,
+            idreserva,
+            RecebimentoReservaInput {
+                idconta_financeira: c.idconta_financeira,
+                valor: Decimal::new(30000, 2),
+                data: None,
+                idforma_pagamento: Some(c.idforma_pagamento),
+                observacao: None,
+                comprovante: None,
+            },
+        )
+        .await
+        .expect("recebimento manual");
+
+    // Hóspede abre o link de novo: integral passa a cobrar só o restante
+    // (70000 - 30000), não o valor cheio — sem risco de cobrança dobrada.
+    let svc = service(&pool);
+    let out = svc
+        .criar_checkout_publico(CheckoutPublicoInput {
+            token,
+            tipo: TipoPagamento::Integral,
+        })
+        .await
+        .unwrap();
+    assert_eq!(out.valor_centavos, 40000);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn quitacao_manual_integral_bloqueia_novo_checkout(pool: PgPool) {
+    let c = cenario(pool.clone()).await;
+    let (idreserva, token) = reserva_do_site(&c, &pool).await;
+
+    // Quitou tudo no Pix direto (2 diárias × R$350 = R$700).
+    c.services
+        .tesouraria
+        .receber_em_reserva(
+            &c.ator,
+            idreserva,
+            RecebimentoReservaInput {
+                idconta_financeira: c.idconta_financeira,
+                valor: Decimal::new(70000, 2),
+                data: None,
+                idforma_pagamento: Some(c.idforma_pagamento),
+                observacao: None,
+                comprovante: None,
+            },
+        )
+        .await
+        .expect("recebimento manual");
+
+    // Nada mais a cobrar — o link recusa com a regra de negócio.
+    let svc = service(&pool);
+    let err = svc
+        .criar_checkout_publico(CheckoutPublicoInput {
+            token,
+            tipo: TipoPagamento::Integral,
+        })
+        .await
+        .unwrap_err();
+    assert!(err.to_string().contains("saldo"), "erro inesperado: {err}");
 }

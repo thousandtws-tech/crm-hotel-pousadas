@@ -518,9 +518,10 @@ pub fn build_services(settings: &Settings, pool: &PgPool, eventos: &EventBus) ->
         busca: Arc::new(BuscaService::new(Arc::new(PgBuscaRepository::new(
             pool.clone(),
         )))),
-        tesouraria: Arc::new(TesourariaService::new(Arc::new(
-            PgTesourariaRepository::new(pool.clone()),
-        ))),
+        tesouraria: Arc::new(TesourariaService::new(
+            Arc::new(PgTesourariaRepository::new(pool.clone())),
+            Some(comunicacao_svc.clone()),
+        )),
         caixa: Arc::new(CaixaService::new(Arc::new(PgCaixaRepository::new(
             pool.clone(),
         )))),
