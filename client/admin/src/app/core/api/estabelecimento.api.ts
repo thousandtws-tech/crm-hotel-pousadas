@@ -8,7 +8,7 @@ import { ApiHttp } from './api-http';
 @Service()
 export class EstabelecimentoApi extends ApiHttp {
   obterEstabelecimento() {
-    return this.get<M.Estabelecimento>('/estabelecimento');
+    return this.get<M.Estabelecimento | null>('/estabelecimento');
   }
 
   salvarEstabelecimento(input: Omit<M.Estabelecimento, 'id'>) {
@@ -26,7 +26,7 @@ export class EstabelecimentoApi extends ApiHttp {
   }
 
   obterEndereco() {
-    return this.get<M.EnderecoEstabelecimento>('/estabelecimento/endereco');
+    return this.get<M.EnderecoEstabelecimento | null>('/estabelecimento/endereco');
   }
 
   salvarEndereco(input: Omit<M.EnderecoEstabelecimento, 'id'>) {

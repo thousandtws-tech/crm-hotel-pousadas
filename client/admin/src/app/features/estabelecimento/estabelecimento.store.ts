@@ -282,6 +282,7 @@ export abstract class EstabelecimentoStore implements OnInit {
   ngOnInit(): void {
     this.estabelecimentoApi.obterEstabelecimento().subscribe({
       next: (e) => {
+        if (!e) return;
         this.dadosVersion.set(e.version);
         const faixas = (
           e.politica_cancelamento as { faixas?: { ate_dias: number; pct: number }[] } | null
@@ -329,17 +330,19 @@ export abstract class EstabelecimentoStore implements OnInit {
             rotulo: j.rotulo ?? '',
           })),
         );
+        this.ultimoCnpj = (e.cnpj ?? '').replace(/\D/g, '');
       },
       error: () => undefined,
     });
     this.carregarImpressoras();
     this.carregarDescobertas();
     this.estabelecimentoApi.logoAtual().subscribe({
-      next: () => this.logoOk.set(true),
+      next: (b) => this.logoOk.set(b.size > 0),
       error: () => this.logoOk.set(false),
     });
     this.estabelecimentoApi.obterEndereco().subscribe({
       next: (e) => {
+        if (!e) return;
         this.endVersion.set(e.version);
         this.endereco.patchValue({
           logradouro: e.logradouro ?? '',
@@ -467,9 +470,11 @@ export abstract class EstabelecimentoStore implements OnInit {
   abrirLogo(): void {
     this.logoArquivo.set(null);
     this.logoPreview.set(null);
-    // logo atual via GET /estabelecimento/logo (404 = não configurada)
+    // logo atual via GET /estabelecimento/logo (204 = não configurada)
     this.estabelecimentoApi.logoAtual().subscribe({
-      next: (b) => this.logoPreview.set(URL.createObjectURL(b)),
+      next: (b) => {
+        if (b.size > 0) this.logoPreview.set(URL.createObjectURL(b));
+      },
       error: () => undefined,
     });
     this.modalLogo.set(true);

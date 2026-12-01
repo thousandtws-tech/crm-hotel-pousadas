@@ -52,6 +52,30 @@ export function msgErroCnpj(e: { error?: { type?: string } } | null): string {
   }
 }
 
+/** Shape mínimo de https://publica.cnpj.ws/cnpj/{cnpj} — fallback do BrasilAPI
+ *  (mesma fonte da Receita; dados do estabelecimento vêm aninhados). */
+export interface CnpjWsResponse {
+  razao_social?: string;
+  estabelecimento?: {
+    cnpj?: string;
+    nome_fantasia?: string;
+    situacao_cadastral?: string;
+    tipo_logradouro?: string;
+    logradouro?: string;
+    numero?: string;
+    complemento?: string;
+    bairro?: string;
+    cep?: string;
+    ddd1?: string | null;
+    telefone1?: string | null;
+    ddd2?: string | null;
+    telefone2?: string | null;
+    email?: string | null;
+    cidade?: { nome?: string } | null;
+    estado?: { sigla?: string } | null;
+  } | null;
+}
+
 /** País normalizado para o seletor com bandeira. */
 export interface PaisGeo {
   /** ISO 3166-1 alpha-2 — chave das imagens no flagcdn. */

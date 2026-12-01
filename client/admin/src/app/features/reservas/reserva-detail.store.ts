@@ -345,7 +345,7 @@ export abstract class ReservaDetailStore implements OnInit {
       error: () => undefined,
     });
     this.estabelecimentoApi.obterEstabelecimento().subscribe({
-      next: (e) => this.retencaoAnos.set(e.retencao_dados_anos ?? 5),
+      next: (e) => this.retencaoAnos.set(e?.retencao_dados_anos ?? 5),
       error: () => undefined,
     });
     if (res.status === 'i') {

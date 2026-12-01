@@ -635,12 +635,12 @@ pub async fn upload_logo(
     Ok(StatusCode::CREATED)
 }
 
-/// Serve a logo atual — `404` quando não configurada.
-pub async fn logo(
-    State(s): State<AppState>,
-) -> Result<([(axum::http::HeaderName, String); 2], Vec<u8>), AppError> {
+/// Serve a logo atual — `204 No Content` quando não configurada (o admin
+/// consulta a cada abertura da tela; um 404 esperado viraria ruído de console).
+pub async fn logo(State(s): State<AppState>) -> Result<axum::response::Response, AppError> {
+    use axum::response::IntoResponse;
     let Some((_nome, caminho)) = s.services.estabelecimento.logo_atual().await? else {
-        return Err(DomainError::nao_encontrado("Logo não configurada.").into());
+        return Ok(StatusCode::NO_CONTENT.into_response());
     };
     let bytes =
         s.store.get(&caminho).await?.ok_or_else(|| {
@@ -662,5 +662,6 @@ pub async fn logo(
             ),
         ],
         bytes,
-    ))
+    )
+        .into_response())
 }

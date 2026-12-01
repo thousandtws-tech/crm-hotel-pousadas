@@ -59,7 +59,7 @@ async function mockAdminApi(page: Page): Promise<void> {
   );
 
   await page.route(`${API}/estabelecimento/logo`, (route) =>
-    route.fulfill({ status: 404, body: '' })
+    route.fulfill({ status: 204, body: '' })
   );
 
   await page.route(`${API}/**`, (route) => {
