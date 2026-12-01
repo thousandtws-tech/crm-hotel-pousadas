@@ -169,9 +169,24 @@ export abstract class FinPagamentosOnlineStore implements OnInit {
   }
 
   ngOnInit(): void {
+    this.aplicarPadrao();
+    this.carregar();
+  }
+
+  /** Período padrão: últimos 30 dias até hoje. Reaplicado a cada carregar()
+      enquanto o usuário não escolher datas — a tela aberta passando a
+      meia-noite não pode ficar presa no "ate" de ontem. */
+  private periodoCustom = false;
+  private aplicarPadrao(): void {
     const hoje = new Date();
     this.ate = isoLocal(hoje);
     this.de = isoLocal(new Date(hoje.getTime() - 30 * 86400000));
+  }
+
+  /** Data digitada pelo usuário trava o período — volta ao padrão só em
+      uma nova visita à tela. */
+  protected mudouPeriodo(): void {
+    this.periodoCustom = true;
     this.carregar();
   }
 
@@ -180,6 +195,7 @@ export abstract class FinPagamentosOnlineStore implements OnInit {
   private seq = 0;
 
   protected carregar(): void {
+    if (!this.periodoCustom) this.aplicarPadrao();
     this.carregando.set(true);
     const seq = ++this.seq;
     // o skeleton cobre resumo + lista — cada um desconta ao terminar.

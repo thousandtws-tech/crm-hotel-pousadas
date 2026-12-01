@@ -185,11 +185,13 @@ export abstract class DashboardStore implements OnInit {
     this.relatoriosApi.painelFinanceiro(i, f).subscribe({
       next: (p) => {
         if (seq !== this.seqFin) return;
-        this.resumo.set(p.resumo);
-        this.serieRecebido.set(p.serie_recebido);
-        this.serieReservas.set(p.serie_reservas);
-        this.seriePagamento.set(p.serie_por_pagamento);
-        this.serieAcomodacao.set(p.serie_por_acomodacao);
+        this.resumo.set(p.resumo ?? null);
+        // `?? []` na borda da API: payload parcial não pode envenenar o
+        // signal — um computed que lê .reduce/.map quebraria a view toda.
+        this.serieRecebido.set(p.serie_recebido ?? []);
+        this.serieReservas.set(p.serie_reservas ?? []);
+        this.seriePagamento.set(p.serie_por_pagamento ?? []);
+        this.serieAcomodacao.set(p.serie_por_acomodacao ?? []);
         this.carregandoFin.set(false);
       },
       error: (e) => {

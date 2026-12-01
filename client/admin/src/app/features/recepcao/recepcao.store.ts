@@ -523,7 +523,10 @@ export abstract class RecepcaoStore implements OnInit {
     this.roomingAberto.set(id);
     this.reservasApi.grupoUnidades(id).subscribe({
       next: (u) => this.rooming.set(u),
-      error: () => this.rooming.set([]),
+      error: (e) => {
+        this.rooming.set([]);
+        this.notify.erro(e);
+      },
     });
   }
 
@@ -634,10 +637,13 @@ export abstract class RecepcaoStore implements OnInit {
   /** Modal "Link de reserva" — /reservar com suite opcional; datas e
    *  hóspedes são sempre decisão do hóspede no site. */
   abrirLinkReserva(): void {
+    // flag só no sucesso — falha não bloqueia a próxima tentativa.
     if (!this.cmsCarregado) {
-      this.cmsCarregado = true;
       this.cmsApi.listarCms().subscribe({
-        next: (l) => this.cmsQuartos.set(l.filter((a) => a.cms?.status === 'publicado')),
+        next: (l) => {
+          this.cmsCarregado = true;
+          this.cmsQuartos.set(l.filter((a) => a.cms?.status === 'publicado'));
+        },
         error: () => this.notify.aviso('Não foi possível carregar os quartos do site.'),
       });
     }

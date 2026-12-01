@@ -474,7 +474,9 @@
         <button
           type="button"
           class="btn-pri gr-cta"
-          [disabled]="salvandoGrupo()"
+          [disabled]="
+            salvandoGrupo() || !gNome.trim() || !gInicio || !gFim || gFim <= gInicio || gSel().size === 0
+          "
           (click)="criarGrupo()"
         >
           <mat-icon>{{ salvandoGrupo() ? 'hourglass_top' : 'add' }}</mat-icon>
@@ -564,7 +566,11 @@
 }
 
 @if (bloqueioAlvo(); as alvo) {
-  <div class="bloq-ovl" (click)="bloqueioAlvo.set(null)">
+  <div
+    class="bloq-ovl"
+    (click)="bloqueioAlvo.set(null)"
+    (document:keydown.escape)="bloqueioAlvo.set(null)"
+  >
     <div
       class="bloq-dlg"
       role="dialog"
@@ -617,7 +623,11 @@
 }
 
 @if (modalLinkRes()) {
-  <div class="bloq-ovl" (click)="modalLinkRes.set(false)">
+  <div
+    class="bloq-ovl"
+    (click)="modalLinkRes.set(false)"
+    (document:keydown.escape)="modalLinkRes.set(false)"
+  >
     <div
       class="bloq-dlg"
       role="dialog"

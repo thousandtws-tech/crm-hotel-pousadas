@@ -14,8 +14,8 @@
       >
         <mat-icon>school</mat-icon>
       </button>
-      <input type="date" [(ngModel)]="de" (change)="carregar()" aria-label="De" />
-      <input type="date" [(ngModel)]="ate" (change)="carregar()" aria-label="Até" />
+      <input type="date" [(ngModel)]="de" (change)="mudouPeriodo()" aria-label="De" />
+      <input type="date" [(ngModel)]="ate" (change)="mudouPeriodo()" aria-label="Até" />
       <select [(ngModel)]="status" (change)="carregar()" aria-label="Status">
         <option value="">Todos os status</option>
         <option value="pago">Pagos</option>
@@ -87,7 +87,7 @@
   </div>
 
   @if (modal(); as p) {
-    <div class="overlay" (click)="modal.set(null)">
+    <div class="overlay" (click)="modal.set(null)" (document:keydown.escape)="modal.set(null)">
       <div class="modal" (click)="$event.stopPropagation()">
         <h3>Reembolsar pagamento #{{ p.id }}</h3>
         <p>

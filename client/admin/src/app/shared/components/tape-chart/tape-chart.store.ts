@@ -1,5 +1,6 @@
 // Lógica e estado do tape chart reutilizável — separada da UI (tape-chart.component.ts).
 import {
+  DestroyRef,
   Directive,
   InputSignal,
   OnInit,
@@ -37,6 +38,7 @@ export abstract class TapeChartStore implements OnInit {
   private readonly notify = inject(NotifyService);
   private readonly router = inject(Router);
   protected readonly rt = inject(RealtimeService);
+  private readonly destroyRef = inject(DestroyRef);
 
   /** Emitido ao clicar numa célula vazia (walk-in). */
   abstract readonly novaReserva: ReturnType<typeof output<{
@@ -69,7 +71,11 @@ export abstract class TapeChartStore implements OnInit {
   /** Tarifa do dia por acomodação — `${idacomodacao}|${iso}` → valor. */
   protected readonly precos = signal<Map<string, number>>(new Map());
   protected readonly carregando = signal(true);
-  protected readonly hojeIso = this.isoLocal(new Date());
+  /** getter (não campo): a recepção fica aberta o turno todo — após a
+      meia-noite, check-in rápido e KPIs do dia precisam seguir o novo dia. */
+  protected get hojeIso(): string {
+    return this.isoLocal(new Date());
+  }
 
   // ---- busca, filtros, grupos e drawer ---------------------------------------
 
@@ -174,25 +180,47 @@ export abstract class TapeChartStore implements OnInit {
       .filter((g) => g.itens.length > 0);
   });
 
+  /** Quartos físicos — unidades `abrange_todas` representam a pousada
+      inteira, não um quarto vendável (fora do denominador de ocupação). */
+  private readonly fisicos = computed(() =>
+    this.acomodacoes().filter((a) => !a.abrange_todas),
+  );
+
+  /** Quartos físicos ocupados no dia — união reservas ∪ bloqueios, com
+      unidade `abrange_todas` ocupando todos os quartos físicos de uma vez. */
+  private ocupadosIds(iso: string): Set<number> {
+    const s = new Set<number>();
+    const abrange = new Set(
+      this.acomodacoes()
+        .filter((a) => a.abrange_todas)
+        .map((a) => a.id),
+    );
+    const marca = (idacom: number) => {
+      if (abrange.has(idacom)) this.fisicos().forEach((a) => s.add(a.id));
+      else s.add(idacom);
+    };
+    for (const e of this.eventos()) {
+      if (e.status === 'c' || e.status === 'f') continue;
+      if (e.entradaprevista <= iso && iso < e.saidaprevista) marca(e.idacomodacao);
+    }
+    for (const b of this.bloqueios()) {
+      if (b.inicio <= iso && iso < b.fim) marca(b.idacomodacao);
+    }
+    return s;
+  }
+
   /** Indicadores do dia corrente — dados reais da grade já carregada. */
   protected readonly kpis = computed(() => {
     const hoje = this.hojeIso;
     let chegadas = 0;
     let saidas = 0;
-    let ocupadas = 0;
     for (const e of this.eventos()) {
       if (e.status === 'c' || e.status === 'f') continue;
       if (e.entradaprevista === hoje && e.status === 'p') chegadas++;
       if (e.saidaprevista === hoje && e.status === 'i') saidas++;
-      if (e.entradaprevista <= hoje && hoje < e.saidaprevista) ocupadas++;
     }
-    const bloqueadasHoje = new Set(
-      this.bloqueios()
-        .filter((b) => b.inicio <= hoje && hoje < b.fim)
-        .map((b) => b.idacomodacao),
-    );
-    const total = this.acomodacoes().length;
-    const ocupReal = Math.max(ocupadas, bloqueadasHoje.size);
+    const total = this.fisicos().length;
+    const ocupReal = this.ocupadosIds(hoje).size;
     return {
       ocupadas: ocupReal,
       livres: Math.max(0, total - ocupReal),
@@ -277,8 +305,12 @@ export abstract class TapeChartStore implements OnInit {
 
   private drag: { r: ReservaResumo; x0: number; y0: number } | null = null;
   private suprimirClique = false;
+  /** Remove os listeners de window do arraste/resize em andamento — sem ele
+      um destroy no meio do drag deixa handlers vivos até o próximo mouseup. */
+  private dragCleanup: (() => void) | null = null;
 
   constructor() {
+    this.destroyRef.onDestroy(() => this.dragCleanup?.());
     let ultimo = -1;
     effect(() => {
       const v = this.rt.mudanca('reserva', 'acomodacao', 'bloqueio');
@@ -321,15 +353,18 @@ export abstract class TapeChartStore implements OnInit {
   /** O mês inteiro precisa estar carregado — busca a grade do período. */
   private carregarMes(): void {
     this.carregando.set(true);
+    const seq = ++this.seqEv;
     const ref = this.janelaInicio();
     const ini = this.isoLocal(new Date(ref.getFullYear(), ref.getMonth(), 1));
     const fim = this.isoLocal(new Date(ref.getFullYear(), ref.getMonth() + 1, 1));
     this.reservasApi.eventosReserva(ini, fim).subscribe({
       next: (ev) => {
+        if (seq !== this.seqEv) return;
         this.eventos.set(ev);
         this.carregando.set(false);
       },
       error: (e) => {
+        if (seq !== this.seqEv) return;
         this.carregando.set(false);
         this.notify.erro(e);
       },
@@ -355,32 +390,47 @@ export abstract class TapeChartStore implements OnInit {
     this.carregarEventos();
   }
 
+  // sequencial — nav/zoom/realtime disparam leituras; a resposta de uma
+  // janela antiga não sobrescreve nem mistura com a leitura mais nova.
+  private seqEv = 0;
+
   carregarEventos(): void {
     this.carregando.set(true);
+    const seq = ++this.seqEv;
     const ini = this.isoLocal(this.dias()[0]);
     const fim = this.isoLocal(this.addDias(this.dias()[0], this.janelaDias()));
     this.reservasApi.eventosReserva(ini, fim).subscribe({
       next: (ev) => {
+        if (seq !== this.seqEv) return;
         this.eventos.set(ev);
         this.carregando.set(false);
       },
       error: (e) => {
+        if (seq !== this.seqEv) return;
         this.carregando.set(false);
         this.notify.erro(e);
       },
     });
     this.reservasApi.bloqueios().subscribe({
-      next: (b) => this.bloqueios.set(b),
-      error: () => this.bloqueios.set([]),
+      next: (b) => {
+        if (seq === this.seqEv) this.bloqueios.set(b);
+      },
+      error: () => {
+        if (seq === this.seqEv) this.bloqueios.set([]);
+      },
     });
     this.reservasApi.precosGrade(ini, fim).subscribe({
-      next: (ps) =>
-        this.precos.set(
-          new Map(
-            ps.map((p) => [`${p.idacomodacao}|${p.dia.slice(0, 10)}`, Number(p.valor)] as const),
-          ),
-        ),
-      error: () => this.precos.set(new Map()),
+      next: (ps) => {
+        if (seq === this.seqEv)
+          this.precos.set(
+            new Map(
+              ps.map((p) => [`${p.idacomodacao}|${p.dia.slice(0, 10)}`, Number(p.valor)] as const),
+            ),
+          );
+      },
+      error: () => {
+        if (seq === this.seqEv) this.precos.set(new Map());
+      },
     });
   }
 
@@ -395,30 +445,16 @@ export abstract class TapeChartStore implements OnInit {
     });
   }
 
-  /** Quartos ocupados no dia (reserva ativa ou bloqueio). */
-  private ocupadasEm(d: Date): number {
-    const iso = this.isoLocal(d);
-    const ocupadas = new Set<number>();
-    for (const e of this.eventos()) {
-      if (e.status === 'c' || e.status === 'f') continue;
-      if (e.entradaprevista <= iso && iso < e.saidaprevista) ocupadas.add(e.idacomodacao);
-    }
-    for (const b of this.bloqueios()) {
-      if (b.inicio <= iso && iso < b.fim) ocupadas.add(b.idacomodacao);
-    }
-    return ocupadas.size;
-  }
-
   /** Quantas acomodações seguem livres no dia (sem reserva nem bloqueio). */
   livresEm(d: Date): number {
-    return Math.max(0, this.acomodacoes().length - this.ocupadasEm(d));
+    return Math.max(0, this.fisicos().length - this.ocupadosIds(this.isoLocal(d)).size);
   }
 
   /** Ocupação % do dia — rodapé estilo PMS (100 = lotado). */
   ocupacaoPct(d: Date): number {
-    const total = this.acomodacoes().length;
+    const total = this.fisicos().length;
     if (total === 0) return 0;
-    return Math.round((this.ocupadasEm(d) / total) * 100);
+    return Math.round((this.ocupadosIds(this.isoLocal(d)).size / total) * 100);
   }
 
   /** Posição X da linha "agora" — só quando hoje está dentro da janela. */
@@ -530,6 +566,7 @@ export abstract class TapeChartStore implements OnInit {
     const soltar = (e: MouseEvent) => {
       window.removeEventListener('mousemove', mover);
       window.removeEventListener('mouseup', soltar);
+      this.dragCleanup = null;
       const dx = e.clientX - this.drag!.x0;
       const dy = e.clientY - this.drag!.y0;
       const info = this.arrasteInfo();
@@ -566,6 +603,12 @@ export abstract class TapeChartStore implements OnInit {
     };
     window.addEventListener('mousemove', mover);
     window.addEventListener('mouseup', soltar);
+    this.dragCleanup = () => {
+      window.removeEventListener('mousemove', mover);
+      window.removeEventListener('mouseup', soltar);
+      this.drag = null;
+      this.arrastando.set(null);
+    };
   }
 
   cliqueReserva(r: ReservaResumo): void {
@@ -661,6 +704,7 @@ export abstract class TapeChartStore implements OnInit {
     const x0 = ev.clientX;
     const soltar = (e: MouseEvent) => {
       window.removeEventListener('mouseup', soltar);
+      this.dragCleanup = null;
       const d = Math.round((e.clientX - x0) / COL_W);
       this.suprimirClique = true;
       setTimeout(() => (this.suprimirClique = false), 0);
@@ -691,6 +735,7 @@ export abstract class TapeChartStore implements OnInit {
         });
     };
     window.addEventListener('mouseup', soltar);
+    this.dragCleanup = () => window.removeEventListener('mouseup', soltar);
   }
 
   novaReservaEm(a: Acomodacao, d: Date): void {
