@@ -165,6 +165,7 @@ export abstract class ReservaDetailStore implements OnInit {
   protected readonly recebimentos = signal<BaixaView[]>([]);
   protected readonly contas = signal<ContaFinanceira[]>([]);
   private contasCarregadas = false;
+  private pagamentosCarregados = false;
   protected readonly recebArquivo = signal<File | null>(null);
   protected readonly recebForm = this.fb.group({
     valor: [null as number | null, [Validators.required, Validators.min(0.01)]],
@@ -337,6 +338,23 @@ export abstract class ReservaDetailStore implements OnInit {
         },
         error: () => {
           this.contasCarregadas = false;
+        },
+      });
+    }
+    if (!this.pagamentosCarregados) {
+      this.pagamentosCarregados = true;
+      this.pagamentosApi.listarPagamentos(true).subscribe({
+        next: (p) => {
+          this.pagamentos.set(p);
+          // O QR Pix ao lado é o trilho dominante do recebimento manual —
+          // pré-seleciona Pix; a recepção troca quando for dinheiro/outra via.
+          if (!this.recebForm.controls.idforma_pagamento.value) {
+            const pix = p.find((x) => x.nome.trim().toLowerCase() === 'pix');
+            if (pix) this.recebForm.controls.idforma_pagamento.setValue(pix.id);
+          }
+        },
+        error: () => {
+          this.pagamentosCarregados = false;
         },
       });
     }
