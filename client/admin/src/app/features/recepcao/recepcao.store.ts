@@ -582,7 +582,12 @@ export abstract class RecepcaoStore implements OnInit {
 
   /** Bloqueio vigente do quarto (para desbloquear direto do card). */
   bloqueioDe(q: MapaQuarto): Bloqueio | undefined {
-    return this.bloqueios().find((b) => b.idacomodacao === q.id);
+    // prefere o vigente: a lista pode trazer bloqueios futuros/encerrados
+    // hoje, e sobreposições tornariam o "primeiro por início" arbitrário.
+    const doQuarto = this.bloqueios().filter((b) => b.idacomodacao === q.id);
+    return (
+      doQuarto.find((b) => b.inicio <= this.hojeIso && this.hojeIso < b.fim) ?? doQuarto[0]
+    );
   }
 
   /** Abre o modal de bloqueio com a semana corrente pré-preenchida. */
@@ -598,7 +603,14 @@ export abstract class RecepcaoStore implements OnInit {
 
   salvarBloqueio(): void {
     const alvo = this.bloqueioAlvo();
-    if (!alvo || !this.bInicio || !this.bFim || this.bFim <= this.bInicio) return;
+    if (
+      !alvo ||
+      !this.bInicio ||
+      !this.bFim ||
+      this.bFim <= this.bInicio ||
+      this.bMot.trim().length < 3
+    )
+      return;
     this.salvandoBloq.set(true);
     this.reservasApi.bloquear(alvo.id, this.bInicio, this.bFim, this.bMot.trim()).subscribe({
       next: () => {

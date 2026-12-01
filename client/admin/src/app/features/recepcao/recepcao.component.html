@@ -612,7 +612,9 @@
         <button
           type="button"
           class="btn-pri"
-          [disabled]="salvandoBloq() || !bInicio || !bFim || bFim <= bInicio"
+          [disabled]="
+            salvandoBloq() || !bInicio || !bFim || bFim <= bInicio || bMot.trim().length < 3
+          "
           (click)="salvarBloqueio()"
         >
           {{ salvandoBloq() ? 'Bloqueando…' : 'Confirmar bloqueio' }}

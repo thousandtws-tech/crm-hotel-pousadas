@@ -106,7 +106,12 @@ impl CheckinRequest {
     pub fn instante(&self) -> DateTime<Utc> {
         let hoje = clarituz_shared::time::hoje();
         let data = self.data.unwrap_or(hoje);
-        let hora = self.hora.unwrap_or_else(|| Utc::now().time());
+        // hora ausente → relógio de São Paulo: Utc::now().time() daria o
+        // horário UTC e, composto abaixo com Sao_Paulo, gravaria checkin_em
+        // ~3h adiantado (até ~21h errado entre 21h–23h59 locais).
+        let hora = self
+            .hora
+            .unwrap_or_else(|| Utc::now().with_timezone(&Sao_Paulo).time());
         match data.and_time(hora).and_local_timezone(Sao_Paulo).single() {
             Some(dt) => dt.with_timezone(&Utc),
             None => Utc::now(),
@@ -321,4 +326,32 @@ pub struct OfertaCheckout {
     pub idacomodacao: Option<i64>,
     pub descricao: String,
     pub valor_centavos: i64,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Modo automático (recepção, tape chart): sem data/hora → "agora" em
+    /// UTC, não o relógio UTC composto como São Paulo (drift de +3h).
+    #[test]
+    fn instante_automatico_eh_agora() {
+        let t = CheckinRequest::default().instante();
+        let drift = (t - Utc::now()).num_seconds().abs();
+        assert!(drift < 10, "check-in automático divergiu {drift}s do agora");
+    }
+
+    /// Manual: data + hora locais da pousada convertem para UTC correto
+    /// (America/Sao_Paulo é UTC−3 sem horário de verão desde 2019).
+    #[test]
+    fn instante_manual_converte_para_utc() {
+        let req = CheckinRequest {
+            data: NaiveDate::from_ymd_opt(2025, 6, 10),
+            hora: NaiveTime::from_hms_opt(14, 30, 0),
+        };
+        assert_eq!(
+            req.instante(),
+            "2025-06-10T17:30:00Z".parse::<DateTime<Utc>>().unwrap()
+        );
+    }
 }

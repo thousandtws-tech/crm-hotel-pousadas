@@ -28,6 +28,7 @@ class TestRecepcao extends RecepcaoStore {
   naCasaS = () => this.naCasa();
   mapaS = () => this.mapa();
   bloqueiosS = () => this.bloqueios();
+  setBloqueios = (b: Bloqueio[]) => this.bloqueios.set(b);
   bloqueioAlvoS = () => this.bloqueioAlvo();
   carregandoS = () => this.carregando();
   aguardandoS = () => this.aguardando();
@@ -415,6 +416,7 @@ describe('RecepcaoStore', () => {
     expect(store.getBInicio()).toBe(HOJE);
     expect(store.getBFim()).toBe(iso(new Date(Date.now() + 7 * 864e5)));
 
+    store.setDatasBloq(HOJE, iso(new Date(Date.now() + 7 * 864e5)), 'reforma do banheiro');
     store.salvarBloqueio();
     const req = http.expectOne(`${API}/acomodacoes/1/bloqueio`);
     expect(req.request.method).toBe('POST');
@@ -430,7 +432,16 @@ describe('RecepcaoStore', () => {
   it('salvarBloqueio não dispara request com período inválido', () => {
     boot();
     store.abrirBloqueio(PAINEL.mapa[0]);
-    store.setDatasBloq(DEPOIS, HOJE);
+    store.setDatasBloq(DEPOIS, HOJE, 'reforma');
+    store.salvarBloqueio();
+    http.expectNone(`${API}/acomodacoes/1/bloqueio`);
+    expect(store.bloqueioAlvoS()).not.toBeNull();
+  });
+
+  it('salvarBloqueio exige motivo de 3+ caracteres — servidor valida também', () => {
+    boot();
+    store.abrirBloqueio(PAINEL.mapa[0]);
+    store.setDatasBloq(HOJE, DEPOIS, 'ok'); // < 3 → bloqueado no cliente
     store.salvarBloqueio();
     http.expectNone(`${API}/acomodacoes/1/bloqueio`);
     expect(store.bloqueioAlvoS()).not.toBeNull();
@@ -448,6 +459,13 @@ describe('RecepcaoStore', () => {
     req.flush(null);
     expect(notify.ok).toHaveBeenCalled();
     flushRecarga();
+  });
+
+  it('bloqueioDe prefere o vigente ao futuro/encerrado do mesmo quarto', () => {
+    boot();
+    const futuro: Bloqueio = { ...BLOQUEIO, id: 8, inicio: AMANHA, fim: DEPOIS };
+    store.setBloqueios([futuro, BLOQUEIO]);
+    expect(store.bloqueioDe(PAINEL.mapa[3])?.id).toBe(5); // vigente, não o primeiro
   });
 
   it('marcarLimpa conclui a tarefa de limpeza do dia no mapa', () => {
