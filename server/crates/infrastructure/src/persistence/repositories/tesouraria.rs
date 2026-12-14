@@ -50,6 +50,66 @@ const LANCAMENTO_COLS: &str = "id, tipo, descricao, idplano_conta, idconta_finan
 const BAIXA_COLS: &str = "id, idlancamento, idconta_financeira, valor, data,
      idforma_pagamento, observacao, idfuncionario, comprovante, criado_em";
 
+/// Entradas em regime de caixa, compartilhadas por Fluxo e Dashboard.
+/// Baixas são os recebimentos efetivamente registrados (inclusive PDV).
+/// Para fechamentos antigos sem baixa, só o saldo não registrado da conta
+/// entra como legado. O vínculo é pela reserva/identidade da baixa, jamais
+/// pelo valor, que pode ser idêntico em várias hospedagens.
+pub(super) const RECEBIMENTOS: &str = "
+WITH online_confirmados AS NOT MATERIALIZED (
+    SELECT id, idreserva, valor_centavos::numeric / 100 AS valor, paid_em,
+           CASE provedor
+               WHEN 'stripe' THEN 'Stripe'
+               WHEN 'pagbank' THEN 'PagBank'
+               WHEN 'mercadopago' THEN 'Mercado Pago'
+               ELSE INITCAP(provedor)
+           END AS meio
+      FROM pagamento
+     WHERE status IN ('pago','reembolso_parcial','reembolsado') AND paid_em IS NOT NULL
+), online_sem_baixa AS NOT MATERIALIZED (
+    SELECT p.* FROM online_confirmados p
+    WHERE NOT EXISTS (
+        SELECT 1
+          FROM lancamento l JOIN baixa_lancamento b ON b.idlancamento = l.id
+         WHERE l.idreserva = p.idreserva AND l.documento = 'pagamento-'||p.id
+           AND l.tipo = 'receber' AND l.status != 'cancelado'
+    )
+), baixas_hospedagem AS (
+    SELECT l.idreserva, SUM(b.valor) AS valor
+      FROM lancamento l JOIN baixa_lancamento b ON b.idlancamento = l.id
+     WHERE l.idreserva IS NOT NULL AND l.tipo = 'receber' AND l.status != 'cancelado'
+       -- Comanda já paga no PDV é venda separada, não adianta a estadia.
+       AND NOT EXISTS (SELECT 1 FROM pdv_comanda pc
+                       WHERE pc.idreserva = l.idreserva AND pc.idlancamento = l.id)
+     GROUP BY l.idreserva
+), online_hospedagem_sem_baixa AS (
+    SELECT idreserva, SUM(valor) AS valor FROM online_sem_baixa GROUP BY idreserva
+), recebimentos AS (
+    SELECT b.data, b.valor, COALESCE(p.meio, fp.nome, 'não informado') AS meio,
+           p.id IS NOT NULL AS online
+      FROM baixa_lancamento b
+      JOIN lancamento l ON l.id = b.idlancamento
+      LEFT JOIN forma_pagamento fp ON fp.id = b.idforma_pagamento
+      LEFT JOIN online_confirmados p ON p.idreserva = l.idreserva AND l.documento = 'pagamento-'||p.id
+     WHERE l.tipo = 'receber' AND l.status != 'cancelado'
+    UNION ALL
+    SELECT (p.paid_em AT TIME ZONE 'America/Sao_Paulo')::date, p.valor, p.meio, true
+      FROM online_sem_baixa p
+     WHERE p.valor > 0
+    UNION ALL
+    SELECT (c.fechado_em AT TIME ZONE 'America/Sao_Paulo')::date,
+           saldo.valor, COALESCE(fp.nome, 'não informado'), false
+      FROM consumo c
+      LEFT JOIN forma_pagamento fp ON fp.id = c.idforma_pagamento
+      LEFT JOIN baixas_hospedagem b ON b.idreserva = c.idreserva
+      LEFT JOIN online_hospedagem_sem_baixa p ON p.idreserva = c.idreserva
+      CROSS JOIN LATERAL (
+          SELECT GREATEST(c.valor_final - COALESCE(b.valor, 0) - COALESCE(p.valor, 0), 0) AS valor
+      ) saldo
+     WHERE c.status IN ('concluido','reembolsado') AND c.valor_final > 0
+       AND c.fechado_em IS NOT NULL AND saldo.valor > 0
+)";
+
 /// Provisiona o split de UMA baixa de recebimento dentro da tx aberta —
 /// mesma regra do backfill: alíquota vigente na data da baixa; lançamento
 /// vinculado a reserva com consumo concluído é coberto pelo split do consumo.
@@ -765,47 +825,37 @@ impl TesourariaRepository for PgTesourariaRepository {
             prev_saidas: Decimal,
         }
 
-        // saldo de abertura = saldos iniciais das contas ativas + tudo que já
-        // movimentou antes do período (baixas + consumos fechados − reembolsos)
-        let abertura = sqlx::query_scalar::<_, Decimal>(
-            "SELECT
+        // Saldos iniciais e movimentos anteriores, na mesma projeção usada
+        // para as entradas do período. Baixa de reserva ≠ segunda diária.
+        let abertura = sqlx::query_scalar::<_, Decimal>(&format!(
+            "{RECEBIMENTOS}
+             SELECT
                 COALESCE((SELECT SUM(saldo_inicial) FROM conta_financeira WHERE ativo), 0)
-              + COALESCE((
-                  SELECT SUM(b.valor) FROM baixa_lancamento b
-                  JOIN lancamento l ON l.id = b.idlancamento
-                  WHERE l.tipo = 'receber' AND l.status != 'cancelado' AND b.data < $1), 0)
-              + COALESCE((
-                  SELECT SUM(c.valor_final) FROM consumo c
-                  WHERE c.status = 'concluido' AND c.fechado_em::date < $1), 0)
+              + COALESCE((SELECT SUM(valor) FROM recebimentos WHERE data < $1), 0)
               - COALESCE((
                   SELECT SUM(b.valor) FROM baixa_lancamento b
                   JOIN lancamento l ON l.id = b.idlancamento
                   WHERE l.tipo = 'pagar' AND l.status != 'cancelado' AND b.data < $1), 0)
               - COALESCE((
                   SELECT SUM(r.valor) FROM reembolso r
-                  WHERE r.criado_em::date < $1), 0)",
-        )
+                  WHERE (r.criado_em AT TIME ZONE 'America/Sao_Paulo')::date < $1), 0)"
+        ))
         .bind(periodo.entrada)
         .fetch_one(&self.pool)
         .await
         .map_err(map_db_err)?;
 
-        let rows = sqlx::query_as::<_, DiaRow>(
-            "SELECT d.dia::date AS data,
+        let rows = sqlx::query_as::<_, DiaRow>(&format!(
+            "{RECEBIMENTOS}
+             SELECT d.dia::date AS data,
                     COALESCE(e.valor, 0) AS entradas,
                     COALESCE(s.valor, 0) AS saidas,
                     COALESCE(pe.valor, 0) AS prev_entradas,
                     COALESCE(ps.valor, 0) AS prev_saidas
              FROM generate_series($1::date, $2::date, '1 day') d(dia)
              LEFT JOIN (
-                SELECT data, SUM(valor) AS valor FROM (
-                    SELECT b.data, b.valor FROM baixa_lancamento b
-                    JOIN lancamento l ON l.id = b.idlancamento
-                    WHERE l.tipo = 'receber' AND l.status != 'cancelado'
-                    UNION ALL
-                    SELECT c.fechado_em::date, c.valor_final FROM consumo c
-                    WHERE c.status = 'concluido'
-                ) x WHERE data BETWEEN $1 AND $2 GROUP BY data
+                SELECT data, SUM(valor) AS valor FROM recebimentos
+                WHERE data BETWEEN $1 AND $2 GROUP BY data
              ) e ON e.data = d.dia
              LEFT JOIN (
                 SELECT data, SUM(valor) AS valor FROM (
@@ -813,7 +863,7 @@ impl TesourariaRepository for PgTesourariaRepository {
                     JOIN lancamento l ON l.id = b.idlancamento
                     WHERE l.tipo = 'pagar' AND l.status != 'cancelado'
                     UNION ALL
-                    SELECT r.criado_em::date, r.valor FROM reembolso r
+                    SELECT (r.criado_em AT TIME ZONE 'America/Sao_Paulo')::date, r.valor FROM reembolso r
                 ) x WHERE data BETWEEN $1 AND $2 GROUP BY data
              ) s ON s.data = d.dia
              LEFT JOIN (
@@ -830,8 +880,8 @@ impl TesourariaRepository for PgTesourariaRepository {
                   AND vencimento BETWEEN $1 AND $2
                 GROUP BY vencimento
              ) ps ON ps.data = d.dia
-             ORDER BY d.dia",
-        )
+             ORDER BY d.dia"
+        ))
         .bind(periodo.entrada)
         .bind(periodo.saida)
         .fetch_all(&self.pool)

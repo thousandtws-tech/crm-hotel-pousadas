@@ -193,14 +193,35 @@ pub async fn lav_devolver(
     Ok(Json(serde_json::json!(
         s.services
             .governanca
-            .devolver_lote(&ator, id, input.qtd_devolvida, input.custo_centavos)
+            .devolver_lote(&ator, id, input.qtd_devolvida, input.devolvido_antes, input.qtd_separada, input.motivo_separacao.as_deref(), input.custo_centavos)
             .await?
     )))
 }
 
 #[derive(Debug, Deserialize)]
+pub struct ReinspecaoInput {
+    pub quantidade: i32,
+    pub separadas_antes: i32,
+    pub motivo: String,
+}
+
+pub async fn lav_reinspecionar(
+    State(s): State<AppState>,
+    ator: Ator,
+    Path(id): Path<i64>,
+    Json(input): Json<ReinspecaoInput>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    Ok(Json(serde_json::json!(s.services.governanca.reinspecionar(
+        &ator, id, input.quantidade, input.separadas_antes, &input.motivo
+    ).await?)))
+}
+
+#[derive(Debug, Deserialize)]
 pub struct FecharMesInput {
     pub competencia: NaiveDate,
+    pub idfornecedor: Option<i64>,
+    pub vencimento: Option<NaiveDate>,
+    pub total_conferido: Option<i64>,
 }
 
 pub async fn lav_fechar(
@@ -209,7 +230,7 @@ pub async fn lav_fechar(
     Json(input): Json<FecharMesInput>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     Ok(Json(serde_json::json!({
-        "idlancamento": s.services.governanca.fechar_mes(&ator, input.competencia).await?
+        "idlancamento": s.services.governanca.fechar_mes(&ator, input.competencia, input.idfornecedor, input.vencimento, input.total_conferido).await?
     })))
 }
 

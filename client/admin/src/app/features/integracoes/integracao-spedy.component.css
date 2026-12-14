@@ -10,7 +10,7 @@
   align-items: center;
   gap: 6px;
   font-size: 0.875rem;
-  color: #4b95ab;
+  color: var(--brand-wave);
   text-decoration: none;
   font-weight: 600;
 }
@@ -29,7 +29,7 @@
   margin: 0;
   font-size: 0.75rem;
   font-weight: 600;
-  color: #4b95ab;
+  color: var(--brand-wave);
   letter-spacing: 0.04em;
 }
 .titulo {
@@ -131,7 +131,7 @@
 }
 .input-inn:focus {
   outline: 2px solid #4b95ab44;
-  border-color: #4b95ab;
+  border-color: var(--brand-wave);
 }
 .w140 {
   max-width: 140px;

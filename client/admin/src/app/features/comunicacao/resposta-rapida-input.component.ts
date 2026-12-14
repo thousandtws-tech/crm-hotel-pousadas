@@ -10,6 +10,7 @@ import { RespostaRapidaInputStore } from './resposta-rapida-input.store';
   styleUrl: './resposta-rapida-input.component.css',
 })
 export class RespostaRapidaInputComponent extends RespostaRapidaInputStore {
+  readonly rotulo = input.required<string>();
   override readonly texto = model.required<string>();
   override readonly respostas = input<RespostaRapida[]>([]);
   override readonly rows = input(4);

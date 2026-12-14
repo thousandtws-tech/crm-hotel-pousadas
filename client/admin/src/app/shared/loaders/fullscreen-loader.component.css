@@ -2,56 +2,96 @@
   position: fixed;
   inset: 0;
   z-index: 1300;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgb(244 248 250 / 88%);
-  backdrop-filter: blur(6px);
-  animation: fsl-in 0.18s ease-out;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(237 245 248 / 96%);
+  animation: fsl-in 180ms ease-out;
 }
 
 .fsl-box {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 18px;
-  padding: 34px 44px;
-  border-radius: 20px;
+  width: min(100%, 392px);
+  border: 1px solid #ccdde4;
+  border-radius: 16px;
+  overflow: hidden;
   background: #fff;
-  border: 1px solid #e3eaef;
-  box-shadow: 0 18px 50px rgb(5 64 84 / 14%);
+  box-shadow: 0 20px 52px rgb(8 54 70 / 12%);
+}
+
+.fsl-marca {
+  display: grid;
+  place-items: center;
+  padding: 24px 20px;
 }
 
 .fsl-logo {
+  position: relative;
+  width: min(100%, 224px);
+  aspect-ratio: 224 / 134;
+}
+
+.fsl-logo img {
+  object-fit: contain;
+}
+
+.fsl-andamento {
   display: grid;
-  place-items: center;
-  width: 62px;
-  height: 62px;
-  border-radius: 18px;
-  background: linear-gradient(145deg, var(--inn-navbar, #054054), var(--inn-first, #14303c));
-  color: #f4d9a0;
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 1.35rem;
-  letter-spacing: 0.04em;
-  animation: fsl-respira 2s ease-in-out infinite;
+  gap: 12px;
+  padding: 20px clamp(16px, 6vw, 28px) 24px;
+  border-top: 1px solid #e2edf1;
+  background: #f7fbfc;
+}
+
+.fsl-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
 }
 
 .fsl-txt {
   margin: 0;
-  font-size: 0.88rem;
+  color: #254f60;
+  font-size: 0.875rem;
   font-weight: 600;
-  color: var(--inn-navbar, #054054);
+}
+
+.fsl-id {
+  color: #526975;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.fsl-trilho {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #e2edf1;
+}
+
+.fsl-trilho::after {
+  content: '';
+  display: block;
+  width: 36%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--brand-focus);
+  animation: fsl-andar 1.35s ease-in-out infinite;
 }
 
 @keyframes fsl-in {
   from { opacity: 0; }
 }
-@keyframes fsl-respira {
-  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgb(75 149 171 / 35%); }
-  50% { transform: scale(1.04); box-shadow: 0 0 0 14px rgb(75 149 171 / 0%); }
+
+@keyframes fsl-andar {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(278%); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fsl-logo { animation: none; }
+  .fsl,
+  .fsl-trilho::after {
+    animation: none;
+  }
 }

@@ -23,8 +23,13 @@
   ],
   "dataGroups": [
     {
-      "name": "api-publico",
-      "urls": ["https://api-production-19dc.up.railway.app/api/v1/publico/**"],
+      "name": "catalogo-publico",
+      "urls": [
+        "https://api-production-19dc.up.railway.app/api/v1/publico/cms/site$",
+        "https://api-production-19dc.up.railway.app/api/v1/publico/acomodacoes$",
+        "https://api-production-19dc.up.railway.app/api/v1/publico/acomodacoes/*$",
+        "https://api-production-19dc.up.railway.app/api/v1/publico/regras$"
+      ],
       "cacheConfig": {
         "strategy": "freshness",
         "maxSize": 50,

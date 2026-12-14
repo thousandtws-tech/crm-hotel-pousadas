@@ -3,9 +3,10 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Meta } from '@angular/platform-browser';
 import { PaymentService, PixDireto, StatusReserva, TipoPagamento } from '../../core/services/payment.service';
 import { SeoService } from '../../core/services/seo.service';
+import { tokenDoLink } from '../../core/utils/token-link';
 import { HOTEL_CONFIG } from '../../core/config/hotel-config';
 
-type Estado = 'carregando' | 'erro' | 'expirada' | 'encerrada' | 'ok';
+type Estado = 'carregando' | 'erro' | 'expirada' | 'encerrada' | 'recepcao' | 'ok';
 
 /** Pagamento de reserva por link — enviado pela recepção (WhatsApp/e-mail).
  *  O token opaco identifica a reserva; o valor vem sempre do servidor. */
@@ -13,7 +14,7 @@ type Estado = 'carregando' | 'erro' | 'expirada' | 'encerrada' | 'ok';
   selector: 'app-pagar-reserva',
   imports: [RouterLink],
   template: `
-    <header class="pt-32 pb-12 bg-[#032B38] text-white">
+    <header class="pt-32 pb-12 bg-[var(--color-ocean-dark)] text-white">
       <div class="max-w-2xl mx-auto px-6">
         <p class="text-sm text-[#8FBECB] mb-2">Pagamento seguro</p>
         <h1 class="text-3xl sm:text-4xl font-semibold">Sua reserva</h1>
@@ -32,7 +33,7 @@ type Estado = 'carregando' | 'erro' | 'expirada' | 'encerrada' | 'ok';
               Não encontramos esta reserva. Confira o link recebido ou fale com a recepção:
               <a [href]="'tel:' + hotelConfig.phoneHref" class="underline">{{ hotelConfig.phone }}</a>
             </p>
-            <a routerLink="/" class="inline-block mt-6 text-[#032B38] underline">Voltar ao site</a>
+            <a routerLink="/" class="inline-block mt-6 text-[var(--color-ocean-dark)] underline">Voltar ao site</a>
           </div>
         }
         @case ('expirada') {
@@ -44,6 +45,21 @@ type Estado = 'carregando' | 'erro' | 'expirada' | 'encerrada' | 'ok';
               <a [href]="'tel:' + hotelConfig.phoneHref" class="underline">{{ hotelConfig.phone }}</a>
             </p>
           </div>
+        }
+        @case ('recepcao') {
+          @if (st(); as s) {
+            <section class="rounded-xl border border-gray-200 p-6 space-y-3">
+              <h2 class="text-xl font-semibold">{{ s.confirmada ? 'Reserva confirmada · pagamento na recepção' : 'Pré-reserva · pagamento na recepção' }}</h2>
+              <p>{{ s.acomodacao }} · {{ dataBr(s.entrada) }} a {{ dataBr(s.saida) }}</p>
+              <p>Entrada às {{ hotelConfig.checkInLabel }} · Saída às {{ hotelConfig.checkOutLabel }}</p>
+              <p>Total da estadia: <strong>{{ reais(s.valor_total_centavos) }}</strong></p>
+              @if (!s.confirmada && s.expira_em) {
+                <p>Vaga temporária até {{ dataHoraBr(s.expira_em) }}. Fale com a recepção antes de viajar.</p>
+              }
+              <p>Nenhuma cobrança online neste link.</p>
+              <a class="underline" [href]="'tel:' + hotelConfig.phoneHref">Falar com a recepção</a>
+            </section>
+          }
         }
         @case ('encerrada') {
           @if (st(); as s) {
@@ -65,16 +81,16 @@ type Estado = 'carregando' | 'erro' | 'expirada' | 'encerrada' | 'ok';
         @default {
           @if (st(); as s) {
             <div class="rounded-xl border border-gray-200 p-6 space-y-4">
-              <h2 class="text-lg font-semibold text-[#032B38]">Resumo da reserva</h2>
+              <h2 class="text-lg font-semibold text-[var(--color-ocean-dark)]">Resumo da reserva</h2>
               <dl class="grid sm:grid-cols-2 gap-3 text-sm">
                 <div><dt class="text-gray-500">Hóspede</dt><dd class="font-medium">{{ s.hospede }}</dd></div>
                 <div><dt class="text-gray-500">Acomodação</dt><dd class="font-medium">{{ s.acomodacao }}</dd></div>
-                <div><dt class="text-gray-500">Check-in</dt><dd class="font-medium">{{ dataBr(s.entrada) }} · 13h</dd></div>
-                <div><dt class="text-gray-500">Check-out</dt><dd class="font-medium">{{ dataBr(s.saida) }} · 11h</dd></div>
+                <div><dt class="text-gray-500">Check-in</dt><dd class="font-medium">{{ dataBr(s.entrada) }} · {{ hotelConfig.checkInLabel }}</dd></div>
+                <div><dt class="text-gray-500">Check-out</dt><dd class="font-medium">{{ dataBr(s.saida) }} · {{ hotelConfig.checkOutLabel }}</dd></div>
               </dl>
               <div class="border-t pt-3 flex items-baseline justify-between">
                 <span class="text-gray-500 text-sm">Total da estadia</span>
-                <span class="text-2xl font-semibold text-[#032B38]">{{ reais(s.valor_total_centavos) }}</span>
+                <span class="text-2xl font-semibold text-[var(--color-ocean-dark)]">{{ reais(s.valor_total_centavos) }}</span>
               </div>
               @if (s.pago_centavos > 0) {
                 <p class="text-sm text-emerald-700">
@@ -86,36 +102,36 @@ type Estado = 'carregando' | 'erro' | 'expirada' | 'encerrada' | 'ok';
               }
             </div>
 
-            @if (payment.online() === true) {
+            @if (payment.online() === true && !s.pagamento) {
             <div class="rounded-xl border border-gray-200 p-6 mt-6 space-y-3">
-              <h2 class="text-lg font-semibold text-[#032B38]">Como quer pagar?</h2>
+              <h2 class="text-lg font-semibold text-[var(--color-ocean-dark)]">Como quer pagar?</h2>
 
               @if (s.pago_centavos === 0) {
                 <label class="flex items-start gap-3 p-3 border rounded-lg cursor-pointer"
-                  [class]="tipo() === 'integral' ? 'border-[#054054] bg-white' : 'border-gray-200'">
+                  [class]="tipo() === 'integral' ? 'border-[var(--color-ocean-deep)] bg-white' : 'border-gray-200'">
                   <input type="radio" name="tipoPag" value="integral"
                     [checked]="tipo() === 'integral'" (change)="escolherTipo('integral')" class="mt-0.5" />
                   <span class="flex-1">
-                    <span class="block text-sm font-medium text-[#032B38]">Pagamento integral</span>
+                    <span class="block text-sm font-medium text-[var(--color-ocean-dark)]">Pagamento integral</span>
                     <span class="block text-xs text-gray-500">{{ reais(s.valor_total_centavos) }} — reserva garantida</span>
                   </span>
                 </label>
                 <label class="flex items-start gap-3 p-3 border rounded-lg cursor-pointer"
-                  [class]="tipo() === 'sinal' ? 'border-[#054054] bg-white' : 'border-gray-200'">
+                  [class]="tipo() === 'sinal' ? 'border-[var(--color-ocean-deep)] bg-white' : 'border-gray-200'">
                   <input type="radio" name="tipoPag" value="sinal"
                     [checked]="tipo() === 'sinal'" (change)="escolherTipo('sinal')" class="mt-0.5" />
                   <span class="flex-1">
-                    <span class="block text-sm font-medium text-[#032B38]">Sinal de {{ s.sinal_percentual }}% agora</span>
+                    <span class="block text-sm font-medium text-[var(--color-ocean-dark)]">Sinal de {{ s.sinal_percentual }}% agora</span>
                     <span class="block text-xs text-gray-500">
                       {{ reais(valorSinal()) }} — restante no check-in
                     </span>
                   </span>
                 </label>
               } @else {
-                <label class="flex items-start gap-3 p-3 border rounded-lg cursor-pointer border-[#054054] bg-white">
+                <label class="flex items-start gap-3 p-3 border rounded-lg cursor-pointer border-[var(--color-ocean-deep)] bg-white">
                   <input type="radio" name="tipoPag" value="saldo" checked class="mt-0.5" />
                   <span class="flex-1">
-                    <span class="block text-sm font-medium text-[#032B38]">Pagar o restante</span>
+                    <span class="block text-sm font-medium text-[var(--color-ocean-dark)]">Pagar o restante</span>
                     <span class="block text-xs text-gray-500">{{ reais(restante()) }}</span>
                   </span>
                 </label>
@@ -141,9 +157,9 @@ type Estado = 'carregando' | 'erro' | 'expirada' | 'encerrada' | 'ok';
               </p>
             </div>
             } @else {
-            @if (payment.online() === false && recepcaoVisivel()) {
+            @if (payment.online() === false && recepcaoVisivel() && !s.pagamento) {
             <div class="rounded-xl border border-gray-200 p-6 mt-6 text-center">
-              <h2 class="text-lg font-semibold text-[#032B38]">Pagamento na recepção</h2>
+              <h2 class="text-lg font-semibold text-[var(--color-ocean-dark)]">Pagamento na recepção</h2>
               <p class="mt-2 text-sm text-gray-600 whitespace-pre-line">
                 {{ recepcaoMsg() }} Dúvidas?
                 <a [href]="'tel:' + hotelConfig.phoneHref" class="underline font-semibold">{{ hotelConfig.phone }}</a>
@@ -154,22 +170,22 @@ type Estado = 'carregando' | 'erro' | 'expirada' | 'encerrada' | 'ok';
 
             @if (pixDados(); as pix) {
               <div class="rounded-xl border border-emerald-200 bg-emerald-50/40 p-6 mt-6 space-y-4">
-                <h2 class="text-lg font-semibold text-[#032B38]">Ou pague direto no Pix da pousada</h2>
+                <h2 class="text-lg font-semibold text-[var(--color-ocean-dark)]">{{ s.pagamento === 'pix' ? 'Pagar via Pix' : 'Ou pague direto no Pix da pousada' }}</h2>
                 <p class="text-xs text-gray-600">
                   Sem taxa de gateway — o valor vai integralmente para a pousada.
                 </p>
 
-                @if (payment.online() !== true) {
+                @if (payment.online() !== true && !s.pagamento) {
                   <div class="flex flex-wrap gap-2">
                     @if (st()!.pago_centavos === 0) {
                       <button type="button" (click)="escolherTipo('integral')"
                         class="px-3 py-1.5 text-xs rounded-full border cursor-pointer"
-                        [class]="tipo() === 'integral' ? 'border-[#054054] bg-white font-semibold' : 'border-gray-300 text-gray-600'">
+                        [class]="tipo() === 'integral' ? 'border-[var(--color-ocean-deep)] bg-white font-semibold' : 'border-gray-300 text-gray-600'">
                         Integral — {{ reais(st()!.valor_total_centavos) }}
                       </button>
                       <button type="button" (click)="escolherTipo('sinal')"
                         class="px-3 py-1.5 text-xs rounded-full border cursor-pointer"
-                        [class]="tipo() === 'sinal' ? 'border-[#054054] bg-white font-semibold' : 'border-gray-300 text-gray-600'">
+                        [class]="tipo() === 'sinal' ? 'border-[var(--color-ocean-deep)] bg-white font-semibold' : 'border-gray-300 text-gray-600'">
                         Sinal de {{ st()!.sinal_percentual }}%
                       </button>
                     }
@@ -180,10 +196,10 @@ type Estado = 'carregando' | 'erro' | 'expirada' | 'encerrada' | 'ok';
                   <img [src]="pixSrc()" alt="QR Code Pix com o valor do pagamento"
                     class="w-44 h-44 rounded-lg border border-gray-200 bg-white p-2" width="176" height="176" />
                   <div class="flex-1 space-y-2 text-center sm:text-left">
-                    <p class="text-2xl font-semibold text-[#032B38]">{{ reais(pix.valor_centavos) }}</p>
+                    <p class="text-2xl font-semibold text-[var(--color-ocean-dark)]">{{ reais(pix.valor_centavos) }}</p>
                     <p class="text-xs text-gray-600">Beneficiário: <strong>{{ pix.beneficiario }}</strong></p>
                     <button type="button" (click)="copiarPix()"
-                      class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#054054] text-white text-sm cursor-pointer">
+                      class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[var(--color-ocean-deep)] text-white text-sm cursor-pointer">
                       {{ pixCopiado() ? '✓ Copiado!' : 'Copiar código Pix' }}
                     </button>
                   </div>
@@ -252,7 +268,7 @@ export class PagarReservaComponent implements OnInit {
   public ngOnInit(): void {
     this.seo.updateSeo({ title: 'Pagamento da reserva', description: 'Pagamento seguro da sua reserva' });
     this.meta.updateTag({ name: 'robots', content: 'noindex' });
-    const token = this.route.snapshot.paramMap.get('token') ?? '';
+    const token = tokenDoLink(this.route);
     this.payment
       .status(token)
       .then((s) => {
@@ -261,6 +277,14 @@ export class PagarReservaComponent implements OnInit {
           return;
         }
         this.st.set(s);
+        if (s.prazo_expirado) {
+          this.estado.set('expirada');
+          return;
+        }
+        if (s.pagamento === 'recepcao' && s.status_reserva === 'p') {
+          this.estado.set('recepcao');
+          return;
+        }
         if (s.status_reserva !== 'p' || s.valor_total_centavos <= 0 || this.restanteCalc(s) <= 0) {
           this.estado.set('encerrada');
           return;
@@ -283,8 +307,8 @@ export class PagarReservaComponent implements OnInit {
   /** Recarrega o copia-e-cola/QR do Pix direto para o tipo escolhido —
    *  o valor é calculado no servidor pela mesma regra do checkout online. */
   public async carregarPix(): Promise<void> {
-    const token = this.route.snapshot.paramMap.get('token') ?? '';
-    if (!token) return;
+    const token = tokenDoLink(this.route);
+    if (!token || this.st()?.pagamento === 'recepcao') return;
     this.pixDados.set(await this.payment.pixDireto(token, this.tipo()));
   }
 
@@ -315,10 +339,10 @@ export class PagarReservaComponent implements OnInit {
 
   public async pagar(): Promise<void> {
     const s = this.st();
-    if (!s || this.pagando()) return;
+    if (!s || s.pagamento || this.pagando()) return;
     this.pagando.set(true);
     this.erroPag.set('');
-    const token = this.route.snapshot.paramMap.get('token') ?? '';
+    const token = tokenDoLink(this.route);
     const out = await this.payment.criarCheckout(token, this.tipo());
     if (!out?.checkout_url) {
       this.pagando.set(false);

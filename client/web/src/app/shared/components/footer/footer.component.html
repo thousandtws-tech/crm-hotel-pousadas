@@ -1,5 +1,5 @@
-<footer class="bg-[#032B38] text-[#EEF3F5] pt-12 sm:pt-16 pb-8 sm:pb-10 border-t border-white/10" aria-labelledby="footer-heading">
-  <h2 id="footer-heading" class="sr-only">Rodapé Pousada Espírito do Mar</h2>
+<footer class="bg-[var(--color-ocean-dark)] text-[#EEF3F5] pt-12 sm:pt-16 pb-8 sm:pb-10 border-t border-white/10" aria-labelledby="footer-heading">
+  <h2 id="footer-heading" class="sr-only">Rodapé {{ identidade.nome() }}</h2>
 
   <div class="w-full max-w-[90rem] mx-auto px-6 sm:px-10 lg:px-14">
     <!-- Top Grid: Brand, Navigation, Contact, Availability, Google Maps -->
@@ -8,17 +8,17 @@
       <!-- Col 1: Brand & Story (lg:col-span-2) -->
       <div class="lg:col-span-2 flex flex-col items-start">
         <a routerLink="/" class="flex flex-col items-start mb-6 group focus:outline-none" aria-label="Voltar ao início">
-          <img src="/logo.svg" alt="Pousada Espírito do Mar" class="h-16 sm:h-20 w-auto object-contain logo-white mb-3" />
+          <img ngSrc="/logo.svg" width="2396" height="1432" [alt]="identidade.nome()" class="logo-white h-16 sm:h-20 w-auto object-contain mb-3" />
           <span class="text-xs text-white">Pousada no Peró · Cabo Frio, RJ</span>
         </a>
         <p class="text-sm text-[#CBD7DC] font-light leading-relaxed mb-6 max-w-sm">
           Hospedagem acolhedora no bairro Peró, em Cabo Frio, com piscina externa e fácil acesso à Praia do Peró.
         </p>
         <div class="flex items-center gap-3 text-white/60">
-          <a [href]="'tel:' + hotelConfig.phoneHref" class="p-2 border border-white/15 hover:border-[#DDA554] hover:text-[#DDA554] transition-colors" aria-label="Ligar para a Pousada Espírito do Mar">
+          <a [href]="'tel:' + hotelConfig.phoneHref" class="p-2 border border-white/15 hover:border-[var(--color-gold)] hover:text-[var(--color-gold)] transition-colors" aria-label="Ligar para a Pousada Espírito do Mar">
             <app-icon name="phone" [size]="16"></app-icon>
           </a>
-          <a [href]="hotelConfig.mapsQueryUrl" target="_blank" rel="noopener noreferrer" class="p-2 border border-white/15 hover:border-[#DDA554] hover:text-[#DDA554] transition-colors" aria-label="Ver localização no Google Maps">
+          <a [href]="hotelConfig.mapsQueryUrl" target="_blank" rel="noopener noreferrer" class="p-2 border border-white/15 hover:border-[var(--color-gold)] hover:text-[var(--color-gold)] transition-colors" aria-label="Ver localização no Google Maps">
             <app-icon name="map-pin" [size]="16"></app-icon>
           </a>
         </div>
@@ -53,7 +53,7 @@
             <a routerLink="/contato" class="text-[#CBD7DC] hover:text-white transition-colors">Contato & FAQ</a>
           </li>
           <li>
-            <a routerLink="/reservar" class="text-[#DDA554] hover:text-white transition-colors font-medium">Consultar disponibilidade →</a>
+            <a routerLink="/reservar" class="text-[var(--color-gold)] hover:text-white transition-colors font-medium">Consultar disponibilidade →</a>
           </li>
         </ul>
       </div>
@@ -64,7 +64,7 @@
         <div class="flex flex-col gap-4 text-sm text-white">
           <div>
             <span class="block text-xs text-white mb-1">Telefone</span>
-            <a [href]="'tel:' + hotelConfig.phoneHref" class="text-white hover:text-[#DDA554] transition-colors font-light">{{ hotelConfig.phone }}</a>
+            <a [href]="'tel:' + hotelConfig.phoneHref" class="text-white hover:text-[var(--color-gold)] transition-colors font-light">{{ hotelConfig.phone }}</a>
           </div>
           <div>
             <span class="block text-xs text-white mb-1">Localização</span>
@@ -72,7 +72,7 @@
           </div>
           <div>
             <span class="block text-xs text-white mb-1">Check-in / Check-out</span>
-            <p class="text-xs text-white/80 leading-relaxed font-light">Entrada: 13h · Saída: 11h (confirme na reserva)</p>
+            <p class="text-xs text-white/80 leading-relaxed font-light">Entrada: {{ hotelConfig.checkInLabel }} · Saída: {{ hotelConfig.checkOutLabel }}</p>
           </div>
         </div>
       </div>
@@ -87,13 +87,13 @@
         <div class="flex flex-col gap-2.5">
           <a
             routerLink="/reservar"
-            class="w-full py-2.5 px-3 bg-[#DDA554] text-[#054054] text-center text-xs font-medium hover:bg-white transition-colors cursor-pointer"
+            class="w-full py-2.5 px-3 bg-[var(--color-gold)] text-[var(--color-ocean-deep)] text-center text-xs font-medium hover:bg-white transition-colors cursor-pointer"
           >
             Consultar disponibilidade
           </a>
           <a
             routerLink="/contato"
-            class="w-full py-2.5 px-3 border border-white/25 text-white text-center text-xs font-medium hover:border-[#DDA554] hover:text-[#DDA554] transition-colors cursor-pointer"
+            class="w-full py-2.5 px-3 border border-white/25 text-white text-center text-xs font-medium hover:border-[var(--color-gold)] hover:text-[var(--color-gold)] transition-colors cursor-pointer"
           >
             Perguntas Frequentes
           </a>
@@ -103,8 +103,8 @@
       <!-- Col 5: Google Maps (lg:col-span-4) -->
       <div class="md:col-span-2 lg:col-span-4">
         <span class="type-eyebrow !text-white block mb-5">Google Maps</span>
-        <div class="border border-white/15 rounded-xl bg-[#054054]/40 p-1.5">
-          <div class="relative w-full h-52 overflow-hidden rounded-lg bg-[#054054]">
+        <div class="border border-white/15 rounded-xl bg-[var(--color-ocean-deep)]/40 p-1.5">
+          <div class="relative w-full h-52 overflow-hidden rounded-lg bg-[var(--color-ocean-deep)]">
             <iframe
               [src]="safeMapEmbedUrl"
               title="Mapa da Pousada Espírito do Mar no Peró, Cabo Frio"
@@ -143,12 +143,12 @@
           autocomplete="email"
           required
           [attr.aria-invalid]="newsletterEstado() === 'erro'"
-          class="flex-1 bg-white/5 border border-white/20 px-4 py-3 text-sm text-white placeholder:text-white/40 focus:outline-none focus:border-[#DDA554] transition-colors"
+          class="flex-1 bg-white/5 border border-white/20 px-4 py-3 text-sm text-white placeholder:text-white/40 focus:outline-none focus:border-[var(--color-gold)] transition-colors"
         />
         <button
           type="submit"
           [disabled]="newsletterEstado() === 'enviando'"
-          class="shrink-0 px-6 py-3 bg-[#DDA554] text-[#032B38] text-xs font-semibold hover:bg-white transition-colors disabled:opacity-60 disabled:cursor-wait cursor-pointer"
+          class="shrink-0 px-6 py-3 bg-[var(--color-gold)] text-[var(--color-ocean-dark)] text-xs font-semibold hover:bg-white transition-colors disabled:opacity-60 disabled:cursor-wait cursor-pointer"
         >
           {{ newsletterEstado() === 'enviando' ? 'Enviando…' : 'Inscrever' }}
         </button>
@@ -168,7 +168,7 @@
     <!-- Bottom Copyright -->
     <div class="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-white/45">
       <div class="flex flex-wrap items-center gap-4 sm:gap-6">
-        <span>© 2026 Pousada Espírito do Mar</span>
+        <span>© 2026 {{ identidade.nome() }}</span>
         <a routerLink="/termos-de-reserva" class="hover:text-white transition-colors">Termos de Reserva</a>
         <a routerLink="/privacidade" class="hover:text-white transition-colors">Privacidade</a>
       </div>

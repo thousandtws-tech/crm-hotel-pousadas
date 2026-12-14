@@ -36,6 +36,7 @@ const TARIFAS = [
 ];
 
 async function mockAdminApi(page: Page): Promise<void> {
+  await page.routeWebSocket('**/socket/**', () => {});
   await page.route(`${API}/auth/login`, (route) =>
     route.fulfill({
       status: 200, contentType: 'application/json',
@@ -52,8 +53,11 @@ async function mockAdminApi(page: Page): Promise<void> {
     const method = route.request().method();
     if (url.includes('/auth/login')) return route.fallback();
     let body: unknown;
-    if (url.includes('/tarifas')) body = TARIFAS;
+    if (url.includes('/tarifas-ocupacao')) body = [{ hospedes: 2, valor: 275 }];
+    else if (url.includes('/tarifas')) body = TARIFAS;
     else if (url.includes('/quartos')) body = QUARTOS;
+    else if (url.endsWith('/tipos-acomodacao') && method === 'POST')
+      body = { id: 3, nome: route.request().postDataJSON().nome, ativo: true, version: 1 };
     else if (url.includes('/tipos-acomodacao')) body = method === 'GET' ? TIPOS : TIPOS[0];
     else if (url.includes('/acomodacoes')) {
       if (method === 'GET' && !/\/acomodacoes\/\d/.test(url))
@@ -71,7 +75,7 @@ async function mockAdminApi(page: Page): Promise<void> {
 
 test.use({ viewport: { width: 1920, height: 1080 } });
 
-test('acomodacoes — página minimalista + drawer de cadastro', async ({ page }) => {
+test('acomodações — cadastro e tipos no mesmo painel inferior', async ({ page }) => {
   await mockAdminApi(page);
 
   await page.goto('/login');
@@ -91,28 +95,58 @@ test('acomodacoes — página minimalista + drawer de cadastro', async ({ page }
 
   await page.screenshot({ path: 'capturas-crm/acomodacoes-min-1920.png' });
 
-  // Nova acomodação abre a drawer ancorada à direita
-  await page.locator('#tour-nova').click();
-  const drawer = page.locator('aside.drawer');
-  await expect(drawer).toBeVisible();
-  await expect(drawer.locator('h5')).toContainText('Nova acomodação');
-  const box = await drawer.boundingBox();
-  const vw = page.viewportSize()!.width;
-  expect(box!.x + box!.width).toBeGreaterThan(vw - 2);
-  expect(box!.height).toBeGreaterThan(1000);
-  await expect(drawer.locator('button[type="submit"]')).toContainText('Cadastrar acomodação');
-  await expect(drawer.locator('button[type="submit"]')).toHaveClass(/btn-dark-blue/);
+  const abrir = page.getByRole('button', { name: 'Gerenciar acomodações' });
+  await abrir.click();
+  const painel = page.getByRole('dialog', { name: 'Gerenciar acomodações' });
+  await expect(painel).toBeVisible();
+  await expect.poll(async () => {
+    const box = await painel.boundingBox();
+    return box ? Math.round(box.y + box.height) : null;
+  }).toBe(1080);
+  await page.screenshot({ path: 'capturas-crm/acomodacoes-painel-1920.png' });
 
-  // a drawer cobre header, sidebar e a bolha da MAR IA (z-index efetivo)
-  const topo = await page.evaluate(() => {
-    const alvo = document.elementFromPoint(1880, 1040);
-    return alvo?.closest('.drawer-foot-acoes, .mar-fab')?.className ?? 'nada';
-  });
-  expect(topo).toContain('drawer-foot-acoes');
+  await painel.locator('#ac-nome').fill('Suíte Mar');
+  await painel.getByRole('button', { name: 'Gerenciar tipos' }).click();
+  const tipos = painel.getByRole('button', { name: 'Tipos de acomodação' });
+  await expect(tipos).toBeFocused();
+  await expect(tipos).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  const suite = painel.getByRole('row').filter({ hasText: 'Suíte' });
+  await suite.getByRole('button', { name: 'Preço por ocupação' }).click();
+  await expect(painel.getByRole('spinbutton', { name: 'Valor da diária' }).nth(1)).toHaveValue('275');
+  await suite.getByRole('button', { name: 'Preço por ocupação' }).click();
+  await painel.getByLabel('Nome do novo tipo').fill('Loft');
+  await painel.getByRole('button', { name: 'Adicionar tipo' }).click();
+  await expect(painel.getByRole('cell', { name: 'Loft' })).toBeVisible();
+  const loft = painel.getByRole('row').filter({ hasText: 'Loft' });
+  await loft.getByRole('button', { name: 'Excluir tipo' }).click();
+  await expect(painel.getByRole('button', { name: 'Confirmar exclusão' })).toBeVisible();
+  await painel.getByRole('button', { name: 'Cancelar', exact: true }).click();
 
-  await page.screenshot({ path: 'capturas-crm/acomodacoes-drawer-1920.png' });
+  await painel.getByRole('button', { name: 'Nova acomodação' }).click();
+  await expect(painel.locator('#ac-nome')).toHaveValue('Suíte Mar');
+  await painel.locator('#ac-tipo').click();
+  await page.getByRole('option', { name: 'Loft' }).click();
+  const cadastro = page.waitForRequest((request) =>
+    request.method() === 'POST' && request.url().endsWith('/acomodacoes')
+  );
+  await painel.getByRole('button', { name: 'Cadastrar acomodação' }).click();
+  expect((await cadastro).postDataJSON()).toMatchObject({ nome: 'Suíte Mar', idtipo_acomodacao: 3 });
+  await expect(painel).toBeHidden();
+  await expect(abrir).toBeFocused();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await abrir.click();
+  await tipos.click();
+  await expect.poll(async () => {
+    const box = await painel.boundingBox();
+    return box ? [Math.round(box.width), Math.round(box.y + box.height)] : null;
+  }).toEqual([390, 844]);
+  await expect(painel.getByRole('button', { name: 'Fechar painel' })).toBeInViewport();
+  await page.screenshot({ path: 'capturas-crm/acomodacoes-tipos-mobile.png' });
   await page.keyboard.press('Escape');
-  await expect(drawer).toBeHidden();
+  await expect(painel).toBeHidden();
+  await page.setViewportSize({ width: 1920, height: 1080 });
 
   // Modal detalhe: quartos físicos + histórico de tarifas, acima da MAR IA
   await page.getByRole('button', { name: 'Quartos físicos e tarifas' }).first().click();

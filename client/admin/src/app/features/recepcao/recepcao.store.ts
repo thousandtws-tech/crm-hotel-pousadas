@@ -1,11 +1,12 @@
 // Lógica e estado de recepcao — separada da camada de UI (recepcao.component.ts).
-// O componente herda os membros; templates e comportamento não mudam.
 import { OnInit, computed, effect, inject, signal, Directive, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { PageEvent } from '@angular/material/paginator';
-import { debounceTime, distinctUntilChanged } from 'rxjs';
+import { debounceTime, distinctUntilChanged, fromEvent } from 'rxjs';
+import { DOCUMENT } from '@angular/common';
+import { CheckoutsConfirmadosService } from '@core/services/checkouts-confirmados.service';
 import { AcomodacoesApi } from '@core/api/acomodacoes.api';
 import { OperacaoApi } from '@core/api/operacao.api';
 import { OperadorasApi } from '@core/api/operadoras.api';
@@ -26,6 +27,7 @@ import { AcomodacaoCmsView } from '@core/models/cms.models';
 import { reservaColunas } from '@shared/data-grid/reserva-colunas';
 
 const DIA_MS = 86_400_000;
+type AbaRecepcao = 'turno' | 'reservas' | 'pagamentos' | 'grupos';
 
 /** Recepção — front desk operacional: fluxo do dia + mapa de quartos em tempo real. */
 @Directive()
@@ -41,8 +43,20 @@ export abstract class RecepcaoStore implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly confirm = inject(ConfirmService);
   protected readonly auth = inject(AuthStore);
+  // Espelha a visibilidade do menu principal; os atalhos não concedem acesso extra.
+  protected readonly atalhosTurno = computed(() =>
+    [
+      { rota: '/operacao', rotulo: 'Sistema de Operação', icone: 'engineering', admin: true },
+      { rota: '/suprimentos', rotulo: 'Suprimentos', icone: 'inventory_2' },
+      { rota: '/operadoras', rotulo: 'Operadoras', icone: 'handshake' },
+      { rota: '/contratos', rotulo: 'Contratos', icone: 'corporate_fare' },
+      { rota: '/comunicacao', rotulo: 'Comunicação', icone: 'forum', admin: true },
+    ].filter((atalho) => !atalho.admin || this.auth.isAdmin()),
+  );
   protected readonly rt = inject(RealtimeService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly checkoutsConfirmados = inject(CheckoutsConfirmadosService);
+  private readonly documento = inject(DOCUMENT);
 
   // getter (não campo): a recepção fica aberta o turno todo — após a
   // meia-noite, painel/atalhos/saídas precisam seguir o novo dia.
@@ -50,10 +64,20 @@ export abstract class RecepcaoStore implements OnInit {
     return new Date();
   }
   protected readonly chegadas = signal<ReservaResumo[]>([]);
-  protected readonly saidas = signal<ReservaResumo[]>([]);
-  protected readonly naCasa = signal<ReservaResumo[]>([]);
+  private readonly naCasaRecebidos = signal<ReservaResumo[]>([]);
+  protected readonly naCasa = computed(() => {
+    const ids = this.checkoutsConfirmados.ids();
+    return this.naCasaRecebidos().filter(r => r.status === 'i' && !ids.has(r.id));
+  });
+  protected readonly saidas = computed(() => {
+    const hoje = this.isoLocal(this.hoje);
+    return this.naCasa().filter(r => r.saidaprevista <= hoje)
+      .sort((a, b) => a.saidaprevista.localeCompare(b.saidaprevista));
+  });
   protected readonly mapa = signal<MapaQuarto[]>([]);
   protected readonly bloqueios = signal<Bloqueio[]>([]);
+  protected readonly bloqueiosProntos = signal(false);
+  protected readonly erroBloqueios = signal(false);
   protected readonly bloqueioAlvo = signal<MapaQuarto | null>(null);
   protected readonly salvandoBloq = signal(false);
   protected bInicio = '';
@@ -62,6 +86,24 @@ export abstract class RecepcaoStore implements OnInit {
 
   protected readonly aguardando = signal<number | null>(null);
   protected readonly carregando = signal(true);
+  protected readonly erroTurno = signal(false);
+  protected readonly atualizandoTurno = signal(false);
+  protected readonly turnoJaCarregado = signal(false);
+  protected readonly abas: { id: AbaRecepcao; rotulo: string; icone: string }[] = [
+    { id: 'turno', rotulo: 'Turno', icone: 'room_service' },
+    { id: 'reservas', rotulo: 'Reservas', icone: 'event_note' },
+    { id: 'pagamentos', rotulo: 'Pagamentos', icone: 'payments' },
+    { id: 'grupos', rotulo: 'Grupos', icone: 'groups' },
+  ];
+  protected readonly aba = signal<AbaRecepcao>('turno');
+  protected readonly pagamentosVisitados = signal(false);
+
+  selecionarAba(aba: AbaRecepcao): void {
+    this.aba.set(aba);
+    if (aba === 'pagamentos') this.pagamentosVisitados.set(true);
+    if (aba === 'reservas') this.recarregar();
+    if (aba === 'grupos') this.carregarGrupos();
+  }
 
   // ---- detalhe da reserva embutido (rota-filha recepcao/reserva/:id) ----
   /** Painel lateral aberto — o router-outlet do drawer liga/desliga este flag. */
@@ -71,6 +113,10 @@ export abstract class RecepcaoStore implements OnInit {
 
   /** Outlet ativou uma rota-filha — abre o drawer e rotula conforme o conteúdo. */
   aoAtivarPainel(instancia: unknown): void {
+    if ((instancia as { painelProprio?: boolean } | null)?.painelProprio) {
+      this.resPainelAberto.set(false);
+      return;
+    }
     this.resPainelAberto.set(true);
     this.resPainelRotulo.set(
       (instancia as { painelTitulo?: string } | null)?.painelTitulo ??
@@ -83,26 +129,23 @@ export abstract class RecepcaoStore implements OnInit {
     void this.router.navigate(['reserva', id], { relativeTo: this.route });
   }
 
-  /** Abre o orçamento embutido (rota-filha recepcao/orcamento) no mesmo drawer. */
+  /** Abre o orçamento embutido (rota-filha recepcao/orcamento) como bottom sheet. */
   abrirOrcamento(): void {
     void this.router.navigate(['orcamento'], { relativeTo: this.route });
   }
 
   /** Fecha o painel voltando para a rota-mãe (/recepcao). */
   fecharReserva(): void {
-    void this.router.navigate(['/recepcao']);
+    void this.router.navigate(['/recepcao'], { replaceUrl: true });
   }
 
   /** O detalhe saiu do outlet — ao fechar, sincroniza quadro e lista. */
   aoSairDetalhe(): void {
     if (!this.resPainelAberto()) return;
     this.resPainelAberto.set(false);
-    this.carregar();
-    this.carregarLista();
+    this.carregar(false);
+    if (this.aba() === 'reservas') this.carregarLista();
   }
-  protected readonly skel = [1, 2, 3];
-
-
   // ---- central de reservas (unificada na recepção) ------------------------------
   protected readonly items = signal<ReservaResumo[]>([]);
 
@@ -113,6 +156,7 @@ export abstract class RecepcaoStore implements OnInit {
     emCurso: (r) => this.emCurso(r),
     chegaHoje: (r) => this.chegaHoje(r),
     st: (s) => this.st(s),
+    abrir: (r) => this.abrirReserva(r.id),
     acoes: (r) => [
       ...(this.chegaHoje(r)
         ? [
@@ -124,12 +168,6 @@ export abstract class RecepcaoStore implements OnInit {
             },
           ]
         : []),
-      {
-        icone: 'visibility',
-        titulo: 'Abrir reserva',
-        // Rota-filha embutida — o detalhe abre em painel sem sair da recepção.
-        onClick: (x: ReservaResumo) => this.abrirReserva(x.id),
-      },
       ...(this.auth.isAdmin() && (r.status === 'p' || r.status === 'c')
         ? [
             {
@@ -145,6 +183,7 @@ export abstract class RecepcaoStore implements OnInit {
   protected readonly total = signal(0);
   protected readonly pagina = signal(1);
   protected readonly carregandoLista = signal(true);
+  protected readonly erroListaReservas = signal(false);
   protected readonly fBusca = new FormControl('', { nonNullable: true });
   protected readonly buscaFoco = signal(false);
   protected readonly fStatus = signal<StatusReserva | ''>('');
@@ -156,6 +195,7 @@ export abstract class RecepcaoStore implements OnInit {
     { id: 'c', rotulo: 'Cancelada' },
   ];
   protected readonly modalNova = signal(false);
+  protected readonly internacionaisAberto = signal(false);
   protected readonly seedNova = signal<{
     idacomodacao: number;
     entrada: string;
@@ -172,6 +212,7 @@ export abstract class RecepcaoStore implements OnInit {
 
   // ---- grupos / eventos ---------------------------------------------------------
   protected readonly grupos = signal<Grupo[]>([]);
+  protected readonly novoGrupoAberto = signal(false);
   protected readonly rooming = signal<GrupoUnidadeView[]>([]);
   protected readonly roomingAberto = signal<number | null>(null);
   protected readonly salvandoGrupo = signal(false);
@@ -188,10 +229,10 @@ export abstract class RecepcaoStore implements OnInit {
   protected readonly salvandoEmpresa = signal(false);
   protected novaEmpresaNome = '';
   private readonly STATUS: Record<StatusReserva, { rotulo: string; bg: string; fg: string }> = {
-    p: { rotulo: 'Pendente', bg: '#eef2f5', fg: '#8a6200' },
-    i: { rotulo: 'Hospedado', bg: '#eef2f5', fg: '#1a6f8a' },
+    p: { rotulo: 'Pendente', bg: '#fff1dd', fg: '#784916' },
+    i: { rotulo: 'Hospedado', bg: '#e7f3ed', fg: '#215747' },
     f: { rotulo: 'Finalizado', bg: '#eef2f5', fg: '#40525d' },
-    c: { rotulo: 'Cancelada', bg: '#eef2f5', fg: '#7d97a1' },
+    c: { rotulo: 'Cancelada', bg: '#faeded', fg: '#773838' },
   };
 
   protected readonly ocupados = computed(
@@ -207,7 +248,12 @@ export abstract class RecepcaoStore implements OnInit {
   protected readonly manutAberta = computed(
     () => this.mapa().filter((q) => q.manut_aberta > 0).length,
   );
-  protected readonly emAtencao = computed(() => this.limpezaPend() + this.manutAberta());
+  protected readonly emAtencao = computed(
+    () => this.mapa().filter((q) => q.limpeza_pendente > 0 || q.manut_aberta > 0).length,
+  );
+  protected readonly totalHospedes = computed(
+    () => this.naCasa().reduce((total, r) => total + r.quantidade_hospedes, 0),
+  );
 
   /** Contexto publicado na presença: modal de nova reserva/bloqueio + quarto.
    *  Colegas veem "Fulano criando reserva no Quarto 05" antes de operar o mesmo quarto. */
@@ -245,6 +291,7 @@ export abstract class RecepcaoStore implements OnInit {
       if (this.rtTimer) clearTimeout(this.rtTimer);
     });
     let ultimo = -1;
+    let ultimosBloqueios = -1;
     effect(() => {
       // limpeza/manutenção alimentam os chips do mapa — sem elas o quadro
       // só refresca no F5 (mesmo conjunto do dashboard).
@@ -256,6 +303,9 @@ export abstract class RecepcaoStore implements OnInit {
         'governanca_tarefa',
         'manutencao_ordem',
       );
+      const bloqueios = this.rt.mudanca('bloqueio', 'acomodacao');
+      const bloqueiosMudaram = ultimosBloqueios >= 0 && bloqueios !== ultimosBloqueios;
+      ultimosBloqueios = bloqueios;
       if (ultimo < 0) {
         ultimo = v;
         return;
@@ -264,7 +314,7 @@ export abstract class RecepcaoStore implements OnInit {
         ultimo = v;
         // debounce — rajada de deltas (check-in + consumo + tarefa do mesmo
         // hóspede) vira 1 ciclo de reload em vez de um por tabela.
-        this.agendarRecarga();
+        this.agendarRecarga(bloqueiosMudaram);
       }
     });
     // Presença contextual — publica modal aberto + quarto; a rota volta a
@@ -278,6 +328,13 @@ export abstract class RecepcaoStore implements OnInit {
         this.rt.tela(tela);
       }
     });
+    this.checkoutsConfirmados.confirmado$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.carregar(false);
+      if (this.aba() === 'reservas') this.carregarLista();
+    });
+    fromEvent(this.documento, 'visibilitychange').pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (this.documento.visibilityState === 'visible') this.carregar(false);
+    });
     this.fBusca.valueChanges
       .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.recarregar());
@@ -285,8 +342,6 @@ export abstract class RecepcaoStore implements OnInit {
 
   ngOnInit(): void {
     this.carregar();
-    this.carregarLista();
-    this.carregarGrupos();
   }
 
   // sequenciais — resposta de um carregar() mais antigo não sobrescreve
@@ -297,46 +352,62 @@ export abstract class RecepcaoStore implements OnInit {
   /** Debounce do realtime — deltas em rajada viram 1 ciclo de recarga. */
   private rtTimer: ReturnType<typeof setTimeout> | null = null;
 
-  private agendarRecarga(): void {
+  private atualizarBloqueiosNoRealtime = false;
+  private agendarRecarga(bloqueiosMudaram: boolean): void {
+    this.atualizarBloqueiosNoRealtime ||= bloqueiosMudaram;
     if (this.rtTimer) clearTimeout(this.rtTimer);
     this.rtTimer = setTimeout(() => {
       this.rtTimer = null;
-      this.carregar();
-      this.carregarLista();
+      const bloqueios = this.atualizarBloqueiosNoRealtime;
+      this.atualizarBloqueiosNoRealtime = false;
+      this.carregar(bloqueios);
+      if (this.aba() === 'reservas') this.carregarLista();
     }, 400);
   }
 
-  carregar(): void {
-    this.carregando.set(true);
+  carregar(atualizarBloqueios = true): void {
+    this.carregando.set(!this.turnoJaCarregado());
+    this.atualizandoTurno.set(this.turnoJaCarregado());
+    this.erroTurno.set(false);
     const seq = ++this.seqPainel;
     // Data local (não UTC): toISOString vira o dia às 21h no horário de
     // Brasília — a recepção via chegadas do dia errado no turno da noite.
     const d = this.hoje;
     const hoje = this.isoLocal(d);
     // 1 request consolidada — backend resolve as 3 leituras em paralelo.
-    this.reservasApi.bloqueios().subscribe({
-      next: (b) => {
-        if (seq === this.seqPainel) this.bloqueios.set(b);
-      },
-      error: (e) => {
-        if (seq === this.seqPainel) this.notify.erro(e);
-      },
-    });
-    this.reservasApi.painelRecepcao(hoje).subscribe({
+    this.reservasApi.painelRecepcao(hoje).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (p) => {
         if (seq !== this.seqPainel) return;
-        this.chegadas.set(p.chegadas);
-        this.naCasa.set(p.na_casa);
-        // <= hoje: saída vencida (check-out não processado) é a mais
-        // urgente — hóspede continua na casa e não pode sumir da coluna.
-        this.saidas.set(p.na_casa.filter((r) => r.saidaprevista <= hoje));
+        this.chegadas.set([...p.chegadas].sort((a, b) => a.entradaprevista.localeCompare(b.entradaprevista)));
+        this.naCasaRecebidos.set(p.na_casa);
         this.mapa.set(p.mapa);
+        this.turnoJaCarregado.set(true);
+        this.atualizandoTurno.set(false);
         this.carregando.set(false);
       },
       error: (e) => {
         if (seq !== this.seqPainel) return;
+        this.erroTurno.set(true);
+        this.atualizandoTurno.set(false);
         this.carregando.set(false);
-        this.notify.erro(e);
+        if (!this.turnoJaCarregado()) this.notify.erro(e);
+      },
+    });
+    if (atualizarBloqueios) this.carregarBloqueios();
+  }
+
+  private seqBloqueios = 0;
+  protected carregarBloqueios(): void {
+    const seq = ++this.seqBloqueios;
+    this.erroBloqueios.set(false);
+    this.reservasApi.bloqueios().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (b) => {
+        if (seq !== this.seqBloqueios) return;
+        this.bloqueios.set(b);
+        this.bloqueiosProntos.set(true);
+      },
+      error: () => {
+        if (seq === this.seqBloqueios) this.erroBloqueios.set(true);
       },
     });
   }
@@ -345,6 +416,7 @@ export abstract class RecepcaoStore implements OnInit {
 
   carregarLista(): void {
     this.carregandoLista.set(true);
+    this.erroListaReservas.set(false);
     const seq = ++this.seqLista;
     this.reservasApi
       .listarReservas({
@@ -365,6 +437,7 @@ export abstract class RecepcaoStore implements OnInit {
         },
         error: (e) => {
           if (seq !== this.seqLista) return;
+          this.erroListaReservas.set(true);
           this.carregandoLista.set(false);
           this.notify.erro(e);
         },
@@ -401,7 +474,7 @@ export abstract class RecepcaoStore implements OnInit {
   }
 
   rangeAtiva(): boolean {
-    return !!(this.fInicio || this.fFim);
+    return !!(this.fInicio || this.fFim || this.fSaidaAte);
   }
 
   temFiltro(): boolean {
@@ -429,7 +502,8 @@ export abstract class RecepcaoStore implements OnInit {
       this.fInicio = '';
       this.fFim = '';
     }
-    this.recarregar();
+    this.selecionarAba('reservas');
+    document.getElementById('fd-aba-reservas')?.focus();
   }
 
   // ---- grupos / eventos ---------------------------------------------------------
@@ -523,6 +597,7 @@ export abstract class RecepcaoStore implements OnInit {
           this.gInicio = '';
           this.gFim = '';
           this.gSel.set(new Set());
+          this.novoGrupoAberto.set(false);
           this.notify.ok('Grupo criado.');
           this.carregarGrupos();
           this.carregar();
@@ -744,6 +819,8 @@ export abstract class RecepcaoStore implements OnInit {
       next: () => {
         this.aguardando.set(null);
         this.notify.ok(`Check-in de ${r.cliente_nome} realizado.`);
+        this.chegadas.update(xs => xs.filter(x => x.id !== r.id));
+        this.naCasaRecebidos.update(xs => [...xs.filter(x => x.id !== r.id), { ...r, status: 'i' }]);
         this.carregar();
         this.carregarLista();
       },
@@ -777,7 +854,12 @@ export abstract class RecepcaoStore implements OnInit {
 
   /** KPI "Em atenção" leva ao calendário unificado (status por quarto/dia). */
   rolarParaTape(): void {
-    document.getElementById('tape')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const mapa = document.getElementById('tape');
+    mapa?.focus({ preventScroll: true });
+    mapa?.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+      block: 'start',
+    });
   }
 
   /** Célula vazia do tape chart ou quarto livre → walk-in, sem sair da tela. */
@@ -834,58 +916,29 @@ export abstract class RecepcaoStore implements OnInit {
   }
 
   iniciarTour(): void {
+    this.selecionarAba('turno');
     this.tour.iniciar([
       {
+        element: '#tour-abas',
         popover: {
-          title: 'Bem-vindo à Recepção!',
-          description:
-            'O <b>Front Desk</b> concentra tudo o que acontece no turno — ' +
-            'chegadas, saídas, ocupação e o mapa de quartos em tempo real. ' +
-            'Avance com <b>Próximo</b> e feche no ✕ ou Esc.',
-        },
-      },
-      {
-        element: '#tour-stats',
-        popover: {
-          title: 'Visão do turno',
-          description:
-            'Cartões com <b>chegadas</b>, <b>saídas</b>, hóspedes na casa, ' +
-            'ocupação e receita do dia. Tudo atualiza sozinho quando outro ' +
-            'colega trabalha no sistema.',
-          side: 'bottom',
+          title: 'Áreas da recepção',
+          description: 'Use Turno para atender os hóspedes e consultar o mapa. As outras abas dão acesso à consulta de reservas, pagamentos online e grupos.',
         },
       },
       {
         element: '#tour-turno',
         popover: {
           title: 'Fila do turno',
-          description:
-            'Três colunas: quem <b>chega hoje</b> (check-in em 1 clique), ' +
-            'quem <b>sai hoje</b> (check-out com conta) e quem já está ' +
-            '<b>hospedado</b>.',
+          description: 'As entradas e saídas em atraso aparecem primeiro. Clique no nome para abrir a reserva ou em Check-out para conferir a conta.',
           side: 'top',
         },
       },
       {
         element: '#tape',
         popover: {
-          title: 'Tape chart — o mapa do hotel',
+          title: 'Mapa de acomodações',
           description:
-            'Quartos nas linhas, dias nas colunas. <b>Arraste</b> uma reserva ' +
-            'pendente para trocar de quarto ou data — fica vermelha se houver ' +
-            'conflito. Clique num dia vazio para walk-in. Use o zoom ' +
-            '<b>7d/14d/30d</b> e veja a ocupação % no rodapé.',
-          side: 'top',
-        },
-      },
-      {
-        element: '#tour-reservas',
-        popover: {
-          title: 'Central de reservas',
-          description:
-            'A mesma grade da tela de Reservas: busque por hóspede, filtre ' +
-            'por status ou período e clique na linha para abrir a ficha ' +
-            'completa com check-in, conta e FNRH.',
+            'Veja a ocupação por quarto e dia. Arraste uma reserva pendente para mover a estadia ou arraste as pontas para ajustar as datas.',
           side: 'top',
         },
       },

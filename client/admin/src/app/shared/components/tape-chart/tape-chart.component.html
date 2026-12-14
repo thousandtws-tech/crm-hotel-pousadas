@@ -77,10 +77,22 @@
   </div>
 </div>
 
+@if (erroGrade() || erroAcomodacoes()) {
+  <div class="vazio">
+    <p role="status">
+      Não foi possível carregar todo o mapa.
+      @if (gradePronta()) { Mostrando a última consulta. }
+    </p>
+    <button type="button" class="tc-btn" (click)="recarregarGrade()">Tentar novamente</button>
+  </div>
+} @else if (atualizandoEventos() || carregandoAcomodacoes() || turnoAtualizando()) {
+  <p class="vazio" role="status">{{ gradePronta() ? 'Atualizando o mapa…' : 'Carregando o mapa…' }}</p>
+}
 <!-- Indicadores operacionais do dia -->
 <div class="tc-kpis" role="status" aria-label="Indicadores operacionais de hoje">
-  <span class="kpi kpi-ocup" [title]="kpis().ocupadas + ' de ' + acomodacoes().length + ' acomodações ocupadas hoje'">
-    <mat-icon>bed</mat-icon><b>{{ kpis().ocupadas }}</b> ocupadas
+  @if (gradePronta() && hojeNaGrade()) {
+  <span class="kpi kpi-ocup" [title]="kpis().ocupadas + ' acomodações indisponíveis para venda hoje, incluindo bloqueios'">
+    <mat-icon>bed</mat-icon><b>{{ kpis().ocupadas }}</b> indisponíveis
   </span>
   <span class="kpi kpi-livre" title="Acomodações livres hoje">
     <mat-icon>door_open</mat-icon><b>{{ kpis().livres }}</b> livres
@@ -91,13 +103,14 @@
   <span class="kpi kpi-out" title="Check-outs previstos para hoje">
     <mat-icon>logout</mat-icon><b>{{ kpis().saidas }}</b> check-outs
   </span>
-  <span class="kpi" [class.kpi-alerta]="kpis().ocupPct >= 80" title="Taxa de ocupação hoje">
-    <mat-icon>monitoring</mat-icon><b>{{ kpis().ocupPct }}%</b> ocupação
+  <span class="kpi" [class.kpi-alerta]="kpis().ocupPct >= 80" title="Percentual de acomodações indisponíveis hoje, incluindo bloqueios">
+    <mat-icon>monitoring</mat-icon><b>{{ kpis().ocupPct }}%</b> indisponíveis
   </span>
   @if (kpis().bloqueios > 0) {
     <span class="kpi kpi-bloq" title="Bloqueios ativos ou futuros">
       <mat-icon>lock</mat-icon><b>{{ kpis().bloqueios }}</b> bloqueios
     </span>
+  }
   }
   <div class="tc-filtros" role="group" aria-label="Filtrar status das reservas">
     @for (st of [
@@ -119,6 +132,7 @@
 </div>
 
 <div class="tape-wrap" [class.com-drawer]="selecionada() !== null">
+  @if (gradePronta()) {
   @if (modo() === 'tape') {
   <div class="tape-scroll">
     <div class="tape" [style.min-width.px]="180 + janelaDias() * 92">
@@ -136,7 +150,7 @@
               class="tape-livres"
               [class.zerado]="livresEm(d) === 0"
               [title]="livresEm(d) + ' acomodações livres'"
-            >{{ livresEm(d) }}</i>
+            >{{ livresEm(d) }} livres</i>
           </div>
         }
       </div>
@@ -144,7 +158,7 @@
       @if (carregando()) {
         @for (a of acomodacoes(); track a.id) {
           <div class="tape-row">
-            <div class="tape-room" [style.border-left-color]="a.cor || '#8fa3ab'">
+            <div class="tape-room tape-room-card" [style.border-left-color]="a.cor || '#8fa3ab'">
               <strong>{{ a.nome }}</strong>
               <small>Nº {{ a.numero }}</small>
             </div>
@@ -167,71 +181,67 @@
           }
           @if (!g.fechado) {
             @for (a of g.itens; track a.id) {
-              <div class="tape-row">
-                <div class="tape-room" [style.border-left-color]="a.cor || '#8fa3ab'">
-                  <strong>{{ a.nome }}</strong>
-                  <small>Nº {{ a.numero }}</small>
-                  @if (quartoDe(a.id); as q) {
-                    <i
-                      class="room-st"
-                      [class]="'room-st ' + statusQuarto(a.id)"
-                      [title]="rotuloQuarto(a.id)"
-                    ></i>
-                    <span class="room-aux">
-                      @if (q.limpeza_pendente > 0) {
-                        <button
-                          type="button"
-                          class="room-ico ic-limp"
-                          [disabled]="!q.idtarefa_limpeza"
-                          [title]="
-                            q.idtarefa_limpeza
-                              ? 'Marcar limpeza como concluída'
-                              : 'Limpeza pendente'
-                          "
-                          [attr.aria-label]="
-                            q.idtarefa_limpeza
-                              ? 'Marcar limpeza de ' + a.nome + ' como concluída'
-                              : 'Limpeza pendente em ' + a.nome
-                          "
-                          (click)="acaoNoQuarto(q, 'limpar')"
-                        >
-                          <mat-icon>cleaning_services</mat-icon>
-                        </button>
-                      }
-                      @if (q.manut_aberta > 0) {
-                        <button
-                          type="button"
-                          class="room-ico ic-manut"
-                          title="Manutenção aberta — ver OS"
-                          [attr.aria-label]="'Manutenção aberta em ' + a.nome"
-                          (click)="acaoNoQuarto(q, 'manut')"
-                        >
-                          <mat-icon>build</mat-icon>
-                        </button>
-                      }
-                      @if (q.bloqueado) {
+              <div class="tape-row" [attr.data-quarto]="a.id">
+                <div class="tape-room tape-room-card" [style.border-left-color]="a.cor || '#8fa3ab'">
+                  @let q = quartoDe(a.id);
+                  <div class="room-heading">
+                    <strong [title]="a.nome">{{ a.nome }}</strong>
+                    @if (q) {
+                      <span class="room-st" [attr.data-status]="statusQuarto(a.id)">
+                        {{ rotuloQuarto(a.id) }}
+                      </span>
+                    }
+                  </div>
+                  <div class="room-details">
+                    <small>Nº {{ a.numero }}</small>
+                    @if (q) {
+                      <div class="room-aux">
+                        @if (q.limpeza_pendente > 0) {
+                          <button
+                            type="button"
+                            class="room-ico ic-limp"
+                            [disabled]="!q.idtarefa_limpeza"
+                            [title]="
+                              q.idtarefa_limpeza
+                                ? 'Marcar limpeza como concluída'
+                                : 'Limpeza pendente'
+                            "
+                            [attr.aria-label]="
+                              q.idtarefa_limpeza
+                                ? 'Marcar limpeza de ' + a.nome + ' como concluída'
+                                : 'Limpeza pendente em ' + a.nome
+                            "
+                            (click)="acaoNoQuarto(q, 'limpar')"
+                          >
+                            <mat-icon>cleaning_services</mat-icon>
+                          </button>
+                        }
+                        @if (q.manut_aberta > 0) {
+                          <button
+                            type="button"
+                            class="room-ico ic-manut"
+                            title="Manutenção aberta — ver OS"
+                            [attr.aria-label]="'Manutenção aberta em ' + a.nome"
+                            (click)="acaoNoQuarto(q, 'manut')"
+                          >
+                            <mat-icon>build</mat-icon>
+                          </button>
+                        }
                         <button
                           type="button"
                           class="room-ico ic-lock"
-                          title="Desbloquear quarto"
-                          [attr.aria-label]="'Desbloquear ' + a.nome"
-                          (click)="acaoNoQuarto(q, 'desbloquear')"
+                          [class.is-locked]="q.bloqueado"
+                          [title]="q.bloqueado ? 'Desbloquear quarto' : 'Bloquear quarto'"
+                          [attr.aria-label]="
+                            (q.bloqueado ? 'Desbloquear ' : 'Bloquear ') + a.nome + ' nº ' + a.numero
+                          "
+                          (click)="acaoNoQuarto(q, q.bloqueado ? 'desbloquear' : 'bloquear')"
                         >
-                          <mat-icon>lock_open</mat-icon>
+                          <mat-icon>{{ q.bloqueado ? 'lock' : 'lock_open' }}</mat-icon>
                         </button>
-                      } @else {
-                        <button
-                          type="button"
-                          class="room-ico"
-                          title="Bloquear quarto"
-                          [attr.aria-label]="'Bloquear ' + a.nome"
-                          (click)="acaoNoQuarto(q, 'bloquear')"
-                        >
-                          <mat-icon>lock</mat-icon>
-                        </button>
-                      }
-                    </span>
-                  }
+                      </div>
+                    }
+                  </div>
                 </div>
                 <div class="tape-track">
                   @for (b of bloqueiosDe(a.id); track b.id) {
@@ -261,53 +271,67 @@
                     }
                   }
                   @for (d of dias(); track d.getTime()) {
+                    @let tarifa = precoDe(a, d);
                     <button
                       type="button"
                       class="tape-cel"
                       [class.hj]="isoLocal(d) === hojeIso"
                       [class.fds]="d.getDay() === 0 || d.getDay() === 6"
-                      [title]="'Nova reserva — ' + a.nome + ' · ' + (d | date: 'dd/MM')"
+                      [title]="'Nova reserva — ' + a.nome + ' · ' + (d | date: 'dd/MM') + (tarifa ? ' · ' + tarifa + ' / diária para 2 hóspedes' : '')"
+                      [attr.aria-description]="tarifa ? tarifa + ' por diária para 2 hóspedes' : null"
                       [attr.aria-label]="
                         'Nova reserva em ' + a.nome + ' a partir de ' + (d | date: 'dd/MM/yyyy')
                       "
                       (click)="novaReservaEm(a, d)"
-                    ><span class="tape-preco">{{ precoDe(a, d) }}</span></button>
+                    ><span class="tape-preco">{{ tarifa }}</span></button>
                   }
                   @for (r of barrasDe(a.id); track r.id) {
                     @if (barGeo(r); as geo) {
+                      @let ajuste = ajusteEstadia()?.id === r.id ? ajusteEstadia() : null;
+                      @let posicao = ajuste?.geo ?? geo;
+                      @let nome = r.cliente_nome;
+                      @let status = stRotulo(r.status);
+                      @let datas = (parseDia(r.entradaprevista) | date: 'dd/MM') + ' a ' +
+                        (parseDia(r.saidaprevista) | date: 'dd/MM');
+                      @let resumo = 'Reserva #' + r.id + ' · ' + nome + ' · ' + status + ' · ' + datas;
                       <button
                         type="button"
                         class="tape-bar"
                         [class.st-p]="r.status === 'p'"
                         [class.st-i]="r.status === 'i'"
                         [class.st-f]="r.status === 'f'"
-                        [class.can]="r.status === 'c'"
+                        [class.st-c]="r.status === 'c'"
                         [class.sel]="selecionada()?.id === r.id"
                         [class.drag]="arrastando()?.r.id === r.id"
-                        [class.conflito]="arrastando()?.r.id === r.id && arrasteInfo()?.conflito"
+                        [class.conflito]="ajuste?.aviso || (arrastando()?.r.id === r.id && arrasteInfo()?.conflito)"
+                        [class.redimensionando]="ajuste !== null"
                         [class.movel]="r.status === 'p'"
-                        [style.left.px]="geo.l"
-                        [style.width.px]="geo.w"
+                        [style.left.px]="posicao.l"
+                        [style.width.px]="posicao.w"
                         [style.transform]="
                           arrastando()?.r.id === r.id
                             ? 'translate(' + arrastando()!.dx + 'px,' + arrastando()!.dy + 'px)'
                             : null
                         "
-                        [title]="
-                          r.cliente_nome +
-                          ' · ' +
-                          stRotulo(r.status) +
-                          ' (' +
-                          (parseDia(r.entradaprevista) | date: 'dd/MM') +
-                          ' → ' +
-                          (parseDia(r.saidaprevista) | date: 'dd/MM') +
-                          ')'
-                        "
+                        [matTooltip]="nome"
+                        matTooltipPosition="above"
+                        matTooltipTouchGestures="off"
+                        [matTooltipShowDelay]="250"
+                        [matTooltipDisabled]="ajuste !== null || arrastando()?.r.id === r.id"
+                        [attr.aria-label]="resumo"
+                        [attr.aria-expanded]="selecionada()?.id === r.id"
                         (mousedown)="iniciarArraste(r, $event)"
                         (click)="cliqueReserva(r)"
                       >
-                        @if (arrastando()?.r.id === r.id && arrasteInfo(); as p) {
-                          <span class="tape-bar-txt">
+                        @if (ajuste) {
+                          <span class="tape-bar-name">
+                            {{ (parseDia(ajuste.entrada) | date: 'dd/MM') + ' → ' + (parseDia(ajuste.saida) | date: 'dd/MM') }}
+                          </span>
+                          @if (ajuste.aviso) {
+                            <span class="tape-bar-meta">{{ ajuste.aviso }}</span>
+                          }
+                        } @else if (arrastando()?.r.id === r.id && arrasteInfo(); as p) {
+                          <span class="tape-bar-name">
                             @if (p.conflito && p.alvo) {
                               ✕ {{ p.alvo.nome }} ocupada
                             } @else {
@@ -317,23 +341,24 @@
                               }
                             }
                           </span>
-                        } @else if (geo.w >= 120) {
-                          <span class="tape-bar-txt">{{ nomeCompleto(r.cliente_nome) }}</span>
                         } @else {
-                          <span class="tape-bar-ao">{{ nomeCompleto(r.cliente_nome) }}</span>
+                          <span class="tape-bar-name">{{ nome }}</span>
+                          @if (geo.w >= 72) {
+                            <span class="tape-bar-meta">
+                              {{ status }}@if (geo.w >= 168) { · {{ datas }} }
+                            </span>
+                          }
                         }
-                        @if (r.status === 'p' && geo.w >= 60) {
+                        @if (r.status === 'p' && geo.w >= 40) {
                           <i
                             class="bar-h bar-h-l"
-                            title="Arraste para antecipar o check-in"
                             aria-hidden="true"
-                            (mousedown)="iniciarResize(r, $event, 'inicio')"
+                            (pointerdown)="iniciarResize(r, $event, 'inicio')"
                           ></i>
                           <i
                             class="bar-h bar-h-r"
-                            title="Arraste para estender a saída"
                             aria-hidden="true"
-                            (mousedown)="iniciarResize(r, $event, 'fim')"
+                            (pointerdown)="iniciarResize(r, $event, 'fim')"
                           ></i>
                         }
                       </button>
@@ -439,7 +464,7 @@
             <b>{{ parseDia(r.saidaprevista) | date: 'dd/MM' }}</b>
             <small>{{ noites(r) }}n</small>
           </span>
-          <span class="ag-nome">{{ nomeCompleto(r.cliente_nome) }}</span>
+          <span class="ag-nome">{{ r.cliente_nome }}</span>
           <span class="ag-quarto">{{ r.acomodacao_nome }} Nº{{ r.acomodacao_numero }}</span>
           <span class="ag-valor">{{ fmtValor(r.valor_estadia) }}</span>
           <span [class]="'ag-st st-' + r.status">{{ stRotulo(r.status) }}</span>
@@ -452,14 +477,15 @@
       }
     </div>
   }
+  }
 
   <!-- Painel lateral de detalhes -->
   @if (selecionada(); as r) {
-    <aside class="tc-drawer" role="dialog" aria-modal="false" [attr.aria-label]="'Reserva ' + r.id">
+    <aside class="tc-drawer" role="dialog" aria-modal="false" [attr.aria-label]="'Reserva ' + r.id + ' · ' + r.cliente_nome">
       <div class="dr-head">
         <div>
           <span class="dr-status" [class]="'dr-status st-' + r.status">{{ stRotulo(r.status) }}</span>
-          <h4>{{ nomeCompleto(r.cliente_nome) }}</h4>
+          <h4>{{ r.cliente_nome }}</h4>
           <small>Reserva #{{ r.id }}</small>
         </div>
         <button type="button" class="dr-x" (click)="fecharSel()" aria-label="Fechar painel">
@@ -513,7 +539,7 @@
   >
     <mat-icon>{{ legendaAberta() ? 'expand_less' : 'expand_more' }}</mat-icon> Legenda
   </button>
-  <span class="tape-hint"><mat-icon>drag_indicator</mat-icon> Arraste reservas pendentes para remanejar</span>
+  <span class="tape-hint"><mat-icon>drag_indicator</mat-icon> Em reservas pendentes, arraste a barra para mover ou as pontas para ajustar as datas</span>
   <span class="tape-hint"><mat-icon>add_box</mat-icon> Clique num dia vazio para reservar</span>
   @if (legendaAberta()) {
     <div class="tape-legenda">

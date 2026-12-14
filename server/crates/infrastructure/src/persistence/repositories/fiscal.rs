@@ -103,7 +103,7 @@ impl FiscalRepository for PgFiscalRepository {
         f: &FiltroDocumentos,
     ) -> Result<(Vec<FiscalDocumento>, i64), DomainError> {
         let mut where_ = String::from("WHERE TRUE");
-        let mut i = 1;
+        let mut i = 0;
         if f.idreserva.is_some() {
             i += 1;
             let _ = write!(where_, " AND idreserva = ${i}");
@@ -136,7 +136,7 @@ impl FiscalRepository for PgFiscalRepository {
 
         let q = format!(
             "SELECT {COLS} FROM fiscal_documento {where_}
-             ORDER BY criado_em DESC LIMIT ${lim_idx} OFFSET ${off_idx}"
+             ORDER BY criado_em DESC, id DESC LIMIT ${lim_idx} OFFSET ${off_idx}"
         );
         let mut query = sqlx::query_as::<_, FiscalDocumento>(&q);
         // Re-vincula na MESMA ordem em que os índices foram consumidos.
@@ -180,7 +180,6 @@ impl FiscalRepository for PgFiscalRepository {
         if let Some(v) = f.ambiente {
             qc = qc.bind(v.as_str());
         }
-        let _ = (lim_idx, off_idx);
         let total = qc.fetch_one(&self.pool).await.map_err(map_db_err)?;
 
         Ok((docs, total))

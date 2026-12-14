@@ -3,10 +3,10 @@
 //! Baixa automática de estoque: cada item lançado debita
 //! `estoque.quantidade` e grava `movimento_estoque` 'saida' na mesma tx;
 //! cancelamento devolve com 'entrada'. Fechamento cria o espelho
-//! financeiro (lancamento receber + baixa ou título em aberto p/ quarto)
-//! e provisiona a comissão — tudo atomicamente.
+//! financeiro para vendas pagas no PDV, ou transfere consumo para a reserva.
+//! Provisão de comissão e fechamento são atômicos.
 
-use super::audit;
+use super::{audit, reserva::VALOR_CONSUMO_LANCADO_SQL};
 use crate::persistence::db::map_db_err;
 use async_trait::async_trait;
 use chrono::NaiveDate;
@@ -19,7 +19,7 @@ use clarituz_domain::ports::{
     PdvRepository,
 };
 use clarituz_domain::queries::{
-    ComandaItemView, ComandaView, ComissaoResumo, ComissaoView, FilaItemView, GarcomView,
+    ComandaItemView, ComandaView, ComissaoResumo, ComissaoView, EstadiaPdvView, FilaItemView, GarcomView,
     ItemVendaView, MesaView,
 };
 use clarituz_domain::DomainError;
@@ -46,7 +46,7 @@ const COMANDA_COLS: &str = "id, tipo, idmesa, idquarto, idreserva, idcliente,
 
 const COMANDA_VIEW_SQL: &str = "
     SELECT c.id, c.tipo, c.idmesa, m.numero AS mesa_numero,
-           c.idquarto, q.numero AS quarto_numero,
+           c.idquarto, COALESCE(q.numero, a.numero::text) AS quarto_numero,
            c.idreserva, c.idcliente, cl.nome AS cliente_nome,
            c.idgarcom, g.nome AS garcom_nome,
            c.rotulo, c.status,
@@ -57,6 +57,8 @@ const COMANDA_VIEW_SQL: &str = "
     FROM pdv_comanda c
     LEFT JOIN pdv_mesa   m  ON m.id  = c.idmesa
     LEFT JOIN quarto     q  ON q.id  = c.idquarto
+    LEFT JOIN reserva    r  ON r.id  = c.idreserva
+    LEFT JOIN acomodacao a  ON a.id  = r.idacomodacao
     LEFT JOIN cliente    cl ON cl.id = c.idcliente
     LEFT JOIN funcionario g ON g.id  = c.idgarcom
     LEFT JOIN (
@@ -82,6 +84,40 @@ const ITEM_VIEW_SQL: &str = "
 
 #[async_trait]
 impl PdvRepository for PgPdvRepository {
+    async fn listar_estadias(&self) -> Result<Vec<EstadiaPdvView>, DomainError> {
+        // Um único snapshot SQL para que faturar uma comanda não faça
+        // o mesmo consumo sumir nem aparecer dos dois lados no cartão.
+        sqlx::query_as::<_, EstadiaPdvView>(&format!(
+            "SELECT r.id, cl.nome AS cliente_nome,
+                    a.nome AS acomodacao_nome, a.numero AS acomodacao_numero,
+                    r.idquarto, q.numero AS quarto_numero,
+                    ({VALOR_CONSUMO_LANCADO_SQL}) > 0 AS consumo_lancado,
+                    {VALOR_CONSUMO_LANCADO_SQL} AS valor_lancado,
+                    pc.id AS idcomanda_aberta,
+                    ci.itens AS itens_abertos, ci.valor AS valor_aberto
+             FROM reserva r
+             JOIN cliente cl ON cl.id = r.idcliente
+             JOIN acomodacao a ON a.id = r.idacomodacao
+             LEFT JOIN quarto q ON q.id = r.idquarto
+             LEFT JOIN consumo con ON con.idreserva = r.id
+             LEFT JOIN LATERAL (
+                 SELECT c.id FROM pdv_comanda c
+                 WHERE c.idreserva = r.id AND c.tipo = 'quarto' AND c.status = 'aberta'
+                 ORDER BY c.id DESC LIMIT 1
+             ) pc ON true
+             CROSS JOIN LATERAL (
+                 SELECT COUNT(*) AS itens, COALESCE(SUM(i.valor_total), 0) AS valor
+                 FROM pdv_comanda_item i
+                 WHERE i.idcomanda = pc.id AND i.status != 'cancelado'
+             ) ci
+             WHERE r.status = 'i'
+             ORDER BY a.numero, q.numero, r.id",
+        ))
+        .fetch_all(&self.pool)
+        .await
+        .map_err(map_db_err)
+    }
+
     // ------------------------------------------------------------------ mesas
 
     async fn listar_mesas(&self) -> Result<Vec<MesaView>, DomainError> {
@@ -266,7 +302,7 @@ impl PdvRepository for PgPdvRepository {
 
         let count_sql = format!("SELECT COUNT(*) FROM pdv_comanda c {wh}");
         let list_sql = format!(
-            "{COMANDA_VIEW_SQL} {wh} ORDER BY c.aberto_em DESC LIMIT {} OFFSET {}",
+            "{COMANDA_VIEW_SQL} {wh} ORDER BY c.aberto_em DESC, c.id DESC LIMIT ${} OFFSET ${}",
             n + 1,
             n + 2
         );
@@ -330,33 +366,41 @@ impl PdvRepository for PgPdvRepository {
             }
         }
 
-        // quarto: existe + reserva em estadia (faturar no checkout)
-        let (mut idreserva, mut idcliente) = (None, nova.idcliente);
-        if nova.tipo == PdvComandaTipo::Quarto {
-            let idquarto = nova
-                .idquarto
-                .ok_or_else(|| DomainError::validacao("Comanda de quarto exige um quarto."))?;
-            let res = sqlx::query_as::<_, (i64, i64)>(
-                "SELECT id, idcliente FROM reserva
-                 WHERE idquarto = $1 AND status = 'i'
-                 ORDER BY checkin_em DESC LIMIT 1",
+        let (idreserva, idquarto, idcliente) = if nova.tipo == PdvComandaTipo::Quarto {
+            // A reserva identifica a estadia. idquarto é apenas o contrato
+            // legado e pode ser nulo para uma acomodação já física.
+            let (r, q, c) = sqlx::query_as::<_, (i64, Option<i64>, i64)>(
+                "SELECT id, idquarto, idcliente FROM reserva
+                 WHERE status = 'i'
+                   AND (($1::bigint IS NOT NULL AND id = $1)
+                     OR ($1 IS NULL AND idquarto = $2))
+                   AND ($2::bigint IS NULL OR idquarto = $2)
+                 ORDER BY checkin_em DESC, id DESC LIMIT 1 FOR UPDATE",
             )
-            .bind(idquarto)
+            .bind(nova.idreserva)
+            .bind(nova.idquarto)
             .fetch_optional(&mut *tx)
             .await
-            .map_err(map_db_err)?;
-            match res {
-                Some((r, c)) => {
-                    idreserva = Some(r);
-                    idcliente = nova.idcliente.or(Some(c));
-                }
-                None => {
-                    return Err(DomainError::regra(
-                        "O quarto não tem reserva em estadia — não é possível faturar.",
-                    ))
-                }
+            .map_err(map_db_err)?
+            .ok_or_else(|| DomainError::regra("A reserva precisa estar em estadia."))?;
+            if nova.idcliente.is_some_and(|cliente| cliente != c) {
+                return Err(DomainError::validacao("O hóspede não pertence a esta estadia."));
             }
-        }
+            let aberta: bool = sqlx::query_scalar(
+                "SELECT EXISTS(SELECT 1 FROM pdv_comanda
+                 WHERE idreserva = $1 AND tipo = 'quarto' AND status = 'aberta')",
+            )
+            .bind(r)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(map_db_err)?;
+            if aberta {
+                return Err(DomainError::conflito("A reserva já tem uma comanda aberta."));
+            }
+            (Some(r), q, Some(c))
+        } else {
+            (None, None, nova.idcliente)
+        };
 
         // garçom: cadastrado e ativo
         if let Some(g) = nova.idgarcom {
@@ -382,7 +426,7 @@ impl PdvRepository for PgPdvRepository {
         ))
         .bind(nova.tipo)
         .bind(nova.idmesa)
-        .bind(nova.idquarto)
+        .bind(idquarto)
         .bind(idreserva)
         .bind(idcliente)
         .bind(nova.idgarcom)
@@ -413,9 +457,9 @@ impl PdvRepository for PgPdvRepository {
     ) -> Result<PdvComandaItem, DomainError> {
         let mut tx = self.pool.begin().await.map_err(map_db_err)?;
 
-        // trava a comanda — só aberta aceita item
-        let status = sqlx::query_scalar::<_, PdvComandaStatus>(
-            "SELECT status FROM pdv_comanda WHERE id = $1 FOR UPDATE",
+        // A comanda serializa o PDV e o lock da reserva serializa o checkout.
+        let (status, idreserva) = sqlx::query_as::<_, (PdvComandaStatus, Option<i64>)>(
+            "SELECT status, idreserva FROM pdv_comanda WHERE id = $1 FOR UPDATE",
         )
         .bind(idcomanda)
         .fetch_optional(&mut *tx)
@@ -424,6 +468,19 @@ impl PdvRepository for PgPdvRepository {
         .ok_or_else(|| DomainError::nao_encontrado("Comanda não encontrada."))?;
         if status != PdvComandaStatus::Aberta {
             return Err(DomainError::regra("A comanda não está aberta."));
+        }
+        if let Some(id) = idreserva {
+            if sqlx::query_scalar::<_, i64>(
+                "SELECT id FROM reserva WHERE id = $1 AND status = 'i' FOR UPDATE",
+            )
+            .bind(id)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(map_db_err)?
+            .is_none()
+            {
+                return Err(DomainError::regra("A reserva não está mais em estadia."));
+            }
         }
 
         // trava o estoque e debita — preço real do cadastro
@@ -749,17 +806,17 @@ impl PdvRepository for PgPdvRepository {
         }
 
         // total real — sempre derivado dos itens, nunca da requisição
-        let subtotal = sqlx::query_scalar::<_, Decimal>(
-            "SELECT COALESCE(SUM(valor_total), 0) FROM pdv_comanda_item
+        let (itens_ativos, subtotal) = sqlx::query_as::<_, (i64, Decimal)>(
+            "SELECT COUNT(*), COALESCE(SUM(valor_total), 0) FROM pdv_comanda_item
              WHERE idcomanda = $1 AND status != 'cancelado'",
         )
         .bind(idcomanda)
         .fetch_one(&mut *tx)
         .await
         .map_err(map_db_err)?;
-        if subtotal <= Decimal::ZERO {
+        if itens_ativos == 0 || (f.modo == ModoFechamento::Pagar && subtotal <= Decimal::ZERO) {
             return Err(DomainError::regra(
-                "A comanda não tem itens — não é possível fechar.",
+                "A comanda não tem itens a cobrar — não é possível fechar.",
             ));
         }
         if f.desconto > subtotal {
@@ -769,10 +826,9 @@ impl PdvRepository for PgPdvRepository {
         }
         let total = subtotal - f.desconto;
 
-        // faturar exige reserva em estadia vinculada
-        if f.modo == ModoFechamento::Faturar && comanda.idreserva.is_none() {
+        if comanda.tipo == PdvComandaTipo::Quarto && f.modo != ModoFechamento::Faturar {
             return Err(DomainError::regra(
-                "Só é possível faturar comanda de quarto com reserva em estadia.",
+                "Consumo do quarto deve ser lançado na reserva e pago no check-out.",
             ));
         }
         if f.modo == ModoFechamento::Pagar
@@ -783,59 +839,113 @@ impl PdvRepository for PgPdvRepository {
             ));
         }
 
-        // descrição humana da comanda p/ o lançamento
-        let descricao = match comanda.tipo {
-            PdvComandaTipo::Mesa => format!("Comanda Nº{idcomanda} — Mesa"),
-            PdvComandaTipo::Quarto => format!("Comanda Nº{idcomanda} — Quarto"),
-            PdvComandaTipo::Balcao => format!(
-                "Comanda Nº{idcomanda} — {}",
-                comanda.rotulo.as_deref().unwrap_or("Balcão")
-            ),
-        };
+        let lanc = if f.modo == ModoFechamento::Faturar {
+            let idreserva = comanda.idreserva.filter(|_| comanda.tipo == PdvComandaTipo::Quarto)
+                .ok_or_else(|| DomainError::regra("Faturamento exige uma reserva em estadia."))?;
+            if f.desconto != Decimal::ZERO || f.idconta_financeira.is_some() || f.idforma_pagamento.is_some() {
+                return Err(DomainError::validacao(
+                    "Aplique desconto e registre o pagamento apenas no check-out da reserva.",
+                ));
+            }
+            // Mesma ordem do check-out: reserva antes de consumo.
+            sqlx::query_scalar::<_, i64>(
+                "SELECT id FROM reserva WHERE id = $1 AND status = 'i' FOR UPDATE",
+            )
+            .bind(idreserva)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(map_db_err)?
+            .ok_or_else(|| DomainError::regra("A reserva não está mais em estadia."))?;
 
-        // conta do plano de contas 'Alimentos e bebidas' (1.02)
-        let idplano = sqlx::query_scalar::<_, Option<i64>>(
-            "SELECT id FROM plano_conta WHERE codigo = '1.02' AND ativo",
-        )
-        .fetch_optional(&mut *tx)
-        .await
-        .map_err(map_db_err)?
-        .flatten();
+            let idconsumo = sqlx::query_scalar::<_, i64>(
+                "SELECT id FROM consumo WHERE idreserva = $1 AND status = 'pendente' FOR UPDATE",
+            )
+            .bind(idreserva)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(map_db_err)?
+            .ok_or_else(|| DomainError::regra("A conta da reserva não está aberta."))?;
 
-        // espelho financeiro — lançamento a receber
-        let lanc = sqlx::query_scalar::<_, i64>(
-            "INSERT INTO lancamento
-                 (tipo, descricao, idplano_conta, idconta_financeira,
-                  favorecido, documento, idcliente, idreserva, valor,
-                  emissao, vencimento, competencia, status, observacao,
-                  idfuncionario)
-             VALUES ('receber', $1, $2, $3,
-                     $4, $5, $6, $7, $8,
-                     CURRENT_DATE, CURRENT_DATE, CURRENT_DATE, 'aberto', $9,
-                     $10)
-             RETURNING id",
-        )
-        .bind(&descricao)
-        .bind(idplano)
-        .bind(f.idconta_financeira)
-        .bind(
-            comanda
-                .rotulo
-                .clone()
-                .or_else(|| Some("Consumo PDV".into())),
-        )
-        .bind(format!("comanda-{idcomanda}"))
-        .bind(comanda.idcliente)
-        .bind(comanda.idreserva)
-        .bind(total)
-        .bind(f.observacao.as_deref().map(str::trim))
-        .bind(idfuncionario)
-        .fetch_one(&mut *tx)
-        .await
-        .map_err(map_db_err)?;
+            // O estoque já saiu no lançamento ao PDV. Aqui só copiamos os
+            // itens para a conta e atualizamos o total que será pago no check-out.
+            sqlx::query(
+                "INSERT INTO item_consumido (idconsumo, iditem, nome, quantidade, valor_total)
+                 SELECT $1, i.iditem, e.nome, i.quantidade, i.valor_total
+                 FROM pdv_comanda_item i JOIN estoque e ON e.id = i.iditem
+                 WHERE i.idcomanda = $2 AND i.status != 'cancelado' ORDER BY i.id",
+            )
+            .bind(idconsumo)
+            .bind(idcomanda)
+            .execute(&mut *tx)
+            .await
+            .map_err(map_db_err)?;
 
-        // pagamento à vista → baixa que quita o título
-        if f.modo == ModoFechamento::Pagar {
+            sqlx::query(
+                "UPDATE consumo SET valor_itens = valor_itens + $2,
+                   valor_final = valor_estadia + valor_itens + $2 + valor_adicional - total_desconto,
+                   atualizado_em = now()
+                 WHERE id = $1",
+            )
+            .bind(idconsumo)
+            .bind(total)
+            .execute(&mut *tx)
+            .await
+            .map_err(map_db_err)?;
+
+            None
+        } else {
+            // descrição humana da comanda p/ o lançamento
+            let descricao = match comanda.tipo {
+                PdvComandaTipo::Mesa => format!("Comanda Nº{idcomanda} — Mesa"),
+                PdvComandaTipo::Quarto => format!("Comanda Nº{idcomanda} — Quarto"),
+                PdvComandaTipo::Balcao => format!(
+                    "Comanda Nº{idcomanda} — {}",
+                    comanda.rotulo.as_deref().unwrap_or("Balcão")
+                ),
+            };
+
+            // conta do plano de contas 'Alimentos e bebidas' (1.02)
+            let idplano = sqlx::query_scalar::<_, Option<i64>>(
+                "SELECT id FROM plano_conta WHERE codigo = '1.02' AND ativo",
+            )
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(map_db_err)?
+            .flatten();
+
+            // espelho financeiro — lançamento a receber
+            let lanc = sqlx::query_scalar::<_, i64>(
+                "INSERT INTO lancamento
+                     (tipo, descricao, idplano_conta, idconta_financeira,
+                      favorecido, documento, idcliente, idreserva, valor,
+                      emissao, vencimento, competencia, status, observacao,
+                      idfuncionario)
+                 VALUES ('receber', $1, $2, $3,
+                         $4, $5, $6, $7, $8,
+                         CURRENT_DATE, CURRENT_DATE, CURRENT_DATE, 'aberto', $9,
+                         $10)
+                 RETURNING id",
+            )
+            .bind(&descricao)
+            .bind(idplano)
+            .bind(f.idconta_financeira)
+            .bind(
+                comanda
+                    .rotulo
+                    .clone()
+                    .or_else(|| Some("Consumo PDV".into())),
+            )
+            .bind(format!("comanda-{idcomanda}"))
+            .bind(comanda.idcliente)
+            .bind(comanda.idreserva)
+            .bind(total)
+            .bind(f.observacao.as_deref().map(str::trim))
+            .bind(idfuncionario)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(map_db_err)?;
+
+            // pagamento à vista → baixa que quita o título
             sqlx::query(
                 "INSERT INTO baixa_lancamento
                      (idlancamento, idconta_financeira, valor, data,
@@ -859,7 +969,8 @@ impl PdvRepository for PgPdvRepository {
             .execute(&mut *tx)
             .await
             .map_err(map_db_err)?;
-        }
+            Some(lanc)
+        };
 
         // comissão — snapshot do % vigente do garçom
         if let Some(g) = comanda.idgarcom {
@@ -1150,7 +1261,7 @@ impl PdvRepository for PgPdvRepository {
     async fn listar_fila_cozinha(&self) -> Result<Vec<FilaItemView>, DomainError> {
         sqlx::query_as::<_, FilaItemView>(
             "SELECT i.id, i.idcomanda, c.tipo AS comanda_tipo,
-                    m.numero AS mesa_numero, q.numero AS quarto_numero,
+                    m.numero AS mesa_numero, COALESCE(q.numero, a.numero::text) AS quarto_numero,
                     c.rotulo, cl.nome AS cliente_nome, f.nome AS garcom_nome,
                     i.iditem, e.nome AS item_nome, ce.nome AS categoria_nome,
                     i.quantidade, i.status, i.criado_em,
@@ -1159,6 +1270,8 @@ impl PdvRepository for PgPdvRepository {
              JOIN pdv_comanda c ON c.id = i.idcomanda AND c.status = 'aberta'
              LEFT JOIN pdv_mesa m ON m.id = c.idmesa
              LEFT JOIN quarto q ON q.id = c.idquarto
+             LEFT JOIN reserva r ON r.id = c.idreserva
+             LEFT JOIN acomodacao a ON a.id = r.idacomodacao
              LEFT JOIN cliente cl ON cl.id = c.idcliente
              LEFT JOIN funcionario f ON f.id = c.idgarcom
              JOIN estoque e ON e.id = i.iditem

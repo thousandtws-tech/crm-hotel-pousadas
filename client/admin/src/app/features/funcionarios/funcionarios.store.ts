@@ -1,6 +1,9 @@
 // Lógica e estado de funcionarios — separada da camada de UI (funcionarios.component.ts).
 // O componente herda os membros; templates e comportamento não mudam.
-import { computed, inject, signal, OnInit, effect, Directive } from '@angular/core';
+import { computed, DestroyRef, inject, signal, OnInit, effect, Directive } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { EMPTY, expand, finalize, map, reduce, Subscription } from 'rxjs';
 import { FormBuilder, Validators } from '@angular/forms';
 import { PageEvent } from '@angular/material/paginator';
 import { FuncionariosApi } from '@core/api/funcionarios.api';
@@ -12,6 +15,7 @@ import {
   Funcionario,
   FuncionarioInput,
   FuncionarioUpdate,
+  NIVEL_CONTADOR,
 } from '@core/models/funcionarios.models';
 import { ConfirmService } from '@core/services/confirm.service';
 import { NotifyService } from '@core/services/notify.service';
@@ -38,7 +42,16 @@ export abstract class FuncionariosStore implements OnInit {
   private readonly rt = inject(RealtimeService);
   private readonly fb = inject(FormBuilder);
   private readonly tour = inject(TourService);
+  private readonly destroy = inject(DestroyRef);
+  private listaReq?: Subscription;
+  private verificacoesReq?: Subscription;
   protected readonly auth = inject(AuthStore);
+  protected readonly movel = toSignal(
+    inject(BreakpointObserver)
+      .observe('(max-width: 760px)')
+      .pipe(map((v) => v.matches)),
+    { initialValue: false },
+  );
 
   /** Última verificação de identidade por funcionário (produção). */
   protected readonly verificacoes = signal(new Map<number, M.VerificacaoIdentidade>());
@@ -47,7 +60,7 @@ export abstract class FuncionariosStore implements OnInit {
   protected readonly gerandoLink = signal(0);
 
   protected readonly items = signal<Funcionario[]>([]);
-  protected readonly total = signal(0);
+  protected readonly total = computed(() => this.items().length);
   protected readonly carregando = signal(true);
   protected readonly pagina = signal(0);
   protected readonly editando = signal<Funcionario | null>(null);
@@ -58,6 +71,15 @@ export abstract class FuncionariosStore implements OnInit {
   protected readonly termo = signal('');
   protected readonly buscaFoco = signal(false);
   protected readonly skel = [0, 1, 2, 3, 4];
+  protected readonly lista = signal<'equipe' | 'contabilidade'>('equipe');
+  protected readonly contadorAberto = signal(false);
+  protected readonly editandoContador = signal<Funcionario | null>(null);
+  protected readonly salvandoContador = signal(false);
+  protected readonly contaForm = this.fb.nonNullable.group({
+    nome: ['', [Validators.required, Validators.pattern(/\S/)]],
+    login: ['', [Validators.required, Validators.pattern(/\S/)]],
+    senha: ['', Validators.minLength(8)],
+  });
 
   /** Cargos disponíveis — alimenta o select do formulário e a tela de gestão. */
   protected readonly cargos = signal<Cargo[]>([]);
@@ -89,13 +111,17 @@ export abstract class FuncionariosStore implements OnInit {
   });
 
   protected readonly ativos = computed(() => this.items().filter((f) => f.ativo).length);
-  protected readonly porNivel = (n: number) =>
-    this.items().filter((f) => f.nivel === n && f.ativo).length;
+  protected readonly totalContadores = computed(
+    () => this.items().filter((f) => f.nivel === NIVEL_CONTADOR).length,
+  );
+  protected readonly contasVisiveis = computed(() =>
+    this.items().filter((f) => (f.nivel === NIVEL_CONTADOR) === (this.lista() === 'contabilidade')),
+  );
 
   protected readonly filtrados = computed(() => {
     const t = this.termo().trim().toLowerCase();
-    if (!t) return this.items();
-    return this.items().filter(
+    if (!t) return this.contasVisiveis();
+    return this.contasVisiveis().filter(
       (f) =>
         f.nome.toLowerCase().includes(t) ||
         f.login.toLowerCase().includes(t) ||
@@ -104,8 +130,15 @@ export abstract class FuncionariosStore implements OnInit {
   });
 
   protected readonly pageSize = signal(10);
+  protected readonly textoVazio = computed(() =>
+    this.termo()
+      ? 'Nenhuma conta encontrada para a busca.'
+      : this.lista() === 'equipe'
+        ? 'Nenhum funcionário cadastrado.'
+        : 'Nenhum acesso contábil cadastrado.',
+  );
   // -- AG Grid -----------------------------------------------------------------
-  protected readonly colunas: ColDef<Funcionario>[] = [
+  private readonly colunasEquipe: ColDef<Funcionario>[] = [
     {
       headerName: 'Funcionário',
       field: 'nome',
@@ -114,8 +147,7 @@ export abstract class FuncionariosStore implements OnInit {
       cellRenderer: AvatarNomeCell,
       cellRendererParams: {
         iniciais: (f: Funcionario) => this.iniciais(f.nome),
-        titulo: (f: Funcionario) =>
-          f.id === this.auth.user()?.id ? `${f.nome} (você)` : f.nome,
+        titulo: (f: Funcionario) => (f.id === this.auth.user()?.id ? `${f.nome} (você)` : f.nome),
         subtitulo: (f: Funcionario) => `@${f.login}`,
       },
     },
@@ -132,7 +164,8 @@ export abstract class FuncionariosStore implements OnInit {
       cellRenderer: TextoSubCell,
       cellRendererParams: {
         titulo: (f: Funcionario) => this.cargoNome(f),
-        sub: (f: Funcionario) => this.nivelNome(f.nivel),
+        sub: (f: Funcionario) =>
+          this.cargoNome(f) === this.nivelNome(f.nivel) ? '' : this.nivelNome(f.nivel),
       },
     },
     {
@@ -151,10 +184,11 @@ export abstract class FuncionariosStore implements OnInit {
     },
     {
       headerName: 'Identidade',
+      colId: 'identidade',
       width: 200,
       cellRenderer: StatusChipCell,
       cellRendererParams: {
-        rotulo: (f: Funcionario) => this.verificacaoDe(f.id).rotulo,
+        rotulo: (f: Funcionario) => this.verificacaoDe(f.id, f.nivel === NIVEL_CONTADOR).rotulo,
         tom: () => 'info',
       },
     },
@@ -166,27 +200,41 @@ export abstract class FuncionariosStore implements OnInit {
       resizable: false,
       cellRenderer: AcoesCell,
       cellRendererParams: {
-        acoes: (f: Funcionario): AcaoDef<Funcionario>[] => [
-          {
-            icone: this.gerandoLink() === f.id ? 'hourglass_top' : 'link',
-            titulo: `Gerar link de verificação Didit para ${f.nome}`,
-            onClick: (x) => this.verificar(x),
-          },
-          { icone: 'edit', titulo: 'Editar funcionário', onClick: (x) => this.abrirEdicao(x) },
-          ...(f.id === this.auth.user()?.id
-            ? []
-            : [
-                {
-                  icone: 'delete',
-                  titulo: 'Excluir funcionário',
-                  classe: 'perigo',
-                  onClick: (x: Funcionario) => void this.excluir(x),
-                },
-              ]),
-        ],
+        acoes: (f: Funcionario) => this.acoesDaConta(f),
       },
     },
   ];
+
+  protected readonly colunas = computed(() =>
+    this.lista() === 'equipe'
+      ? this.colunasEquipe
+      : this.colunasEquipe.filter((c) => c.field !== 'cpf'),
+  );
+
+  protected acoesDaConta(f: Funcionario): AcaoDef<Funcionario>[] {
+    const contador = f.nivel === NIVEL_CONTADOR;
+    const acoes: AcaoDef<Funcionario>[] = [
+      {
+        icone: this.gerandoLink() === f.id ? 'hourglass_top' : 'link',
+        titulo: `Gerar link de verificação Didit para ${f.nome}`,
+        onClick: (x) => this.verificar(x),
+      },
+      {
+        icone: 'edit',
+        titulo: contador ? 'Editar acesso contábil' : 'Editar funcionário',
+        onClick: (x) => (contador ? this.abrirContador(x) : this.abrirEdicao(x)),
+      },
+    ];
+    if (f.id !== this.auth.user()?.id) {
+      acoes.push({
+        icone: 'delete',
+        titulo: contador ? 'Excluir acesso contábil' : 'Excluir funcionário',
+        classe: 'perigo',
+        onClick: (x) => void this.excluir(x),
+      });
+    }
+    return acoes;
+  }
 
   protected readonly paginados = computed(() => {
     const ini = this.pagina() * this.pageSize();
@@ -231,31 +279,47 @@ export abstract class FuncionariosStore implements OnInit {
   }
 
   carregar(): void {
-    this.funcionariosApi.listarFuncionarios(1, 500).subscribe({
-      next: (p) => {
-        this.items.set(p.items);
-        this.total.set(p.total);
-        this.carregando.set(false);
-      },
-      error: (e) => {
-        this.carregando.set(false);
-        this.notify.erro(e);
-      },
-    });
-    // Badges de identidade — falha silenciosa quando a Didit não está
-    // configurada (a coluna mostra "—" para todo mundo).
-    this.verificacaoApi.listar('producao').subscribe({
-      next: (p) => {
-        const mapa = new Map<number, M.VerificacaoIdentidade>();
-        for (const v of p.items) {
-          if (!mapa.has(v.verificacao.funcionario_id)) {
-            mapa.set(v.verificacao.funcionario_id, v.verificacao);
+    this.listaReq?.unsubscribe();
+    this.carregando.set(true);
+    this.listaReq = this.funcionariosApi
+      .listarFuncionarios(1, 200)
+      .pipe(
+        expand((p) =>
+          p.items.length && p.page * p.per_page < p.total
+            ? this.funcionariosApi.listarFuncionarios(p.page + 1, p.per_page)
+            : EMPTY,
+        ),
+        reduce((itens, p) => [...itens, ...p.items], [] as Funcionario[]),
+        takeUntilDestroyed(this.destroy),
+        finalize(() => this.carregando.set(false)),
+      )
+      .subscribe({
+        next: (itens) => this.items.set(itens),
+        error: (e) => this.notify.erro(e),
+      });
+    this.verificacoesReq?.unsubscribe();
+    this.verificacoesReq = this.verificacaoApi
+      .listar('producao', 1, 200)
+      .pipe(
+        expand((p) =>
+          p.items.length && p.page * p.per_page < p.total
+            ? this.verificacaoApi.listar('producao', p.page + 1, p.per_page)
+            : EMPTY,
+        ),
+        reduce((mapa, p) => {
+          for (const { verificacao } of p.items) {
+            if (!mapa.has(verificacao.funcionario_id)) {
+              mapa.set(verificacao.funcionario_id, verificacao);
+            }
           }
-        }
-        this.verificacoes.set(mapa);
-      },
-      error: () => this.verificacoes.set(new Map()),
-    });
+          return mapa;
+        }, new Map<number, M.VerificacaoIdentidade>()),
+        takeUntilDestroyed(this.destroy),
+      )
+      .subscribe({
+        next: (mapa) => this.verificacoes.set(mapa),
+        error: () => this.verificacoes.set(new Map()),
+      });
   }
 
   carregarCargos(): void {
@@ -271,11 +335,14 @@ export abstract class FuncionariosStore implements OnInit {
   }
 
   /** Rótulo + selo + classe do badge de identidade. */
-  verificacaoDe(id: number): { rotulo: string; cls: string; icone: string; titulo: string } {
+  verificacaoDe(
+    id: number,
+    contador = false,
+  ): { rotulo: string; cls: string; icone: string; titulo: string } {
     const v = this.verificacoes().get(id);
     if (!v) {
       return {
-        rotulo: '—',
+        rotulo: contador ? 'Sem verificação' : '—',
         cls: 'v-off',
         icone: 'person_outline',
         titulo: 'Sem verificação de identidade — gere um link pelo ícone ao lado',
@@ -352,7 +419,52 @@ export abstract class FuncionariosStore implements OnInit {
   }
 
   nivelNome(n: number): string {
+    if (n === NIVEL_CONTADOR) return 'Contador';
     return n === 1 ? 'Administrador' : n === 2 ? 'Gerente' : 'Recepção';
+  }
+
+  selecionarLista(lista: 'equipe' | 'contabilidade'): void {
+    this.lista.set(lista);
+    this.pagina.set(0);
+    this.termo.set('');
+  }
+
+  abrirContador(conta?: Funcionario): void {
+    this.editandoContador.set(conta ?? null);
+    this.contaForm.reset({ nome: conta?.nome ?? '', login: conta?.login ?? '', senha: '' });
+    this.contaForm.controls.senha.setValidators(
+      conta ? [Validators.minLength(8)] : [Validators.required, Validators.minLength(8)],
+    );
+    this.contaForm.controls.senha.updateValueAndValidity();
+    this.contadorAberto.set(true);
+  }
+
+  salvarContador(): void {
+    this.contaForm.markAllAsTouched();
+    if (this.contaForm.invalid || this.salvandoContador()) return;
+    const { nome, login, senha } = this.contaForm.getRawValue();
+    const atual = this.editandoContador();
+    const dados = { nome: nome.trim(), login: login.trim() };
+    const req = atual
+      ? this.funcionariosApi.atualizarFuncionario(atual.id, {
+          ...dados,
+          ...(senha ? { senha } : {}),
+          version: atual.version,
+        })
+      : this.funcionariosApi.criarContador({ ...dados, senha });
+    this.salvandoContador.set(true);
+    req.pipe(finalize(() => this.salvandoContador.set(false))).subscribe({
+      next: (conta) => {
+        if (atual) this.items.update((xs) => xs.map((x) => (x.id === conta.id ? conta : x)));
+        else {
+          this.items.update((xs) => [conta, ...xs.filter((x) => x.id !== conta.id)]);
+        }
+        this.contadorAberto.set(false);
+        this.selecionarLista('contabilidade');
+        this.notify.ok(atual ? 'Acesso contábil atualizado.' : 'Acesso contábil criado.');
+      },
+      error: (e) => this.notify.erro(e),
+    });
   }
   nivelIcone(n: number): string {
     return n === 1 ? 'admin_panel_settings' : n === 2 ? 'manage_accounts' : 'room_service';
@@ -381,14 +493,15 @@ export abstract class FuncionariosStore implements OnInit {
   }
 
   async excluir(f: Funcionario): Promise<void> {
-    const ok = await this.confirm.perguntar(
-      `Excluir o funcionário ${f.nome}? A conta de acesso será apagada.`,
-      { titulo: 'Excluir funcionário', confirmar: 'Excluir' },
-    );
+    const titulo = f.nivel === NIVEL_CONTADOR ? 'Excluir acesso contábil' : 'Excluir funcionário';
+    const ok = await this.confirm.perguntar(`Excluir a conta de ${f.nome}?`, {
+      titulo,
+      confirmar: 'Excluir',
+    });
     if (!ok) return;
     this.funcionariosApi.excluirFuncionario(f.id).subscribe({
       next: () => {
-        this.notify.ok('Funcionário excluído.');
+        this.notify.ok('Conta excluída.');
         this.carregar();
       },
       error: (e) => this.notify.erro(e),
@@ -483,9 +596,7 @@ export abstract class FuncionariosStore implements OnInit {
         next: (salvo) => {
           this.notify.ok('Funcionário cadastrado.');
           this.fecharDrawer();
-          this.items.update((xs) =>
-            [...xs, salvo].sort((a, b) => a.nome.localeCompare(b.nome)),
-          );
+          this.items.update((xs) => [...xs, salvo].sort((a, b) => a.nome.localeCompare(b.nome)));
         },
         error: (e) => this.notify.erro(e),
       });
@@ -661,14 +772,6 @@ export abstract class FuncionariosStore implements OnInit {
             'acesso</b> (cargo, login e senha). Na edição, a senha só muda se ' +
             'você marcar "Alterar senha atual".',
           side: 'left',
-        },
-      },
-      {
-        popover: {
-          title: 'Pronto!',
-          description:
-            'Equipe configurada. Cada ação fica registrada em ' +
-            '<b>Auditoria</b> com o nome de quem fez — transparência total.',
         },
       },
     ]);

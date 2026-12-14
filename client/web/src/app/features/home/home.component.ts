@@ -71,11 +71,11 @@ export class HomeComponent implements OnInit {
         keywords: seo?.keywords || DEFAULT_SEO_KEYWORDS,
         url: `${HOTEL_CONFIG.siteUrl}/`,
       });
+      this.seoService.setHotelStructuredData();
     });
   }
 
   public ngOnInit(): void {
-    this.seoService.setHotelStructuredData();
     void this.site.carregar();
   }
 

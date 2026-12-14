@@ -12,7 +12,7 @@
   margin: 0;
   font-size: 1.5rem;
   font-weight: 600;
-  color: #054054;
+  color: var(--brand-action);
   letter-spacing: -0.02em;
 }
 .fin-sub {
@@ -37,7 +37,7 @@
   margin: 0;
   font-size: 1rem;
   font-weight: 600;
-  color: #054054;
+  color: var(--brand-action);
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -51,7 +51,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: #054054;
+  background: var(--brand-action);
   color: #fff;
   border: none;
   border-radius: 6px;
@@ -63,7 +63,7 @@
   font-family: inherit;
 }
 .btn-prim:hover:not(:disabled) {
-  background: #0a5a74;
+  background: var(--brand-secondary);
 }
 .btn-prim:disabled {
   opacity: 0.55;
@@ -85,8 +85,8 @@
   font-family: inherit;
 }
 .btn-ghost:hover:not(:disabled) {
-  border-color: #1a6f8a;
-  color: #1a6f8a;
+  border-color: var(--brand-secondary);
+  color: var(--brand-secondary);
 }
 .btn-ghost:disabled {
   opacity: 0.45;
@@ -104,7 +104,7 @@
 }
 .inp:focus {
   outline: 2px solid #1a6f8a33;
-  border-color: #1a6f8a;
+  border-color: var(--brand-secondary);
 }
 .lbl {
   display: flex;
@@ -146,7 +146,7 @@
   font-size: 18px;
   width: 18px;
   height: 18px;
-  color: #1a6f8a;
+  color: var(--brand-secondary);
 }
 .cf-nome {
   font-weight: 600;
@@ -156,7 +156,7 @@
 .cf-saldo {
   font-weight: 600;
   font-size: 0.875rem;
-  color: #054054;
+  color: var(--brand-action);
   font-variant-numeric: tabular-nums;
 }
 .cf-tag {
@@ -198,7 +198,7 @@
   opacity: 1;
 }
 .l-form :is(input, select, button):focus-visible {
-  outline: 2px solid #1a6f8a;
+  outline: 2px solid var(--brand-secondary);
   outline-offset: 2px;
 }
 .l-acoes {
@@ -340,7 +340,7 @@
   font-size: 0.875rem;
 }
 .tab thead th {
-  background: #f4f8fa;
+  background: var(--brand-surface);
   color: #40525d;
   font-size: 0.75rem;
   font-weight: 600;
@@ -364,7 +364,7 @@
 }
 .td-desc {
   font-weight: 600;
-  color: #054054;
+  color: var(--brand-action);
 }
 .td-mini {
   font-size: 0.75rem;
@@ -412,7 +412,7 @@
 }
 .st-parcial {
   background: #dbe9f5;
-  color: #1a6f8a;
+  color: var(--brand-secondary);
 }
 .st-liquidado {
   background: #dff2e5;
@@ -450,7 +450,7 @@
   background: #dc3545;
 }
 .bg-blue1 {
-  background: #1a6f8a;
+  background: var(--brand-secondary);
 }
 .tr-baixa td,
 .tr-baixas td {
@@ -477,7 +477,7 @@
   flex-wrap: wrap;
 }
 .bx-form strong {
-  color: #054054;
+  color: var(--brand-action);
   font-size: 0.875rem;
 }
 .bx-form .inp {

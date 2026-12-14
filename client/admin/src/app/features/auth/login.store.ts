@@ -4,9 +4,11 @@ import { inject, signal, Directive } from '@angular/core';
 import { Router } from '@angular/router';
 import { FormBuilder, Validators } from '@angular/forms';
 import { AuthStore } from '@core/services/auth.store';
+import { IdentidadePousadaStore } from '@core/services/identidade-pousada.store';
 
 @Directive()
 export abstract class LoginStore {
+  protected readonly pousada = inject(IdentidadePousadaStore);
   private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);
@@ -24,7 +26,8 @@ export abstract class LoginStore {
     this.erro.set(null);
     const { login, senha } = this.form.getRawValue();
     this.auth.login(login, senha).subscribe({
-      next: () => void this.router.navigateByUrl('/dashboard'),
+      next: () =>
+        void this.router.navigateByUrl(this.auth.isContador() ? '/contabilidade' : '/dashboard'),
       error: (e: { error?: { erro?: { mensagem?: string } } }) => {
         this.carregando.set(false);
         this.erro.set(e.error?.erro?.mensagem ?? 'Usuário ou senha inválidos.');

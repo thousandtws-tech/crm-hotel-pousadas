@@ -1,9 +1,12 @@
 <div class="page cafe">
   <header class="cafe-head">
-    <div>
-      <p class="eyebrow">Operação</p>
-      <h2 class="titulo">Café da Manhã</h2>
-      <p class="sub">Encontre a reserva e registre a presença no café.</p>
+    <div class="cafe-title-group">
+      <span class="cafe-mark" aria-hidden="true"><mat-icon>free_breakfast</mat-icon></span>
+      <div>
+        <p class="eyebrow">Atendimento</p>
+        <h3 class="titulo">Café da manhã</h3>
+        <p class="sub">Encontre a reserva e registre quantas pessoas foram servidas.</p>
+      </div>
     </div>
     <div class="dia-box" id="tour-dia">
       <span class="lbl">Data do café</span>
@@ -67,30 +70,37 @@
   </div>
 
   <div class="sec-head">
-    <h3>Presença no café</h3>
+    <h4 id="lista-cafe-titulo">Presença por reserva</h4>
     <span
       >{{ aguardando() }}
       {{ aguardando() === 1 ? 'reserva aguardando' : 'reservas aguardando' }}</span
     >
   </div>
 
-  <section class="quadro-card" id="tour-quadro">
+  <section class="quadro-card" id="tour-quadro" aria-labelledby="lista-cafe-titulo">
     <header class="q-head">
       <div class="q-busca">
-        <span class="lbl">Buscar reserva</span>
-        <input
-          class="inp"
-          placeholder="Quarto ou nome do hóspede"
-          [value]="busca()"
-          (input)="busca.set($any($event.target).value)"
-          aria-label="Buscar por quarto ou hóspede"
-        />
+        <label class="lbl" for="cafe-busca">Buscar reserva</label>
+        <div class="cafe-search-field">
+          <mat-icon aria-hidden="true">search</mat-icon>
+          <input
+            class="inp"
+            id="cafe-busca"
+            #buscaCafe
+            type="search"
+            placeholder="Quarto, acomodação ou hóspede"
+            [value]="busca()"
+            (input)="busca.set($any($event.target).value)"
+            autocomplete="off"
+          />
+        </div>
       </div>
       <div class="seg" role="group" aria-label="Filtrar presença">
         @for (f of filtros; track f.v) {
           <button
             type="button"
             class="seg-btn"
+            [attr.aria-pressed]="filtro() === f.v"
             [class.ativo]="filtro() === f.v"
             (click)="filtro.set(f.v)"
           >
@@ -99,6 +109,20 @@
         }
       </div>
     </header>
+
+    <div role="status" aria-live="polite" aria-atomic="true">
+      @if (presencaConfirmada(); as registro) {
+        @if (registro.data === dia()) {
+          <div class="cafe-presenca-confirmada">
+            <mat-icon aria-hidden="true">check_circle</mat-icon>
+            <p>
+              <strong>{{ registro.servidos === registro.total ? 'Presença registrada' : 'Presença parcial registrada' }}</strong>
+              <span>Reserva nº {{ registro.reservaId }} · {{ registro.servidos }}/{{ registro.total }} servidos</span>
+            </p>
+          </div>
+        }
+      }
+    </div>
 
     @if (carregando()) {
       <div class="q-vazio"><app-loader rotulo="Carregando café da manhã…" /></div>
@@ -116,96 +140,57 @@
         </div>
         @for (r of quadroFiltrado(); track r.idreserva) {
           <div class="q-tr" role="row">
-            <div class="q-hospede">
-              <span class="q-tile">
-                <small>{{ r.quarto_numero ? 'Quarto' : 'Acomodação' }}</small>
-                <b>{{ r.quarto_numero ?? r.acomodacao_nome }}</b>
-              </span>
-              <span class="q-nome">
+            <div class="q-hospede" role="cell">
+              <span class="q-room-icon" aria-hidden="true"><mat-icon>hotel</mat-icon></span>
+              <span class="q-nome" [id]="'cafe-reserva-' + r.idreserva">
                 <strong>{{ r.cliente_nome }}</strong>
-                <small
-                  >Reserva de {{ r.quantidade_hospedes }}
-                  {{ r.quantidade_hospedes === 1 ? 'hóspede' : 'hóspedes' }}</small
-                >
+                <small class="q-acomodacao">
+                  @if (r.quarto_numero?.trim()) {
+                    <span>Quarto {{ r.quarto_numero }}</span>
+                    @if ((r.acomodacao_nome || '').trim()) {
+                      <span aria-hidden="true"> · </span><span>{{ r.acomodacao_nome }}</span>
+                    }
+                  } @else {
+                    {{ (r.acomodacao_nome || '').trim() || 'Acomodação não informada' }}
+                  }
+                </small>
+                <small class="q-referencia">Reserva nº {{ r.idreserva }}</small>
               </span>
             </div>
-            <div class="q-pessoas">
+            <div class="q-pessoas" role="cell">
+              <span class="q-mobile-label" aria-hidden="true">Pessoas</span>
               {{ r.quantidade_hospedes }}
               {{ r.quantidade_hospedes === 1 ? 'hóspede' : 'hóspedes' }}
             </div>
-            <div class="q-presenca">
+            <div class="q-presenca" role="cell">
+              <span class="q-mobile-label" aria-hidden="true">Presença</span>
               @if (r.presenca_id !== null) {
                 <span class="pill ok">
-                  {{ r.presenca_quantidade }}/{{ r.quantidade_hospedes }} ·
-                  {{ hora(r.presenca_em!) }}
+                  <mat-icon aria-hidden="true">{{ r.presenca_quantidade === r.quantidade_hospedes ? 'check_circle' : 'timelapse' }}</mat-icon>
+                  {{ r.presenca_quantidade === r.quantidade_hospedes ? 'Registrada' : 'Parcial' }}
                 </span>
+                <small class="q-presenca-detalhe">
+                  {{ r.presenca_quantidade }}/{{ r.quantidade_hospedes }} servidos
+                  @if (r.presenca_em) { · {{ hora(r.presenca_em) }} }
+                </small>
               } @else {
-                <span class="pill aguarda">Aguardando</span>
+                <span class="pill aguarda"><mat-icon aria-hidden="true">schedule</mat-icon>Aguardando</span>
               }
             </div>
-            <div class="q-acao">
+            <div class="q-acao" role="cell">
               @if (r.presenca_id === null) {
-                @if (escolhendo() === r.idreserva) {
-                  <div class="stepper" role="group" aria-label="Quantas pessoas">
-                    <div class="stepper-linha">
-                      <button
-                        type="button"
-                        class="passo"
-                        (click)="passo(-1, r)"
-                        [disabled]="qtd() <= 1"
-                        aria-label="Menos uma pessoa"
-                      >
-                        <mat-icon>remove</mat-icon>
-                      </button>
-                      <span class="qtd" aria-live="polite">{{ qtd() }}</span>
-                      <button
-                        type="button"
-                        class="passo"
-                        (click)="passo(1, r)"
-                        [disabled]="qtd() >= r.quantidade_hospedes"
-                        aria-label="Mais uma pessoa"
-                      >
-                        <mat-icon>add</mat-icon>
-                      </button>
-                    </div>
-                    <div class="stepper-acoes">
-                      <button
-                        type="button"
-                        class="confirmar"
-                        [disabled]="ocupando()"
-                        (click)="confirmar(r)"
-                      >
-                        <mat-icon>check</mat-icon>Confirmar
-                      </button>
-                      <button
-                        type="button"
-                        class="fechar"
-                        (click)="escolhendo.set(0)"
-                        aria-label="Cancelar"
-                      >
-                        <mat-icon>close</mat-icon>
-                      </button>
-                    </div>
-                  </div>
-                } @else {
-                  <button type="button" class="btn-marcar" (click)="abrir(r)">
-                    Marcar presença
-                  </button>
-                  <small class="q-nota"
-                    >Para esta reserva · {{ r.quantidade_hospedes }}
-                    {{ r.quantidade_hospedes === 1 ? 'hóspede' : 'hóspedes' }}</small
-                  >
-                }
+                <button type="button" class="btn-marcar" (click)="revisarPresenca(r, 'marcar')"
+                  [attr.aria-describedby]="'cafe-reserva-' + r.idreserva">
+                  <mat-icon aria-hidden="true">check</mat-icon>Marcar presença
+                </button>
               } @else {
                 <div class="presente-info">
-                  <small class="quem"
-                    ><mat-icon>badge</mat-icon> {{ r.registrado_por_nome ?? '—' }}</small
-                  >
+                  @if (r.registrado_por_nome) { <small class="quem"><mat-icon aria-hidden="true">badge</mat-icon>{{ r.registrado_por_nome }}</small> }
                   <button
                     type="button"
                     class="btn-undo"
                     [disabled]="ocupando()"
-                    (click)="desmarcar(r)"
+                    (click)="revisarPresenca(r, 'desfazer')"
                     aria-label="Desmarcar presença"
                   >
                     <mat-icon>undo</mat-icon>Desfazer
@@ -215,7 +200,7 @@
             </div>
           </div>
         } @empty {
-          <div class="q-vazio">Nenhuma reserva neste filtro.</div>
+          <div class="q-tr q-empty-row" role="row"><div class="q-vazio" role="cell" aria-colspan="4">Nenhuma reserva corresponde à busca ou ao filtro.</div></div>
         }
       </div>
       <footer class="q-foot">
@@ -229,4 +214,50 @@
       </footer>
     }
   </section>
+
+  @if (sheet(); as alvo) {
+    <app-bottom-sheet
+      class="cafe-sheet"
+      [titulo]="alvo.acao === 'marcar' ? 'Marcar presença' : 'Desfazer presença'"
+      [descricao]="alvo.acao === 'marcar' ? 'Confira a reserva e a quantidade servida.' : 'O registro será removido apenas desta reserva e deste dia.'"
+      [largura]="480"
+      [ocupado]="ocupando()"
+      [devolverFoco]="buscaCafe"
+      (fechou)="cancelarRevisao()">
+      <div class="cafe-revisao">
+        <div class="cafe-reserva-contexto">
+          <strong>{{ alvo.reserva.cliente_nome }}</strong>
+          <span>
+            @if (alvo.reserva.quarto_numero) { Quarto {{ alvo.reserva.quarto_numero }} · }
+            Reserva nº {{ alvo.reserva.idreserva }} · {{ diaFormatado() }}
+          </span>
+        </div>
+        @if (alvo.acao === 'marcar') {
+          <div class="cafe-contagem">
+            <div><strong>Pessoas servidas</strong><small>Até {{ alvo.reserva.quantidade_hospedes }} nesta reserva</small></div>
+            <div class="stepper-linha" role="group" aria-label="Pessoas servidas">
+              <button type="button" class="passo" (click)="passo(-1, alvo.reserva)"
+                [disabled]="ocupando() || qtd() <= 1" aria-label="Menos uma pessoa">
+                <mat-icon aria-hidden="true">remove</mat-icon>
+              </button>
+              <span class="qtd" aria-live="polite">{{ qtd() }}</span>
+              <button type="button" class="passo" (click)="passo(1, alvo.reserva)"
+                [disabled]="ocupando() || qtd() >= alvo.reserva.quantidade_hospedes" aria-label="Mais uma pessoa">
+                <mat-icon aria-hidden="true">add</mat-icon>
+              </button>
+            </div>
+          </div>
+        } @else {
+          <p class="cafe-consequencia">Após confirmar, a reserva volta para “Aguardando” e a contagem de pessoas servidas é atualizada.</p>
+        }
+        @if (erroPresenca(); as erro) { <p class="cafe-sheet-erro" role="alert">{{ erro }}</p> }
+      </div>
+      <div class="cafe-sheet-acoes" sheet-actions>
+        <button type="button" class="cafe-sheet-voltar" [disabled]="ocupando()" (click)="cancelarRevisao()">Cancelar</button>
+        <button type="button" class="confirmar" [disabled]="ocupando()" (click)="salvarRevisao()">
+          {{ ocupando() ? 'Salvando…' : alvo.acao === 'marcar' ? 'Confirmar presença' : 'Desfazer presença' }}
+        </button>
+      </div>
+    </app-bottom-sheet>
+  }
 </div>

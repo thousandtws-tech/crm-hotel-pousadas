@@ -1,0 +1,212 @@
+<div class="portal">
+  <header class="topo">
+    <span class="marca"><mat-icon>account_balance</mat-icon> Contabilidade</span>
+    <div>
+      <span class="usuario">{{ auth.user()?.nome }}</span>
+      <button type="button" class="botao" (click)="auth.logout()">
+        <mat-icon>logout</mat-icon> Sair
+      </button>
+    </div>
+  </header>
+
+  <main class="conteudo">
+    <header class="cabecalho">
+      <h1>Portal contábil</h1>
+      <p>Consulte os relatórios do período e baixe os documentos da hospedagem.</p>
+    </header>
+
+    <div class="controles">
+      <div class="segmento" role="group" aria-label="Tipo de relatório">
+        <button type="button" [attr.aria-pressed]="visao() === 'dre'" (click)="selecionar('dre')">
+          DRE
+        </button>
+        <button
+          type="button"
+          [attr.aria-pressed]="visao() === 'fluxo'"
+          (click)="selecionar('fluxo')"
+        >
+          Fluxo de caixa
+        </button>
+        <button
+          type="button"
+          [attr.aria-pressed]="visao() === 'notas'"
+          (click)="selecionar('notas')"
+        >
+          Notas fiscais
+        </button>
+      </div>
+      <form
+        class="periodo"
+        aria-label="Período de consulta"
+        (submit)="$event.preventDefault(); aplicar()"
+      >
+        <label>
+          De
+          <input #inicio type="date" required [value]="de()" (input)="de.set(inicio.value)" />
+        </label>
+        <label>
+          Até
+          <input #fim type="date" required [value]="ate()" (input)="ate.set(fim.value)" />
+        </label>
+        <button class="botao principal" type="submit" [disabled]="!intervaloValido()">
+          Aplicar
+        </button>
+      </form>
+    </div>
+    @if (!intervaloValido()) {
+      <p class="aviso" role="status">Selecione um período válido de até 366 dias.</p>
+    }
+
+    <section class="painel" aria-labelledby="relatorio-titulo" [attr.aria-busy]="carregando()">
+      <div class="painel-cab">
+        <div>
+          <h2 id="relatorio-titulo">{{ titulos[visao()] }}</h2>
+          <p>
+            {{ periodo().de | date: 'dd/MM/yyyy' : 'UTC' }} a
+            {{ periodo().ate | date: 'dd/MM/yyyy' : 'UTC' }}
+          </p>
+        </div>
+        @if (visao() === 'notas') {
+          <div class="segmento" role="group" aria-label="Situação das notas fiscais">
+            <button type="button" [attr.aria-pressed]="!canceladas()" (click)="filtrarNotas(false)">
+              Autorizadas
+            </button>
+            <button type="button" [attr.aria-pressed]="canceladas()" (click)="filtrarNotas(true)">
+              Canceladas
+            </button>
+          </div>
+        } @else if (painel()) {
+          <div class="acoes">
+            <button class="botao" type="button" [disabled]="baixando()" (click)="exportar('pdf')">
+              <mat-icon>download</mat-icon> PDF
+            </button>
+            <button
+              class="botao principal"
+              type="button"
+              [disabled]="baixando()"
+              (click)="exportar('excel')"
+            >
+              <mat-icon>download</mat-icon> Excel
+            </button>
+          </div>
+        }
+      </div>
+
+      @if (carregando()) {
+        <p class="estado" role="status">Carregando relatório…</p>
+      } @else if (erro()) {
+        <div class="estado" role="status">
+          <p>Não foi possível carregar este relatório.</p>
+          <button type="button" class="botao" (click)="carregar()">Tentar novamente</button>
+        </div>
+      } @else if (painel(); as relatorio) {
+        <dl class="totais">
+          @for (total of relatorio.totais; track total.rotulo) {
+            <div>
+              <dt>{{ total.rotulo }}</dt>
+              <dd>{{ total.valor | currency: 'BRL' : 'symbol' : '1.2-2' : 'pt-BR' }}</dd>
+            </div>
+          }
+        </dl>
+        @if (relatorio.linhas.length) {
+          <div class="tabela-scroll" tabindex="0" role="region" aria-label="Valores do relatório">
+            <table aria-labelledby="relatorio-titulo">
+              <thead>
+                <tr>
+                  @for (coluna of relatorio.colunas; track coluna; let primeira = $first) {
+                    <th scope="col" [class.valor]="!primeira">{{ coluna }}</th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (linha of relatorio.linhas; track linha.rotulo) {
+                  <tr>
+                    <th scope="row">{{ linha.rotulo }}</th>
+                    @for (valor of linha.valores; track $index) {
+                      <td class="valor">
+                        {{ valor | currency: 'BRL' : 'symbol' : '1.2-2' : 'pt-BR' }}
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="estado">Nenhum movimento no período.</p>
+        }
+      } @else if (notas(); as lista) {
+        @if (lista.items.length) {
+          <div
+            class="tabela-scroll"
+            tabindex="0"
+            role="region"
+            aria-label="Notas fiscais do período"
+          >
+            <table aria-labelledby="relatorio-titulo">
+              <thead>
+                <tr>
+                  <th scope="col">Nota</th>
+                  <th scope="col">Competência</th>
+                  <th scope="col" class="valor">Valor</th>
+                  <th scope="col">Arquivos</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (nota of lista.items; track nota.id) {
+                  <tr>
+                    <th scope="row">{{ nota.numero || 'Nº ' + nota.id }}</th>
+                    <td>{{ (nota.competencia | date: 'dd/MM/yyyy' : 'UTC') || '—' }}</td>
+                    <td class="valor">
+                      {{ nota.valor | currency: 'BRL' : 'symbol' : '1.2-2' : 'pt-BR' }}
+                    </td>
+                    <td>
+                      <div class="acoes">
+                        <button
+                          type="button"
+                          class="botao compacto"
+                          [disabled]="baixando()"
+                          [attr.aria-label]="'Baixar PDF da nota ' + (nota.numero || nota.id)"
+                          (click)="baixarNota(nota.id, 'pdf')"
+                        >
+                          PDF
+                        </button>
+                        <button
+                          type="button"
+                          class="botao compacto"
+                          [disabled]="baixando()"
+                          [attr.aria-label]="'Baixar XML da nota ' + (nota.numero || nota.id)"
+                          (click)="baixarNota(nota.id, 'xml')"
+                        >
+                          XML
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="estado">Nenhuma nota fiscal nesse período.</p>
+        }
+        @if (lista.total > 25 || pagina() > 1) {
+          <div class="paginacao" aria-label="Páginas de notas fiscais">
+            <button type="button" class="botao" [disabled]="pagina() <= 1" (click)="paginar(-1)">
+              Anterior
+            </button>
+            <span>Página {{ pagina() }}</span>
+            <button
+              type="button"
+              class="botao"
+              [disabled]="pagina() * 25 >= lista.total"
+              (click)="paginar(1)"
+            >
+              Próxima
+            </button>
+          </div>
+        }
+      }
+    </section>
+  </main>
+</div>

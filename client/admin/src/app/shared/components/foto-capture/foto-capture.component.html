@@ -1,5 +1,10 @@
-<div class="overlay overlay-cam" (click.self)="cancelar()">
-  <div class="modal-inn" role="dialog" aria-modal="true" aria-labelledby="titulo-cam">
+<div class="overlay-cam" [class.overlay]="!emDialogo()" (click.self)="cancelar()">
+  <div
+    class="modal-inn"
+    [attr.role]="emDialogo() ? null : 'dialog'"
+    [attr.aria-modal]="emDialogo() ? null : 'true'"
+    [attr.aria-labelledby]="emDialogo() ? null : 'titulo-cam'"
+  >
     <div class="modal-head">
       <h5 id="titulo-cam">{{ titulo() }}</h5>
       <button type="button" class="close" aria-label="Fechar" (click)="cancelar()">&times;</button>
@@ -14,10 +19,14 @@
           </button>
         </div>
       } @else {
-        <div class="frame" [class.escondido]="estado() === 'capturada'">
-          <video #video autoplay playsinline muted [class.espelha]="modo() === 'rosto'"></video>
+        <div class="frame" [class.frame-passaporte]="passaporte()" [class.frame-identidade]="identidade()" [class.escondido]="estado() === 'capturada'">
+          <video #video autoplay playsinline muted [class.espelha]="modo() === 'rosto'" (playing)="emitirVideoPassaporte(); emitirVideoIdentidade()"></video>
           @if (modo() === 'rosto') {
             <div class="mira" aria-hidden="true"></div>
+          } @else if (passaporte()) {
+            <div class="mira-passaporte" aria-hidden="true"></div>
+          } @else if (identidade()) {
+            <div class="mira-identidade" aria-hidden="true"></div>
           } @else {
             <div class="mira-doc" aria-hidden="true"></div>
           }
@@ -26,7 +35,15 @@
           }
         </div>
         @if (modo() === 'documento' && estado() === 'ativa') {
-          <small class="muted">Posicione o documento dentro da moldura.</small>
+          @if (passaporte()) {
+            <p class="passaporte-instrucao">Centralize as duas linhas do rodapé na faixa e segure firme. A leitura é automática.</p>
+            <p class="passaporte-status" role="status">{{ statusPassaporte() }}</p>
+          } @else if (identidade() && !capturaManual()) {
+            <p class="passaporte-instrucao">Centralize o lado com os dados na moldura e segure firme. A leitura é automática.</p>
+            <p class="passaporte-status" role="status">{{ statusIdentidade() }}</p>
+          } @else {
+            <small class="muted">Posicione o documento dentro da moldura.</small>
+          }
         }
         @if (estado() === 'capturada' && preview()) {
           <div class="frame">
@@ -36,7 +53,16 @@
       }
     </div>
     <div class="modal-foot cam-foot">
-      @if (estado() === 'ativa') {
+      @if (passaporte() && estado() === 'ativa' && repetirPassaporte()) {
+        <button type="button" class="btn-green" (click)="emitirVideoPassaporte()">Tentar ler de novo</button>
+      }
+      @if (identidade() && !capturaManual() && estado() === 'ativa') {
+        @if (repetirIdentidade()) {
+          <button type="button" class="btn-green" (click)="emitirVideoIdentidade()">Tentar ler de novo</button>
+        }
+        <button type="button" class="btn-gray" (click)="capturarIdentidadeManual()">Capturar manualmente</button>
+      }
+      @if (!passaporte() && (!identidade() || capturaManual()) && estado() === 'ativa') {
         <button type="button" class="btn-green" (click)="capturar()">
           <mat-icon>photo_camera</mat-icon> Capturar
         </button>
@@ -46,10 +72,10 @@
           <mat-icon>refresh</mat-icon> Refazer
         </button>
         <button type="button" class="btn-green" (click)="usar()">
-          <mat-icon>check</mat-icon> Usar {{ modo() === 'documento' ? 'scan' : 'foto' }}
+          <mat-icon>check</mat-icon> {{ modo() === 'documento' ? 'Usar scan' : 'Usar foto' }}
         </button>
       }
-      <button type="button" class="btn-gray" (click)="cancelar()">Cancelar</button>
+      <button type="button" class="btn-gray" (click)="cancelar()">{{ passaporte() || identidade() ? 'Preencher manualmente' : 'Cancelar' }}</button>
     </div>
   </div>
 </div>

@@ -12,7 +12,7 @@ import { MotionService } from '../../../../core/services/motion.service';
         
         <!-- Top Editorial Headline -->
         <div class="essence-header text-center mb-8 sm:mb-10 lg:mb-12">
-          <h2 id="essence-heading" class="type-title text-[#054054] max-w-3xl mx-auto">
+          <h2 id="essence-heading" class="type-title text-[var(--color-ocean-deep)] max-w-3xl mx-auto">
             Hospitalidade acolhedora pertinho da Praia do Peró.
           </h2>
         </div>

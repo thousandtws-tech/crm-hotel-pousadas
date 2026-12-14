@@ -1,9 +1,8 @@
-<div class="fd" appPullToRefresh [ptrDesativado]="carregando()" (ptr)="recarregar()">
+<div class="fd" appPullToRefresh [ptrDesativado]="carregando()" (ptr)="carregar(); aba() === 'reservas' && carregarLista(); aba() === 'grupos' && carregarGrupos()">
   <!-- ============================ cabeçalho ============================ -->
   <header class="fd-head">
     <div>
-      <p class="eyebrow">Front Desk</p>
-      <h2 class="titulo">Recepção</h2>
+      <h2 class="titulo" tabindex="-1" data-reserva-drawer-return>Recepção</h2>
       <p class="sub">{{ hoje | date: "EEEE, d 'de' MMMM 'de' yyyy" }}</p>
       @if (colegasRecepcao().length) {
         <div class="colegas" role="status">
@@ -16,553 +15,656 @@
         </div>
       }
     </div>
-    <div class="fd-acoes">
+    <div class="fd-acoes" role="group" aria-label="Ações da recepção">
+      <div class="fd-utilidades">
+        <button
+          class="fd-acao fd-acao-icone"
+          type="button"
+          (click)="iniciarTour()"
+          title="Ver tutorial da tela"
+          aria-label="Ver tutorial da tela"
+        >
+          <mat-icon>help_outline</mat-icon>
+        </button>
+        <button
+          class="fd-acao fd-acao-icone"
+          type="button"
+          (click)="carregar()"
+          [disabled]="carregando() || atualizandoTurno()"
+          aria-label="Atualizar painel"
+          title="Atualizar painel"
+        >
+          <mat-icon>refresh</mat-icon>
+        </button>
+      </div>
       <button
-        class="btn-ghost"
-        type="button"
-        (click)="iniciarTour()"
-        title="Ver tutorial da tela"
-        aria-label="Ver tutorial da tela"
-      >
-        <mat-icon>school</mat-icon>
-      </button>
-      <button
-        class="btn-ghost"
-        type="button"
-        (click)="carregar()"
-        [disabled]="carregando()"
-        aria-label="Atualizar painel"
-        title="Atualizar"
-      >
-        <mat-icon>refresh</mat-icon>
-      </button>
-      <button
-        class="btn-ghost txt"
+        class="fd-acao"
         type="button"
         (click)="abrirLinkReserva()"
         title="Gerar link de reserva pré-preenchido para enviar ao hóspede"
       >
         <mat-icon>link</mat-icon> Link de reserva
       </button>
+      <button #abrirInternacionais class="fd-acao" type="button" aria-haspopup="dialog" (click)="internacionaisAberto.set(true)">
+        <mat-icon aria-hidden="true">public</mat-icon> Hóspedes internacionais
+      </button>
+      <button class="fd-acao" type="button" [matMenuTriggerFor]="atalhosRecepcao">
+        <mat-icon aria-hidden="true">apps</mat-icon> Atalhos do turno
+        <mat-icon aria-hidden="true">expand_more</mat-icon>
+      </button>
+      <mat-menu #atalhosRecepcao="matMenu" aria-label="Atalhos do turno">
+        @for (atalho of atalhosTurno(); track atalho.rota) {
+          <a mat-menu-item [routerLink]="atalho.rota">
+            <mat-icon aria-hidden="true">{{ atalho.icone }}</mat-icon>
+            <span>{{ atalho.rotulo }}</span>
+          </a>
+        }
+      </mat-menu>
       <button
-        class="btn-ghost txt"
+        class="fd-acao"
         type="button"
         (click)="abrirOrcamento()"
         title="Cotação de hospedagem — proposta em PDF sem bloquear inventário"
       >
         <mat-icon>request_quote</mat-icon> Orçamento
       </button>
-      <button class="btn-pri" type="button" (click)="novaReserva()">
-        <mat-icon>add</mat-icon> Nova reserva
+      <button class="fd-acao fd-acao-principal" type="button" (click)="novaReserva()">
+        <mat-icon aria-hidden="true">event_available</mat-icon> Cadastrar e reservar
       </button>
     </div>
   </header>
 
-  <!-- ============================ KPIs do turno ============================ -->
-  <div class="stats" id="tour-stats">
-    <div class="stat">
-      <div class="stat-txt">
-        <span class="stat-l">Ocupação</span>
-        <p>
-          <strong>{{ ocupacao() }}%</strong
-          ><small>{{ ocupados() }} de {{ mapa().length }} quartos</small>
-        </p>
-        <div class="stat-bar" role="img" [attr.aria-label]="'Ocupação de ' + ocupacao() + '%'">
-          <i [style.width.%]="ocupacao()"></i>
-        </div>
-      </div>
-      <span class="stat-ico"><mat-icon>hotel</mat-icon></span>
-    </div>
-    <button
-      type="button"
-      class="stat stat-btn"
-      (click)="atalho('chegadas')"
-      title="Ver chegadas previstas para hoje"
-    >
-      <div class="stat-txt">
-        <span class="stat-l">Chegadas hoje</span>
-        <p>
-          <strong [class.stat-warn]="chegadas().length > 0">{{ chegadas().length }}</strong>
-          <small>{{ chegadas().length === 1 ? 'reserva' : 'reservas' }}</small>
-        </p>
-      </div>
-      <span class="stat-ico ico-in"><mat-icon>luggage</mat-icon></span>
-    </button>
-    <button
-      type="button"
-      class="stat stat-btn"
-      (click)="atalho('saidas')"
-      title="Ver hospedados com saída hoje"
-    >
-      <div class="stat-txt">
-        <span class="stat-l">Saídas hoje</span>
-        <p>
-          <strong [class.stat-warn]="saidas().length > 0">{{ saidas().length }}</strong>
-          <small>{{ saidas().length === 1 ? 'saída' : 'saídas' }}</small>
-        </p>
-      </div>
-      <span class="stat-ico ico-out"><mat-icon>meeting_room</mat-icon></span>
-    </button>
-    <button
-      type="button"
-      class="stat stat-btn"
-      (click)="atalho('hospedados')"
-      title="Ver hóspedes na pousada agora"
-    >
-      <div class="stat-txt">
-        <span class="stat-l">Na casa</span>
-        <p>
-          <strong>{{ naCasa().length }}</strong>
-          <small>{{ naCasa().length === 1 ? 'reserva' : 'reservas' }}</small>
-        </p>
-      </div>
-      <span class="stat-ico ico-casa"><mat-icon>king_bed</mat-icon></span>
-    </button>
-    <button
-      type="button"
-      class="stat stat-btn"
-      (click)="rolarParaTape()"
-      title="Ver quartos que precisam de atenção no mapa"
-    >
-      <div class="stat-txt">
-        <span class="stat-l">Em atenção</span>
-        <p>
-          <strong>{{ emAtencao() }}</strong>
-          <small>{{ limpezaPend() }} limpeza · {{ manutAberta() }} manut.</small>
-        </p>
-      </div>
-      <span class="stat-ico ico-atn"><mat-icon>room_preferences</mat-icon></span>
-    </button>
-  </div>
+  <nav
+    mat-tab-nav-bar
+    class="fd-abas"
+    id="tour-abas"
+    aria-label="Áreas da recepção"
+    [tabPanel]="painelRecepcao"
+    [mat-stretch-tabs]="false"
+    animationDuration="0ms"
+  >
+    @for (item of abas; track item.id) {
+      <button
+        mat-tab-link
+        type="button"
+        [id]="'fd-aba-' + item.id"
+        [active]="aba() === item.id"
+        (click)="selecionarAba(item.id)"
+      >
+        <mat-icon aria-hidden="true">{{ item.icone }}</mat-icon> {{ item.rotulo }}
+      </button>
+    }
+  </nav>
 
-  <!-- ============ turno: chegadas | saídas | na casa ============ -->
-  <div class="fd-turnos" id="tour-turno">
-      <!-- ============ chegadas ============ -->
-      <section class="fd-card">
-        <header class="sec-head">
-          <h3><mat-icon>how_to_reg</mat-icon> Chegadas</h3>
-          <span class="pill p-arr">{{ chegadas().length }}</span>
-        </header>
-        @if (carregando()) {
-          @for (s of skel; track s) {
-            <div class="skel skel-row"></div>
-          }
-        } @else {
-          @for (r of chegadas(); track r.id) {
-            <div class="row">
-              <span class="av">{{ iniciais(r.cliente_nome) }}</span>
-              <span class="row-txt">
-                <strong>
-                  {{ r.cliente_nome }}
-                  @if (r.fnrh_preenchida_em) {
-                    <span
-                      class="ck-badge"
-                      title="Pré-check-in preenchido — confira os dados no check-in"
-                      >pré-check-in ✓</span
-                    >
-                  }
-                </strong>
-                <small>
-                  {{ r.acomodacao_nome }} Nº{{ r.acomodacao_numero }} ·
-                  {{ r.quantidade_hospedes }}
-                  {{ r.quantidade_hospedes === 1 ? 'hóspede' : 'hóspedes' }} · {{ diarias(r) }}
-                  {{ diarias(r) === 1 ? 'diária' : 'diárias' }}
-                </small>
-              </span>
-              <button
-                class="btn-ck"
-                type="button"
-                [disabled]="aguardando() === r.id"
-                (click)="checkin(r)"
-              >
-                <mat-icon>key</mat-icon>
-                {{ aguardando() === r.id ? 'Check-in…' : 'Check-in' }}
-              </button>
-            </div>
-          } @empty {
-            <p class="vazio">
-              <mat-icon>done_all</mat-icon>
-              Todas as chegadas previstas já entraram.
-            </p>
-          }
-        }
-      </section>
-
-      <!-- ============ saídas ============ -->
-      <section class="fd-card">
-        <header class="sec-head">
-          <h3><mat-icon>meeting_room</mat-icon> Saídas</h3>
-          <span class="pill p-out">{{ saidas().length }}</span>
-        </header>
-        @if (carregando()) {
-          @for (s of skel; track s) {
-            <div class="skel skel-row"></div>
-          }
-        } @else {
-          @for (r of saidas(); track r.id) {
-            <a
-              class="row link"
-              role="link"
-              tabindex="0"
-              (click)="abrirReserva(r.id)"
-              (keydown.enter)="abrirReserva(r.id)"
-            >
-              <span class="av">{{ iniciais(r.cliente_nome) }}</span>
-              <span class="row-txt">
-                <strong>{{ r.cliente_nome }}</strong>
-                <small>{{ r.acomodacao_nome }} Nº{{ r.acomodacao_numero }} · sai hoje</small>
-              </span>
-              <span class="go">
-                <small>Check-out</small>
-                <mat-icon>chevron_right</mat-icon>
-              </span>
-            </a>
-          } @empty {
-            <p class="vazio">
-              <mat-icon>done_all</mat-icon>
-              Nenhuma saída prevista para hoje.
-            </p>
-          }
-        }
-      </section>
-
-      <!-- ============ na casa ============ -->
-      <section class="fd-card">
-        <header class="sec-head">
-          <h3><mat-icon>king_bed</mat-icon> Hóspedes na casa</h3>
-          <span class="pill p-casa">{{ naCasa().length }}</span>
-        </header>
-        @if (carregando()) {
-          @for (s of skel; track s) {
-            <div class="skel skel-row"></div>
-          }
-        } @else {
-          @for (r of naCasa(); track r.id) {
-            <a
-              class="row link"
-              role="link"
-              tabindex="0"
-              (click)="abrirReserva(r.id)"
-              (keydown.enter)="abrirReserva(r.id)"
-            >
-              <span class="av">{{ iniciais(r.cliente_nome) }}</span>
-              <span class="row-txt">
-                <strong>{{ r.cliente_nome }}</strong>
-                <small>{{ r.acomodacao_nome }} Nº{{ r.acomodacao_numero }}</small>
-              </span>
-              <span class="go">
-                <small>até {{ r.saidaprevista | date: 'dd/MM' }}</small>
-                <mat-icon>chevron_right</mat-icon>
-              </span>
-            </a>
-          } @empty {
-            <p class="vazio">
-              <mat-icon>bedtime</mat-icon>
-              Nenhum hóspede na casa.
-            </p>
-          }
-        }
-      </section>
-  </div>
-
-  <!-- ==================== pagamentos online (Stripe) ==================== -->
-  <app-fin-pagamentos-online />
-
-  <!-- ==================== mapa unificado: calendário × quartos ==================== -->
-  <section id="tape" class="fd-card fd-tape">
-    <app-tape-chart
-      [mapa]="mapa()"
-      (quartoAcao)="acaoQuarto($event)"
-      (novaReserva)="abrirNovaReserva($event)"
-    />
-  </section>
-
-  <!-- ==================== central de reservas ==================== -->
-  <section class="fd-card fd-res" id="tour-reservas">
-    <header class="sec-head">
-      <h3><mat-icon>event_note</mat-icon> Reservas</h3>
-      <div class="res-tools">
-        <div class="rv-busca" [class.foco]="buscaFoco()">
-          <mat-icon class="rv-busca-icone">search</mat-icon>
-          <input
-            class="rv-busca-input"
-            type="search"
-            [formControl]="fBusca"
-            placeholder="Hóspede, acomodação ou nº da reserva…"
-            aria-label="Buscar reserva"
-            autocomplete="off"
-            (focus)="buscaFoco.set(true)"
-            (blur)="buscaFoco.set(false)"
-          />
-          @if (fBusca.value) {
-            <button
-              type="button"
-              class="rv-limpar"
-              aria-label="Limpar busca"
-              (click)="fBusca.setValue('')"
-            >
-              <mat-icon>close</mat-icon>
-            </button>
-          }
-        </div>
-        <div class="res-range" role="group" aria-label="Filtrar por período">
-          <input
-            type="date"
-            class="inp inp-dt"
-            [value]="fInicio"
-            (change)="fInicio = $any($event.target).value; mudouRange()"
-            aria-label="Entrada a partir de"
-          />
-          <mat-icon>arrow_forward</mat-icon>
-          <input
-            type="date"
-            class="inp inp-dt"
-            [value]="fFim"
-            (change)="fFim = $any($event.target).value; mudouRange()"
-            aria-label="Saída até"
-          />
-          @if (rangeAtiva()) {
-            <button
-              type="button"
-              class="f-chip"
-              (click)="limparRange()"
-              title="Limpar período"
-            >
-              <mat-icon>date_range</mat-icon> Limpar
-            </button>
-          }
-        </div>
-      </div>
-    </header>
-
-    <div class="pills" role="group" aria-label="Filtrar por status">
-      @for (s of statusFiltro; track s.id) {
-        <button
-          type="button"
-          class="pf"
-          [class.on]="fStatus() === s.id"
-          [attr.aria-pressed]="fStatus() === s.id"
-          (click)="filtrarStatus(s.id)"
-        >
-          {{ s.rotulo }}
-        </button>
-      }
-    </div>
-
-    <div class="rv-tabela-wrap">
-      <app-data-grid
-        [dados]="items()"
-        [colunas]="colunas"
-        [carregando]="carregandoLista()"
-        vazioIcone="event_busy"
-        [vazioTexto]="
-          temFiltro()
-            ? 'Nenhuma reserva encontrada para esses filtros.'
-            : 'Nenhuma reserva registrada ainda.'
-        "
-      />
-    </div>
-
-    <mat-paginator
-      [length]="total()"
-      [pageSize]="10"
-      [pageIndex]="pagina() - 1"
-      (page)="mudouPagina($event)"
-    />
-  </section>
-
-  <!-- ==================== grupos / eventos ==================== -->
-  <section class="fd-card fd-grupos">
-    <header class="sec-head">
-      <h3><mat-icon>groups</mat-icon> Grupos e eventos</h3>
-    </header>
-    <div class="gr-wrap">
-      <div class="gr-novo">
-        <h4 class="gr-tit"><mat-icon>group</mat-icon> Novo grupo / evento</h4>
-        <div class="gr-form">
-          <input
-            class="inp"
-            placeholder="Nome do grupo *"
-            [value]="gNome"
-            (input)="gNome = $any($event.target).value"
-            aria-label="Nome do grupo"
-          />
-          <input
-            class="inp"
-            placeholder="Contato"
-            [value]="gContato"
-            (input)="gContato = $any($event.target).value"
-            aria-label="Contato"
-          />
-        </div>
-        <div class="gr-emp">
-          <select
-            class="inp"
-            aria-label="Empresa de turismo (opcional)"
-            (change)="selecionarOperadora($any($event.target).value)"
-          >
-            <option value="" [selected]="gOperadoraId() === null">
-              Empresa de turismo (opcional)
-            </option>
-            @for (o of operadoras(); track o.id) {
-              <option [value]="o.id" [selected]="gOperadoraId() === o.id">{{ o.nome }}</option>
-            }
-          </select>
-          <button
-            type="button"
-            class="gr-emp-nova-btn"
-            [class.on]="novaEmpresa()"
-            (click)="novaEmpresa.set(!novaEmpresa())"
-          >
-            <mat-icon>domain_add</mat-icon> Nova empresa
+  <mat-tab-nav-panel #painelRecepcao>
+    <div class="fd-workspace fd-operacao" [hidden]="aba() !== 'turno'">
+      <section class="fd-turno" id="tour-turno" aria-labelledby="fd-turno-titulo">
+        <header class="fd-turno-head">
+          <h3 id="fd-turno-titulo">Turno de hoje</h3>
+          <button class="fd-acao" type="button" (click)="rolarParaTape()">
+            <mat-icon>calendar_month</mat-icon> Ver mapa
           </button>
-        </div>
-        @if (novaEmpresa()) {
-          <div class="gr-emp-form" role="group" aria-label="Cadastro rápido de empresa">
-            <input
-              class="inp"
-              placeholder="Nome da empresa de turismo"
-              [value]="novaEmpresaNome"
-              (input)="novaEmpresaNome = $any($event.target).value"
-              (keydown.enter)="criarEmpresaRapida()"
-              aria-label="Nome da nova empresa"
-            />
-            <button
-              type="button"
-              class="btn-pri"
-              [disabled]="salvandoEmpresa()"
-              (click)="criarEmpresaRapida()"
-            >
-              {{ salvandoEmpresa() ? 'Salvando…' : 'Cadastrar' }}
+        </header>
+
+        @if (carregando()) {
+          <p class="fd-estado fd-card" role="status">Carregando as informações do turno…</p>
+        } @else if (erroTurno() && !turnoJaCarregado()) {
+          <div class="fd-estado fd-card">
+            <p role="status">Não foi possível carregar o turno.</p>
+            <button class="fd-acao" type="button" (click)="carregar()">Tentar novamente</button>
+          </div>
+        } @else {
+          <div class="fd-pulso" id="tour-stats">
+            <div class="fd-indicador">
+              <mat-icon>hotel</mat-icon>
+              <span
+                ><strong>{{ ocupacao() }}% de ocupação</strong
+                ><small>{{ ocupados() }} de {{ mapa().length }} acomodações ocupadas</small></span
+              >
+            </div>
+            <button class="fd-indicador" type="button" (click)="rolarParaTape()">
+              <mat-icon>room_preferences</mat-icon>
+              <span>
+                <strong
+                  >{{ emAtencao() }}
+                  {{ emAtencao() === 1 ? "quarto em atenção" : "quartos em atenção" }}</strong
+                >
+                <small>{{ limpezaPend() }} para limpar · {{ manutAberta() }} em manutenção</small>
+              </span>
+              <mat-icon class="fd-seta">chevron_right</mat-icon>
             </button>
           </div>
-        }
-        <div class="gr-range" role="group" aria-label="Período do grupo">
-          <input
-            type="date"
-            class="inp inp-dt"
-            [value]="gInicio"
-            (change)="gInicio = $any($event.target).value"
-            aria-label="Início do período do grupo"
-          />
-          <mat-icon>arrow_forward</mat-icon>
-          <input
-            type="date"
-            class="inp inp-dt"
-            [value]="gFim"
-            (change)="gFim = $any($event.target).value"
-            aria-label="Fim do período do grupo"
-          />
-        </div>
-        <p class="gr-sub">Unidades (rooming list):</p>
-        <div class="gr-units">
-          @for (a of acomodacoes(); track a.id) {
-            <label class="gr-unit" [class.sel]="gSel().has(a.id)">
-              <input
-                type="checkbox"
-                [checked]="gSel().has(a.id)"
-                (change)="toggleUnidade(a.id)"
-              />
-              {{ a.numero }} · {{ a.nome }}
-            </label>
-          }
-        </div>
-        <label class="gr-blk">
-          <input type="checkbox" [checked]="gBloquear" (change)="gBloquear = !gBloquear" />
-          Bloquear as unidades para venda no período
-        </label>
-        <button
-          type="button"
-          class="btn-pri gr-cta"
-          [disabled]="
-            salvandoGrupo() || !gNome.trim() || !gInicio || !gFim || gFim <= gInicio || gSel().size === 0
-          "
-          (click)="criarGrupo()"
-        >
-          <mat-icon>{{ salvandoGrupo() ? 'hourglass_top' : 'add' }}</mat-icon>
-          {{ salvandoGrupo() ? 'Salvando…' : 'Criar grupo' }}
-        </button>
-      </div>
 
-      <div class="gr-lista">
-        @for (g of grupos(); track g.id) {
-          <div class="gr-card">
-            <div class="gr-head">
-              <span class="gr-av"><mat-icon>groups</mat-icon></span>
-              <div class="gr-head-txt">
-                <strong>{{ g.nome }}</strong>
-                <small class="gr-datas">
-                  <mat-icon>event</mat-icon>
-                  {{ g.inicio | date: 'dd/MM' }} → {{ g.fim | date: 'dd/MM' }}
-                </small>
-              </div>
-              <button type="button" class="gr-btn" (click)="toggleRooming(g.id)">
-                {{ roomingAberto() === g.id ? 'Fechar' : 'Rooming' }}
-              </button>
-              <button
-                type="button"
-                class="gr-btn danger"
-                aria-label="Remover grupo"
-                (click)="removerGrupo(g)"
-              >
-                <mat-icon>delete</mat-icon>
-              </button>
-            </div>
-            @if (g.operadora_nome) {
-              <p class="gr-contato"><mat-icon>business</mat-icon> {{ g.operadora_nome }}</p>
-            }
-            @if (g.contato) {
-              <p class="gr-contato"><mat-icon>person</mat-icon> {{ g.contato }}</p>
-            }
-            @if (roomingAberto() === g.id) {
-              <table class="plain bordered gr-tb">
-                <thead>
-                  <tr>
-                    <th>Unidade</th>
-                    <th>Hóspede</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (u of rooming(); track u.id) {
-                    <tr>
-                      <td>{{ u.acomodacao_numero }} · {{ u.acomodacao_nome }}</td>
-                      <td>{{ u.hospede ?? '—' }}</td>
-                      <td>
-                        {{
-                          u.reserva_status === 'i'
-                            ? 'Na casa'
-                            : u.reserva_status === 'p'
-                              ? 'Reservado'
-                              : '—'
-                        }}
-                      </td>
-                    </tr>
-                  } @empty {
-                    <tr>
-                      <td colspan="3" class="gr-vazio">Sem unidades.</td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            }
+          <div class="fd-turnos">
+            <section class="fd-card fd-fila" aria-labelledby="fd-chegadas">
+              <header class="sec-head">
+                <h4 id="fd-chegadas"><mat-icon>login</mat-icon> Chegadas</h4>
+                <span class="fd-contagem"
+                  >{{ chegadas().length }}
+                  {{ chegadas().length === 1 ? "pendente" : "pendentes" }}</span
+                >
+              </header>
+              @for (r of chegadas().slice(0, 4); track r.id) {
+                <div class="fd-hospede">
+                  <a class="fd-hospede-nome" [routerLink]="['/recepcao', 'reserva', r.id]">
+                    <strong>{{ r.cliente_nome }}</strong>
+                    <small>{{ r.acomodacao_nome }} · Nº {{ r.acomodacao_numero }}</small>
+                    @if (r.entradaprevista < hojeIso) {
+                      <small class="fd-atraso"
+                        >Entrada em atraso desde {{ r.entradaprevista | date: "dd/MM" }}</small
+                      >
+                    }
+                    @if (r.fnrh_preenchida_em) {
+                      <small class="fd-precheckin">Pré-check-in enviado</small>
+                    }
+                  </a>
+                  <button
+                    class="fd-fila-acao fd-fila-entrada"
+                    type="button"
+                    [disabled]="aguardando() === r.id"
+                    [attr.aria-label]="'Check-in de ' + r.cliente_nome"
+                    (click)="checkin(r)"
+                  >
+                    {{ aguardando() === r.id ? "Registrando…" : "Check-in" }}
+                  </button>
+                </div>
+              } @empty {
+                <p class="fd-fila-vazia">
+                  <mat-icon>check_circle_outline</mat-icon> Nenhum check-in pendente.
+                </p>
+              }
+              @if (chegadas().length > 4) {
+                <button class="fd-ver-fila" type="button" (click)="atalho('chegadas')">
+                  Ver todas as chegadas <mat-icon>arrow_forward</mat-icon>
+                </button>
+              }
+            </section>
+
+            <section class="fd-card fd-fila" aria-labelledby="fd-saidas">
+              <header class="sec-head">
+                <h4 id="fd-saidas"><mat-icon>logout</mat-icon> Saídas</h4>
+                <span class="fd-contagem"
+                  >{{ saidas().length }}
+                  {{ saidas().length === 1 ? "pendente" : "pendentes" }}</span
+                >
+              </header>
+              @for (r of saidas().slice(0, 4); track r.id) {
+                <div class="fd-hospede">
+                  <a class="fd-hospede-nome" [routerLink]="['/recepcao', 'reserva', r.id]">
+                    <strong>{{ r.cliente_nome }}</strong>
+                    <small>{{ r.acomodacao_nome }} · Nº {{ r.acomodacao_numero }}</small>
+                    @if (r.saidaprevista < hojeIso) {
+                      <small class="fd-atraso"
+                        >Saída em atraso desde {{ r.saidaprevista | date: "dd/MM" }}</small
+                      >
+                    } @else {
+                      <small>Saída prevista hoje</small>
+                    }
+                  </a>
+                  <a
+                    class="fd-fila-acao"
+                    [routerLink]="['/recepcao', 'reserva', r.id]"
+                    [queryParams]="{ acao: 'checkout' }"
+                    [attr.aria-label]="'Check-out de ' + r.cliente_nome"
+                    >Check-out</a
+                  >
+                </div>
+              } @empty {
+                <p class="fd-fila-vazia">
+                  <mat-icon>check_circle_outline</mat-icon> Nenhum check-out pendente.
+                </p>
+              }
+              @if (saidas().length > 4) {
+                <button class="fd-ver-fila" type="button" (click)="atalho('saidas')">
+                  Ver todas as saídas <mat-icon>arrow_forward</mat-icon>
+                </button>
+              }
+            </section>
+
+            <section class="fd-card fd-fila" aria-labelledby="fd-hospedados">
+              <header class="sec-head">
+                <h4 id="fd-hospedados"><mat-icon>king_bed</mat-icon> Na casa</h4>
+                <span class="fd-contagem"
+                  >{{ totalHospedes() }} {{ totalHospedes() === 1 ? "hóspede" : "hóspedes" }}</span
+                >
+              </header>
+              @for (r of naCasa().slice(0, 4); track r.id) {
+                <div class="fd-hospede">
+                  <a
+                    class="fd-hospede-nome fd-hospedado"
+                    [routerLink]="['/recepcao', 'reserva', r.id]"
+                  >
+                    <strong>{{ r.cliente_nome }}</strong>
+                    <small>{{ r.acomodacao_nome }} · Nº {{ r.acomodacao_numero }}</small>
+                    @if (r.saidaprevista < hojeIso) {
+                      <small class="fd-atraso"
+                        >Saída em atraso desde {{ r.saidaprevista | date: "dd/MM" }}</small
+                      >
+                    } @else {
+                      <small>Saída prevista em {{ r.saidaprevista | date: "dd/MM" }}</small>
+                    }
+                    <mat-icon aria-hidden="true">chevron_right</mat-icon>
+                  </a>
+                </div>
+              } @empty {
+                <p class="fd-fila-vazia">
+                  <mat-icon>hotel</mat-icon> Nenhuma hospedagem em andamento.
+                </p>
+              }
+              @if (naCasa().length > 4) {
+                <button class="fd-ver-fila" type="button" (click)="atalho('hospedados')">
+                  Ver hospedagens <mat-icon>arrow_forward</mat-icon>
+                </button>
+              }
+            </section>
           </div>
-        } @empty {
-          <p class="vazio">
-            <mat-icon>groups</mat-icon>Nenhum grupo cadastrado — casamentos, retiros, excursões.
+        }
+      </section>
+
+      @if (erroTurno() && turnoJaCarregado()) {
+        <p class="fd-estado fd-card" role="status">
+          Não foi possível atualizar o turno. Os últimos dados carregados continuam visíveis.
+        </p>
+      }
+
+      <section id="tape" class="fd-card fd-tape" aria-label="Mapa de acomodações" tabindex="-1">
+        @if (erroBloqueios()) {
+          <p class="fd-estado" role="status">
+            Não foi possível confirmar os bloqueios dos quartos.
+            <button type="button" mat-button (click)="carregarBloqueios()">Tentar novamente</button>
           </p>
         }
-      </div>
+        @defer (when !carregando() && bloqueiosProntos()) {
+          <app-tape-chart
+            [mapa]="mapa()"
+            [hospedados]="naCasa()"
+            [turnoAtualizando]="atualizandoTurno()"
+            [bloqueiosCompartilhados]="bloqueios()"
+            (bloqueiosAlterados)="carregar()"
+            (quartoAcao)="acaoQuarto($event)"
+            (novaReserva)="abrirNovaReserva($event)"
+          />
+        } @placeholder {
+          <p role="status" class="fd-vazio">Preparando mapa de acomodações…</p>
+        } @error {
+          <p role="alert" class="fd-vazio">Não foi possível abrir o mapa. Recarregue o painel para tentar novamente.</p>
+        }
+      </section>
     </div>
-  </section>
+
+    <div class="fd-workspace" [hidden]="aba() !== 'reservas'">
+      <section class="fd-card fd-res" id="tour-reservas" aria-labelledby="fd-reservas-titulo">
+        <header class="sec-head">
+          <div class="fd-area-titulo">
+            <h3 id="fd-reservas-titulo">Consultar reservas</h3>
+            <p>Busque pelo hóspede, pela acomodação ou pelo número da reserva.</p>
+          </div>
+        </header>
+        <div class="res-tools">
+          <div class="rv-busca" [class.foco]="buscaFoco()">
+            <mat-icon class="rv-busca-icone">search</mat-icon>
+            <input
+              class="rv-busca-input"
+              type="search"
+              [formControl]="fBusca"
+              placeholder="Buscar reserva"
+              aria-label="Buscar reserva"
+              autocomplete="off"
+              (focus)="buscaFoco.set(true)"
+              (blur)="buscaFoco.set(false)"
+            />
+            @if (fBusca.value) {
+              <button
+                type="button"
+                class="rv-limpar"
+                aria-label="Limpar busca"
+                (click)="fBusca.setValue('')"
+              >
+                <mat-icon>close</mat-icon>
+              </button>
+            }
+          </div>
+          <div class="res-range" role="group" aria-label="Filtrar por período">
+            <label
+              >Entrada a partir de<input
+                type="date"
+                class="inp inp-dt"
+                [value]="fInicio"
+                (change)="fInicio = $any($event.target).value; mudouRange()"
+            /></label>
+            <label
+              >Saída até<input
+                type="date"
+                class="inp inp-dt"
+                [value]="fFim"
+                (change)="fFim = $any($event.target).value; mudouRange()"
+            /></label>
+            @if (fSaidaAte) {
+              <span class="fd-contagem">Saídas pendentes até {{ fSaidaAte | date: "dd/MM" }}</span>
+            }
+            @if (rangeAtiva()) {
+              <button type="button" class="f-chip" (click)="limparRange()" title="Limpar período">
+                Limpar datas
+              </button>
+            }
+          </div>
+        </div>
+
+        <div class="pills" role="group" aria-label="Filtrar por status">
+          @for (s of statusFiltro; track s.id) {
+            <button
+              type="button"
+              class="pf"
+              [class.on]="fStatus() === s.id"
+              [attr.aria-pressed]="fStatus() === s.id"
+              (click)="filtrarStatus(s.id)"
+            >
+              {{ s.rotulo }}
+            </button>
+          }
+        </div>
+
+        @if (erroListaReservas()) {
+          <div class="fd-estado">
+            <p role="status">Não foi possível carregar as reservas.</p>
+            <button class="fd-acao" type="button" (click)="carregarLista()">Tentar novamente</button>
+          </div>
+        } @else if (carregandoLista() || items().length) {
+          <div class="rv-tabela-wrap">
+            <app-data-grid
+              variante="reservas"
+              [dados]="items()"
+              [colunas]="colunas"
+              [carregando]="carregandoLista()"
+              vazioIcone="event_busy"
+              [vazioTexto]="
+                temFiltro()
+                  ? 'Nenhuma reserva encontrada para esses filtros.'
+                  : 'Nenhuma reserva registrada ainda.'
+              "
+            />
+          </div>
+        } @else {
+          <p class="fd-fila-vazia" role="status">
+            <mat-icon>event_busy</mat-icon>
+            {{
+              temFiltro()
+                ? "Nenhuma reserva encontrada com esses filtros."
+                : "Nenhuma reserva registrada."
+            }}
+          </p>
+        }
+        @if (!erroListaReservas() && total() > 10) {
+          <mat-paginator
+            aria-label="Paginação de reservas"
+            [length]="total()"
+            [pageSize]="10"
+            [pageIndex]="pagina() - 1"
+            (page)="mudouPagina($event)"
+          />
+        }
+      </section>
+    </div>
+
+    @if (pagamentosVisitados()) {
+      <div class="fd-workspace" [hidden]="aba() !== 'pagamentos'">
+        @defer (on immediate) {
+          <app-fin-pagamentos-online />
+        } @loading (after 150ms) {
+          <p role="status" class="fd-vazio">Carregando pagamentos…</p>
+        } @error {
+          <p role="alert" class="fd-vazio">Não foi possível abrir os pagamentos. Recarregue o painel para tentar novamente.</p>
+        }
+      </div>
+    }
+
+    <div class="fd-workspace" [hidden]="aba() !== 'grupos'">
+      <!-- ==================== grupos / eventos ==================== -->
+      <section class="fd-card fd-grupos" aria-labelledby="fd-grupos-titulo">
+        <header class="sec-head">
+          <div class="fd-area-titulo">
+            <h3 id="fd-grupos-titulo">Grupos e eventos</h3>
+            <p>Organize as acomodações de um grupo no mesmo período.</p>
+          </div>
+          <button
+            class="fd-acao"
+            type="button"
+            [attr.aria-expanded]="novoGrupoAberto()"
+            (click)="novoGrupoAberto.set(!novoGrupoAberto())"
+          >
+            <mat-icon>{{ novoGrupoAberto() ? "close" : "add" }}</mat-icon>
+            {{ novoGrupoAberto() ? "Fechar formulário" : "Novo grupo" }}
+          </button>
+        </header>
+        <div class="gr-wrap">
+          @if (novoGrupoAberto()) {
+            <div class="gr-novo">
+              <h4 class="gr-tit">Dados do grupo</h4>
+              <div class="gr-form">
+                <label
+                  >Nome do grupo
+                  <input
+                    class="inp"
+                    required
+                    [value]="gNome"
+                    (input)="gNome = $any($event.target).value"
+                /></label>
+                <label
+                  >Contato
+                  <input
+                    class="inp"
+                    [value]="gContato"
+                    (input)="gContato = $any($event.target).value"
+                /></label>
+              </div>
+              <div class="gr-emp">
+                <select
+                  class="inp"
+                  aria-label="Empresa de turismo (opcional)"
+                  (change)="selecionarOperadora($any($event.target).value)"
+                >
+                  <option value="" [selected]="gOperadoraId() === null">
+                    Empresa de turismo (opcional)
+                  </option>
+                  @for (o of operadoras(); track o.id) {
+                    <option [value]="o.id" [selected]="gOperadoraId() === o.id">
+                      {{ o.nome }}
+                    </option>
+                  }
+                </select>
+                <button
+                  type="button"
+                  class="gr-emp-nova-btn"
+                  [class.on]="novaEmpresa()"
+                  (click)="novaEmpresa.set(!novaEmpresa())"
+                >
+                  <mat-icon>domain_add</mat-icon> Nova empresa
+                </button>
+              </div>
+              @if (novaEmpresa()) {
+                <div class="gr-emp-form" role="group" aria-label="Cadastro rápido de empresa">
+                  <input
+                    class="inp"
+                    placeholder="Nome da empresa de turismo"
+                    [value]="novaEmpresaNome"
+                    (input)="novaEmpresaNome = $any($event.target).value"
+                    (keydown.enter)="criarEmpresaRapida()"
+                    aria-label="Nome da nova empresa"
+                  />
+                  <button
+                    type="button"
+                    class="btn-pri"
+                    [disabled]="salvandoEmpresa()"
+                    (click)="criarEmpresaRapida()"
+                  >
+                    {{ salvandoEmpresa() ? "Salvando…" : "Cadastrar" }}
+                  </button>
+                </div>
+              }
+              <div class="gr-range" role="group" aria-label="Período do grupo">
+                <label
+                  >Início
+                  <input
+                    type="date"
+                    class="inp inp-dt"
+                    [value]="gInicio"
+                    (change)="gInicio = $any($event.target).value"
+                /></label>
+                <label
+                  >Fim
+                  <input
+                    type="date"
+                    class="inp inp-dt"
+                    [value]="gFim"
+                    (change)="gFim = $any($event.target).value"
+                /></label>
+              </div>
+              <p class="gr-sub" id="fd-grupos-unidades">
+                Acomodações <small>{{ gSel().size }} selecionadas</small>
+              </p>
+              <div class="gr-units" role="group" aria-labelledby="fd-grupos-unidades">
+                @for (a of acomodacoes(); track a.id) {
+                  <label class="gr-unit" [class.sel]="gSel().has(a.id)">
+                    <input
+                      type="checkbox"
+                      [checked]="gSel().has(a.id)"
+                      (change)="toggleUnidade(a.id)"
+                    />
+                    {{ a.numero }} · {{ a.nome }}
+                  </label>
+                }
+              </div>
+              <label class="gr-blk">
+                <input type="checkbox" [checked]="gBloquear" (change)="gBloquear = !gBloquear" />
+                Bloquear as unidades para venda no período
+              </label>
+              <button
+                type="button"
+                class="btn-pri gr-cta"
+                [disabled]="
+                  salvandoGrupo() ||
+                  !gNome.trim() ||
+                  !gInicio ||
+                  !gFim ||
+                  gFim <= gInicio ||
+                  gSel().size === 0
+                "
+                (click)="criarGrupo()"
+              >
+                <mat-icon>{{ salvandoGrupo() ? "hourglass_top" : "add" }}</mat-icon>
+                {{ salvandoGrupo() ? "Salvando…" : "Criar grupo" }}
+              </button>
+            </div>
+          }
+          <div class="gr-lista">
+            @for (g of grupos(); track g.id) {
+              <div class="gr-card">
+                <div class="gr-head">
+                  <span class="gr-av"><mat-icon>groups</mat-icon></span>
+                  <div class="gr-head-txt">
+                    <strong>{{ g.nome }}</strong>
+                    <small class="gr-datas">
+                      <mat-icon>event</mat-icon>
+                      {{ g.inicio | date: "dd/MM" }} → {{ g.fim | date: "dd/MM" }}
+                    </small>
+                  </div>
+                  <button type="button" class="gr-btn" (click)="toggleRooming(g.id)">
+                    {{ roomingAberto() === g.id ? "Ocultar quartos" : "Ver quartos" }}
+                  </button>
+                  <button
+                    type="button"
+                    class="gr-btn danger"
+                    aria-label="Remover grupo"
+                    (click)="removerGrupo(g)"
+                  >
+                    <mat-icon>delete</mat-icon>
+                  </button>
+                </div>
+                @if (g.operadora_nome) {
+                  <p class="gr-contato"><mat-icon>business</mat-icon> {{ g.operadora_nome }}</p>
+                }
+                @if (g.contato) {
+                  <p class="gr-contato"><mat-icon>person</mat-icon> {{ g.contato }}</p>
+                }
+                @if (roomingAberto() === g.id) {
+                  <table class="plain bordered gr-tb">
+                    <thead>
+                      <tr>
+                        <th>Unidade</th>
+                        <th>Hóspede</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (u of rooming(); track u.id) {
+                        <tr>
+                          <td>{{ u.acomodacao_numero }} · {{ u.acomodacao_nome }}</td>
+                          <td>{{ u.hospede ?? "—" }}</td>
+                          <td>
+                            {{
+                              u.reserva_status === "i"
+                                ? "Na casa"
+                                : u.reserva_status === "p"
+                                  ? "Reservado"
+                                  : "—"
+                            }}
+                          </td>
+                        </tr>
+                      } @empty {
+                        <tr>
+                          <td colspan="3" class="gr-vazio">Sem unidades.</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                }
+              </div>
+            } @empty {
+              <p class="fd-fila-vazia" role="status">
+                <mat-icon>groups</mat-icon> Nenhum grupo cadastrado.
+              </p>
+            }
+          </div>
+        </div>
+      </section>
+    </div>
+  </mat-tab-nav-panel>
 </div>
 
+@if (internacionaisAberto()) {
+  @defer (on immediate) {
+    <app-internacionais [gatilho]="abrirInternacionais" (fechou)="internacionaisAberto.set(false)" />
+  } @loading (after 150ms) {
+    <p role="status">Carregando hóspedes internacionais…</p>
+  } @error {
+    <p role="alert">Não foi possível abrir hóspedes internacionais. <button type="button" (click)="internacionaisAberto.set(false)">Fechar</button></p>
+  }
+}
+
 @if (modalNova()) {
-  <app-nova-reserva-dialog
-    [preseed]="seedNova()"
-    (fechar)="fecharNova()"
-    (criada)="reservaCriada()"
-  />
+  @defer (on immediate) {
+    <ng-template #cadastroRecepcao let-busca="busca" let-confirmar="confirmar" let-cancelar="cancelar" let-ocupar="ocupar" let-buscar="buscar">
+      <app-clientes
+        [cadastroEmReserva]="true"
+        [buscaCadastro]="busca"
+        (cadastroConcluido)="confirmar($event)"
+        (cadastroCancelado)="cancelar()"
+        (cadastroOcupado)="ocupar($event)"
+        (cadastroBuscarExistente)="buscar($event)"
+      />
+    </ng-template>
+    <app-nova-reserva-dialog
+      [preseed]="seedNova()"
+      [cadastroEmReserva]="cadastroRecepcao"
+      [emBottomSheet]="true"
+      (fechar)="fecharNova()"
+      (criada)="reservaCriada()"
+    />
+  } @loading (after 150ms) {
+    <p role="status">Carregando nova reserva…</p>
+  } @error {
+    <p role="alert">Não foi possível abrir nova reserva. <button type="button" (click)="fecharNova()">Fechar</button></p>
+  }
 }
 
 @if (bloqueioAlvo(); as alvo) {
@@ -690,15 +792,19 @@
   </div>
 }
 
-<!-- ===== Painéis embutidos — reserva e orçamento abrem aqui, sem sair da recepção ===== -->
-<div class="rd-ovl" [class.on]="resPainelAberto()" (click)="fecharReserva()"></div>
+<!-- ===== Detalhe da reserva em drawer; orçamento tem seu próprio bottom sheet ===== -->
+<div class="rd-ovl" [class.on]="resPainelAberto()" aria-hidden="true" (click)="fecharReserva()"></div>
 <aside
   class="rd-drawer"
+  tabindex="-1"
   [class.on]="resPainelAberto()"
-  role="dialog"
+  [inert]="!resPainelAberto()"
+  [attr.role]="resPainelAberto() ? 'dialog' : null"
+  [attr.aria-hidden]="!resPainelAberto() || null"
   [attr.aria-modal]="resPainelAberto() || null"
   [attr.aria-label]="resPainelRotulo()"
-  (keydown.escape)="fecharReserva()"
+  [appReservaDrawer]="resPainelAberto()"
+  (drawerFechou)="fecharReserva()"
 >
   <router-outlet (activate)="aoAtivarPainel($event)" (deactivate)="aoSairDetalhe()" />
 </aside>

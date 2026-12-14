@@ -25,6 +25,7 @@ export const ORDEM_PROVEDOR: ProvedorIntegracao[] = [
   'openai',
   'anthropic',
   'xai',
+  'muse',
 ];
 export const ORDEM_AMBIENTE: AmbienteIntegracao[] = ['producao', 'teste'];
 
@@ -43,6 +44,7 @@ export const ROTULO_PROVEDOR: Record<ProvedorIntegracao, string> = {
   openai: 'OpenAI',
   anthropic: 'Anthropic Claude',
   xai: 'xAI Grok',
+  muse: 'Muse AI (Meta)',
 };
 
 export const ROTULO_AMBIENTE: Record<AmbienteIntegracao, string> = {
@@ -89,6 +91,7 @@ export const CATEGORIA_PROVEDOR: Record<ProvedorIntegracao, CategoriaIntegracao>
   openai: 'ia',
   anthropic: 'ia',
   xai: 'ia',
+  muse: 'ia',
 };
 
 /** estado → rótulo + variante de pill (semântica, sem cor arbitrária). */
@@ -388,6 +391,16 @@ export const CAMPOS_POR_PROVEDOR: Record<ProvedorIntegracao, CampoCredencial[]> 
       obrigatorio: true,
       dica: 'Chave da conta — console.x.ai → API keys',
       placeholder: 'xai-…',
+    },
+  ],
+  muse: [
+    {
+      nome: 'api_key',
+      rotulo: 'API key',
+      segredo: true,
+      obrigatorio: true,
+      dica: 'Gere a chave no painel da Meta Model API (dev.meta.ai)',
+      placeholder: 'Cole a chave da Meta Model API',
     },
   ],
 };

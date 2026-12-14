@@ -105,13 +105,37 @@ pub async fn stream(
 // histórico / inbox
 // ---------------------------------------------------------------------------
 
-/// `GET /notificacoes` — inbox paginado (mais recentes primeiro).
+#[derive(serde::Deserialize)]
+pub struct InboxQuery {
+    #[serde(flatten)]
+    page: PageParams,
+    #[serde(default)]
+    historico: bool,
+    antes_de: Option<i64>,
+    #[serde(default)]
+    somente_nao_lidas: bool,
+}
+
+#[derive(serde::Serialize)]
+#[serde(untagged)]
+pub enum InboxResponse {
+    Legado(Page<Notificacao>),
+    Historico(clarituz_domain::ports::eventos::HistoricoNotificacoes),
+}
+
+/// `GET /notificacoes` — inbox legado por página ou histórico por cursor.
 pub async fn inbox(
     State(s): State<AppState>,
     ator: Ator,
-    Query(page): Query<PageParams>,
-) -> Result<Json<Page<Notificacao>>, AppError> {
-    Ok(Json(s.services.notificacoes.inbox(&ator, page).await?))
+    Query(q): Query<InboxQuery>,
+) -> Result<Json<InboxResponse>, AppError> {
+    if q.historico {
+        Ok(Json(InboxResponse::Historico(
+            s.services.notificacoes.historico(&ator, q.antes_de, q.somente_nao_lidas, q.page).await?,
+        )))
+    } else {
+        Ok(Json(InboxResponse::Legado(s.services.notificacoes.inbox(&ator, q.page).await?)))
+    }
 }
 
 /// `GET /notificacoes/nao-lidas` — badge do sino.
@@ -173,4 +197,25 @@ pub async fn busca(
             .buscar(&ator, q.q.as_deref().unwrap_or(""))
             .await?,
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn aceita_consulta_legada_por_pagina_e_nova_por_cursor() {
+        let uri = "/notificacoes?page=2&por_pagina=30".parse().unwrap();
+        let Query(legado) = Query::<InboxQuery>::try_from_uri(&uri).unwrap();
+        assert!(!legado.historico);
+        assert_eq!(legado.page.offset(), 30);
+        let uri = "/notificacoes?historico=true&antes_de=15&somente_nao_lidas=true&por_pagina=30"
+            .parse()
+            .unwrap();
+        let Query(cursor) = Query::<InboxQuery>::try_from_uri(&uri).unwrap();
+        assert!(cursor.historico);
+        assert!(cursor.somente_nao_lidas);
+        assert_eq!(cursor.antes_de, Some(15));
+        assert_eq!(cursor.page.limit(), 30);
+    }
 }

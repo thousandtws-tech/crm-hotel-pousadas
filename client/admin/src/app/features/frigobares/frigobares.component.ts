@@ -6,14 +6,21 @@ import { MatIconModule } from '@angular/material/icon';
 import { DataGridComponent } from '@shared/data-grid/data-grid.component';
 import { MatSelectModule } from '@angular/material/select';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { num } from '@core/utils/num.utils';
-import { Frigobar } from '@core/models/frigobares.models';
+import { A11yModule } from '@angular/cdk/a11y';
 import { FrigobaresStore } from './frigobares.store';
 
 @Component({
   selector: 'app-frigobares',
   host: { '(document:keydown.escape)': 'onEsc()' },
-  imports: [DecimalPipe, ReactiveFormsModule, MatIconModule, MatSelectModule, MatFormFieldModule, DataGridComponent],
+  imports: [
+    A11yModule,
+    DecimalPipe,
+    ReactiveFormsModule,
+    MatIconModule,
+    MatSelectModule,
+    MatFormFieldModule,
+    DataGridComponent,
+  ],
   templateUrl: './frigobares.component.html',
   styleUrl: './frigobares.component.css',
 })

@@ -1,11 +1,11 @@
 // Interpolação do documento FNRH — markup em fnrh-print.template.html,
-// estilos em fnrh-print.template.css, linha de acompanhante em
+// estilos em fnrh-print.estilos.html, linha de acompanhante em
 // fnrh-acompanhante.html. Recebe o view-model já escapado e só
 // substitui os placeholders {{TOKEN}}; não contém lógica de dados.
 
 import { FnrhView } from './fnrh-print.view-model';
 import HTML from './fnrh-print.template.html';
-import CSS from './fnrh-print.template.css?raw';
+import ESTILOS from './fnrh-print.estilos.html';
 import ACOMPANHANTE from './fnrh-acompanhante.html';
 
 const VAZIO =
@@ -13,7 +13,7 @@ const VAZIO =
 
 const preencher = (doc: string, tokens: Record<string, string>): string =>
   Object.entries(tokens).reduce(
-    (acc, [k, v]) => acc.replaceAll(new RegExp(`\\{\\{\\s*${k}\\s*\\}\\}`, 'g'), v),
+    (acc, [k, v]) => acc.replaceAll(new RegExp(`\\{\\{\\s*${k}\\s*\\}\\}`, 'g'), () => v),
     doc,
   );
 
@@ -33,7 +33,7 @@ export function fnrhHtml(v: FnrhView): string {
     .join('');
 
   return preencher(HTML, {
-    ESTILOS: `<style>${CSS}</style>`,
+    ESTILOS,
     TITULO_ABA: v.tituloAba,
     FICHA: v.ficha,
     RESERVA: v.reserva,

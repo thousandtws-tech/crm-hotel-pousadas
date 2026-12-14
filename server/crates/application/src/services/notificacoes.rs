@@ -5,7 +5,7 @@
 use crate::actor::Ator;
 use crate::error::AppResult;
 use clarituz_domain::entities::Notificacao;
-use clarituz_domain::ports::NotificacaoRepository;
+use clarituz_domain::ports::{eventos::HistoricoNotificacoes, NotificacaoRepository};
 use clarituz_domain::DomainError;
 use clarituz_shared::{Page, PageParams};
 use std::sync::Arc;
@@ -24,13 +24,26 @@ impl NotificacaoService {
         Ok(self.repo.inbox(ator.id, ator.nivel.as_i16(), page).await?)
     }
 
+    pub async fn historico(
+        &self,
+        ator: &Ator,
+        antes_de: Option<i64>,
+        somente_nao_lidas: bool,
+        page: PageParams,
+    ) -> AppResult<HistoricoNotificacoes> {
+        Ok(self
+            .repo
+            .historico(ator.id, ator.nivel.as_i16(), antes_de, somente_nao_lidas, page.limit())
+            .await?)
+    }
+
     /// Badge de não-lidas.
     pub async fn nao_lidas(&self, ator: &Ator) -> AppResult<i64> {
         Ok(self.repo.nao_lidas(ator.id, ator.nivel.as_i16()).await?)
     }
 
     pub async fn marcar_lida(&self, ator: &Ator, id: i64) -> AppResult<()> {
-        Ok(self.repo.marcar_lida(id, ator.id).await?)
+        Ok(self.repo.marcar_lida(id, ator.id, ator.nivel.as_i16()).await?)
     }
 
     /// "Marcar todas como lidas" — retorna quantas foram marcadas.

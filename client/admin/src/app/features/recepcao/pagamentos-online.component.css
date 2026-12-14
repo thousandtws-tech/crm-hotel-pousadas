@@ -1,8 +1,7 @@
 .pg {
-  padding: 1.25rem;
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 12px;
 }
 .pg-head {
   display: flex;
@@ -13,28 +12,41 @@
 }
 .pg-titulo {
   font-size: 1.25rem;
+  font-weight: 650;
+  color: #123b49;
   margin: 0;
 }
 .pg-sub {
   margin: 0.15rem 0 0;
-  color: var(--mut, #667);
+  color: #506872;
   font-size: 0.875rem;
 }
-.filtros {
+.filtros, .pg-acoes {
   display: flex;
-  gap: 0.5rem;
-  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+.filtros label {
+  display: grid;
+  gap: 4px;
+  color: #506872;
+  font-size: 0.75rem;
+  font-weight: 650;
 }
 .filtros input,
 .filtros select {
   padding: 0.45rem 0.5rem;
   border: 1px solid var(--borda, #ccd);
   border-radius: 8px;
+  min-height: 40px;
+  min-width: 0;
+  background: #fff;
   font-size: 0.875rem;
 }
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.75rem;
 }
 .card {
@@ -48,14 +60,16 @@
 }
 .card span {
   font-size: 0.75rem;
-  letter-spacing: 0.04em;
-  color: var(--mut, #667);
+  color: #506872;
 }
 .card strong {
   font-size: 1.125rem;
+  color: #123b49;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 .card small {
-  color: var(--mut, #667);
+  color: #506872;
   font-size: 0.75rem;
 }
 .bloco {
@@ -68,6 +82,25 @@
 .bloco h3 {
   margin: 0 0 0.75rem;
   font-size: 1rem;
+  color: #123b49;
+  font-weight: 650;
+}
+.pg-estado {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 0;
+  color: #506872;
+  font-size: 0.875rem;
+}
+.pg mat-icon { flex: none; width: 18px; height: 18px; font-size: 18px; }
+@media (max-width: 768px) {
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filtros label { flex: 1 1 120px; min-width: 0; }
+  .filtros :is(input, select) { width: 100%; }
+  .card, .bloco { padding: 12px; }
 }
 table {
   width: 100%;
@@ -111,13 +144,21 @@ th {
   color: #345;
 }
 .btn-mini {
-  font-size: 0.75rem;
-  padding: 0.25rem 0.5rem;
-  border-radius: 6px;
-  border: 1px solid var(--borda, #ccd);
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 36px;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid #cfdee4;
   background: #fff;
+  color: #165368;
   cursor: pointer;
 }
+.btn-mini:hover:not(:disabled) { background: var(--brand-hover); }
+.btn-mini:focus-visible { outline: 2px solid #246d80; outline-offset: 2px; }
 .vazio {
   color: var(--mut, #667);
   font-size: 0.875rem;

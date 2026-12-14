@@ -1,6 +1,11 @@
 .overlay-cam {
   z-index: 390;
 }
+.overlay-cam:not(.overlay) {
+  overflow: auto;
+  max-height: calc(100dvh - 24px);
+  border-radius: 12px;
+}
 .modal-inn {
   max-width: 560px;
 }
@@ -57,6 +62,30 @@
   border: 2px dashed rgba(255, 255, 255, 0.7);
   border-radius: 8px;
 }
+.frame-passaporte { aspect-ratio: 16 / 9; }
+.frame-identidade { aspect-ratio: 1.586; }
+.mira-identidade {
+  position: absolute;
+  inset: 6% 4%;
+  border: 2px solid #5eead4;
+  box-shadow: 0 0 0 80vw rgb(0 0 0 / 52%);
+  border-radius: 9px;
+  pointer-events: none;
+}
+.mira-passaporte {
+  position: absolute;
+  inset: 32% 4%;
+  border: 2px solid #5eead4;
+  box-shadow: 0 0 0 80vw rgb(0 0 0 / 52%);
+  border-radius: 9px;
+  pointer-events: none;
+}
+.passaporte-instrucao, .passaporte-status {
+  margin: 0;
+  text-align: center;
+  font-size: .875rem;
+}
+.passaporte-status { min-height: 1.4em; font-weight: 600; }
 .cam-loading {
   position: absolute;
   inset: 0;

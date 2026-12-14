@@ -9,7 +9,10 @@ WORKDIR /app
 COPY client/admin/package.json client/admin/package-lock.json ./
 RUN npm ci
 COPY client/admin/ .
-RUN npm run build
+ARG RAILWAY_GIT_COMMIT_SHA
+ARG BUILD_COMMIT_SHA
+ARG APP_RELEASE_SUMMARY
+RUN npm run build -- --stats-json && node tools/write-release-version.mjs dist/admin/browser dist/admin/browser-stats.json
 
 # ---------- runtime ----------
 FROM nginx:alpine

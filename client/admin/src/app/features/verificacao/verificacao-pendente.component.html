@@ -6,19 +6,30 @@
     <h1 class="vp-t">{{ titulo() }}</h1>
     <p class="vp-sub">{{ subtitulo() }}</p>
 
-    @if (v()?.url && pendente()) {
+    @if (erro()) {
+      <p class="vp-aviso" role="status">
+        Não foi possível consultar a verificação. Tente novamente ou fale com o administrador.
+      </p>
+      <button class="vp-btn" type="button" [disabled]="atualizando()" (click)="atualizar()">
+        Tentar novamente
+      </button>
+    } @else if (pendente() && v()?.sessao_disponivel === false) {
+      <p class="vp-aviso" role="status">
+        A verificação pelo Didit está indisponível. Fale com o administrador da hospedagem.
+      </p>
+    } @else if (v()?.url && pendente()) {
       <button type="button" class="vp-btn" (click)="abrir()">
         <mat-icon>open_in_new</mat-icon> Continuar verificação
       </button>
-    } @else if (pendente() && criarDisponivel()) {
+    } @else if (pendente()) {
       <button type="button" class="vp-btn" (click)="criarSessao()" [disabled]="criando()">
         <mat-icon>verified_user</mat-icon>
         {{ criando() ? 'Gerando link…' : 'Verificar minha identidade' }}
       </button>
     }
 
-    <p class="vp-status">
-      Status: <strong>{{ v()?.rotulo ?? 'Carregando…' }}</strong>
+    <p class="vp-status" role="status">
+      Status: <strong>{{ v()?.rotulo ?? (erro() ? 'Indisponível' : 'Carregando…') }}</strong>
       @if (ultimoCheck()) {
         <span class="vp-mut">· atualizado {{ ultimoCheck() }}</span>
       }

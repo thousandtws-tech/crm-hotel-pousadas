@@ -36,6 +36,18 @@ server {
         try_files $uri =404;
     }
 
+    location = /release-version.json {
+        default_type application/json;
+        add_header Cache-Control "no-store, max-age=0" always;
+        try_files $uri =404;
+    }
+
+    location = /ngsw.json {
+        default_type application/json;
+        add_header Cache-Control "no-store, max-age=0" always;
+        try_files $uri =404;
+    }
+
     location = /manifest.webmanifest {
         default_type application/manifest+json;
         add_header Cache-Control "no-cache" always;

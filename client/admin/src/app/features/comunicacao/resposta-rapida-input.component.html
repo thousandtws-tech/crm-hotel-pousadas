@@ -8,6 +8,7 @@
   (keydown)="tecla($event)"
   (blur)="menuAberto.set(false)"
   role="combobox"
+  [attr.aria-label]="rotulo()"
   aria-autocomplete="list"
   [attr.aria-expanded]="menuAberto()"
   aria-controls="rr-menu"

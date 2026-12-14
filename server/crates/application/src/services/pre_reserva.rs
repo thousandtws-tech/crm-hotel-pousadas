@@ -241,8 +241,11 @@ impl PreReservaService {
             .reservas
             .criar_reserva_site(
                 ReservaPublicaInput {
+                    pagamento: None,
                     slug: None,
                     idacomodacao: dados["idacomodacao"].as_i64(),
+                    unidade_exata: false,
+                    valor_total_esperado_centavos: None,
                     check_in: parse_data(dados["check_in"].as_str().unwrap_or_default()),
                     check_out: parse_data(dados["check_out"].as_str().unwrap_or_default()),
                     hospedes: dados["hospedes"].as_i64().unwrap_or(2) as i32,

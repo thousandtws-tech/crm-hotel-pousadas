@@ -19,7 +19,7 @@ import { MotionService } from '../../../../core/services/motion.service';
               Avaliações Públicas · Google Maps
             </span>
 
-            <h2 id="testimonials-heading" class="type-title text-[#054054] mb-4">
+            <h2 id="testimonials-heading" class="type-title text-[var(--color-ocean-deep)] mb-4">
               O que dizem os viajantes sobre a pousada
             </h2>
 
@@ -42,8 +42,8 @@ import { MotionService } from '../../../../core/services/motion.service';
 
             <div class="pt-4 px-1 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-t border-[#DCE6EA] mt-4">
               <div class="flex items-center gap-2.5 text-left">
-                <app-icon name="map-pin" [size]="16" class="text-[#1A6F8A] shrink-0"></app-icon>
-                <span class="type-caption text-[#054054] font-medium">
+                <app-icon name="map-pin" [size]="16" class="text-[var(--color-ocean-medium)] shrink-0"></app-icon>
+                <span class="type-caption text-[var(--color-ocean-deep)] font-medium">
                   {{ hotelConfig.businessName }} · {{ hotelConfig.address.fullFormatted }}
                 </span>
               </div>

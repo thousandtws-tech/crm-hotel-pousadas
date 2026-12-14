@@ -19,7 +19,7 @@ use crate::dto::{
 use crate::error::AppResult;
 use clarituz_domain::entities::{AmbienteIntegracao, ProvedorIntegracao};
 use clarituz_domain::entities::{NovaAuditoriaPagamento, PagamentoOnline, WebhookEvento};
-use clarituz_domain::enums::{StatusPagamento, StatusProcWebhook, TipoPagamento};
+use clarituz_domain::enums::{PagamentoReservaSite, StatusPagamento, StatusProcWebhook, StatusReserva, TipoPagamento};
 use clarituz_domain::events::{Aviso, TipoAviso};
 use clarituz_domain::ports::{
     EventoPublisher, FiltroPagamento, GatewayResolver, IntegracaoRepository, NovaCheckout,
@@ -295,7 +295,12 @@ impl PagamentosOnlineService {
             .buscar_detalhe(idreserva)
             .await?
             .ok_or_else(|| DomainError::nao_encontrado("Reserva não encontrada."))?;
-        if reserva.status != clarituz_domain::enums::StatusReserva::Pendente {
+        if reserva.pagamento_site == Some(PagamentoReservaSite::Recepcao) {
+            return Err(DomainError::conflito(
+                "A opção selecionada nesta reserva foi pagamento na recepção.",
+            ).into());
+        }
+        if reserva.status != StatusReserva::Pendente {
             return Err(
                 DomainError::conflito("Esta reserva não está aguardando pagamento.").into(),
             );
@@ -316,6 +321,9 @@ impl PagamentosOnlineService {
             .ok_or_else(|| DomainError::regra("Reserva sem valor de estadia."))?;
         let total_centavos = centavos(total)?;
         let ja_pago = self.centavos_pagos(idreserva).await?;
+        if reserva.pagamento_site == Some(PagamentoReservaSite::Pix) && tipo == TipoPagamento::Sinal {
+            return Err(DomainError::regra("O Pix escolhido nesta reserva cobre o saldo da estadia.").into());
+        }
         let valor_centavos = match tipo {
             // Integral e Saldo quitam o restante — integral só é oferecido
             // quando nada foi pago, então convergem para o mesmo valor.
@@ -357,6 +365,14 @@ impl PagamentosOnlineService {
             .buscar_detalhe(idreserva)
             .await?
             .ok_or_else(|| DomainError::nao_encontrado("Reserva não encontrada."))?;
+
+        if reserva.pagamento_site.is_some() {
+            // A escolha explícita define a forma de cobrança do site. A
+            // sessão Stripe continua disponível para links legados.
+            return Err(DomainError::conflito(
+                "Use a forma de pagamento escolhida nesta reserva.",
+            ).into());
+        }
 
         if reserva.status != clarituz_domain::enums::StatusReserva::Pendente {
             return Err(
@@ -594,18 +610,42 @@ impl PagamentosOnlineService {
             .await?
             .ok_or_else(|| DomainError::nao_encontrado("Reserva não encontrada."))?;
         let pagamentos = self.pagamentos.listar_da_reserva(idreserva).await?;
-        let pago_centavos: i64 = pagamentos
+        let pago_online: i64 = pagamentos
             .iter()
             .filter(|p| p.status == StatusPagamento::Pago)
             .map(|p| p.valor_centavos)
             .sum();
+        // A escolha não confirma a reserva; o recebimento registrado sim.
+        // Preserve o comportamento do link legado quando a escolha não veio.
+        let pago_centavos = if reserva.pagamento_site.is_some() {
+            pago_online + self.pagamentos.centavos_manuais_reserva(idreserva).await?
+        } else {
+            pago_online
+        };
         let valor_total_centavos = match reserva.consumo.as_ref().map(|c| c.valor_estadia) {
             Some(v) if v > Decimal::ZERO => centavos(v)?,
             _ => 0,
         };
+        let pagamento_confirmado = if reserva.pagamento_site.is_some() {
+            valor_total_centavos > 0 && pago_centavos >= valor_total_centavos
+        } else {
+            pago_centavos > 0
+        };
+        // A garantia existe apenas se persistida na criação, e não muda
+        // quando o estabelecimento desliga ou ativa a política depois.
+        let recepcao_garantida = reserva.pagamento_site == Some(PagamentoReservaSite::Recepcao)
+            && reserva.expira_em.is_none();
+        let confirmada = (pagamento_confirmado || recepcao_garantida)
+            && reserva.status != StatusReserva::Cancelada;
+        let prazo_expirado = reserva.status == StatusReserva::Pendente
+            && !confirmada
+            && reserva.expira_em.is_some_and(|prazo| prazo <= chrono::Utc::now());
         Ok(StatusPublicoOutput {
             status_reserva: reserva.status,
-            confirmada: pago_centavos > 0,
+            pagamento: reserva.pagamento_site,
+            prazo_expirado,
+            confirmada,
+            pagamento_confirmado,
             hospede: reserva.cliente_nome.clone(),
             acomodacao: format!(
                 "{} Nº{}",
@@ -616,7 +656,11 @@ impl PagamentosOnlineService {
             valor_total_centavos,
             pago_centavos,
             sinal_percentual: self.sinal_percentual,
-            expira_em: reserva.expira_em,
+            expira_em: if reserva.pagamento_site.is_some() && confirmada {
+                None
+            } else {
+                reserva.expira_em
+            },
             pagamentos: pagamentos
                 .iter()
                 .map(|p| PagamentoResumoPublico {

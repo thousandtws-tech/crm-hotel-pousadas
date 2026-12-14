@@ -124,9 +124,9 @@ export class ReservasApi extends ApiHttp {
     return this.get<M.PrecoDia[]>('/reservas/precos-grade', { inicio, fim });
   }
 
-  disponibilidade(inicio: string, fim: string, idacomodacao?: number | null) {
+  disponibilidade(inicio: string, fim: string, idacomodacao?: number | null, hospedes?: number) {
     return this.get<M.DisponibilidadeResponse>('/reservas/disponibilidade', {
-      inicio, fim, idacomodacao,
+      inicio, fim, idacomodacao, hospedes,
     });
   }
 
@@ -142,8 +142,15 @@ export class ReservasApi extends ApiHttp {
     return this.post<M.Reserva>(`/reservas/${id}/remanejar`, input);
   }
 
-  checkin(id: number, data?: string | null, hora?: string | null) {
-    return this.post<M.Reserva>(`/reservas/${id}/check-in`, { data, hora });
+  checkin(id: number, data?: string | null, hora?: string | null, antecipacao?: {
+    entrada: string;
+    entrada_prevista: string;
+    saida_prevista: string;
+    idacomodacao: number;
+    acrescimo: string;
+    motivo: string;
+  }) {
+    return this.post<M.Reserva>(`/reservas/${id}/check-in`, { data, hora, antecipacao });
   }
 
   checkout(id: number, req: M.CheckoutRequest) {

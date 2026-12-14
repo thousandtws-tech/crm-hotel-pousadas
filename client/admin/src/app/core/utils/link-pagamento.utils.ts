@@ -2,12 +2,12 @@ import { environment } from '../../../environments/environment';
 
 /** URL pública da página de pagamento — o token opaco identifica a reserva. */
 export function linkPagamento(token: string): string {
-  return `${environment.siteUrl}/pagar/${token}`;
+  return `${environment.siteUrl}/pagar#${encodeURIComponent(token)}`;
 }
 
 /** URL pública do voucher da reserva — documento completo do hóspede. */
 export function linkVoucher(token: string): string {
-  return `${environment.siteUrl}/voucher/${token}`;
+  return `${environment.siteUrl}/voucher#${encodeURIComponent(token)}`;
 }
 
 /** Deep link do WhatsApp com mensagem pronta — com telefone vai direto à

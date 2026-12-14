@@ -20,8 +20,8 @@ interface Opcao {
             [attr.aria-checked]="tolerance() === op.valor"
             class="px-4 py-1.5 rounded-lg text-sm transition-colors"
             [class]="tolerance() === op.valor
-              ? 'border-2 border-[#054054] bg-white text-[#054054] font-semibold'
-              : 'border border-[#DCE6EA] text-[#054054] hover:border-[#054054]'"
+              ? 'border-2 border-[var(--color-ocean-deep)] bg-white text-[var(--color-ocean-deep)] font-semibold'
+              : 'border border-[#DCE6EA] text-[var(--color-ocean-deep)] hover:border-[var(--color-ocean-deep)]'"
             (click)="tolerance.set(op.valor)"
           >{{ op.rotulo }}</button>
         }

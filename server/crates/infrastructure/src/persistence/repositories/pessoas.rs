@@ -7,6 +7,7 @@ use chrono::{DateTime, Utc};
 use clarituz_domain::entities::{
     Cargo, Cliente, ClienteDocumento, Funcionario, NovoLog, SessaoRefresh,
 };
+use clarituz_domain::enums::NivelAcesso;
 use clarituz_domain::ports::{
     AtualizaCargo, AtualizaFuncionario, CargoRepository, ClienteRepository, DocumentoRepository,
     FiltroCliente, FuncionarioRepository, LogAcessoRepository, NovoCargo, NovoCliente,
@@ -61,17 +62,25 @@ impl FuncionarioRepository for PgFuncionarioRepository {
         &self,
         page: PageParams,
         apenas_ativos: bool,
+        incluir_contadores: bool,
     ) -> Result<Page<Funcionario>, DomainError> {
-        let filtro = if apenas_ativos { "WHERE ativo" } else { "" };
+        let filtro = "WHERE (NOT $1 OR ativo) AND ($2 OR nivel <> $3)";
+        let contador = NivelAcesso::Contador.as_i16();
         let total: i64 = sqlx::query_scalar(&format!("SELECT COUNT(*) FROM funcionario {filtro}"))
+            .bind(apenas_ativos)
+            .bind(incluir_contadores)
+            .bind(contador)
             .fetch_one(&self.pool)
             .await
             .map_err(map_db_err)?;
 
         let items = sqlx::query_as::<_, Funcionario>(&format!(
             "SELECT {FUNCIONARIO_COLS} FROM funcionario {filtro}
-             ORDER BY nome LIMIT $1 OFFSET $2"
+             ORDER BY nome, id LIMIT $4 OFFSET $5"
         ))
+        .bind(apenas_ativos)
+        .bind(incluir_contadores)
+        .bind(contador)
         .bind(page.limit())
         .bind(page.offset())
         .fetch_all(&self.pool)
@@ -485,7 +494,17 @@ impl PgClienteRepository {
     }
 }
 
-const CLIENTE_COLS: &str = "id, nome, cpf, data_nascimento, email, telefone, estado, cidade, \
+/// Traduz somente a unicidade de CPF: outros conflitos continuam distintos.
+fn map_cliente_escrita_err(e: sqlx::Error) -> DomainError {
+    if matches!(&e, sqlx::Error::Database(db)
+        if db.code().as_deref() == Some("23505") && db.constraint() == Some("cliente_cpf_key"))
+    {
+        return DomainError::CpfJaCadastrado;
+    }
+    map_db_err(e)
+}
+
+const CLIENTE_COLS: &str = "id, nome, COALESCE(cpf, '') AS cpf, internacional, data_nascimento, email, telefone, estado, cidade, \
      nacionalidade, naturalidade, profissao, logradouro, numero, complemento, \
      bairro, cep, pais, ativo, (foto IS NOT NULL) AS tem_foto, \
      version, criado_em, atualizado_em";
@@ -505,26 +524,39 @@ impl ClienteRepository for PgClienteRepository {
         filtro: &FiltroCliente,
         page: PageParams,
     ) -> Result<Page<Cliente>, DomainError> {
-        const WHERE: &str = "
+        // NFD e remoção dos sinais combinantes só na comparação: o nome
+        // cadastrado, a grafia exibida e os IDs de homônimos ficam intactos.
+        const WHERE: &str = r#"
             WHERE ($1::text IS NULL
-                   OR nome ILIKE '%' || $1 || '%'
+                   OR strpos(
+                        lower(regexp_replace(
+                            regexp_replace(normalize(nome, NFD) COLLATE "C", U&'[\0300-\036F]', '', 'g'),
+                            '[[:space:]]+', ' ', 'g') COLLATE "default"),
+                        lower(regexp_replace(
+                            regexp_replace(normalize($1, NFD) COLLATE "C", U&'[\0300-\036F]', '', 'g'),
+                            '[[:space:]]+', ' ', 'g') COLLATE "default")
+                      ) > 0
                    OR cpf LIKE '%' || $1 || '%'
-                   OR email ILIKE '%' || $1 || '%')
-              AND ($2::bool = false OR ativo)";
+                   OR email ILIKE '%' || $1 || '%'
+                   OR ($3::bool AND nacionalidade ILIKE '%' || $1 || '%'))
+              AND ($2::bool = false OR ativo)
+              AND ($3::bool = false OR internacional)"#;
 
         let total = sqlx::query_scalar::<_, i64>(&format!("SELECT COUNT(*) FROM cliente {WHERE}"))
             .bind(&filtro.busca)
             .bind(filtro.apenas_ativos)
+            .bind(filtro.apenas_internacionais)
             .fetch_one(&self.pool)
             .await
             .map_err(map_db_err)?;
 
         let items = sqlx::query_as::<_, Cliente>(&format!(
             "SELECT {CLIENTE_COLS} FROM cliente {WHERE}
-             ORDER BY nome LIMIT $3 OFFSET $4"
+             ORDER BY nome, id LIMIT $4 OFFSET $5"
         ))
         .bind(&filtro.busca)
         .bind(filtro.apenas_ativos)
+        .bind(filtro.apenas_internacionais)
         .bind(page.limit())
         .bind(page.offset())
         .fetch_all(&self.pool)
@@ -583,13 +615,41 @@ impl ClienteRepository for PgClienteRepository {
         .bind(&novo.pais)
         .fetch_one(&mut *tx)
         .await
-        .map_err(map_db_err)?;
+        .map_err(map_cliente_escrita_err)?;
 
         let mut log = log;
         log.idtabela = c.id;
         audit::gravar(&mut *tx, &log).await?;
         tx.commit().await.map_err(map_db_err)?;
         Ok(c)
+    }
+
+    async fn criar_internacional(
+        &self, novo: &NovoCliente, pais: &str, passaporte: &str, log: NovoLog,
+    ) -> Result<Cliente, DomainError> {
+        let mut tx = self.pool.begin().await.map_err(map_db_err)?;
+        let cliente = sqlx::query_as::<_, Cliente>(&format!(
+            "INSERT INTO cliente (nome, cpf, data_nascimento, email, telefone, nacionalidade, pais, internacional)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, true) RETURNING {CLIENTE_COLS}"
+        ))
+        .bind(&novo.nome).bind(&novo.cpf).bind(novo.data_nascimento)
+        .bind(&novo.email).bind(&novo.telefone).bind(&novo.nacionalidade).bind(&novo.pais)
+        .fetch_one(&mut *tx).await.map_err(map_cliente_escrita_err)?;
+        sqlx::query(
+            "INSERT INTO cliente_documento (idcliente, tipo, numero, pais_emissor, identidade_internacional)
+             VALUES ($1, 'passaporte', $2, $3, true)",
+        ).bind(cliente.id).bind(passaporte).bind(pais)
+        .execute(&mut *tx).await.map_err(|e| {
+            if matches!(&e, sqlx::Error::Database(db) if db.constraint() == Some("idx_passaporte_internacional_uniq")) {
+                return DomainError::conflito("Passaporte já cadastrado para esse país emissor.");
+            }
+            map_db_err(e)
+        })?;
+        let mut log = log;
+        log.idtabela = cliente.id;
+        audit::gravar(&mut *tx, &log).await?;
+        tx.commit().await.map_err(map_db_err)?;
+        Ok(cliente)
     }
 
     async fn atualizar(
@@ -629,7 +689,7 @@ impl ClienteRepository for PgClienteRepository {
         .bind(d.version)
         .fetch_optional(&mut *tx)
         .await
-        .map_err(map_db_err)?
+        .map_err(map_cliente_escrita_err)?
         .ok_or_else(|| {
             DomainError::conflito(
                 "Cliente alterado por outro usuário. Recarregue e tente novamente.",
@@ -917,6 +977,12 @@ impl DocumentoRepository for PgDocumentoRepository {
 
     async fn remover(&self, id: i64, log: NovoLog) -> Result<Option<String>, DomainError> {
         let mut tx = self.pool.begin().await.map_err(map_db_err)?;
+        let principal = sqlx::query_scalar::<_, bool>(
+            "SELECT identidade_internacional FROM cliente_documento WHERE id = $1 FOR UPDATE",
+        ).bind(id).fetch_optional(&mut *tx).await.map_err(map_db_err)?;
+        if principal == Some(true) {
+            return Err(DomainError::regra("Edite o passaporte principal em vez de removê-lo."));
+        }
         let scan = sqlx::query_scalar::<_, Option<String>>(
             "DELETE FROM cliente_documento WHERE id = $1 RETURNING scan",
         )

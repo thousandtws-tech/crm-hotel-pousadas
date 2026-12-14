@@ -15,6 +15,7 @@ import { Fnrh } from '@core/models/reservas.models';
 import { NotifyService } from '@core/services/notify.service';
 import { ConfirmService } from '@core/services/confirm.service';
 import { imprimirFnrh } from '@shared/utils/fnrh-print';
+import { IdentidadePousadaStore } from '@core/services/identidade-pousada.store';
 import type { InputSignal, OutputEmitterRef, Signal } from '@angular/core';
 
 /** Largura máxima da imagem de scan normalizada (upload de arquivo). */
@@ -97,6 +98,7 @@ export abstract class DocumentosModalStore implements OnInit, OnDestroy {
   declare protected readonly fechou: OutputEmitterRef<void>;
 
   private readonly clientesApi = inject(ClientesApi);
+  private readonly identidade = inject(IdentidadePousadaStore);
   private readonly notify = inject(NotifyService);
   private readonly fb = inject(FormBuilder);
   private readonly confirm = inject(ConfirmService);
@@ -313,7 +315,7 @@ export abstract class DocumentosModalStore implements OnInit, OnDestroy {
   }
 
   imprimirFnrh(f: Fnrh): void {
-    imprimirFnrh(f);
+    imprimirFnrh(f, this.identidade);
   }
 
   // -- internos ---------------------------------------------------------------

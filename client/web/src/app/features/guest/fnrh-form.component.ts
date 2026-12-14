@@ -8,6 +8,7 @@ import { GuestService, PreFichaInfo } from '../../core/services/guest.service';
 import { GeoService, PROFISSOES, UfGeo } from '../../core/services/geo.service';
 import { Meta } from '@angular/platform-browser';
 import { SeoService } from '../../core/services/seo.service';
+import { tokenDoLink } from '../../core/utils/token-link';
 
 type Estado = 'carregando' | 'form' | 'enviando' | 'enviado' | 'erro';
 type CampoSug = 'prof' | 'cidade';
@@ -20,7 +21,7 @@ const normSug = (s: string): string =>
   selector: 'app-fnrh-form',
   imports: [ReactiveFormsModule, RouterLink, DatePipe],
   template: `
-    <header class="pt-32 pb-12 bg-[#032B38] text-white">
+    <header class="pt-32 pb-12 bg-[var(--color-ocean-dark)] text-white">
       <div class="max-w-3xl mx-auto px-6">
         <p class="text-sm text-[#8FBECB] mb-2">Check-in online</p>
         <h1 class="text-3xl sm:text-4xl font-semibold">Ficha Nacional de Registro de Hóspedes</h1>
@@ -45,7 +46,7 @@ const normSug = (s: string): string =>
               Este link de check-in não está mais disponível. Se precisar de ajuda,
               fale com a recepção pelo WhatsApp.
             </p>
-            <a routerLink="/" class="inline-block mt-6 text-[#032B38] underline">Voltar ao site</a>
+            <a routerLink="/" class="inline-block mt-6 text-[var(--color-ocean-dark)] underline">Voltar ao site</a>
           </div>
         }
         @case ('enviado') {
@@ -60,7 +61,7 @@ const normSug = (s: string): string =>
         @default {
           <form [formGroup]="form" (ngSubmit)="enviar()" class="space-y-8">
             <fieldset class="rounded-xl border border-gray-200 p-6">
-              <legend class="px-2 text-lg font-semibold text-[#032B38]">Identificação</legend>
+              <legend class="px-2 text-lg font-semibold text-[var(--color-ocean-dark)]">Identificação</legend>
               <div class="grid sm:grid-cols-2 gap-4 mt-2">
                 <label class="block sm:col-span-2">
                   <span class="text-sm font-medium">Nome completo *</span>
@@ -104,7 +105,7 @@ const normSug = (s: string): string =>
             </fieldset>
 
             <fieldset class="rounded-xl border border-gray-200 p-6">
-              <legend class="px-2 text-lg font-semibold text-[#032B38]">Documentos</legend>
+              <legend class="px-2 text-lg font-semibold text-[var(--color-ocean-dark)]">Documentos</legend>
               <div class="grid sm:grid-cols-3 gap-4 mt-2">
                 <label class="block">
                   <span class="text-sm font-medium">Tipo *</span>
@@ -136,13 +137,13 @@ const normSug = (s: string): string =>
             </fieldset>
 
             <fieldset class="rounded-xl border border-gray-200 p-6">
-              <legend class="px-2 text-lg font-semibold text-[#032B38]">Foto do documento</legend>
+              <legend class="px-2 text-lg font-semibold text-[var(--color-ocean-dark)]">Foto do documento</legend>
               <p class="text-sm text-gray-600 mt-1">
                 Fotografe ou anexe o documento informado acima — agiliza sua chegada.
               </p>
               <div class="mt-3 flex items-start gap-4">
                 <label
-                  class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-[#032B38]/40 px-4 py-3 text-sm font-medium text-[#032B38] hover:bg-[#032B38]/5"
+                  class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-[var(--color-ocean-dark)]/40 px-4 py-3 text-sm font-medium text-[var(--color-ocean-dark)] hover:bg-[var(--color-ocean-dark)]/5"
                 >
                   <input
                     type="file"
@@ -177,7 +178,7 @@ const normSug = (s: string): string =>
             </fieldset>
 
             <fieldset class="rounded-xl border border-gray-200 p-6">
-              <legend class="px-2 text-lg font-semibold text-[#032B38]">Endereço</legend>
+              <legend class="px-2 text-lg font-semibold text-[var(--color-ocean-dark)]">Endereço</legend>
               <div class="grid sm:grid-cols-3 gap-4 mt-2">
                 <label class="block">
                   <span class="text-sm font-medium">CEP — preenche o resto sozinho</span>
@@ -238,7 +239,7 @@ const normSug = (s: string): string =>
             </fieldset>
 
             <fieldset class="rounded-xl border border-gray-200 p-6">
-              <legend class="px-2 text-lg font-semibold text-[#032B38]">Viagem</legend>
+              <legend class="px-2 text-lg font-semibold text-[var(--color-ocean-dark)]">Viagem</legend>
               <div class="grid sm:grid-cols-2 gap-4 mt-2">
                 <label class="block">
                   <span class="text-sm font-medium">Motivo da viagem</span>
@@ -272,7 +273,7 @@ const normSug = (s: string): string =>
 
             @if (info()?.fnrh_assinatura) {
               <fieldset class="rounded-xl border border-gray-200 p-6">
-                <legend class="px-2 text-lg font-semibold text-[#032B38]">Assinatura do hóspede</legend>
+                <legend class="px-2 text-lg font-semibold text-[var(--color-ocean-dark)]">Assinatura do hóspede</legend>
                 <p class="text-sm text-gray-600 mt-1">Assine com o dedo ou mouse no quadro abaixo.</p>
                 <canvas #sigCanvas width="600" height="160"
                   class="mt-2 w-full rounded-lg border border-gray-300 bg-white"
@@ -280,7 +281,7 @@ const normSug = (s: string): string =>
                   (pointerdown)="sigDown($event)" (pointermove)="sigMove($event)"
                   (pointerup)="sigUp()" (pointerleave)="sigUp()"></canvas>
                 <button type="button" (click)="limparAssinatura()"
-                  class="mt-2 text-sm text-[#032B38] underline">Limpar assinatura</button>
+                  class="mt-2 text-sm text-[var(--color-ocean-dark)] underline">Limpar assinatura</button>
               </fieldset>
             }
 
@@ -288,7 +289,7 @@ const normSug = (s: string): string =>
               <p class="text-red-700 text-sm" role="alert">{{ erroEnvio() }}</p>
             }
             <button type="submit" [disabled]="form.invalid || estado() === 'enviando'"
-              class="w-full rounded-lg bg-[#032B38] px-6 py-4 text-white font-semibold disabled:opacity-50">
+              class="w-full rounded-lg bg-[var(--color-ocean-dark)] px-6 py-4 text-white font-semibold disabled:opacity-50">
               {{ estado() === 'enviando' ? 'Enviando…' : 'Enviar ficha de hospedagem' }}
             </button>
             <p class="text-xs text-gray-500 text-center">
@@ -383,7 +384,7 @@ export class FnrhFormComponent implements OnInit {
     this.form.controls.cidade.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.sugIdx.set(-1));
-    const token = this.route.snapshot.paramMap.get('token') ?? '';
+    const token = tokenDoLink(this.route);
     this.guest.preFicha(token).subscribe({
       next: (i) => {
         this.info.set(i);
@@ -449,7 +450,7 @@ export class FnrhFormComponent implements OnInit {
     }
     this.docEstado.set('enviando');
     this.docErro.set(null);
-    const token = this.route.snapshot.paramMap.get('token') ?? '';
+    const token = tokenDoLink(this.route);
     this.guest.enviarDocumentoFnrh(token, arquivo).subscribe({
       next: () => {
         this.docPreview.set(URL.createObjectURL(arquivo));
@@ -563,7 +564,7 @@ export class FnrhFormComponent implements OnInit {
     }
     this.estado.set('enviando');
     this.erroEnvio.set(null);
-    const token = this.route.snapshot.paramMap.get('token') ?? '';
+    const token = tokenDoLink(this.route);
     const payload = { ...this.form.getRawValue(), assinatura: this.assinatura() };
     this.guest.gravarPreFicha(token, payload).subscribe({
       next: () => this.estado.set('enviado'),

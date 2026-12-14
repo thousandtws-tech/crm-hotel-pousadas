@@ -1,13 +1,16 @@
 // Lógica e estado de shell — separada da camada de UI (shell.component.ts).
 // O componente herda os membros; templates e comportamento não mudam.
-import { computed, inject, signal, OnInit, OnDestroy } from '@angular/core';
+import { computed, Directive, inject, signal, OnInit, OnDestroy } from '@angular/core';
+import { AppUpdateService } from '@core/services/app-update.service';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { IsActiveMatchOptions, NavigationEnd, Router } from '@angular/router';
 import { AuthStore } from '@core/services/auth.store';
+import { IdentidadePousadaStore } from '@core/services/identidade-pousada.store';
 import { RealtimeService } from '@core/services/realtime.service';
 import { NotificacoesService } from '@core/services/notificacoes.service';
 import { Notificacao } from '@core/models/notificacoes.models';
 import { filter } from 'rxjs';
-import { Directive } from '@angular/core';
 
 interface NavItem {
   rota: string;
@@ -30,8 +33,7 @@ const ATIVO_PREFIXO: IsActiveMatchOptions = {
   matrixParams: 'ignored',
   fragment: 'ignored',
 };
-/** Duração da transição de abrir/fechar grupo (casa com o CSS). */
-const ANIMACAO_GRUPO_MS = 260;
+const TELA_MOVEL = '(max-width: 768px)';
 
 /** Remove query string e fragment. */
 function caminho(url: string): string {
@@ -43,46 +45,22 @@ function casaRota(url: string, rota: string): boolean {
   return url === rota || url.startsWith(rota + '/');
 }
 
-const NAV: NavItem[] = [
+const ATENDIMENTO: NavItem[] = [
   { rota: '/dashboard', rotulo: 'Home', icone: 'grid_view' },
   { rota: '/recepcao', rotulo: 'Recepção', icone: 'room_service' },
-  { rota: '/operadoras', rotulo: 'Operadoras', icone: 'handshake' },
-  { rota: '/contratos', rotulo: 'Contratos', icone: 'corporate_fare' },
   { rota: '/clientes', rotulo: 'Clientes', icone: 'person' },
   { rota: '/acomodacoes', rotulo: 'Acomodações', icone: 'hotel' },
   { rota: '/estacionamento', rotulo: 'Estacionamento', icone: 'directions_car' },
-  {
-    rota: '/pdv',
-    rotulo: 'Restaurante',
-    icone: 'restaurant',
-    filhos: [
-      { rota: '/pdv', rotulo: 'PDV & Comandas', icone: 'point_of_sale' },
-      { rota: '/cozinha', rotulo: 'Cozinha (KDS)', icone: 'soup_kitchen' },
-      { rota: '/cafe', rotulo: 'Café da Manhã', icone: 'free_breakfast' },
-    ],
-  },
+];
+const SERVICOS: NavItem[] = [
+  { rota: '/pdv', rotulo: 'PDV do restaurante', icone: 'point_of_sale' },
   { rota: '/frigobares', rotulo: 'Frigobar', icone: 'kitchen' },
-  {
-    rota: '/operacao',
-    rotulo: 'Operação',
-    icone: 'engineering',
-    admin: true,
-    filhos: [
-      { rota: '/operacao/governanca', rotulo: 'Governança', icone: 'cleaning_services' },
-      { rota: '/operacao/manutencao', rotulo: 'Manutenção & PMOC', icone: 'build' },
-      { rota: '/operacao/escalas', rotulo: 'Escalas & CLT', icone: 'schedule' },
-    ],
-  },
-  {
-    rota: '/suprimentos',
-    rotulo: 'Suprimentos',
-    icone: 'inventory_2',
-    filhos: [
-      { rota: '/estoque', rotulo: 'Estoque', icone: 'inventory_2' },
-      { rota: '/insumos', rotulo: 'Insumos', icone: 'science' },
-      { rota: '/compras', rotulo: 'Compras', icone: 'shopping_cart' },
-    ],
-  },
+  { rota: '/operacao', rotulo: 'Operação', icone: 'engineering', admin: true },
+  { rota: '/suprimentos', rotulo: 'Suprimentos', icone: 'inventory_2' },
+];
+const GESTAO: NavItem[] = [
+  { rota: '/operadoras', rotulo: 'Operadoras', icone: 'handshake' },
+  { rota: '/contratos', rotulo: 'Contratos', icone: 'corporate_fare' },
   { rota: '/pagamentos', rotulo: 'Pagamentos', icone: 'credit_card', admin: true },
   {
     rota: '/financeiro',
@@ -101,8 +79,7 @@ const NAV: NavItem[] = [
   },
   { rota: '/comunicacao', rotulo: 'Comunicação', icone: 'forum', admin: true },
   { rota: '/inteligencia', rotulo: 'Inteligência', icone: 'psychology', admin: true },
-  // Assistente IA — oculto do menu por ora; a rota /ia segue ativa por URL.
-  // { rota: '/ia', rotulo: 'Assistente IA', icone: 'smart_toy', admin: true },
+  { rota: '/ia', rotulo: 'Chat IA', icone: 'chat_bubble_outline', admin: true },
   {
     rota: '/configuracoes',
     rotulo: 'Configurações',
@@ -113,21 +90,40 @@ const NAV: NavItem[] = [
       { rota: '/estabelecimento', rotulo: 'Pousada / Hotel', icone: 'home' },
       { rota: '/funcionarios', rotulo: 'Administrador', icone: 'lock_open' },
       { rota: '/integracoes', rotulo: 'Integrações', icone: 'cable' },
-      { rota: '/auditoria', rotulo: 'Auditoria', icone: 'fact_check' },
     ],
   },
 ];
+const SECOES_NAV = [
+  { rotulo: 'Atendimento', itens: ATENDIMENTO },
+  { rotulo: 'Serviços', itens: SERVICOS },
+  { rotulo: 'Gestão', itens: GESTAO },
+];
+const NAV = SECOES_NAV.flatMap((secao) => secao.itens);
 
 @Directive()
 export abstract class ShellStore implements OnInit, OnDestroy {
   protected readonly auth = inject(AuthStore);
+  protected readonly versaoDestaAba = inject(AppUpdateService).currentRelease;
+  protected readonly pousada = inject(IdentidadePousadaStore);
   protected readonly rt = inject(RealtimeService);
   protected readonly notifs = inject(NotificacoesService);
   private readonly router = inject(Router);
-  protected readonly aberta = signal(window.innerWidth > 768);
+  private readonly breakpoints = inject(BreakpointObserver);
+  protected readonly movel = signal(this.breakpoints.isMatched(TELA_MOVEL));
+  private readonly desktopExpandido = signal(true);
+  private readonly menuMovel = signal(false);
+  protected readonly menuMovelAberto = computed(() => this.movel() && this.menuMovel());
+  protected readonly aberta = computed(() =>
+    this.movel() ? this.menuMovel() : this.desktopExpandido(),
+  );
 
   /** Itens visíveis — filtra por permissão. */
-  protected readonly nav = computed(() => NAV.filter((i) => !i.admin || this.auth.isAdmin()));
+  protected readonly nav = computed(() =>
+    SECOES_NAV.map((secao) => ({
+      ...secao,
+      itens: secao.itens.filter((i) => !i.admin || this.auth.isAdmin()),
+    })),
+  );
 
   /** Rótulo do grupo aberto no dropdown — null = todos fechados. */
   protected readonly grupoAberto = signal<string | null>(null);
@@ -187,13 +183,18 @@ export abstract class ShellStore implements OnInit, OnDestroy {
   }).format(new Date());
 
   constructor() {
+    this.breakpoints.observe(TELA_MOVEL).pipe(takeUntilDestroyed()).subscribe(({ matches }) => {
+      this.movel.set(matches);
+      if (!matches) this.menuMovel.set(false);
+    });
     // abre o grupo da rota atual ao carregar e a cada navegação
     this.sincronizarGrupoComRota();
     this.router.events
-      .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
+      .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd), takeUntilDestroyed())
       .subscribe((e) => {
         this.url.set(caminho(e.urlAfterRedirects));
         this.menuUser.set(false);
+        this.menuMovel.set(false);
         this.sincronizarGrupoComRota();
       });
   }
@@ -222,27 +223,20 @@ export abstract class ShellStore implements OnInit, OnDestroy {
 
   /** Hamburger: desktop alterna rail↔full; mobile abre/fecha overlay. */
   protected alternar(): void {
-    this.aberta.update((v) => !v);
+    const estado = this.movel() ? this.menuMovel : this.desktopExpandido;
+    estado.update((v) => !v);
   }
 
-  protected alternarGrupo(item: NavItem, ev: Event): void {
-    // sidebar recolhida (desktop): expande e já abre o grupo
-    if (window.innerWidth > 768 && !this.aberta()) this.aberta.set(true);
-    const abrindo = this.grupoAberto() !== item.rotulo;
+  protected alternarGrupo(item: NavItem): void {
+    const abrindo = !this.aberta() || this.grupoAberto() !== item.rotulo;
+    if (!this.movel()) this.desktopExpandido.set(true);
     this.grupoAberto.set(abrindo ? item.rotulo : null);
-    // após a animação, garante o grupo inteiro visível dentro da lista
-    const grupo = (ev.currentTarget as HTMLElement).parentElement;
-    if (abrindo && grupo) {
-      setTimeout(
-        () => grupo.scrollIntoView({ block: 'nearest', behavior: 'smooth' }),
-        ANIMACAO_GRUPO_MS,
-      );
-    }
   }
 
-  /** Fecha a overlay após navegar — só em viewport mobile. */
-  protected clicouNav(): void {
-    if (window.innerWidth <= 768) this.aberta.set(false);
+  protected fecharMenuMovel(foco: HTMLButtonElement): void {
+    if (!this.menuMovelAberto()) return;
+    this.menuMovel.set(false);
+    requestAnimationFrame(() => foco.focus());
   }
 
   ngOnInit(): void {

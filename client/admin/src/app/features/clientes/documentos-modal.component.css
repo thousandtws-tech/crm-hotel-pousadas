@@ -80,7 +80,7 @@ table.sm {
   gap: 2px;
 }
 .vazio strong {
-  color: #054054;
+  color: var(--brand-action);
   font-size: 0.875rem;
 }
 .vazio span {
@@ -159,8 +159,8 @@ table.sm {
   height: 16px;
 }
 .acao-btn:hover {
-  border-color: #054054;
-  color: #054054;
+  border-color: var(--brand-action);
+  color: var(--brand-action);
 }
 .acao-btn.perigo:hover {
   border-color: #b3261e;

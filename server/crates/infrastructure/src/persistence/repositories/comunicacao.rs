@@ -1559,6 +1559,117 @@ impl PgAtendimentoRepository {
 
 #[async_trait]
 impl AtendimentoRepository for PgAtendimentoRepository {
+    async fn wa_receber(&self, telefone: &str, wamid: &str, texto: &str, em: DateTime<Utc>) -> Result<bool, DomainError> {
+        let mut tx = self.pool.begin().await.map_err(map_db_err)?;
+        if sqlx::query_scalar::<_, bool>("SELECT EXISTS(SELECT 1 FROM atendimento_wa_mensagem WHERE wamid=$1)")
+            .bind(wamid).fetch_one(&mut *tx).await.map_err(map_db_err)? {
+            return Ok(true);
+        }
+        let ids = sqlx::query_scalar::<_, i64>(
+            "SELECT id FROM atendimento WHERE origem='whatsapp' AND telefone=$1
+             AND status IN ('aberto','escalado','em_atendimento')
+             ORDER BY id LIMIT 2 FOR UPDATE")
+            .bind(telefone).fetch_all(&mut *tx).await.map_err(map_db_err)?;
+        let [id] = ids.as_slice() else {
+            // Se houver conflito, não roteia ao acaso nem deixa o bot responder.
+            return Ok(!ids.is_empty());
+        };
+        let inserida = sqlx::query(
+            "INSERT INTO atendimento_wa_mensagem(idatendimento,texto,direcao,wamid,criado_em)
+             VALUES($1,$2,'entrada',$3,$4) ON CONFLICT(wamid) DO NOTHING")
+            .bind(id).bind(texto).bind(wamid).bind(em)
+            .execute(&mut *tx).await.map_err(map_db_err)?;
+        if inserida.rows_affected() > 0 {
+            let previa: String = texto.chars().take(200).collect();
+            sqlx::query("UPDATE atendimento SET ultima_msg=$2 WHERE id=$1")
+                .bind(id).bind(previa).execute(&mut *tx).await.map_err(map_db_err)?;
+        }
+        tx.commit().await.map_err(map_db_err)?;
+        Ok(true)
+    }
+
+    async fn caixa(&self, ator: i64, filtro: &str, gerencial: bool) -> Result<Vec<ItemCaixaAtendimento>, DomainError> {
+        sqlx::query_as::<_, ItemCaixaAtendimento>(&format!(
+            "SELECT {ATEND_COLS}, CASE WHEN origem='whatsapp' THEN (
+                SELECT count(*) FROM atendimento_wa_mensagem m WHERE m.idatendimento=a.id
+                 AND m.direcao='entrada' AND m.id > coalesce((
+                    SELECT l.ultimo_id FROM atendimento_wa_leitura l
+                    WHERE l.idatendimento=a.id AND l.idfuncionario=$1),0))
+               ELSE 0 END AS nao_lidas
+             FROM atendimento a WHERE
+                ($2='aguardando' AND status IN ('aberto','escalado'))
+             OR ($2='meus' AND status='em_atendimento' AND idfuncionario=$1)
+             OR ($2='outros' AND status='em_atendimento' AND idfuncionario IS DISTINCT FROM $1)
+             OR ($2='resolvidos' AND status IN ('resolvido','encerrado')
+                 AND ($3 OR idfuncionario=$1 OR origem<>'whatsapp'))
+             ORDER BY prioridade DESC, (CASE WHEN $2='aguardando' THEN prazo_aceite END),
+                 criado_em DESC, id DESC LIMIT 250"))
+           .bind(ator).bind(filtro).bind(gerencial).fetch_all(&self.pool).await.map_err(map_db_err)
+    }
+
+    async fn wa_historico(&self, id: i64) -> Result<Vec<MensagemAtendimentoWa>, DomainError> {
+        sqlx::query_as::<_, MensagemAtendimentoWa>(
+            "SELECT * FROM (SELECT m.id,m.texto,m.direcao,m.criado_em, f.status::text AS status
+             FROM atendimento_wa_mensagem m LEFT JOIN fila_envio f ON f.id=m.idenvio
+             WHERE m.idatendimento=$1 ORDER BY m.id DESC LIMIT 100) rec
+             ORDER BY criado_em, id")
+            .bind(id).fetch_all(&self.pool).await.map_err(map_db_err)
+    }
+
+    async fn wa_ler(&self, id: i64, ator: i64, ate: i64) -> Result<(), DomainError> {
+        sqlx::query(
+            "INSERT INTO atendimento_wa_leitura(idatendimento,idfuncionario,ultimo_id)
+             SELECT $1,$2,m.id FROM atendimento_wa_mensagem m WHERE m.idatendimento=$1 AND m.id=$3
+             ON CONFLICT(idatendimento,idfuncionario) DO UPDATE SET
+                 ultimo_id=greatest(atendimento_wa_leitura.ultimo_id,excluded.ultimo_id)")
+            .bind(id).bind(ator).bind(ate).execute(&self.pool).await.map_err(map_db_err)?;
+        Ok(())
+    }
+
+    async fn wa_responder(&self, id: i64, ator: i64, texto: &str, chave: uuid::Uuid, phone_id: &str) -> Result<(), DomainError> {
+        let mut tx = self.pool.begin().await.map_err(map_db_err)?;
+        let a = sqlx::query_as::<_, Atendimento>(&format!(
+            "SELECT {ATEND_COLS} FROM atendimento WHERE id=$1 FOR UPDATE"))
+            .bind(id).fetch_optional(&mut *tx).await.map_err(map_db_err)?
+            .ok_or_else(|| DomainError::nao_encontrado("Protocolo não encontrado."))?;
+        if a.origem != "whatsapp" || a.status != "em_atendimento" || a.idfuncionario != Some(ator) {
+            return Err(DomainError::proibido("Assuma este protocolo antes de responder."));
+        }
+        let telefone = a.telefone.filter(|n| (8..=15).contains(&n.len()) && n.bytes().all(|c| c.is_ascii_digit()))
+            .ok_or_else(|| DomainError::regra("Protocolo sem número de WhatsApp válido."))?;
+        let dedup = format!("atendimento_wa:{id}:{ator}:{chave}");
+        if let Some(anterior) = sqlx::query_scalar::<_, String>(
+            "SELECT payload->>'texto' FROM fila_envio WHERE dedup_key=$1")
+            .bind(&dedup).fetch_optional(&mut *tx).await.map_err(map_db_err)? {
+            return if anterior == texto { Ok(()) } else {
+                Err(DomainError::conflito("A tentativa anterior tem um texto diferente."))
+            };
+        }
+        let ativa: bool = sqlx::query_scalar(
+            "SELECT NOT EXISTS(SELECT 1 FROM atendimento WHERE id<>$1 AND telefone=$2
+             AND origem='whatsapp' AND status IN ('aberto','escalado','em_atendimento'))")
+            .bind(id).bind(&telefone).fetch_one(&mut *tx).await.map_err(map_db_err)?;
+        if !ativa { return Err(DomainError::conflito("Há mais de um protocolo ativo para este número. Confira qual deve continuar.")); }
+
+        let recebido = sqlx::query_scalar::<_, Option<DateTime<Utc>>>(
+            "SELECT max(criado_em) FROM atendimento_wa_mensagem WHERE idatendimento=$1 AND direcao='entrada'")
+            .bind(id).fetch_one(&mut *tx).await.map_err(map_db_err)?;
+        let fim = recebido.map(|t| t + chrono::Duration::hours(24))
+            .filter(|t| *t > Utc::now())
+            .ok_or_else(|| DomainError::regra("Aguarde uma nova mensagem do hóspede para responder por aqui."))?;
+        let payload = serde_json::json!({"tipo":"texto","texto":texto,"janela_ate":fim.timestamp(),"phone_id":phone_id});
+        let envio = sqlx::query_scalar::<_, i64>(
+            "INSERT INTO fila_envio (canal,destino,template,payload,idreserva,idcliente,idfuncionario,provedor,dedup_key,template_versao)
+             VALUES ('whatsapp',$1,'atendimento_wa_resposta',$2,$3,$4,$5,'meta',$6,1) RETURNING id")
+            .bind(&telefone).bind(payload).bind(a.idreserva).bind(a.idcliente).bind(ator).bind(dedup)
+            .fetch_one(&mut *tx).await.map_err(map_db_err)?;
+        sqlx::query(
+            "INSERT INTO atendimento_wa_mensagem(idatendimento,texto,direcao,idenvio) VALUES($1,$2,'saida',$3)")
+            .bind(id).bind(texto).bind(envio).execute(&mut *tx).await.map_err(map_db_err)?;
+        tx.commit().await.map_err(map_db_err)?;
+        Ok(())
+    }
+
     async fn atendimento_abrir(&self, a: &NovoAtendimento) -> Result<Atendimento, DomainError> {
         // Protocolo falável derivado do id em duas queries na mesma tx:
         // INSERT com placeholder → UPDATE 'A-NNNNNN'. Sem race (id é

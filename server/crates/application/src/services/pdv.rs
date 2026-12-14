@@ -17,7 +17,7 @@ use clarituz_domain::ports::{
     PdvRepository,
 };
 use clarituz_domain::queries::{
-    ComandaItemView, ComandaView, ComissaoResumo, ComissaoView, FilaItemView, GarcomView,
+    ComandaItemView, ComandaView, ComissaoResumo, ComissaoView, EstadiaPdvView, FilaItemView, GarcomView,
     ItemVendaView, MesaView,
 };
 use clarituz_domain::DomainError;
@@ -73,6 +73,10 @@ impl PdvService {
             None,
         );
         Ok(self.repo.status_mesa(id, ativo, log).await?)
+    }
+
+    pub async fn listar_estadias(&self) -> AppResult<Vec<EstadiaPdvView>> {
+        Ok(self.repo.listar_estadias().await?)
     }
 
     // ----------------------------------------------------------------- garçons
@@ -143,8 +147,8 @@ impl PdvService {
             PdvComandaTipo::Mesa if input.idmesa.is_none() => {
                 return Err(DomainError::validacao("Comanda de mesa exige uma mesa.").into())
             }
-            PdvComandaTipo::Quarto if input.idquarto.is_none() => {
-                return Err(DomainError::validacao("Comanda de quarto exige um quarto.").into())
+            PdvComandaTipo::Quarto if input.idreserva.is_none() && input.idquarto.is_none() => {
+                return Err(DomainError::validacao("Comanda de quarto exige uma reserva em estadia.").into())
             }
             PdvComandaTipo::Balcao if input.rotulo.as_deref().map_or("", str::trim).is_empty() => {
                 return Err(DomainError::validacao(
@@ -158,6 +162,7 @@ impl PdvService {
             tipo: input.tipo,
             idmesa: input.idmesa,
             idquarto: input.idquarto,
+            idreserva: input.idreserva,
             idcliente: input.idcliente,
             idgarcom: input.idgarcom,
             rotulo: input.rotulo,
@@ -423,6 +428,10 @@ mod tests {
 
     #[async_trait]
     impl PdvRepository for RepoStub {
+        async fn listar_estadias(&self) -> Result<Vec<EstadiaPdvView>, DomainError> {
+            unimplemented!()
+        }
+
         async fn listar_mesas(&self) -> Result<Vec<MesaView>, DomainError> {
             unimplemented!()
         }
@@ -598,6 +607,7 @@ mod tests {
             tipo,
             idmesa: None,
             idquarto: None,
+            idreserva: None,
             idcliente: None,
             idgarcom: None,
             rotulo: None,

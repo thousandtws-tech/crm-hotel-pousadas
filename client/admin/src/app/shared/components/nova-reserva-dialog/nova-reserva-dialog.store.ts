@@ -1,10 +1,13 @@
 // Lógica e estado de nova-reserva-dialog — separada da camada de UI (nova-reserva-dialog.component.ts).
 // O componente herda os membros; templates e comportamento não mudam.
-import { inject, signal, OnInit, Directive } from '@angular/core';
+import { DestroyRef, inject, signal, OnInit, Directive } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, Validators } from '@angular/forms';
 import { ClientesApi } from '@core/api/clientes.api';
 import { ReservasApi } from '@core/api/reservas.api';
 import { num } from '@core/utils/num.utils';
+import { marcarCpfJaCadastrado } from '@core/utils/cpf-cadastro-erro';
 import { Cliente } from '@core/models/clientes.models';
 import {
   AcomodacaoDisponivel,
@@ -17,15 +20,19 @@ import {
   msgLinkPagamento,
   whatsappUrl,
 } from '@core/utils/link-pagamento.utils';
-import { debounceTime, distinctUntilChanged, switchMap } from 'rxjs';
-import { of } from 'rxjs';
+import { catchError, concat, distinctUntilChanged, map, merge, of, Subject, switchMap, timer } from 'rxjs';
 import type { InputSignal, OutputEmitterRef } from '@angular/core';
+
+type EstadoBuscaCliente =
+  | { status: 'inativa' | 'buscando' | 'erro' }
+  | { status: 'pronta'; items: Cliente[] };
 
 /** Drawer lateral de nova reserva — fluxo: hóspede → período → disponibilidade → detalhes. */
 @Directive()
 export abstract class NovaReservaDialogStore implements OnInit {
   declare protected readonly fechar: OutputEmitterRef<void>;
   declare protected readonly criada: OutputEmitterRef<void>;
+  declare protected readonly clienteInicial: InputSignal<Cliente | null>;
   /** Pré-seleção do mapa de ocupação (walk-in): acomodação + datas já vêm
    * preenchidas e a disponibilidade é verificada na abertura. */
   declare protected readonly preseed: InputSignal<{
@@ -39,11 +46,14 @@ export abstract class NovaReservaDialogStore implements OnInit {
   private readonly notify = inject(NotifyService);
   private readonly fb = inject(FormBuilder);
 
-  protected readonly clientes = signal<Cliente[]>([]);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly repetirBusca = new Subject<void>();
+  protected readonly buscaEstado = signal<EstadoBuscaCliente>({ status: 'inativa' });
   protected readonly clienteSel = signal<Cliente | null>(null);
   protected readonly disp = signal<DisponibilidadeResponse | null>(null);
   protected readonly idAcom = signal(0);
   protected readonly salvando = signal(false);
+  protected readonly erroReserva = signal('');
   protected readonly verificando = signal(false);
   /** Reserva recém-criada com o link de pagamento pronto para enviar. */
   protected readonly linkGerado = signal<{ url: string; wa: string } | null>(null);
@@ -71,19 +81,38 @@ export abstract class NovaReservaDialogStore implements OnInit {
   });
 
   ngOnInit(): void {
-    this.buscaCliente.valueChanges
+    const normalizar = (v: string) => v.trim().replace(/\s+/g, ' ');
+    merge(
+      this.buscaCliente.valueChanges.pipe(map(normalizar), distinctUntilChanged()),
+      this.repetirBusca.pipe(map(() => normalizar(this.buscaCliente.value))),
+    )
       .pipe(
-        debounceTime(300),
-        distinctUntilChanged(),
-        switchMap((v) =>
-          v.length >= 2 ? this.clientesApi.listarClientes(v, 1, 8, true) : of(null),
+        // Cancela a consulta anterior já ao digitar, não só no fim do debounce.
+        switchMap((busca) =>
+          busca.length < 2
+            ? of<EstadoBuscaCliente>({ status: 'inativa' })
+            : concat(
+                of<EstadoBuscaCliente>({ status: 'buscando' }),
+                timer(300).pipe(
+                  switchMap(() => this.clientesApi.listarClientes(busca, 1, 8, true)),
+                  map((p): EstadoBuscaCliente => ({ status: 'pronta', items: p.items })),
+                  catchError(() => of<EstadoBuscaCliente>({ status: 'erro' })),
+                ),
+              ),
         ),
+        takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((p) => this.clientes.set(p?.items ?? []));
+      .subscribe((estado) => this.buscaEstado.set(estado));
 
-    // Só as datas invalidam a disponibilidade já verificada.
-    this.form.controls.entrada.valueChanges.subscribe(() => this.limparDisp());
-    this.form.controls.saida.valueChanges.subscribe(() => this.limparDisp());
+    // Datas e ocupação são parte da cotação; não reutilize preço de outro cenário.
+    merge(
+      this.form.controls.entrada.valueChanges,
+      this.form.controls.saida.valueChanges,
+      this.form.controls.hospedes.valueChanges,
+    ).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.limparDisp());
+
+    const cliente = this.clienteInicial();
+    if (cliente) this.selecionarCliente(cliente);
 
     const seed = this.preseed();
     if (seed) {
@@ -106,12 +135,17 @@ export abstract class NovaReservaDialogStore implements OnInit {
 
   selecionarCliente(c: Cliente): void {
     this.clienteSel.set(c);
-    this.clientes.set([]);
+    this.buscaCliente.setValue('');
+    this.buscaEstado.set({ status: 'inativa' });
   }
 
   limparCliente(): void {
     this.clienteSel.set(null);
     this.buscaCliente.setValue('');
+  }
+
+  tentarBuscaNovamente(): void {
+    this.repetirBusca.next();
   }
 
   /** Abre o mini-cadastro levando o que já foi digitado na busca (nome ou CPF). */
@@ -140,6 +174,7 @@ export abstract class NovaReservaDialogStore implements OnInit {
   }
 
   criarClienteRapido(): void {
+    if (this.salvandoCli() || this.formCli.controls.cpf.hasError('cpfJaCadastrado')) return;
     if (this.formCli.invalid) {
       this.notify.aviso('Preencha nome, CPF e data de nascimento.');
       return;
@@ -157,14 +192,16 @@ export abstract class NovaReservaDialogStore implements OnInit {
         next: (c) => {
           this.salvandoCli.set(false);
           this.novoCli.set(false);
-          this.clienteSel.set(c);
-          this.clientes.set([]);
-          this.buscaCliente.setValue('', { emitEvent: false });
+          this.selecionarCliente(c);
           this.notify.ok(`Hóspede ${c.nome} cadastrado e selecionado.`);
         },
         error: (e) => {
           this.salvandoCli.set(false);
-          this.notify.erro(e);
+          if (marcarCpfJaCadastrado(e, this.formCli.controls.cpf, v.cpf)) {
+            document.getElementById('nc-cpf')?.focus();
+          } else {
+            this.notify.erro(e);
+          }
         },
       });
   }
@@ -174,13 +211,19 @@ export abstract class NovaReservaDialogStore implements OnInit {
     return !!entrada && !!saida && saida > entrada;
   }
 
+  podeConsultar(): boolean {
+    return this.datasValidas() && this.form.controls.hospedes.valid;
+  }
+
   verificar(): void {
-    if (!this.datasValidas()) return;
+    if (!this.podeConsultar() || this.verificando()) return;
     this.verificando.set(true);
-    const { entrada, saida } = this.form.getRawValue();
-    this.reservasApi.disponibilidade(entrada, saida).subscribe({
+    const { entrada, saida, hospedes } = this.form.getRawValue();
+    this.reservasApi.disponibilidade(entrada, saida, undefined, hospedes).subscribe({
       next: (d) => {
         this.verificando.set(false);
+        const atual = this.form.getRawValue();
+        if (atual.entrada !== entrada || atual.saida !== saida || atual.hospedes !== hospedes) return;
         this.disp.set(d);
         if (d.acomodacoes.length === 1) {
           this.idAcom.set(d.acomodacoes[0].id);
@@ -200,6 +243,18 @@ export abstract class NovaReservaDialogStore implements OnInit {
     });
   }
 
+  acomodacaoSelecionada(): AcomodacaoDisponivel | undefined {
+    return this.disp()?.acomodacoes.find((a) => a.id === this.idAcom());
+  }
+
+  subtotalDiarias(acomodacao: AcomodacaoDisponivel): number {
+    const manual = this.form.controls.valordiaria.value;
+    const diarias = this.disp()?.diarias ?? 0;
+    if (manual != null && manual > 0) return manual * diarias;
+    if (acomodacao.valor_estadia != null) return num(acomodacao.valor_estadia);
+    return num(acomodacao.valor) * diarias;
+  }
+
   pronto(): boolean {
     return (
       this.form.valid &&
@@ -210,8 +265,9 @@ export abstract class NovaReservaDialogStore implements OnInit {
 
   salvar(): void {
     const c = this.clienteSel();
-    if (!c || !this.pronto()) return;
+    if (!c || !this.pronto() || this.salvando() || this.verificando()) return;
     this.salvando.set(true);
+    this.erroReserva.set('');
     const v = this.form.getRawValue();
     const input: ReservaInput = {
       idacomodacao: this.idAcom(),
@@ -250,6 +306,11 @@ export abstract class NovaReservaDialogStore implements OnInit {
       },
       error: (e) => {
         this.salvando.set(false);
+        const conflito = e instanceof HttpErrorResponse && e.status === 409;
+        this.erroReserva.set(conflito
+          ? 'Reserva não criada. O hóspede continua selecionado. Confira a disponibilidade novamente.'
+          : 'Reserva não criada. O hóspede continua selecionado. Confira a mensagem e tente novamente.');
+        if (conflito) this.limparDisp();
         this.notify.erro(e);
       },
     });

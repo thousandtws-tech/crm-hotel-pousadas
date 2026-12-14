@@ -60,12 +60,14 @@ pub struct GovernancaTarefa {
 #[derive(Debug, Clone, FromRow, Serialize)]
 pub struct LavanderiaLote {
     pub id: i64,
+    pub idfornecedor: Option<i64>,
     pub fornecedor: String,
     pub competencia: NaiveDate,
     pub enviado_em: DateTime<Utc>,
     pub devolvido_em: Option<DateTime<Utc>>,
     pub qtd_itens: i32,
     pub qtd_devolvida: i32,
+    pub qtd_separada: i32,
     pub custo_centavos: i64,
     pub status: StatusLoteLav,
     pub idlancamento: Option<i64>,

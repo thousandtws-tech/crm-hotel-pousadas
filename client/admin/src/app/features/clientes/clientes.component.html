@@ -1,17 +1,18 @@
-<div class="page" appPullToRefresh [ptrDesativado]="carregando()" (ptr)="recarregar()">
+@if (!cadastroEmReserva()) {
+<div class="page cli-page" appPullToRefresh [ptrDesativado]="carregando()" (ptr)="recarregar()">
   <div class="cli-head">
-    <div class="cli-titulo-grupo">
-      <p class="eyebrow">Cadastro</p>
-      <div class="cli-titulo-linha">
-        <h2 class="cli-titulo">Clientes</h2>
-        <span class="cli-contador" title="Total de clientes cadastrados">
-          {{ total() }} {{ total() === 1 ? 'hóspede' : 'hóspedes' }}
-        </span>
+    <div class="cli-identidade">
+      <span class="cli-simbolo"><mat-icon aria-hidden="true">badge</mat-icon></span>
+      <div>
+        <h2 class="cli-titulo">Cadastro de hóspedes</h2>
+        <p class="cli-descricao">
+          Localize hóspedes e abra seus cadastros, contatos e fichas FNRH.
+        </p>
       </div>
     </div>
     <div class="cli-head-acoes">
       <button
-        class="btn-tour"
+        class="cli-acao-secundaria"
         type="button"
         (click)="iniciarTour()"
         aria-label="Ver tutorial da tela"
@@ -19,7 +20,7 @@
         <mat-icon>school</mat-icon> Tutorial
       </button>
       <button
-        class="btn-gray"
+        class="cli-acao-secundaria"
         type="button"
         [matMenuTriggerFor]="menuRel"
         [disabled]="exportando()"
@@ -50,49 +51,18 @@
           <span>WhatsApp <small>resumo formatado</small></span>
         </button>
       </mat-menu>
-      <button id="tour-novo" class="btn-dark-blue" type="button" (click)="abrirForm()">
-        <mat-icon>person_add</mat-icon> Cadastrar Cliente
+      <button id="tour-novo" class="cli-acao-novo" type="button" (click)="abrirForm()">
+        <mat-icon>person_add</mat-icon> Cadastrar cliente
       </button>
     </div>
   </div>
 
-  <div class="cli-info">
-    <div class="cli-info-card">
-      <span class="cli-info-icone"><mat-icon>badge</mat-icon></span>
-      <div class="cli-info-txt">
-        <strong>Cadastro completo</strong>
-        <p>
-          Nome, CPF, contatos, endereço, foto e ficha FNRH de cada hóspede reunidos em um só lugar.
-        </p>
-      </div>
-    </div>
-    <div class="cli-info-card">
-      <span class="cli-info-icone"><mat-icon>public</mat-icon></span>
-      <div class="cli-info-txt">
-        <strong>Hóspedes vindos do site</strong>
-        <p>
-          Quem reserva pelo site entra aqui automaticamente com o selo “Via site” — sem precisar
-          digitar nada.
-        </p>
-      </div>
-    </div>
-    <div class="cli-info-card">
-      <span class="cli-info-icone"><mat-icon>shield</mat-icon></span>
-      <div class="cli-info-txt">
-        <strong>Exclusão protegida</strong>
-        <p>
-          Clientes com reservas ou FNRH não podem ser excluídos. Nesse caso, basta desativar no selo
-          “Status”.
-        </p>
-      </div>
-    </div>
-  </div>
-
-  <div class="inner-card cli-card">
+  <section class="cli-card" aria-label="Listagem de hóspedes">
     <div class="cli-toolbar">
       <div id="tour-busca" class="cli-busca" [class.foco]="buscaFoco()">
         <mat-icon class="cli-busca-icone">search</mat-icon>
         <input
+          #campoBusca
           class="cli-busca-input"
           type="search"
           [formControl]="busca"
@@ -100,9 +70,12 @@
           aria-label="Buscar cliente"
           autocomplete="off"
           role="combobox"
-          [attr.aria-expanded]="sugestaoAberta()"
-          aria-controls="sug-lista"
-          [attr.aria-activedescendant]="sugestaoIdx() >= 0 ? 'sug-' + sugestaoIdx() : null"
+          aria-autocomplete="list"
+          [attr.aria-expanded]="sugestaoAberta() && sugestoes().length > 0"
+          [attr.aria-controls]="sugestaoAberta() && sugestoes().length ? 'sug-lista' : null"
+          [attr.aria-activedescendant]="
+            sugestaoAberta() && sugestaoIdx() >= 0 ? 'sug-' + sugestaoIdx() : null
+          "
           (focus)="buscaFoco.set(true); reabrirSugestoes()"
           (blur)="fecharSugestoes(); buscaFoco.set(false)"
           (keydown)="teclaBusca($event)"
@@ -112,63 +85,68 @@
             type="button"
             class="cli-limpar"
             aria-label="Limpar busca"
-            (click)="limparBusca()"
+            (click)="limparBusca(); campoBusca.focus()"
           >
             <mat-icon>close</mat-icon>
           </button>
         }
 
         @if (sugestaoAberta()) {
-          <div class="sug-dropdown" id="sug-lista" role="listbox">
+          <div class="sug-dropdown">
             @if (buscandoSug()) {
               @for (s of [1, 2, 3]; track s) {
-                <div class="sug-item sug-skel">
+                <div class="sug-item sug-skel" aria-hidden="true">
                   <span class="skel skel-avatar"></span>
                   <span class="skel skel-nome" style="margin-left: 0"></span>
                 </div>
               }
             } @else if (!sugestoes().length) {
-              <div class="sug-vazio">
-                <mat-icon>search_off</mat-icon>
-                <span>Nenhum cliente para “{{ busca.value }}”</span>
+              <div class="sug-vazio" role="status">
+                <mat-icon aria-hidden="true">search_off</mat-icon>
+                <span>Nenhuma sugestão para “{{ busca.value }}”</span>
               </div>
             } @else {
-              <div class="sug-titulo">Clientes</div>
-              @for (s of sugestoes(); track s.id; let i = $index) {
-                <button
-                  type="button"
-                  role="option"
-                  id="sug-{{ i }}"
-                  class="sug-item"
-                  [class.sel]="i === sugestaoIdx()"
-                  [attr.aria-selected]="i === sugestaoIdx()"
-                  (mousedown)="$event.preventDefault()"
-                  (click)="selecionarSugestao(s)"
-                >
-                  <span class="avatar-sm sug-avatar">
-                    @if (fotos().get(s.id); as url) {
-                      <img loading="lazy" decoding="async" [src]="url" alt="" />
-                    } @else {
-                      <span class="avatar-iniciais">{{ iniciais(s.nome) }}</span>
-                    }
-                  </span>
-                  <span class="sug-txt">
-                    <strong>
-                      {{ partes(s.nome).antes }}<mark>{{ partes(s.nome).meio }}</mark
-                      >{{ partes(s.nome).depois }}
-                    </strong>
-                    <small>{{ s.email || '—' }}</small>
-                  </span>
-                  <span class="sug-cpf mono">
-                    @if (cpfSite(s.cpf)) {
-                      Via site
-                    } @else {
-                      {{ s.cpf }}
-                    }
-                  </span>
-                  <mat-icon class="sug-go">arrow_forward</mat-icon>
-                </button>
-              }
+              <div class="sug-titulo">Sugestões</div>
+              <div id="sug-lista" role="listbox" aria-label="Sugestões de hóspedes">
+                @for (s of sugestoes(); track s.id; let i = $index) {
+                  <button
+                    type="button"
+                    role="option"
+                    tabindex="-1"
+                    id="sug-{{ i }}"
+                    class="sug-item"
+                    [class.sel]="i === sugestaoIdx()"
+                    [attr.aria-selected]="i === sugestaoIdx()"
+                    (mousedown)="$event.preventDefault()"
+                    (click)="selecionarSugestao(s)"
+                  >
+                    <span class="avatar-sm sug-avatar">
+                      @if (s.tem_foto) {
+                        <app-foto-cliente [idCliente]="s.id">
+                          <span class="avatar-iniciais">{{ iniciais(s.nome) }}</span>
+                        </app-foto-cliente>
+                      } @else {
+                        <span class="avatar-iniciais">{{ iniciais(s.nome) }}</span>
+                      }
+                    </span>
+                    <span class="sug-txt">
+                      <strong>
+                        {{ partes(s.nome).antes }}<mark>{{ partes(s.nome).meio }}</mark
+                        >{{ partes(s.nome).depois }}
+                      </strong>
+                      <small>{{ s.email || '—' }}</small>
+                    </span>
+                    <span class="sug-cpf mono">
+                      @if (cpfSite(s.cpf)) {
+                        Via site
+                      } @else {
+                        {{ formatarCpf(s.cpf) }}
+                      }
+                    </span>
+                    <mat-icon class="sug-go">arrow_forward</mat-icon>
+                  </button>
+                }
+              </div>
               <div class="sug-foot">
                 <span>{{ totalSug() }} resultado(s)</span>
                 <span class="sug-dica">↑↓ navegar · Enter abrir · Esc fechar</span>
@@ -177,107 +155,281 @@
           </div>
         }
       </div>
-      <button
+      <div
         id="tour-ativos"
-        type="button"
-        class="cli-toggle"
-        [class.on]="apenasAtivos()"
-        role="switch"
-        [attr.aria-checked]="apenasAtivos()"
-        (click)="toggleAtivos(!apenasAtivos())"
+        class="cli-filtro"
+        role="group"
+        aria-label="Filtrar hóspedes por status"
       >
-        <span class="cli-trilho"><span class="cli-bolinha"></span></span>
-        Somente ativos
-      </button>
-    </div>
-
-    <div id="tour-tabela" class="cli-tabela-wrap">
-      <app-data-grid
-        [dados]="items()"
-        [colunas]="colunas"
-        [carregando]="carregando()"
-        vazioIcone="group_off"
-        [vazioTexto]="
-          busca.value
-            ? 'Nenhum cliente encontrado para &quot;' + busca.value + '&quot;.'
-            : 'Nenhum cliente cadastrado ainda.'
-        "
-      />
+        <button type="button" [attr.aria-pressed]="!apenasAtivos()" (click)="toggleAtivos(false)">
+          Todos
+        </button>
+        <button type="button" [attr.aria-pressed]="apenasAtivos()" (click)="toggleAtivos(true)">
+          Ativos
+        </button>
+      </div>
     </div>
 
     <div
-      class="lista-mais"
-      appInfiniteScroll
-      [infinitoDesativado]="fimLista() || carregando() || carregandoMais()"
-      (pertoDoFim)="carregarMais()"
+      id="tour-tabela"
+      class="cli-resultados"
+      [attr.aria-busy]="carregando() || carregandoMais()"
     >
-      @if (carregandoMais()) {
-        <app-loader rotulo="Carregando mais hóspedes…" />
+      @if (!listaCompacta()) {
+        <div [hidden]="carregando() || erroLista() || !items().length">
+          <app-data-grid [dados]="items()" [colunas]="colunas" variante="clientes" />
+        </div>
+      }
+      @if (carregando()) {
+        <div class="cli-estado"><app-loader rotulo="Carregando hóspedes…" /></div>
+      } @else if (erroLista()) {
+        <div class="cli-estado">
+          <mat-icon aria-hidden="true">sync_problem</mat-icon>
+          <h3>Não foi possível carregar os hóspedes</h3>
+          <button class="btn-tour" type="button" (click)="recarregar()">Tentar novamente</button>
+        </div>
+      } @else if (!items().length) {
+        <div class="cli-estado">
+          <mat-icon aria-hidden="true">{{
+            busca.value.trim() ? 'search_off' : 'group_off'
+          }}</mat-icon>
+          <h3>
+            {{
+              busca.value.trim()
+                ? 'Nenhum hóspede encontrado'
+                : apenasAtivos()
+                  ? 'Nenhum hóspede ativo'
+                  : 'Nenhum hóspede cadastrado'
+            }}
+          </h3>
+          @if (busca.value.trim()) {
+            <p>Tente outro nome, CPF ou e-mail.</p>
+            <button class="btn-tour" type="button" (click)="limparBusca(); campoBusca.focus()">
+              Limpar busca
+            </button>
+          } @else if (apenasAtivos()) {
+            <button class="btn-tour" type="button" (click)="toggleAtivos(false)">
+              Ver todos os hóspedes
+            </button>
+          } @else {
+            <button class="btn-dark-blue" type="button" (click)="abrirForm()">
+              Cadastrar primeiro hóspede
+            </button>
+          }
+        </div>
+      } @else {
+        @if (listaCompacta()) {
+          <ul class="cli-lista" aria-label="Hóspedes encontrados">
+            @for (cliente of items(); track cliente.id) {
+              <li class="cli-hospede">
+                <div class="cli-hospede-head">
+                  <span class="avatar-sm" aria-hidden="true">
+                    @if (cliente.tem_foto) {
+                      <app-foto-cliente [idCliente]="cliente.id">
+                        <span class="avatar-iniciais">{{ iniciais(cliente.nome) }}</span>
+                      </app-foto-cliente>
+                    } @else {
+                      <span class="avatar-iniciais">{{ iniciais(cliente.nome) }}</span>
+                    }
+                  </span>
+                  <div class="cli-hospede-identidade">
+                    <h3>{{ cliente.nome }}</h3>
+                    @if (cliente.email) {
+                      <p>{{ cliente.email }}</p>
+                    }
+                  </div>
+                  <button
+                    class="cli-status"
+                    type="button"
+                    [class.ativo]="cliente.ativo"
+                    [attr.aria-label]="(cliente.ativo ? 'Arquivar ' : 'Reativar ') + cliente.nome"
+                    (click)="toggleStatus(cliente, !cliente.ativo)"
+                  >
+                    {{ cliente.ativo ? 'Ativo' : 'Arquivado' }}
+                  </button>
+                </div>
+                <dl class="cli-hospede-dados">
+                  <div>
+                    <dt>CPF</dt>
+                    <dd>{{ cliente.internacional && !cliente.cpf ? 'Não informado' : cpfSite(cliente.cpf) ? 'Via site' : formatarCpf(cliente.cpf) }}</dd>
+                  </div>
+                  <div>
+                    <dt>Nascimento</dt>
+                    <dd>{{ formatarData(cliente.data_nascimento) }}</dd>
+                  </div>
+                  @if (cliente.telefone) {
+                    <div>
+                      <dt>Telefone</dt>
+                      <dd>{{ formatarTelefone(cliente) }}</dd>
+                    </div>
+                  }
+                </dl>
+                <app-acoes-linha [acoes]="acoesCliente" [dado]="cliente" />
+              </li>
+            }
+          </ul>
+        }
+        <div class="cli-lista-rodape">
+          <p role="status">
+            @if (temMais()) {
+              {{ items().length }} de {{ total() }} hóspedes
+            } @else {
+              {{ total() }} {{ total() === 1 ? 'hóspede' : 'hóspedes' }}
+            }
+          </p>
+          @if (temMais()) {
+            <button
+              class="btn-tour"
+              type="button"
+              [disabled]="carregandoMais()"
+              (click)="carregarMais()"
+            >
+              {{ carregandoMais() ? 'Carregando…' : 'Carregar mais' }}
+            </button>
+          }
+        </div>
       }
     </div>
-    @if (fimLista() && total() > 20) {
-      <p class="lista-fim">Mostrando os {{ items().length }} hóspedes cadastrados</p>
-    }
-  </div>
+  </section>
 </div>
 
-<!-- ============ Drawer Cliente (cadastrar/editar) ============ -->
 @if (modalAberto()) {
-  <div class="drawer-backdrop" (click.self)="fecharModal()">
-    <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="titulo-drawer">
-      <header class="drawer-head">
-        <div class="drawer-head-txt">
-          <h5 id="titulo-drawer">{{ editando() ? 'Editar cliente' : 'Novo cliente' }}</h5>
+  <app-bottom-sheet
+    [titulo]="editando() ? 'Editar cliente' : 'Novo cliente'"
+    [descricao]="
+      editando() ? 'Atualize a ficha do hóspede' : 'Ficha do hóspede para reservas e atendimento'
+    "
+    icone="badge"
+    [destaque]="true"
+    [largura]="920"
+    [ocupado]="salvandoCadastro()"
+    focoInicial="#cli-nome"
+    (fechou)="fecharModal()"
+  >
+    <ng-container [ngTemplateOutlet]="formularioCadastro" />
+    <div sheet-actions><ng-container [ngTemplateOutlet]="acoesCadastro" /></div>
+  </app-bottom-sheet>
+}
+@if (clienteParaReserva(); as cliente) {
+  <app-nova-reserva-dialog
+    [clienteInicial]="cliente"
+    [emBottomSheet]="true"
+    (fechar)="fecharReserva()"
+    (criada)="reservaCriada()"
+  />
+}
+
+@if (clienteEmAcoes(); as cliente) {
+  <app-bottom-sheet
+    titulo="Arquivar ou excluir cliente"
+    [descricao]="cliente.nome"
+    icone="manage_accounts"
+    focoInicial="#cliente-acoes-cancelar"
+    [devolverFoco]="origemAcoes()"
+    [ocupado]="processandoAcao()"
+    (fechou)="fecharAcoesCliente()"
+  >
+    <div class="cliente-acoes">
+      @if (exclusaoBloqueada()) {
+        <p class="cliente-acoes-aviso" role="alert">
+          Este cliente tem registros vinculados, como reservas ou fichas de hóspedes. O cadastro
+          não foi excluído. {{ cliente.ativo ? 'Arquive para manter o histórico.' : 'Ele já está arquivado.' }}
+        </p>
+      }
+      <section class="cliente-acoes-opcao">
+        <div>
+          <h3>{{ cliente.ativo ? 'Arquivar cliente' : 'Reativar cliente' }}</h3>
           <p>
-            {{
-              editando()
-                ? 'Atualize os dados do hóspede'
-                : 'Preencha os dados para cadastrar o hóspede'
-            }}
+            {{ cliente.ativo
+              ? 'Retira o cliente da lista de ativos, sem apagar reservas, fotos ou documentos. Você pode reativá-lo depois.'
+              : 'O cadastro está arquivado. Reative para voltar a exibi-lo na lista de ativos.' }}
           </p>
         </div>
         <button
           type="button"
-          class="drawer-fechar"
-          (click)="fecharModal()"
-          aria-label="Fechar painel"
+          class="btn-dark-blue"
+          [disabled]="processandoAcao()"
+          (click)="arquivarOuReativarCliente()"
         >
-          <mat-icon>close</mat-icon>
+          {{ cliente.ativo ? 'Arquivar' : 'Reativar' }}
         </button>
-      </header>
+      </section>
+      <section class="cliente-acoes-opcao">
+        <div>
+          <h3>Excluir definitivamente</h3>
+          <p>Só para cadastros sem vínculos. Apaga o cadastro, a foto e os documentos. Não pode ser desfeito.</p>
+        </div>
+        <button
+          type="button"
+          class="btn-danger"
+          [disabled]="processandoAcao() || exclusaoBloqueada()"
+          (click)="excluirClienteSelecionado()"
+        >
+          Excluir cliente
+        </button>
+      </section>
+      @if (processandoAcao()) {
+        <p role="status">Salvando a alteração…</p>
+      }
+    </div>
+    <div class="cliente-acoes-rodape" sheet-actions>
+      <button
+        id="cliente-acoes-cancelar"
+        type="button"
+        class="btn-gray"
+        [disabled]="processandoAcao()"
+        (click)="fecharAcoesCliente()"
+      >
+        Cancelar
+      </button>
+    </div>
+  </app-bottom-sheet>
+}
 
-      <form [formGroup]="form" (ngSubmit)="salvar()" autocomplete="off" class="drawer-form">
-        <div class="drawer-body">
-          <!-- Foto -->
-          <section class="dsec">
-            <div class="foto-linha">
-              <div class="avatar-lg">
-                @if (fotoPreview(); as url) {
-                  <img loading="lazy" decoding="async" [src]="url" alt="Foto do cliente" />
-                } @else {
-                  <mat-icon>person</mat-icon>
-                }
-              </div>
-              <div class="foto-acoes">
-                <button type="button" class="btn-dark-blue btn-foto" (click)="capturando.set(true)">
-                  <mat-icon>photo_camera</mat-icon> Tirar foto
-                </button>
-                <button type="button" class="btn-gray btn-foto" (click)="arq.click()">
-                  <mat-icon>upload</mat-icon> Arquivo
-                </button>
-                @if (fotoPreview() || editando()?.tem_foto) {
-                  <button type="button" class="btn-gray btn-foto" (click)="removerFoto()">
-                    <mat-icon>delete</mat-icon> Remover
-                  </button>
-                }
-              </div>
-              <input #arq type="file" accept="image/*" hidden (change)="arquivoFoto($event)" />
-            </div>
-          </section>
 
-          <!-- Dados do hóspede -->
-          <section class="dsec">
-            <div class="dsec-tit"><mat-icon>person</mat-icon> Dados do hóspede</div>
+
+
+
+@if (docsCliente(); as c) {
+  <app-documentos-modal [cliente]="c" (fechou)="docsCliente.set(null)" />
+}
+
+} @else if (modalAberto()) {
+  <ng-container [ngTemplateOutlet]="formularioCadastro" />
+  <ng-container [ngTemplateOutlet]="acoesCadastro" />
+}
+
+<ng-template #formularioCadastro>
+    <form id="cliente-form" [formGroup]="form" (ngSubmit)="salvar(cadastroEmReserva())" autocomplete="off">
+      <div class="cadastro-principal">
+        <div class="cadastro-campos">
+          <section class="dsec" aria-labelledby="cli-dados-titulo">
+            <h3 class="dsec-tit" id="cli-dados-titulo">
+              <mat-icon aria-hidden="true">badge</mat-icon> Identificação
+            </h3>
+            @if (!editando()) {
+              <section class="cli-identidade" aria-label="Preencher a partir de um documento">
+                <div>
+                  <strong>Preencher pelo RG ou CIN</strong>
+                  <p>Centralize o lado com os dados. A leitura é automática, sem salvar a imagem.</p>
+                </div>
+                <button type="button" class="btn-gray" [disabled]="lendoIdentidade() || salvandoCadastro()"
+                  (click)="abrirCamera(identidadeCamera, true)">
+                  <mat-icon aria-hidden="true">document_scanner</mat-icon> Ler RG ou CIN
+                </button>
+                <p class="cli-identidade-status" role="status">{{ mensagemIdentidade() }}</p>
+                @if (rgLido(); as rg) {
+                  <div class="cli-identidade-rg">
+                    <div class="campo">
+                      <label class="lbl" for="cli-rg-lido">RG a vincular ao cadastro</label>
+                      <input #campoRg id="cli-rg-lido" class="input-inn" type="text" maxlength="18" [value]="rg.numero"
+                        (input)="ajustarRg(campoRg.value)" />
+                    </div>
+                    <button type="button" class="btn-gray" (click)="rgLido.set(null)">Não vincular RG</button>
+                  </div>
+                }
+              </section>
+            }
             <div class="dgrid">
               <div class="campo full">
                 <label class="lbl" for="cli-nome">Nome completo <small class="req">*</small></label>
@@ -288,13 +440,16 @@
                   formControlName="nome"
                   placeholder="Ex.: Maria da Silva"
                   [class.inval]="invalido('nome')"
+                  aria-required="true"
+                  [attr.aria-invalid]="invalido('nome')"
+                  [attr.aria-describedby]="invalido('nome') ? 'cli-nome-erro' : null"
                 />
                 @if (invalido('nome')) {
-                  <small class="erro-campo">Informe o nome completo.</small>
+                  <small class="erro-campo" id="cli-nome-erro">Informe o nome completo.</small>
                 }
               </div>
               <div class="campo">
-                <label class="lbl" for="cli-cpf">CPF <small class="req">*</small></label>
+                <label class="lbl" for="cli-cpf">CPF @if (editando()?.internacional) { <small>(opcional)</small> } @else { <small class="req">*</small> }</label>
                 <input
                   id="cli-cpf"
                   class="input-inn"
@@ -304,26 +459,47 @@
                   placeholder="000.000.000-00"
                   (input)="mascaraCpf($event)"
                   [class.inval]="invalido('cpf')"
+                  [attr.aria-required]="!editando()?.internacional"
+                  [attr.aria-invalid]="invalido('cpf')"
+                  [attr.aria-describedby]="invalido('cpf') ? 'cli-cpf-erro' : null"
                 />
                 @if (invalido('cpf')) {
-                  <small class="erro-campo">Informe o CPF.</small>
+                  <small class="erro-campo" id="cli-cpf-erro" role="alert">
+                    @if (form.controls.cpf.hasError('cpfJaCadastrado')) {
+                      CPF já cadastrado.
+                        @if (cadastroEmReserva()) {
+                          <button type="button" class="btn-tour" (click)="cadastroBuscarExistente.emit(form.controls.cpf.value)">
+                            Buscar hóspede existente
+                          </button>
+                        } @else {
+                          Use a busca de Clientes para localizar o cadastro.
+                        }
+                    } @else {
+                      Informe o CPF.
+                    }
+                  </small>
                 }
               </div>
               <div class="campo">
-                <span class="lbl" id="lbl-nasc"
-                  >Data de nascimento <small class="req">*</small></span
-                >
-                <app-date formControlName="data_nascimento" aria-labelledby="lbl-nasc" />
+                <span class="lbl">Data de nascimento <small class="req">*</small></span>
+                <app-date
+                  formControlName="data_nascimento"
+                  rotulo="Data de nascimento"
+                  [obrigatorio]="true"
+                  [class.inval]="invalido('data_nascimento')"
+                  [erroId]="invalido('data_nascimento') ? 'cli-data-erro' : null"
+                />
                 @if (invalido('data_nascimento')) {
-                  <small class="erro-campo">Informe a data de nascimento.</small>
+                  <small class="erro-campo" id="cli-data-erro">Informe a data de nascimento.</small>
                 }
               </div>
             </div>
           </section>
 
-          <!-- Contato -->
-          <section class="dsec">
-            <div class="dsec-tit"><mat-icon>call</mat-icon> Contato</div>
+          <section class="dsec dsec-contato" aria-labelledby="cli-contato-titulo">
+            <h3 class="dsec-tit" id="cli-contato-titulo">
+              <mat-icon aria-hidden="true">call</mat-icon> Contato
+            </h3>
             <div class="dgrid">
               <div class="campo">
                 <label class="lbl" for="cli-email">E-mail</label>
@@ -355,250 +531,334 @@
               </div>
             </div>
           </section>
-
-          <!-- FNRH / endereço -->
-          <section class="dsec">
-            <div class="dsec-tit"><mat-icon>badge</mat-icon> Endereço &amp; FNRH</div>
-            <p class="dsec-sub">Usados na ficha nacional de registro de hóspedes.</p>
-            <div class="dgrid">
-              <div class="campo">
-                <label class="lbl" for="cli-nacio">Nacionalidade</label>
-                <div class="nac-sel">
-                  <input
-                    id="cli-nacio"
-                    class="input-inn"
-                    type="text"
-                    formControlName="nacionalidade"
-                    placeholder="Brasileira"
-                    autocomplete="off"
-                    role="combobox"
-                    [attr.aria-expanded]="nacAberto() && nacFiltradas().length > 0"
-                    aria-controls="nac-lista"
-                    [attr.aria-activedescendant]="nacIdx() >= 0 ? 'nac-' + nacIdx() : null"
-                    (focus)="abrirNac()"
-                    (input)="abrirNac()"
-                    (keydown)="teclaNac($event)"
-                  />
-                  @if (nacAberto() && nacFiltradas().length) {
-                    <div class="pais-fechar" (click)="nacAberto.set(false)"></div>
-                    <div
-                      class="pais-drop"
-                      id="nac-lista"
-                      role="listbox"
-                      aria-label="Nacionalidades"
-                    >
-                      <div class="pais-lista">
-                        @for (n of nacFiltradas(); track n; let i = $index) {
-                          <button
-                            type="button"
-                            role="option"
-                            id="nac-{{ i }}"
-                            class="pais-item"
-                            [class.sel]="i === nacIdx() || n === form.controls.nacionalidade.value"
-                            [attr.aria-selected]="i === nacIdx()"
-                            (mousedown)="$event.preventDefault()"
-                            (click)="selecionarNac(n)"
-                          >
-                            <span>{{ n }}</span>
-                          </button>
-                        }
-                      </div>
-                    </div>
-                  }
-                </div>
-              </div>
-              <div class="campo">
-                <label class="lbl" for="cli-natu">Naturalidade</label>
-                <input
-                  id="cli-natu"
-                  class="input-inn"
-                  type="text"
-                  formControlName="naturalidade"
-                  [matAutocomplete]="natuAuto"
-                  placeholder="Cidade de origem"
-                />
-                <mat-autocomplete #natuAuto="matAutocomplete">
-                  @for (m of municipiosNatu(); track m) {
-                    <mat-option [value]="m">{{ m }}</mat-option>
-                  }
-                </mat-autocomplete>
-              </div>
-              <div class="campo full">
-                <label class="lbl" for="cli-prof">Profissão</label>
-                <input
-                  id="cli-prof"
-                  class="input-inn"
-                  type="text"
-                  formControlName="profissao"
-                  [matAutocomplete]="profAuto"
-                  placeholder="Digite ou escolha"
-                />
-                <mat-autocomplete #profAuto="matAutocomplete">
-                  @for (p of profissoesFiltradas(); track p) {
-                    <mat-option [value]="p">{{ p }}</mat-option>
-                  }
-                </mat-autocomplete>
-              </div>
-              <div class="campo">
-                <label class="lbl" for="cli-cep">CEP</label>
-                <div class="cep-wrap">
-                  <input
-                    id="cli-cep"
-                    class="input-inn"
-                    type="text"
-                    inputmode="numeric"
-                    formControlName="cep"
-                    placeholder="00000-000"
-                    (input)="mascaraCep($event)"
-                  />
-                  @if (cepBuscando()) {
-                    <mat-icon class="cep-spin" aria-hidden="true">sync</mat-icon>
-                  }
-                </div>
-                @if (cepErro()) {
-                  <small class="cep-erro">CEP não encontrado — preencha manualmente.</small>
-                }
-              </div>
-              <div class="campo">
-                <label class="lbl" id="lbl-pais">País</label>
-                <div class="pais-sel">
-                  <button
-                    type="button"
-                    class="pais-btn"
-                    aria-labelledby="lbl-pais"
-                    [attr.aria-expanded]="paisAberto()"
-                    (click)="togglePais()"
-                  >
-                    @if (paisSelecionado(); as p) {
-                      <img
-                        class="flag"
-                        loading="lazy"
-                        decoding="async"
-                        [src]="bandeira(p.cca2)"
-                        [srcset]="bandeira(p.cca2, 80) + ' 2x'"
-                        alt=""
-                      />
-                    }
-                    <span class="pais-btn-txt">{{ form.controls.pais.value || 'Selecione' }}</span>
-                    <mat-icon>expand_more</mat-icon>
-                  </button>
-                  @if (paisAberto()) {
-                    <div class="pais-fechar" (click)="paisAberto.set(false)"></div>
-                    <div class="pais-drop" role="listbox" aria-label="Países">
-                      <div class="pais-busca-wrap">
-                        <mat-icon>search</mat-icon>
-                        <input
-                          type="search"
-                          [formControl]="paisBusca"
-                          placeholder="Buscar país…"
-                          aria-label="Buscar país"
-                        />
-                      </div>
-                      <div class="pais-lista">
-                        @for (p of paisesFiltrados(); track p.cca2) {
-                          <button
-                            type="button"
-                            role="option"
-                            class="pais-item"
-                            [class.sel]="p.nome === form.controls.pais.value"
-                            [attr.aria-selected]="p.nome === form.controls.pais.value"
-                            (click)="selecionarPais(p)"
-                          >
-                            <img
-                              loading="lazy"
-                              decoding="async"
-                              class="flag"
-                              [src]="bandeira(p.cca2)"
-                              alt=""
-                            />
-                            <span>{{ p.nome }}</span>
-                          </button>
-                        } @empty {
-                          <span class="pais-vazio">
-                            {{ paises().length ? 'Nenhum país encontrado' : 'Carregando…' }}
-                          </span>
-                        }
-                      </div>
-                    </div>
-                  }
-                </div>
-              </div>
-              <div class="campo full">
-                <label class="lbl" for="cli-logr">Logradouro</label>
-                <input
-                  id="cli-logr"
-                  class="input-inn"
-                  type="text"
-                  formControlName="logradouro"
-                  placeholder="Rua, avenida…"
-                />
-              </div>
-              <div class="campo">
-                <label class="lbl" for="cli-num">Número</label>
-                <input id="cli-num" class="input-inn" type="text" formControlName="numero" />
-              </div>
-              <div class="campo">
-                <label class="lbl" for="cli-compl">Complemento</label>
-                <input
-                  id="cli-compl"
-                  class="input-inn"
-                  type="text"
-                  formControlName="complemento"
-                  placeholder="Apto, bloco…"
-                />
-              </div>
-              <div class="campo">
-                <label class="lbl" for="cli-bairro">Bairro</label>
-                <input id="cli-bairro" class="input-inn" type="text" formControlName="bairro" />
-              </div>
-              <div class="campo">
-                <label class="lbl" for="cli-uf">Estado</label>
-                <select id="cli-uf" class="input-inn" formControlName="estado">
-                  <option value="">UF</option>
-                  @for (e of estados(); track e.sigla) {
-                    <option [value]="e.sigla">{{ e.sigla }} — {{ e.nome }}</option>
-                  }
-                </select>
-              </div>
-              <div class="campo">
-                <label class="lbl" for="cli-cidade">Cidade</label>
-                <input
-                  id="cli-cidade"
-                  class="input-inn"
-                  type="text"
-                  formControlName="cidade"
-                  [matAutocomplete]="cidAuto"
-                  placeholder="Digite ou escolha"
-                />
-                <mat-autocomplete #cidAuto="matAutocomplete">
-                  @for (m of municipiosCidade(); track m) {
-                    <mat-option [value]="m">{{ m }}</mat-option>
-                  }
-                </mat-autocomplete>
-              </div>
-            </div>
-          </section>
         </div>
-
-        <footer class="drawer-foot">
-          <span class="drawer-req"><small class="req">*</small> Campos obrigatórios</span>
-          <div class="drawer-foot-acoes">
-            <button class="btn-gray" type="button" (click)="fecharModal()">Cancelar</button>
-            <button class="btn-dark-blue" type="submit">
-              <mat-icon>save</mat-icon>
-              {{ editando() ? 'Salvar alterações' : 'Cadastrar cliente' }}
-            </button>
+        <section class="dsec-foto" aria-labelledby="cli-foto-titulo">
+          <div class="foto-cabecalho">
+            <h3 id="cli-foto-titulo" class="dsec-tit">Foto do hóspede</h3>
+            <p class="dsec-sub">Opcional</p>
           </div>
-        </footer>
-      </form>
-    </aside>
-  </div>
-}
+          <div class="avatar-lg">
+            @if (fotoPreview(); as url) {
+              <img loading="lazy" decoding="async" [src]="url" alt="Foto do cliente" />
+            } @else {
+              <mat-icon>person</mat-icon>
+            }
+          </div>
+          <div class="foto-acoes">
+            <button
+              type="button"
+              class="btn-foto"
+              [disabled]="salvandoCadastro()"
+              (click)="abrirCamera(camera)"
+            >
+              <mat-icon>photo_camera</mat-icon> Tirar foto
+            </button>
+            <button
+              type="button"
+              class="btn-foto"
+              [disabled]="salvandoCadastro()"
+              (click)="arq.click()"
+            >
+              <mat-icon>upload</mat-icon> Enviar arquivo
+            </button>
+            @if (fotoPreview() || editando()?.tem_foto) {
+              <button
+                type="button"
+                class="btn-foto"
+                [disabled]="salvandoCadastro()"
+                (click)="removerFoto()"
+              >
+                <mat-icon>delete</mat-icon> Remover
+              </button>
+            }
+          </div>
+          <input #arq type="file" accept="image/*" hidden (change)="arquivoFoto($event)" />
+        </section>
+      </div>
 
-@if (capturando()) {
-  <app-foto-capture (confirmada)="fotoCapturada($event)" (cancelada)="capturando.set(false)" />
-}
+      <section class="dsec dsec-endereco" aria-labelledby="cli-endereco-titulo">
+        <h3 class="dsec-tit" id="cli-endereco-titulo">
+          <mat-icon aria-hidden="true">location_on</mat-icon> Endereço e FNRH
+        </h3>
+        <p class="dsec-sub">Ficha Nacional de Registro de Hóspedes</p>
+        <div class="dgrid">
+          <div class="campo">
+            <label class="lbl" for="cli-nacio">Nacionalidade</label>
+            <div class="nac-sel" (focusout)="saiuDoSeletor($event, 'nacionalidade')">
+              <input
+                id="cli-nacio"
+                class="input-inn"
+                type="text"
+                formControlName="nacionalidade"
+                placeholder="Brasileira"
+                autocomplete="off"
+                role="combobox"
+                [attr.aria-expanded]="nacAberto() && nacFiltradas().length > 0"
+                [attr.aria-controls]="nacAberto() && nacFiltradas().length ? 'nac-lista' : null"
+                [attr.aria-activedescendant]="nacIdx() >= 0 ? 'nac-' + nacIdx() : null"
+                (focus)="abrirNac()"
+                (input)="abrirNac()"
+                (keydown)="teclaNac($event)"
+              />
+              @if (nacAberto() && nacFiltradas().length) {
+                <div class="pais-drop" id="nac-lista" role="listbox" aria-label="Nacionalidades">
+                  <div class="pais-lista">
+                    @for (n of nacFiltradas(); track n; let i = $index) {
+                      <button
+                        type="button"
+                        role="option"
+                        id="nac-{{ i }}"
+                        class="pais-item"
+                        [class.sel]="i === nacIdx() || n === form.controls.nacionalidade.value"
+                        [attr.aria-selected]="i === nacIdx()"
+                        (mousedown)="$event.preventDefault()"
+                        (click)="selecionarNac(n)"
+                      >
+                        <span>{{ n }}</span>
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+          <div class="campo">
+            <label class="lbl" for="cli-natu">Naturalidade</label>
+            <input
+              id="cli-natu"
+              class="input-inn"
+              type="text"
+              formControlName="naturalidade"
+              [matAutocomplete]="natuAuto"
+              placeholder="Cidade de origem"
+            />
+            <mat-autocomplete #natuAuto="matAutocomplete">
+              @for (m of municipiosNatu(); track m) {
+                <mat-option [value]="m">{{ m }}</mat-option>
+              }
+            </mat-autocomplete>
+          </div>
+          <div class="campo campo-profissao">
+            <label class="lbl" for="cli-prof">Profissão</label>
+            <input
+              id="cli-prof"
+              class="input-inn"
+              type="text"
+              formControlName="profissao"
+              [matAutocomplete]="profAuto"
+              placeholder="Digite ou escolha"
+            />
+            <mat-autocomplete #profAuto="matAutocomplete">
+              @for (p of profissoesFiltradas(); track p) {
+                <mat-option [value]="p">{{ p }}</mat-option>
+              }
+            </mat-autocomplete>
+          </div>
+          <div class="campo campo-cep">
+            <label class="lbl" for="cli-cep">CEP</label>
+            <div class="cep-wrap">
+              <input
+                id="cli-cep"
+                class="input-inn"
+                type="text"
+                inputmode="numeric"
+                formControlName="cep"
+                placeholder="00000-000"
+                (input)="mascaraCep($event)"
+              />
+              @if (cepBuscando()) {
+                <mat-icon class="cep-spin" aria-hidden="true">sync</mat-icon>
+              }
+            </div>
+            @if (cepErro()) {
+              <small class="cep-erro">CEP não encontrado — preencha manualmente.</small>
+            }
+          </div>
+          <div class="campo campo-pais">
+            <span class="lbl" id="lbl-pais">País</span>
+            <div
+              class="pais-sel"
+              (keydown.escape)="fecharSeletorPais($event)"
+              (focusout)="saiuDoSeletor($event, 'pais')"
+            >
+              <button
+                #paisBotao
+                type="button"
+                class="pais-btn"
+                aria-labelledby="lbl-pais cli-pais-valor"
+                [attr.aria-expanded]="paisAberto()"
+                [attr.aria-controls]="paisAberto() ? 'cli-pais-opcoes' : null"
+                (click)="togglePais()"
+              >
+                @if (paisSelecionado(); as p) {
+                  <img
+                    class="flag"
+                    loading="lazy"
+                    decoding="async"
+                    [src]="bandeira(p.cca2)"
+                    [srcset]="bandeira(p.cca2, 80) + ' 2x'"
+                    alt=""
+                  />
+                }
+                <span class="pais-btn-txt" id="cli-pais-valor">{{
+                  form.controls.pais.value || 'Selecione'
+                }}</span>
+                <mat-icon>expand_more</mat-icon>
+              </button>
+              @if (paisAberto()) {
+                <div class="pais-drop" id="cli-pais-opcoes">
+                  <div class="pais-busca-wrap">
+                    <mat-icon>search</mat-icon>
+                    <input
+                      type="search"
+                      [formControl]="paisBusca"
+                      placeholder="Buscar país…"
+                      aria-label="Buscar país"
+                    />
+                  </div>
+                  <div class="pais-lista" role="listbox" aria-label="Países">
+                    @for (p of paisesFiltrados(); track p.cca2) {
+                      <button
+                        type="button"
+                        role="option"
+                        class="pais-item"
+                        [class.sel]="p.nome === form.controls.pais.value"
+                        [attr.aria-selected]="p.nome === form.controls.pais.value"
+                        (click)="selecionarPais(p); paisBotao.focus()"
+                      >
+                        <img
+                          loading="lazy"
+                          decoding="async"
+                          class="flag"
+                          [src]="bandeira(p.cca2)"
+                          alt=""
+                        />
+                        <span>{{ p.nome }}</span>
+                      </button>
+                    } @empty {
+                      <span class="pais-vazio">
+                        {{ paises().length ? 'Nenhum país encontrado' : 'Carregando…' }}
+                      </span>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+          <div class="campo campo-logradouro">
+            <label class="lbl" for="cli-logr">Logradouro</label>
+            <input
+              id="cli-logr"
+              class="input-inn"
+              type="text"
+              formControlName="logradouro"
+              placeholder="Rua, avenida…"
+            />
+          </div>
+          <div class="campo campo-numero">
+            <label class="lbl" for="cli-num">Número</label>
+            <input id="cli-num" class="input-inn" type="text" formControlName="numero" />
+          </div>
+          <div class="campo">
+            <label class="lbl" for="cli-compl">Complemento</label>
+            <input
+              id="cli-compl"
+              class="input-inn"
+              type="text"
+              formControlName="complemento"
+              placeholder="Apto, bloco…"
+            />
+          </div>
+          <div class="campo campo-bairro">
+            <label class="lbl" for="cli-bairro">Bairro</label>
+            <input id="cli-bairro" class="input-inn" type="text" formControlName="bairro" />
+          </div>
+          <div class="campo campo-uf">
+            <label class="lbl" for="cli-uf">Estado</label>
+            <select id="cli-uf" class="input-inn" formControlName="estado">
+              <option value="">UF</option>
+              @for (e of estados(); track e.sigla) {
+                <option [value]="e.sigla">{{ e.sigla }} — {{ e.nome }}</option>
+              }
+            </select>
+          </div>
+          <div class="campo campo-cidade">
+            <label class="lbl" for="cli-cidade">Cidade</label>
+            <input
+              id="cli-cidade"
+              class="input-inn"
+              type="text"
+              formControlName="cidade"
+              [matAutocomplete]="cidAuto"
+              placeholder="Digite ou escolha"
+            />
+            <mat-autocomplete #cidAuto="matAutocomplete">
+              @for (m of municipiosCidade(); track m) {
+                <mat-option [value]="m">{{ m }}</mat-option>
+              }
+            </mat-autocomplete>
+          </div>
+        </div>
+      </section>
+    </form>
 
-@if (docsCliente(); as c) {
-  <app-documentos-modal [cliente]="c" (fechou)="docsCliente.set(null)" />
-}
+</ng-template>
+<ng-template #acoesCadastro>
+    <div class="cadastro-acoes">
+      <span class="cadastro-nota"><span class="req">*</span> Campos obrigatórios</span>
+      <div class="cadastro-botoes">
+        <button
+          class="btn-tour cadastro-cancelar"
+          type="button"
+          [disabled]="salvandoCadastro()"
+          (click)="cancelarCadastro()"
+        >
+          {{ cadastroEmReserva() ? 'Voltar à reserva' : 'Cancelar' }}
+        </button>
+        @if (!cadastroEmReserva()) {
+        <button
+          class="btn-dark-blue cadastro-salvar"
+          type="submit"
+          form="cliente-form"
+          [disabled]="preparandoFoto() || salvandoCadastro() || lendoIdentidade()"
+        >
+          <mat-icon aria-hidden="true">check</mat-icon>
+          {{
+            salvandoCadastro()
+              ? 'Salvando…'
+              : editando()
+                ? 'Salvar alterações'
+                : 'Cadastrar cliente'
+          }}
+        </button>
+        }
+        @if (!editando()) {
+          <button
+            class="btn-tour cadastro-reservar"
+            [class.btn-dark-blue]="cadastroEmReserva()"
+            type="button"
+            [disabled]="preparandoFoto() || salvandoCadastro() || lendoIdentidade()"
+            (click)="salvar(true)"
+          >
+            <mat-icon aria-hidden="true">event_available</mat-icon>
+            {{ salvandoCadastro() ? 'Salvando...' : 'Cadastrar e reservar' }}
+          </button>
+        }
+      </div>
+    </div>
+</ng-template>
+
+<ng-template #identidadeCamera let-dialogRef="dialogRef">
+  <app-foto-capture [emDialogo]="true" modo="documento" [identidade]="true"
+    [statusIdentidade]="statusCameraIdentidade()" [repetirIdentidade]="!lendoIdentidade() && !!statusCameraIdentidade()"
+    (videoIdentidade)="preencherPelaIdentidade($event)" (identidadeManual)="pararLeituraIdentidade()"
+    (confirmada)="preencherPelaIdentidade($event); dialogRef.close()" (cancelada)="dialogRef.close()" />
+</ng-template>
+
+<ng-template #camera let-dialogRef="dialogRef">
+  <app-foto-capture
+    [emDialogo]="true"
+    (confirmada)="fotoCapturada($event); dialogRef.close()"
+    (cancelada)="dialogRef.close()"
+  />
+</ng-template>

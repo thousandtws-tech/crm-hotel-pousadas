@@ -8,7 +8,7 @@ use axum::http::{header, HeaderMap, HeaderName, StatusCode};
 use axum::Json;
 use clarituz_application::actor::Ator;
 use clarituz_application::dto::{
-    AtivoInput, ClienteInput, DocumentoInput, FuncionarioInput, FuncionarioUpdate,
+    AtivoInput, ClienteInput, ClienteInternacionalInput, DocumentoInput, FuncionarioInput, FuncionarioUpdate, RegistroInput,
 };
 use clarituz_domain::entities::{Cliente, ClienteDocumento, Fnrh, Funcionario};
 use clarituz_domain::DomainError;
@@ -26,6 +26,8 @@ pub struct ClientesQuery {
     pub busca: Option<String>,
     #[serde(default)]
     pub apenas_ativos: bool,
+    #[serde(default)]
+    pub apenas_internacionais: bool,
 }
 
 pub async fn listar_clientes(
@@ -36,7 +38,7 @@ pub async fn listar_clientes(
     Ok(Json(
         s.services
             .clientes
-            .listar(q.busca, q.apenas_ativos, q.page)
+            .listar(q.busca, q.apenas_ativos, q.apenas_internacionais, q.page)
             .await?,
     ))
 }
@@ -56,6 +58,15 @@ pub async fn criar_cliente(
 ) -> Result<(axum::http::StatusCode, Json<Cliente>), AppError> {
     let c = s.services.clientes.criar(&ator, body).await?;
     Ok((axum::http::StatusCode::CREATED, Json(c)))
+}
+
+pub async fn criar_cliente_internacional(
+    State(s): State<AppState>,
+    ator: Ator,
+    Json(body): Json<ClienteInternacionalInput>,
+) -> Result<(StatusCode, Json<Cliente>), AppError> {
+    let cliente = s.services.clientes.criar_internacional(&ator, body).await?;
+    Ok((StatusCode::CREATED, Json(cliente)))
 }
 
 pub async fn atualizar_cliente(
@@ -313,11 +324,10 @@ pub async fn listar_funcionarios(
     ator: Ator,
     Query(q): Query<FuncionariosQuery>,
 ) -> Result<Json<Page<Funcionario>>, AppError> {
-    ator.exigir_gerencial()?;
     Ok(Json(
         s.services
             .funcionarios
-            .listar(q.apenas_ativos, q.page)
+            .listar_contas(&ator, q.apenas_ativos, q.page)
             .await?,
     ))
 }
@@ -338,6 +348,15 @@ pub async fn criar_funcionario(
 ) -> Result<(axum::http::StatusCode, Json<Funcionario>), AppError> {
     let f = s.services.funcionarios.criar(&ator, body).await?;
     Ok((axum::http::StatusCode::CREATED, Json(f)))
+}
+
+pub async fn criar_contador(
+    State(s): State<AppState>,
+    ator: Ator,
+    Json(body): Json<RegistroInput>,
+) -> Result<(StatusCode, Json<Funcionario>), AppError> {
+    let conta = s.services.funcionarios.criar_contador(&ator, body).await?;
+    Ok((StatusCode::CREATED, Json(conta)))
 }
 
 pub async fn atualizar_funcionario(

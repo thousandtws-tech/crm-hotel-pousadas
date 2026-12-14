@@ -1,5 +1,37 @@
 // Contratos do domínio estabelecimento (extraído de api.models.ts).
 
+export interface AparenciaInterface {
+  cor_icones: string | null;
+  cor_icones_menu: string | null;
+  preenchimento_icones: number | null;
+  peso_icones: number | null;
+  grau_icones: number | null;
+  tamanho_optico_icones: number | null;
+  grafico_primaria: string | null;
+  grafico_secundaria: string | null;
+  grafico_terciaria: string | null;
+  fundo_cartoes: string | null;
+  borda_cartoes: string | null;
+}
+
+export interface IdentidadeVisual {
+  nome: string | null;
+  primaria: string | null;
+  secundaria: string | null;
+  destaque: string | null;
+  version: number;
+  logo_versao: number | null;
+  icone_versao?: number | null;
+  aparencia?: AparenciaInterface;
+}
+
+export interface IdentidadeVisualInput extends Omit<IdentidadeVisual, 'logo_versao' | 'icone_versao'> {
+  logo?: { mime: string; conteudo: string };
+  restaurar_logo?: boolean;
+  icone?: { mime: string; conteudo: string };
+  remover_icone?: boolean;
+}
+
 export interface Estabelecimento {
   id: number;
   cnpj: string | null;

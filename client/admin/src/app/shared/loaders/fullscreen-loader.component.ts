@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
+import { NgOptimizedImage } from '@angular/common';
+import { IdentidadePousadaStore } from '@core/services/identidade-pousada.store';
 import { LoadingService } from '@core/services/loading.service';
-import { LoaderComponent } from './loader.component';
 
 /**
  * Overlay de tela cheia para esperas que bloqueiam o uso — boot da
@@ -9,14 +10,25 @@ import { LoaderComponent } from './loader.component';
  */
 @Component({
   selector: 'app-fullscreen-loader',
-  imports: [LoaderComponent],
+  imports: [NgOptimizedImage],
   template: `
     @if (loading.ativo()) {
-      <div class="fsl" role="alert" aria-busy="true" [attr.aria-label]="loading.rotulo()">
+      <div class="fsl">
         <div class="fsl-box">
-          <span class="fsl-logo" aria-hidden="true">EM</span>
-          <app-loader tipo="pulso" tamanho="lg" [rotulo]="loading.rotulo()" />
-          <p class="fsl-txt">{{ loading.rotulo() }}</p>
+          <div class="fsl-marca">
+            <div class="fsl-logo">
+              <img [ngSrc]="pousada.logo()" [alt]="pousada.nome()" fill priority (error)="pousada.usarLogoPadrao()" />
+            </div>
+          </div>
+          <div class="fsl-andamento">
+            <div class="fsl-meta">
+              <p class="fsl-txt" role="status">{{ loading.rotulo() }}</p>
+              @if (pousada.id(); as id) {
+                <span class="fsl-id">ID {{ id }}</span>
+              }
+            </div>
+            <div class="fsl-trilho" aria-hidden="true"></div>
+          </div>
         </div>
       </div>
     }
@@ -25,4 +37,5 @@ import { LoaderComponent } from './loader.component';
 })
 export class FullscreenLoaderComponent {
   protected readonly loading = inject(LoadingService);
+  protected readonly pousada = inject(IdentidadePousadaStore);
 }

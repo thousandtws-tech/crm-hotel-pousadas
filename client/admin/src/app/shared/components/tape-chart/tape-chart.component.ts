@@ -2,11 +2,12 @@
 import { Component, output } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { TapeChartStore } from './tape-chart.store';
 
 @Component({
   selector: 'app-tape-chart',
-  imports: [DatePipe, MatIconModule],
+  imports: [DatePipe, MatIconModule, MatTooltipModule],
   templateUrl: './tape-chart.component.html',
   styleUrls: ['./tape-chart.component.css', './tape-chart.extra.css'],
 })

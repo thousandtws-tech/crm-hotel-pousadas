@@ -1,20 +1,28 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { NavigationEnd, Router, provideRouter } from '@angular/router';
 import { SwUpdate } from '@angular/service-worker';
-import { of } from 'rxjs';
-import { App } from './app';
+import { Subject } from 'rxjs';
+import { App, protegerFluxoReserva } from './app';
 import { HOTEL_CONFIG } from './core/config/hotel-config';
 import { FALLBACK_ACCOMMODATIONS } from './core/services/accommodation.service';
 import { TestimonialService } from './core/services/testimonial.service';
 import { HeroComponent } from './features/home/components/hero/hero.component';
 
 describe('App & Authentic Copy Verification', () => {
+  let ready: Subject<{ type: string }>;
+  let broken: Subject<void>;
   beforeEach(async () => {
+    ready = new Subject();
+    broken = new Subject();
     await TestBed.configureTestingModule({
       imports: [App, HeroComponent],
       providers: [
         provideRouter([]),
-        { provide: SwUpdate, useValue: { versionUpdates: of(), unrecoverable: of() } },
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: SwUpdate, useValue: { versionUpdates: ready, unrecoverable: broken } },
       ]
     }).compileComponents();
   });
@@ -30,6 +38,30 @@ describe('App & Authentic Copy Verification', () => {
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('router-outlet')).toBeTruthy();
+  });
+
+  it('defers an available or unrecoverable update through booking and payment', () => {
+    const fixture = TestBed.createComponent(App);
+    const events = TestBed.inject(Router).events as Subject<NavigationEnd>;
+    events.next(new NavigationEnd(1, '/reservar?entrada=2026-12-12', '/reservar?entrada=2026-12-12'));
+    ready.next({ type: 'VERSION_READY' });
+    broken.next();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.sw-update')).toBeNull();
+    events.next(new NavigationEnd(2, '/pagar#simulado', '/pagar#simulado'));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.sw-update')).toBeNull();
+    events.next(new NavigationEnd(3, '/acomodacoes', '/acomodacoes'));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.sw-update')).toBeTruthy();
+  });
+
+  it('protects booking routes without swallowing unrelated route names', () => {
+    expect(protegerFluxoReserva('/embed/reservar?origem=teste')).toBe(true);
+    expect(protegerFluxoReserva('/reserva/pagamento/sucesso')).toBe(true);
+    expect(protegerFluxoReserva('/reservar;origem=teste')).toBe(true);
+    expect(protegerFluxoReserva('/reservar-agora')).toBe(false);
+    expect(protegerFluxoReserva('/termos-de-reserva')).toBe(false);
   });
 
   it('should expose authentic Pousada Espírito do Mar configuration in Cabo Frio', () => {

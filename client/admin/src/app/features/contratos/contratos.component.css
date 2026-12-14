@@ -15,14 +15,14 @@
   margin: 0;
   font-size: 0.75rem;
   font-weight: 600;
-  color: #4b95ab;
+  color: var(--brand-wave);
   letter-spacing: 0.04em;
 }
 .titulo {
   margin: 2px 0 0;
   font-size: 1.5rem;
   font-weight: 600;
-  color: #054054;
+  color: var(--brand-action);
 }
 .sub {
   margin: 4px 0 0;
@@ -62,7 +62,7 @@
   border-radius: 8px;
   flex-shrink: 0;
   background: #eef4f6;
-  color: #054054;
+  color: var(--brand-action);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -75,7 +75,7 @@
 .kpi-num {
   font-size: 1.5rem;
   font-weight: 600;
-  color: #054054;
+  color: var(--brand-action);
   line-height: 1.1;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
@@ -90,7 +90,7 @@
   padding: 3px 8px;
   border-radius: 6px;
   background: #eef4f6;
-  color: #054054;
+  color: var(--brand-action);
   font-family: monospace;
   font-size: 0.75rem;
   font-weight: 600;
@@ -108,7 +108,7 @@
   margin: 0 0 12px;
   font-size: 1rem;
   font-weight: 600;
-  color: #054054;
+  color: var(--brand-action);
 }
 .como-grid {
   display: grid;
@@ -126,7 +126,7 @@
   border-radius: 8px;
   flex-shrink: 0;
   background: #eef4f6;
-  color: #054054;
+  color: var(--brand-action);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -214,7 +214,7 @@
   font-size: 0.75rem;
   font-weight: 600;
   background: rgba(26, 111, 138, 0.1);
-  color: #1a6f8a;
+  color: var(--brand-secondary);
   margin-left: 6px;
 }
 .pill-off {
@@ -227,7 +227,7 @@
   gap: 4px;
   border: 1px solid #d7e0e6;
   background: #fff;
-  color: #1a6f8a;
+  color: var(--brand-secondary);
   border-radius: 6px;
   padding: 5px 8px;
   font-size: 0.75rem;
@@ -240,7 +240,7 @@
   height: 16px;
 }
 .mini-btn:hover {
-  border-color: #1a6f8a;
+  border-color: var(--brand-secondary);
 }
 .mini-btn.perigo {
   color: #b3402a;
@@ -249,7 +249,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: #1a6f8a;
+  background: var(--brand-secondary);
   color: #fff;
   border: none;
   border-radius: 8px;
@@ -268,7 +268,7 @@
   gap: 6px;
   border: 1px solid #d7e0e6;
   background: #fff;
-  color: #1a6f8a;
+  color: var(--brand-secondary);
   border-radius: 8px;
   padding: 0 16px;
   min-height: 38px;
@@ -293,7 +293,7 @@
 }
 .input-inn:focus {
   outline: none;
-  border-color: #1a6f8a;
+  border-color: var(--brand-secondary);
   box-shadow: 0 0 0 3px rgba(26, 111, 138, 0.14);
 }
 .mono {
@@ -326,7 +326,7 @@
 .modal h2 {
   margin: 0 0 8px;
   font-size: 1.125rem;
-  color: #054054;
+  color: var(--brand-action);
 }
 .modal-acoes {
   display: flex;

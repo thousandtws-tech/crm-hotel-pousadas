@@ -23,7 +23,7 @@ const CARTOES_POR_JANELA = 6;
   selector: 'app-flexible-stay-picker',
   imports: [IconComponent],
   template: `
-    <h3 class="font-serif text-center text-xl text-[#054054] mb-3">
+    <h3 class="font-serif text-center text-xl text-[var(--color-ocean-deep)] mb-3">
       Por quanto tempo você gostaria de ficar?
     </h3>
     <div class="flex justify-center flex-wrap gap-2 mb-7" role="radiogroup" aria-label="Duração da estadia">
@@ -35,18 +35,18 @@ const CARTOES_POR_JANELA = 6;
           [attr.aria-label]="p.titulo + ' — ' + p.ariaDescricao"
           class="px-5 py-2.5 rounded-lg border text-sm transition-colors"
           [class]="stayPreset() === p.valor
-            ? 'border-2 border-[#054054] bg-[#EEF4F6] text-[#054054] font-semibold shadow-sm'
-            : 'border-[#DCE6EA] text-[#054054] hover:border-[#4B95AB]'"
+            ? 'border-2 border-[var(--color-ocean-deep)] bg-[var(--color-ocean-tint)] text-[var(--color-ocean-deep)] font-semibold shadow-sm'
+            : 'border-[#DCE6EA] text-[var(--color-ocean-deep)] hover:border-[var(--color-ocean-light)]'"
           (click)="stayPreset.set(p.valor)"
         >{{ p.titulo }}</button>
       }
     </div>
 
-    <h3 class="font-serif text-center text-xl text-[#054054] mb-3">Quando você quer ir?</h3>
+    <h3 class="font-serif text-center text-xl text-[var(--color-ocean-deep)] mb-3">Quando você quer ir?</h3>
     <div class="flex items-center justify-between mb-2" aria-live="polite">
       <button
         type="button"
-        class="w-9 h-9 rounded-full border border-[#DCE6EA] text-[#054054] text-lg leading-none disabled:opacity-30 disabled:cursor-not-allowed hover:border-[#4B95AB] hover:bg-[#EEF4F6] transition-colors"
+        class="w-9 h-9 rounded-full border border-[#DCE6EA] text-[var(--color-ocean-deep)] text-lg leading-none disabled:opacity-30 disabled:cursor-not-allowed hover:border-[var(--color-ocean-light)] hover:bg-[var(--color-ocean-tint)] transition-colors"
         [disabled]="janela() === 0"
         aria-label="Meses anteriores"
         (click)="janela.set(janela() - 1)"
@@ -58,7 +58,7 @@ const CARTOES_POR_JANELA = 6;
       </span>
       <button
         type="button"
-        class="w-9 h-9 rounded-full border border-[#DCE6EA] text-[#054054] text-lg leading-none disabled:opacity-30 disabled:cursor-not-allowed hover:border-[#4B95AB] hover:bg-[#EEF4F6] transition-colors"
+        class="w-9 h-9 rounded-full border border-[#DCE6EA] text-[var(--color-ocean-deep)] text-lg leading-none disabled:opacity-30 disabled:cursor-not-allowed hover:border-[var(--color-ocean-light)] hover:bg-[var(--color-ocean-tint)] transition-colors"
         [disabled]="(janela() + 1) * CARTOES >= todos().length"
         aria-label="Meses seguintes"
         (click)="janela.set(janela() + 1)"
@@ -71,11 +71,11 @@ const CARTOES_POR_JANELA = 6;
           [attr.aria-pressed]="c.selecionado"
           class="rounded-2xl border p-4 flex flex-col items-start gap-2 transition-colors"
           [class]="c.selecionado
-            ? 'border-2 border-[#054054] bg-[#EEF4F6] text-[#054054] shadow-sm'
-            : 'border-[#DCE6EA] text-[#054054] hover:border-[#4B95AB]'"
+            ? 'border-2 border-[var(--color-ocean-deep)] bg-[var(--color-ocean-tint)] text-[var(--color-ocean-deep)] shadow-sm'
+            : 'border-[#DCE6EA] text-[var(--color-ocean-deep)] hover:border-[var(--color-ocean-light)]'"
           (click)="alternar(c.chave)"
         >
-          <span [class]="c.selecionado ? 'text-[#1A6F8A]' : 'text-[#8BA0A8]'">
+          <span [class]="c.selecionado ? 'text-[var(--color-ocean-medium)]' : 'text-[#8BA0A8]'">
             <app-icon name="calendar" [size]="22" aria-hidden="true" />
           </span>
           <span class="text-left">

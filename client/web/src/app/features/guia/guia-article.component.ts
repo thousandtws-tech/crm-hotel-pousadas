@@ -12,18 +12,18 @@ import { HOTEL_CONFIG } from '../../core/config/hotel-config';
   template: `
     @if (post(); as p) {
       <!-- Article Hero -->
-      <header class="relative pt-28 pb-16 sm:pt-32 sm:pb-20 lg:pt-40 lg:pb-24 bg-[#032B38] text-white overflow-hidden">
+      <header class="relative pt-28 pb-16 sm:pt-32 sm:pb-20 lg:pt-40 lg:pb-24 bg-[var(--color-ocean-dark)] text-white overflow-hidden">
         <div class="absolute inset-0 z-0">
           <img
             [src]="p.imagem"
             [alt]="p.imagemAlt"
             class="w-full h-full object-cover object-center filter brightness-[0.45]"
           />
-          <div class="absolute inset-0 bg-gradient-to-t from-[#032B38] via-[#032B38]/60 to-[#032B38]/20"></div>
+          <div class="absolute inset-0 bg-gradient-to-t from-[var(--color-ocean-dark)] via-[var(--color-ocean-dark)]/60 to-[var(--color-ocean-dark)]/20"></div>
         </div>
 
         <div class="relative z-10 container-editorial max-w-3xl mx-auto text-center flex flex-col items-center">
-          <span class="inline-flex items-center bg-[#DDA554] text-[#032B38] text-xs font-semibold px-3 py-1.5 rounded-lg mb-4">
+          <span class="inline-flex items-center bg-[var(--color-gold)] text-[var(--color-ocean-dark)] text-xs font-semibold px-3 py-1.5 rounded-lg mb-4">
             {{ p.categoria }}
           </span>
           <h1 class="font-serif text-3xl sm:text-5xl text-white font-bold leading-tight mb-4">
@@ -40,13 +40,13 @@ import { HOTEL_CONFIG } from '../../core/config/hotel-config';
         <div class="container-editorial">
           <div class="max-w-3xl mx-auto">
 
-            <p class="font-serif text-xl sm:text-2xl text-[#054054] leading-relaxed mb-10 sm:mb-12">
+            <p class="font-serif text-xl sm:text-2xl text-[var(--color-ocean-deep)] leading-relaxed mb-10 sm:mb-12">
               {{ p.resumo }}
             </p>
 
             @for (sec of p.secoes; track sec.titulo) {
               <section class="mb-9 sm:mb-10">
-                <h2 class="font-serif text-2xl sm:text-3xl text-[#054054] mb-4">{{ sec.titulo }}</h2>
+                <h2 class="font-serif text-2xl sm:text-3xl text-[var(--color-ocean-deep)] mb-4">{{ sec.titulo }}</h2>
                 @for (par of sec.paragrafos; track par) {
                   <p class="type-body text-base mb-4">{{ par }}</p>
                 }
@@ -54,7 +54,7 @@ import { HOTEL_CONFIG } from '../../core/config/hotel-config';
             }
 
             <!-- CTA -->
-            <div class="mt-12 bg-[#032B38] rounded-xl p-7 sm:p-10 text-center">
+            <div class="mt-12 bg-[var(--color-ocean-dark)] rounded-xl p-7 sm:p-10 text-center">
               <h2 class="font-serif text-2xl sm:text-3xl text-white mb-3">
                 Hospede-se perto da Praia do Peró
               </h2>
@@ -75,7 +75,7 @@ import { HOTEL_CONFIG } from '../../core/config/hotel-config';
             <!-- Related -->
             @if (relacionados().length) {
               <div class="mt-14">
-                <h2 class="font-serif text-2xl text-[#054054] mb-6">Continue explorando o guia</h2>
+                <h2 class="font-serif text-2xl text-[var(--color-ocean-deep)] mb-6">Continue explorando o guia</h2>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   @for (rel of relacionados(); track rel.slug) {
                     <a [routerLink]="['/guia', rel.slug]" class="group flex gap-4 bg-white border border-[#DCE6EA] rounded-xl p-4 hover:shadow-[0_10px_30px_rgba(5,64,84,0.10)] transition-shadow">
@@ -84,7 +84,7 @@ import { HOTEL_CONFIG } from '../../core/config/hotel-config';
                       </div>
                       <div class="min-w-0">
                         <span class="text-xs text-[#8A5A1E] block mb-1">{{ rel.categoria }}</span>
-                        <span class="font-serif text-base text-[#054054] group-hover:text-[#8A5A1E] transition-colors leading-snug line-clamp-2">{{ rel.titulo }}</span>
+                        <span class="font-serif text-base text-[var(--color-ocean-deep)] group-hover:text-[#8A5A1E] transition-colors leading-snug line-clamp-2">{{ rel.titulo }}</span>
                       </div>
                     </a>
                   }
@@ -98,7 +98,7 @@ import { HOTEL_CONFIG } from '../../core/config/hotel-config';
     } @else {
       <section class="py-44 text-center bg-white">
         <div class="max-w-md mx-auto px-6">
-          <h1 class="font-serif text-3xl text-[#054054] mb-4">Artigo não encontrado</h1>
+          <h1 class="font-serif text-3xl text-[var(--color-ocean-deep)] mb-4">Artigo não encontrado</h1>
           <p class="type-body mb-8">O conteúdo solicitado não está disponível.</p>
           <a routerLink="/guia" class="btn-primary">Voltar ao guia</a>
         </div>

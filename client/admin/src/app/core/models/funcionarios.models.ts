@@ -1,5 +1,7 @@
 // Contratos do domínio funcionarios (extraído de api.models.ts).
 
+export const NIVEL_CONTADOR = 4;
+
 export interface FuncionarioView {
   id: number;
   nome: string;

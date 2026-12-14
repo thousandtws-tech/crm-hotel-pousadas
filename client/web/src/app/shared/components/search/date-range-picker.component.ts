@@ -1,4 +1,8 @@
-import { Component, computed, input, model, signal } from '@angular/core';
+import { Component, computed, inject, input, model, signal } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { catchError, distinctUntilChanged, map, of, startWith, switchMap } from 'rxjs';
+import { GuestsDraft } from '../../../core/models/search.models';
+import { AvailabilityService, DiariasCalendario, DiariasCalendarioQuery } from '../../../core/services/availability.service';
 import {
   addCalendarMonth,
   addCalendarMonths,
@@ -23,6 +27,8 @@ const MESES_PT = [
   'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
 ];
 const DIAS_PT = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+const FORMATO_DIARIA = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const DIARIAS_VAZIAS: DiariasCalendario = {};
 
 export function rotuloMes(m: number): string {
   return MESES_PT[m - 1];
@@ -45,14 +51,14 @@ export function rotuloMes(m: number): string {
     <div class="relative">
       <button
         type="button"
-        class="absolute -top-1 left-0 w-10 h-10 rounded-full text-[#054054] text-xl leading-none disabled:opacity-25 disabled:cursor-not-allowed hover:bg-[#EEF4F6] transition-colors"
+        class="absolute -top-1 left-0 w-10 h-10 rounded-full text-[var(--color-ocean-deep)] text-xl leading-none disabled:opacity-25 disabled:cursor-not-allowed hover:bg-[var(--color-ocean-tint)] transition-colors"
         [disabled]="!podeVoltar()"
         aria-label="Mês anterior"
         (click)="navegar(-1)"
       >‹</button>
       <button
         type="button"
-        class="absolute -top-1 right-0 w-10 h-10 rounded-full text-[#054054] text-xl leading-none disabled:opacity-25 disabled:cursor-not-allowed hover:bg-[#EEF4F6] transition-colors"
+        class="absolute -top-1 right-0 w-10 h-10 rounded-full text-[var(--color-ocean-deep)] text-xl leading-none disabled:opacity-25 disabled:cursor-not-allowed hover:bg-[var(--color-ocean-tint)] transition-colors"
         [disabled]="!podeAvancar()"
         aria-label="Próximo mês"
         (click)="navegar(1)"
@@ -61,7 +67,7 @@ export function rotuloMes(m: number): string {
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-6">
         @for (mes of [mesVisivel(), mesSeguinte()]; track mes.y + '-' + mes.m; let i = $index) {
           <div [class]="i === 1 ? 'hidden sm:block' : ''">
-            <h4 class="font-serif text-center text-lg text-[#054054] mb-1.5">
+            <h4 class="font-serif text-center text-lg text-[var(--color-ocean-deep)] mb-1.5">
               {{ rotuloMes(mes.m) }} de {{ mes.y }}
             </h4>
             <div class="grid grid-cols-7" role="grid" [attr.aria-label]="rotuloMes(mes.m) + ' de ' + mes.y">
@@ -75,7 +81,7 @@ export function rotuloMes(m: number): string {
                   <button
                     type="button"
                     role="gridcell"
-                    class="relative aspect-square min-h-10 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-[#1A6F8A] focus-visible:rounded-full"
+                    class="relative aspect-square min-h-12 flex flex-col items-center justify-center text-sm transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-ocean-medium)] focus-visible:rounded-full"
                     [class]="classeCelula(cel.data)"
                     [disabled]="cel.desabilitada"
                     [attr.data-dia]="formatDate(cel.data)"
@@ -88,9 +94,14 @@ export function rotuloMes(m: number): string {
                     (blur)="pairar(null)"
                     (keydown)="teclaDia($event, cel.data)"
                   >
-                    {{ cel.data.d }}
+                    <span>{{ cel.data.d }}</span>
+                    @if (!cel.desabilitada && diarias().valores[cel.chave] != null) {
+                      <span class="tabular-nums text-[10px] leading-tight" aria-hidden="true">
+                        {{ formatarDiaria(diarias().valores[cel.chave]) }}
+                      </span>
+                    }
                     @if (ehHoje(cel.data) && !selecionada(cel.data)) {
-                      <span class="absolute bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-[#DDA554]" aria-hidden="true"></span>
+                      <span class="absolute bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-[var(--color-gold)]" aria-hidden="true"></span>
                     }
                   </button>
                 }
@@ -99,6 +110,19 @@ export function rotuloMes(m: number): string {
           </div>
         }
       </div>
+      <p class="mt-3 text-xs text-[#536B73]" role="status">
+        @switch (diarias().estado) {
+          @case ('carregando') { Consultando diárias… }
+          @case ('erro') { Não foi possível carregar as diárias. Consulte a disponibilidade para ver os valores. }
+          @case ('pronto') {
+            @if (!temDiarias()) {
+              Nenhuma diária disponível para esta seleção.
+            } @else {
+              Menor diária disponível (R$)
+            }
+          }
+        }
+      </p>
     </div>
   `,
 })
@@ -108,7 +132,10 @@ export class DateRangePickerComponent {
   public readonly checkOut = model<string>('');
   public readonly hoje = input.required<CivilDate>();
   public readonly horizonte = input.required<CivilDate>();
+  public readonly hospedes = input.required<GuestsDraft>();
+  public readonly acomodacaoSlug = input('');
 
+  private readonly disponibilidade = inject(AvailabilityService);
   protected readonly DIAS = DIAS_PT;
   protected readonly formatDate = formatDate;
   protected readonly rotuloMes = rotuloMes;
@@ -123,6 +150,32 @@ export class DateRangePickerComponent {
     return { y: base.y, m: base.m, d: 1 };
   });
   protected readonly mesSeguinte = computed(() => addCalendarMonth(this.mesVisivel()));
+  private readonly consultaDiarias = computed<DiariasCalendarioQuery | null>(() => {
+    const g = this.hospedes();
+    const hospedes = g.adults + g.children + g.infants;
+    const visivel = this.mesVisivel();
+    const inicio = compareDates(visivel, this.hoje()) < 0 ? this.hoje() : visivel;
+    const limite = addDays(this.horizonte(), 1);
+    const fimJanela = addCalendarMonth(this.mesSeguinte());
+    const fim = compareDates(fimJanela, limite) < 0 ? fimJanela : limite;
+    if (g.adults < 1 || hospedes > 20 || compareDates(inicio, fim) >= 0) return null;
+    return { inicio: formatDate(inicio), fim: formatDate(fim), hospedes, acomodacao_slug: this.acomodacaoSlug() };
+  });
+  protected readonly diarias = toSignal(
+    toObservable(this.consultaDiarias).pipe(
+      distinctUntilChanged((a, b) => a?.inicio === b?.inicio && a?.fim === b?.fim &&
+        a?.hospedes === b?.hospedes && a?.acomodacao_slug === b?.acomodacao_slug),
+      switchMap((consulta) => consulta
+        ? this.disponibilidade.diariasCalendario(consulta).pipe(
+            map((valores) => ({ estado: 'pronto' as const, valores })),
+            startWith({ estado: 'carregando' as const, valores: DIARIAS_VAZIAS }),
+            catchError(() => of({ estado: 'erro' as const, valores: DIARIAS_VAZIAS })),
+          )
+        : of({ estado: 'inativo' as const, valores: DIARIAS_VAZIAS })),
+    ),
+    { initialValue: { estado: 'inativo', valores: DIARIAS_VAZIAS } as const },
+  );
+  protected readonly temDiarias = computed(() => Object.keys(this.diarias().valores).length > 0);
   /** Saída candidata sob o cursor/foco (só quando aguardando saída). */
   protected readonly previewFim = signal<CivilDate | null>(null);
 
@@ -208,16 +261,22 @@ export class DateRangePickerComponent {
     const desabilitada = compareDates(dia, this.hoje()) < 0 || compareDates(dia, this.horizonte()) > 0;
     if (desabilitada) return 'text-[#CBD7DC] cursor-not-allowed';
     const eBorda = (i && diffDays(dia, i) === 0) || (f && diffDays(dia, f) === 0);
-    if (eBorda) return 'bg-[#054054] text-white font-semibold rounded-full shadow-md';
+    if (eBorda) return 'bg-[var(--color-ocean-deep)] text-white font-semibold rounded-full shadow-md';
     if (i && f && compareDates(dia, i) > 0 && compareDates(dia, f) < 0) {
       // Barra contínua em névoa oceânica entre entrada e saída.
-      return 'bg-[#EEF4F6] text-[#054054]';
+      return 'bg-[var(--color-ocean-tint)] text-[var(--color-ocean-deep)]';
     }
-    return 'text-[#054054] rounded-full hover:ring-1 hover:ring-[#4B95AB]';
+    return 'text-[var(--color-ocean-deep)] rounded-full hover:ring-1 hover:ring-[var(--color-ocean-light)]';
   }
 
   protected ariaDia(dia: CivilDate): string {
-    return `${dia.d} de ${rotuloMes(dia.m)} de ${dia.y}`;
+    const data = `${dia.d} de ${rotuloMes(dia.m)} de ${dia.y}`;
+    const valor = this.diarias().valores[formatDate(dia)];
+    return valor == null ? data : `${data}, diária a partir de R$ ${this.formatarDiaria(valor)}`;
+  }
+
+  protected formatarDiaria(valor: string | number): string {
+    return FORMATO_DIARIA.format(Number(valor)).replace(/,00$/, '');
   }
 
   /** Setas movem o foco entre dias; Enter/Espaço nativos selecionam. */

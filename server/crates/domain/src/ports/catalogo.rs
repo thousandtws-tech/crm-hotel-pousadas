@@ -1,7 +1,7 @@
 use crate::entities::{
-    Acomodacao, EnderecoEstabelecimento, Estabelecimento, FormaPagamento, Frigobar, ItemFrigobar,
-    NovoLog, Quarto, TarifaHistorico, TarifaOcupacao, TarifaPeriodo, TipoAcomodacao,
-    VagaEstacionamento,
+    Acomodacao, AlteracaoLogo, DadosIdentidadeVisual, EnderecoEstabelecimento, Estabelecimento,
+    FormaPagamento, Frigobar, IdentidadeVisual, ItemFrigobar, NovoLog, Quarto, TarifaHistorico,
+    TarifaOcupacao, TarifaPeriodo, TipoAcomodacao, VagaEstacionamento,
 };
 use crate::error::DomainError;
 use crate::queries::ItemFrigobarView;
@@ -301,6 +301,14 @@ pub struct DadosEndereco {
 
 #[async_trait]
 pub trait EstabelecimentoRepository: Send + Sync {
+    async fn identidade(&self) -> Result<IdentidadeVisual, DomainError>;
+    async fn salvar_identidade(
+        &self,
+        dados: &DadosIdentidadeVisual,
+        logo: AlteracaoLogo,
+        icone: AlteracaoLogo,
+        log: NovoLog,
+    ) -> Result<IdentidadeVisual, DomainError>;
     async fn obter(&self) -> Result<Option<Estabelecimento>, DomainError>;
     async fn obter_endereco(&self) -> Result<Option<EnderecoEstabelecimento>, DomainError>;
     async fn salvar_dados(

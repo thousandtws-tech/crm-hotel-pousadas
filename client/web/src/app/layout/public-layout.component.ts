@@ -11,7 +11,7 @@ import { MotionService } from '../core/services/motion.service';
   imports: [RouterOutlet, HeaderComponent, FooterComponent, WhatsappFloatComponent, CookieConsentComponent],
   template: `
     <a href="#main-content" class="skip-link">Ir para o conteúdo</a>
-    <div class="min-h-screen flex flex-col bg-white text-[#054054]">
+    <div class="min-h-screen flex flex-col bg-white text-[var(--color-ocean-deep)]">
       <app-header></app-header>
       <main id="main-content" class="flex-grow" tabindex="-1">
         <router-outlet></router-outlet>

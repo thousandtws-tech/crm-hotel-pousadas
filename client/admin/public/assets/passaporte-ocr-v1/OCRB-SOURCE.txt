@@ -1,0 +1,4 @@
+Source: https://github.com/Shreeshrii/tessdata_ocrb/tree/0daabbebc043922effa111711a5804467bf961d4
+File: ocrb_int.traineddata, unchanged
+License: Apache-2.0 (OCRB-LICENSE.txt)
+SHA256: 814F0D862538249D4122DB8D41807B08FD7C31181455DF7F596A2ED5CE4434EE

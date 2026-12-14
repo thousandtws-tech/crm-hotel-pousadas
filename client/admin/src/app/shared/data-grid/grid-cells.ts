@@ -21,53 +21,167 @@ export function fmtDataHoraGrid(v: string | null | undefined, comAno = false): s
     : `${p(d.getDate())}/${p(d.getMonth() + 1)}`;
   return `${data} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
-import { Component } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
+import { FotoClienteComponent } from '@shared/components/foto-cliente/foto-cliente.component';
 import { ICellRendererAngularComp } from 'ag-grid-angular';
 import { ICellRendererParams } from 'ag-grid-community';
 
 export interface AcaoDef<T> {
   icone: string;
   titulo: string;
-  onClick: (d: T) => void;
+  rotulo?: string;
+  noMenu?: boolean;
+  onClick: (d: T, origem?: HTMLButtonElement) => void;
   /** Classe extra do botão — ex.: 'perigo' p/ ações destrutivas. */
   classe?: string;
 }
 
 /** Botões de ação no padrão `.acao-btn` (ícone Material). */
 @Component({
-  imports: [MatIconModule],
+  selector: 'app-acoes-linha',
+  imports: [MatIconModule, MatMenuModule],
   template: `
-    @for (a of itens; track a.icone + a.titulo) {
+    @for (a of acoes(); track a.icone + a.titulo) {
+      @if (!a.noMenu) {
+        <button
+          type="button"
+          class="dg-acao {{ a.classe ?? '' }}"
+          [title]="a.titulo"
+          [attr.aria-label]="a.titulo"
+          (keydown.enter)="$event.stopPropagation()"
+          (keydown.space)="$event.stopPropagation()"
+          (click)="$event.stopPropagation(); a.onClick(dado())"
+        >
+          <mat-icon>{{ a.icone }}</mat-icon>
+          @if (a.rotulo) {
+            <span class="dg-acao-rotulo">{{ a.rotulo }}</span>
+          }
+        </button>
+      }
+    }
+    @if (temMenu()) {
       <button
         type="button"
-        class="dg-acao {{ a.classe ?? '' }}"
-        [title]="a.titulo"
-        [attr.aria-label]="a.titulo"
-        (click)="executar($event, a)"
+        class="dg-acao"
+        title="Mais ações"
+        aria-label="Mais ações"
+        #botaoMenu
+        [matMenuTriggerFor]="menu"
+        (keydown.enter)="$event.stopPropagation()"
+        (keydown.space)="$event.stopPropagation()"
+        (click)="$event.stopPropagation()"
       >
-        <mat-icon>{{ a.icone }}</mat-icon>
+        <mat-icon>more_horiz</mat-icon>
       </button>
+      <mat-menu #menu="matMenu">
+        @for (a of acoes(); track a.icone + a.titulo) {
+          @if (a.noMenu) {
+            <button
+              mat-menu-item
+              type="button"
+              [class.perigo-menu]="a.classe === 'perigo'"
+              (click)="a.onClick(dado(), botaoMenu)"
+            >
+              <mat-icon>{{ a.icone }}</mat-icon>
+              <span>{{ a.titulo }}</span>
+            </button>
+          }
+        }
+      </mat-menu>
     }
   `,
   styles: `
-    :host { display:flex; align-items:center; gap:2px; height:100%; justify-content:center; }
-    .dg-acao { display:inline-flex; align-items:center; justify-content:center;
-      width:30px; height:30px; border:1px solid #dde5ea; border-radius:8px;
-      background:#fff; color:#4e6270; cursor:pointer; padding:0;
-      transition:background-color .12s, border-color .12s, color .12s, box-shadow .12s; }
-    .dg-acao:hover { background:#eef4f7; border-color:#9db6c2; color:#054054; }
-    .dg-acao:focus-visible { outline:2px solid #054054; outline-offset:1px; }
-    .dg-acao.perigo { color:#b3261e; border-color:#f0d3d1; background:#fdf7f6; }
-    .dg-acao.perigo:hover { background:#fdecea; border-color:#e5a49f; box-shadow:0 1px 3px rgba(179,38,30,.18); }
-    .dg-acao.ok { color:#146c2e; border-color:#cde8d3; background:#f4faf5; }
-    .dg-acao.ok:hover { background:#e4f6e8; border-color:#9fd4ad; }
-    .dg-acao mat-icon { font-size:18px; width:18px; height:18px; }
+    :host {
+      display: flex;
+      align-items: center;
+      gap: var(--dg-acoes-espaco, 2px);
+      height: 100%;
+      justify-content: var(--dg-acoes-alinhamento, center);
+    }
+    .dg-acao {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: var(--dg-acao-tamanho, 30px);
+      height: var(--dg-acao-tamanho, 30px);
+      border: 1px solid #dde5ea;
+      border-radius: 8px;
+      background: #fff;
+      color: #4e6270;
+      cursor: pointer;
+      padding: 0;
+      transition:
+        background-color 0.12s,
+        border-color 0.12s,
+        color 0.12s,
+        box-shadow 0.12s;
+    }
+    .dg-acao:has(.dg-acao-rotulo) {
+      width: auto;
+      gap: 4px;
+      padding-inline: 6px;
+    }
+    .dg-acao-rotulo {
+      font-size: 0.75rem;
+      font-weight: 650;
+    }
+    .dg-acao:hover {
+      background: var(--brand-hover);
+      border-color: #9db6c2;
+      color: var(--brand-action);
+    }
+    .dg-acao:focus-visible {
+      outline: 2px solid var(--brand-focus);
+      outline-offset: 1px;
+    }
+    .dg-acao.perigo {
+      margin-inline-start: var(--dg-perigo-margem, 0);
+      color: #b3261e;
+      border-color: #f0d3d1;
+      background: #fdf7f6;
+    }
+    .dg-acao.perigo:hover {
+      background: #fdecea;
+      border-color: #e5a49f;
+      box-shadow: 0 1px 3px rgba(179, 38, 30, 0.18);
+    }
+    .dg-acao.ok {
+      color: #146c2e;
+      border-color: #cde8d3;
+      background: #f4faf5;
+    }
+    .dg-acao.ok:hover {
+      background: #e4f6e8;
+      border-color: #9fd4ad;
+    }
+    .dg-acao mat-icon {
+      font-size: 18px;
+      width: 18px;
+      height: 18px;
+    }
+    .perigo-menu,
+    .perigo-menu mat-icon {
+      color: #a32624;
+    }
   `,
+})
+export class AcoesLinhaComponent<T = unknown> {
+  readonly acoes = input.required<AcaoDef<T>[]>();
+  readonly dado = input.required<T>();
+
+  protected readonly temMenu = computed(() => this.acoes().some((acao) => acao.noMenu));
+}
+
+@Component({
+  imports: [AcoesLinhaComponent],
+  template: `<app-acoes-linha [acoes]="itens" [dado]="dado" />`,
+  styles: ':host { display: block; height: 100%; }',
 })
 export class AcoesCell<T = unknown> implements ICellRendererAngularComp {
   protected itens: AcaoDef<T>[] = [];
-  private dado!: T;
+  protected dado!: T;
 
   agInit(params: ICellRendererParams<T> & { acoes: (d: T) => AcaoDef<T>[] }): void {
     this.dado = params.data as T;
@@ -76,14 +190,11 @@ export class AcoesCell<T = unknown> implements ICellRendererAngularComp {
   refresh(): boolean {
     return false;
   }
-  protected executar(ev: MouseEvent, a: AcaoDef<T>): void {
-    ev.stopPropagation();
-    a.onClick(this.dado);
-  }
 }
 
 export interface StatusCellParams<T> {
   rotulo: (d: T) => string;
+  extra?: (d: T) => string;
   /** Classes do chip — ex.: (d) => d.ativo ? 'ok' : 'off'. Mapeadas p/ dg-st-<x>. */
   tom: (d: T) => 'ok' | 'aviso' | 'erro' | 'neutro' | 'info';
   /** Cores customizadas (sobrepõe o tom) — ex.: mapa de status por cor do domínio. */
@@ -96,6 +207,7 @@ export interface StatusCellParams<T> {
 
 /** Chip de status pill (verde/âmbar/vermelho/cinza/azul), opcionalmente clicável. */
 @Component({
+  host: { '[class.dg-st-duplo]': '!!textoExtra' },
   template: `
     @if (acao) {
       <button
@@ -119,11 +231,15 @@ export interface StatusCellParams<T> {
         >{{ texto }}</span
       >
     }
+    @if (textoExtra) {
+      <span class="dg-st info dg-st-extra">{{ textoExtra }}</span>
+    }
   `,
   styles: `
     :host { display:flex; align-items:center; height:100%; }
-    .dg-st { padding:.18rem .55rem; border-radius:4px; font-size:.75rem; font-weight:600;
-      white-space:nowrap; }
+    :host(.dg-st-duplo) { flex-direction:column; justify-content:center; align-items:flex-start; gap:3px; }
+    .dg-st { padding:4px 8px; border-radius:6px; font-size:.75rem; font-weight:600;
+      line-height:1.25; white-space:nowrap; }
     /* Tons dessaturados — fundo quase neutro + texto escuro, padrão enterprise. */
     .dg-st.ok { background:#e9f1ea; color:#2f5d3d; }
     .dg-st.aviso { background:#f2efe6; color:#6d5a1c; }
@@ -137,6 +253,7 @@ export interface StatusCellParams<T> {
 })
 export class StatusChipCell<T = unknown> implements ICellRendererAngularComp {
   protected texto = '';
+  protected textoExtra = '';
   protected tom = 'neutro';
   protected corCustom: { fundo: string; texto: string } | null = null;
   protected dica = '';
@@ -147,6 +264,7 @@ export class StatusChipCell<T = unknown> implements ICellRendererAngularComp {
   agInit(params: ICellRendererParams<T> & StatusCellParams<T>): void {
     this.dado = params.data as T;
     this.texto = params.rotulo(this.dado);
+    this.textoExtra = params.extra?.(this.dado) ?? '';
     this.tom = params.tom(this.dado);
     this.corCustom = params.cor?.(this.dado) ?? null;
     this.dica = params.title?.(this.dado) ?? '';
@@ -164,56 +282,140 @@ export class StatusChipCell<T = unknown> implements ICellRendererAngularComp {
 
 export interface LinhaPrincipal<T> {
   foto?: (d: T) => string | null | undefined;
+  fotoClienteId?: (d: T) => number | null;
   iniciais?: (d: T) => string;
   titulo: (d: T) => string;
   subtitulo?: (d: T) => string;
+  abrir?: (d: T) => void;
 }
 
 /** Avatar (foto ou iniciais) + título forte + subtítulo — célula "quem". */
 @Component({
+  imports: [FotoClienteComponent],
   template: `
-    <span class="dg-avatar">
-      @if (url) {
+    <span class="dg-avatar" aria-hidden="true">
+      @if (fotoClienteId; as id) {
+        <app-foto-cliente [idCliente]="id">
+          <span class="dg-iniciais">{{ letras }}</span>
+        </app-foto-cliente>
+      } @else if (url) {
         <img loading="lazy" decoding="async" [src]="url" alt="" />
       } @else {
         <span class="dg-iniciais">{{ letras }}</span>
       }
     </span>
     <span class="dg-txt">
-      <strong>{{ titulo }}</strong>
+      @if (abrir) {
+        <button
+          type="button"
+          class="dg-abrir"
+          [title]="titulo"
+          [attr.aria-label]="'Abrir reserva de ' + titulo"
+          (keydown.enter)="$event.stopPropagation()"
+          (keydown.space)="$event.stopPropagation()"
+          (click)="selecionar($event)"
+        >
+          {{ titulo }}
+        </button>
+      } @else {
+        <strong>{{ titulo }}</strong>
+      }
       @if (sub) {
         <small>{{ sub }}</small>
       }
     </span>
   `,
   styles: `
-    :host { display:flex; align-items:center; gap:.6rem; height:100%; min-width:0; }
-    .dg-avatar { display:inline-flex; align-items:center; justify-content:center;
-      width:34px; height:34px; border-radius:50%; overflow:hidden; flex-shrink:0;
-      background:#054054; color:#fff; font-size:.72rem; font-weight:700; }
-    .dg-avatar img { width:100%; height:100%; object-fit:cover; }
-    .dg-txt { display:flex; flex-direction:column; min-width:0; line-height:1.2; }
-    .dg-txt strong { font-size:.85rem; color:#1c313a; white-space:nowrap;
-      overflow:hidden; text-overflow:ellipsis; }
-    .dg-txt small { font-size:.74rem; color:#78909c; white-space:nowrap;
-      overflow:hidden; text-overflow:ellipsis; }
+    :host {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      height: 100%;
+      min-width: 0;
+    }
+    .dg-avatar {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      overflow: hidden;
+      flex-shrink: 0;
+      background: var(--dg-avatar-fundo, #054054);
+      color: var(--dg-avatar-texto, #fff);
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+    .dg-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .dg-txt {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      line-height: 1.2;
+    }
+    .dg-txt strong,
+    .dg-abrir {
+      font-size: 0.85rem;
+      color: #1c313a;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dg-abrir {
+      border: 0;
+      padding: 0;
+      background: none;
+      text-align: start;
+      cursor: pointer;
+      color: #054054;
+      font-weight: 650;
+    }
+    .dg-abrir:hover {
+      text-decoration: underline;
+    }
+    .dg-abrir:focus-visible {
+      outline: 2px solid #246d80;
+      outline-offset: -2px;
+      border-radius: 3px;
+    }
+    .dg-txt small {
+      font-size: 0.74rem;
+      color: var(--dg-texto-secundario, #78909c);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
   `,
 })
 export class AvatarNomeCell<T = unknown> implements ICellRendererAngularComp {
   protected url: string | null = null;
+  protected fotoClienteId: number | null = null;
   protected letras = '';
   protected titulo = '';
   protected sub = '';
+  protected abrir: (() => void) | null = null;
 
   agInit(params: ICellRendererParams<T> & LinhaPrincipal<T>): void {
     const d = params.data as T;
     this.url = params.foto?.(d) ?? null;
+    this.fotoClienteId = params.fotoClienteId?.(d) ?? null;
     this.letras = params.iniciais?.(d) ?? '';
     this.titulo = params.titulo(d);
     this.sub = params.subtitulo?.(d) ?? '';
+    const abrir = params.abrir;
+    this.abrir = abrir ? () => abrir(d) : null;
   }
   refresh(): boolean {
     return false;
+  }
+  protected selecionar(event: MouseEvent): void {
+    event.stopPropagation();
+    this.abrir?.();
   }
 }
 
@@ -237,7 +439,7 @@ export interface TextoSubParams<T> {
     .dg-ts { display:flex; flex-direction:column; min-width:0; line-height:1.2; }
     .dg-ts strong { font-size:.85rem; color:#1c313a; font-weight:600; white-space:nowrap;
       overflow:hidden; text-overflow:ellipsis; }
-    .dg-ts small { font-size:.72rem; color:#78909c; white-space:nowrap;
+    .dg-ts small { font-size:.72rem; color:var(--dg-texto-secundario, #78909c); white-space:nowrap;
       overflow:hidden; text-overflow:ellipsis; }
   `,
 })
@@ -371,7 +573,7 @@ export interface DotTextoParams<T> {
 /** Bolinha colorida (legenda da acomodação/quarto) + título e subtítulo. */
 @Component({
   template: `
-    <span class="dg-dot" [style.background]="cor"></span>
+    <span class="dg-dot" [style.background]="cor" aria-hidden="true"></span>
     <span class="dg-dt">
       <strong>{{ titulo }}</strong>
       @if (sub) {
@@ -381,11 +583,11 @@ export interface DotTextoParams<T> {
   `,
   styles: `
     :host { display:flex; align-items:center; gap:.55rem; height:100%; min-width:0; }
-    .dg-dot { width:12px; height:12px; border-radius:50%; flex-shrink:0; }
+    .dg-dot { width:var(--dg-marcador-tamanho, 12px); height:var(--dg-marcador-tamanho, 12px); border-radius:50%; flex-shrink:0; }
     .dg-dt { display:flex; flex-direction:column; min-width:0; line-height:1.2; }
-    .dg-dt strong { font-size:.85rem; color:#1c313a; white-space:nowrap;
+    .dg-dt strong { font-size:.85rem; color:#1c313a; font-weight:600; white-space:nowrap;
       overflow:hidden; text-overflow:ellipsis; }
-    .dg-dt small { font-size:.72rem; color:#78909c; }
+    .dg-dt small { font-size:.72rem; color:var(--dg-texto-secundario, #78909c); }
   `,
 })
 export class DotTextoCell<T = unknown> implements ICellRendererAngularComp {

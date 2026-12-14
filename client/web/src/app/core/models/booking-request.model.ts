@@ -5,7 +5,13 @@ export interface BookingFilter {
   accommodationSlug?: string;
 }
 
+export type PagamentoReserva = 'recepcao' | 'pix';
+
 export interface BookingSubmission {
+  pagamento?: PagamentoReserva;
+  unidadeExata?: boolean;
+  idAcomodacao?: number;
+  valorEsperadoCentavos?: number;
   checkIn: string;
   checkOut: string;
   guests: number;

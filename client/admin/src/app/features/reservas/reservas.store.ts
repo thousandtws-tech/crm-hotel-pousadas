@@ -54,6 +54,7 @@ export abstract class ReservasStore implements OnInit {
     emCurso: (r) => this.emCurso(r),
     chegaHoje: (r) => this.chegaHoje(r),
     st: (s) => this.st(s),
+    abrir: (r) => this.resAberta.set(r.id),
     acoes: (r) => [
       ...(this.chegaHoje(r)
         ? [
@@ -65,12 +66,6 @@ export abstract class ReservasStore implements OnInit {
             },
           ]
         : []),
-      {
-        icone: 'visibility',
-        titulo: 'Abrir reserva',
-        // Painel embutido na própria lista — operação não perde o contexto.
-        onClick: (x: ReservaResumo) => this.resAberta.set(x.id),
-      },
       ...(this.auth.isAdmin() && (r.status === 'p' || r.status === 'c')
         ? [
             {
@@ -183,10 +178,10 @@ export abstract class ReservasStore implements OnInit {
 
   /** Status na paleta da pousada (o STATUS_RESERVA global é do legado). */
   private readonly STATUS: Record<StatusReserva, { rotulo: string; bg: string; fg: string }> = {
-    p: { rotulo: 'Pendente', bg: '#eef2f5', fg: '#8a6200' },
-    i: { rotulo: 'Hospedado', bg: '#eef2f5', fg: '#1a6f8a' },
+    p: { rotulo: 'Pendente', bg: '#fff1dd', fg: '#784916' },
+    i: { rotulo: 'Hospedado', bg: '#e7f3ed', fg: '#215747' },
     f: { rotulo: 'Finalizado', bg: '#eef2f5', fg: '#40525d' },
-    c: { rotulo: 'Cancelada', bg: '#eef2f5', fg: '#7d97a1' },
+    c: { rotulo: 'Cancelada', bg: '#faeded', fg: '#773838' },
   };
 
   constructor() {

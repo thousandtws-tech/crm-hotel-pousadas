@@ -1,5 +1,4 @@
-// Lógica e estado de integracoes — separada da camada de UI (integracoes.component.ts).
-// O componente herda os membros; templates e comportamento não mudam.
+// Estado do catálogo e das configurações exibidas por ambiente.
 import { OnInit, computed, inject, signal, Directive } from '@angular/core';
 import { IntegracoesApi } from '@core/api/integracoes.api';
 import { NotifyService } from '@core/services/notify.service';
@@ -31,28 +30,40 @@ interface CategoriaSecao {
 
 /** Produto de checkout/canal implementado pelo adapter — factual, não marketing. */
 const DESCRITOR_PROVEDOR: Record<M.ProvedorIntegracao, string> = {
-  stripe: 'Stripe Checkout',
-  pagbank: 'Checkout PagBank',
-  mercadopago: 'Checkout Pro',
-  zapi: 'WhatsApp Business',
+  stripe: 'Pagamentos no site com Stripe Checkout',
+  pagbank: 'Pagamentos no site com Checkout PagBank',
+  mercadopago: 'Pagamentos no site com Checkout Pro',
+  zapi: 'Mensagens de hóspedes pelo WhatsApp Business',
   spedy: 'NFS-e de hospedagem',
-  didit: 'Verificação de identidade (KYC)',
-  channex: 'Channel manager (OTAs)',
-  infobip: 'SMS transacional',
-  resend: 'E-mail transacional',
-  serpro: 'FNRH — registro de hóspedes',
-  google: 'Marketing, Maps e Produtividade',
-  openai: 'GPT · Responses API',
-  anthropic: 'Claude · Messages API',
-  xai: 'Grok · Chat API',
+  didit: 'Verificação de identidade dos hóspedes',
+  channex: 'Distribuição de reservas em canais de venda',
+  infobip: 'Envio de notificações por SMS',
+  resend: 'Envio de confirmações e avisos por e-mail',
+  serpro: 'Ficha Nacional de Registro de Hóspedes',
+  google: 'Marketing, mapas e ferramentas de trabalho',
+  openai: 'Modelos GPT para a assistente do CRM',
+  anthropic: 'Modelos Claude para a assistente do CRM',
+  xai: 'Modelos Grok para a assistente do CRM',
+  muse: 'Modelos Muse da Meta para a assistente do CRM',
 };
 
+const EXTENSAO_MARCA: Partial<Record<M.ProvedorIntegracao, string>> = {
+  channex: 'webp',
+  google: 'png',
+  muse: 'png',
+};
+
+function normalizarBusca(texto: string): string {
+  return texto
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .trim();
+}
+
 /**
- * Integrações — catálogo agrupado por categoria: Pagamentos (um card por
- * provedor com as linhas Produção/Teste) e Comunicação (Z-API/WhatsApp,
- * só Produção). A faixa superior responde a pergunta operacional
- * principal: quem cobra o site hoje. Credenciais são cifradas e
- * write-only; aqui só aparecem estado, conta, sessão e cobertura.
+ * Catálogo agrupado por categoria e provedor, com os ambientes retornados pela API.
+ * A faixa de cobranças identifica o provedor que atende o checkout do site.
  */
 @Directive()
 export abstract class IntegracoesStore implements OnInit {
@@ -64,9 +75,11 @@ export abstract class IntegracoesStore implements OnInit {
   protected readonly carregando = signal(true);
   protected readonly falhou = signal(false);
   protected readonly skel = [0, 1, 2];
+  protected readonly busca = signal('');
+  protected readonly categoria = signal<M.CategoriaIntegracao | ''>('');
+  protected readonly apenasAtencao = signal(false);
 
   protected readonly rotuloProvedor = rotuloProvedor;
-  protected readonly rotuloAmbiente = rotuloAmbiente;
   protected readonly estadoDe = estadoDe;
 
   /** Um card por provedor, ambientes na ordem Produção → Teste. */
@@ -81,33 +94,68 @@ export abstract class IntegracoesStore implements OnInit {
     })).filter((g) => g.producao !== null || g.teste !== null);
   });
 
-  /** Seções na ordem Pagamentos → Comunicação, sem categorias vazias. */
+  protected readonly categorias = computed(() =>
+    ORDEM_CATEGORIA.filter((c) => this.grupos().some((g) => CATEGORIA_PROVEDOR[g.provedor] === c)),
+  );
+  protected readonly rotuloCategoria = ROTULO_CATEGORIA;
+
+  protected readonly gruposFiltrados = computed(() => {
+    const busca = normalizarBusca(this.busca());
+    const categoria = this.categoria();
+    const apenasAtencao = this.apenasAtencao();
+    return this.grupos().filter(({ provedor, producao }) => {
+      const cat = CATEGORIA_PROVEDOR[provedor];
+      const texto = normalizarBusca(
+        `${rotuloProvedor(provedor)} ${DESCRITOR_PROVEDOR[provedor]} ${ROTULO_CATEGORIA[cat]}`,
+      );
+      return (
+        (!categoria || cat === categoria) &&
+        (!apenasAtencao || this.requerAtencao(producao)) &&
+        texto.includes(busca)
+      );
+    });
+  });
+
   protected readonly secoes = computed<CategoriaSecao[]>(() =>
-    ORDEM_CATEGORIA.map((categoria) => ({
-      categoria,
-      rotulo: ROTULO_CATEGORIA[categoria],
-      grupos: this.grupos().filter((g) => CATEGORIA_PROVEDOR[g.provedor] === categoria),
-    })).filter((s) => s.grupos.length > 0),
+    this.categorias()
+      .map((categoria) => ({
+        categoria,
+        rotulo: ROTULO_CATEGORIA[categoria],
+        grupos: this.gruposFiltrados().filter((g) => CATEGORIA_PROVEDOR[g.provedor] === categoria),
+      }))
+      .filter((s) => s.grupos.length > 0),
   );
 
-  /** Faixa do topo é só cobrança — o padrão WhatsApp aparece no card Z-API. */
+  protected readonly resumoProducao = computed(() => {
+    const producao = this.grupos().map((g) => g.producao);
+    return {
+      ativas: producao.filter((i) => i?.estado === 'ativa' && !this.requerAtencao(i)).length,
+      atencao: producao.filter((i) => this.requerAtencao(i)).length,
+    };
+  });
+
   protected readonly padraoSite = computed(
     () => this.integracoes().find((i) => i.categoria === 'pagamento' && i.padrao_site) ?? null,
   );
 
-  /** Frase da faixa: quem cobra o site — padrão, env legado ou nada. */
+  protected readonly provedorCheckout = computed(
+    () =>
+      this.padraoSite() ??
+      this.integracoes().find(
+        (i) =>
+          i.provedor === 'stripe' &&
+          i.ambiente === 'producao' &&
+          i.estado === 'gerenciado_pelo_ambiente',
+      ) ??
+      null,
+  );
+
   protected readonly descricaoPadrao = computed(() => {
     const p = this.padraoSite();
     if (p) {
       return `${rotuloProvedor(p.provedor)} · ${rotuloAmbiente(p.ambiente)} é o provedor padrão.`;
     }
-    const legado = this.integracoes().find(
-      (i) =>
-        i.provedor === 'stripe' &&
-        i.ambiente === 'producao' &&
-        i.estado === 'gerenciado_pelo_ambiente',
-    );
-    if (legado) {
+    if (this.provedorCheckout()) {
       return 'Stripe · Produção via variáveis de ambiente — defina um padrão para gerenciar por aqui.';
     }
     return 'Nenhum provedor padrão — configure uma integração e defina como padrão.';
@@ -137,6 +185,31 @@ export abstract class IntegracoesStore implements OnInit {
     return DESCRITOR_PROVEDOR[p] ?? '';
   }
 
+  protected marcaDe(provedor: M.ProvedorIntegracao): string {
+    return `/marcas-integracoes/${provedor}.${EXTENSAO_MARCA[provedor] ?? 'svg'}`;
+  }
+
+  protected selecionarCategoria(valor: string): void {
+    this.categoria.set(this.categorias().find((categoria) => categoria === valor) ?? '');
+  }
+
+  protected limparFiltros(): void {
+    this.busca.set('');
+    this.categoria.set('');
+    this.apenasAtencao.set(false);
+  }
+
+  private requerAtencao(integracao: M.IntegracaoView | null): boolean {
+    return (
+      integracao !== null &&
+      (integracao.estado === 'pendente' ||
+        integracao.estado === 'falha' ||
+        (integracao.estado === 'ativa' &&
+          integracao.provedor === 'zapi' &&
+          !this.sessaoConectada(integracao)))
+    );
+  }
+
   /** Sessão WhatsApp ativa — credencial válida não implica pareamento. */
   protected sessaoConectada(i: M.IntegracaoView): boolean {
     return sessaoZapi(i)?.conectado === true;
@@ -158,7 +231,7 @@ export abstract class IntegracoesStore implements OnInit {
     if (i.ultima_verificacao_em && i.verificacao_status === 'ok') {
       return `Verificada em ${this.dataBr(i.ultima_verificacao_em)}`;
     }
-    return i.habilitado ? 'Habilitada' : 'Toque para configurar';
+    return '';
   }
 
   /** Z-API: o que interessa na listagem é a sessão — número ou pareamento. */
@@ -168,7 +241,7 @@ export abstract class IntegracoesStore implements OnInit {
       return s.telefone ? `Número ${s.telefone}` : 'Sessão ativa';
     }
     if (i.estado === 'nao_configurada') {
-      return 'Toque para configurar';
+      return '';
     }
     if (s?.desconectado_em) {
       return `Desconectado em ${this.dataBr(s.desconectado_em)} — leia um novo QR Code`;
@@ -207,12 +280,12 @@ export abstract class IntegracoesStore implements OnInit {
         },
       },
       {
+        element: '#tour-catalogo',
         popover: {
-          title: 'Um card por provedor',
+          title: 'Encontre um provedor',
           description:
-            'Cada card mostra estado, webhooks recebidos e o botão de ' +
-            'configuração do ambiente (<b>teste</b> e <b>produção</b> são ' +
-            'escopos separados).',
+            'Busque pelo nome ou filtre por categoria. Em cada card, abra a configuração ' +
+            'de <b>produção</b> ou <b>teste</b> pelo link do ambiente correspondente.',
         },
       },
     ]);

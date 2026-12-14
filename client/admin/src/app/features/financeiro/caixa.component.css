@@ -12,7 +12,7 @@
   margin: 0;
   font-size: 1.5rem;
   font-weight: 600;
-  color: #054054;
+  color: var(--brand-action);
   letter-spacing: -0.02em;
 }
 .fin-sub {
@@ -44,14 +44,14 @@
   background: #fff;
 }
 .inp:focus-visible {
-  outline: 2px solid #1a6f8a;
+  outline: 2px solid var(--brand-secondary);
   outline-offset: 1px;
 }
 .btn-prim {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  background: #054054;
+  background: var(--brand-action);
   color: #fff;
   border: none;
   border-radius: 6px;
@@ -69,7 +69,7 @@
   align-items: center;
   gap: 6px;
   background: transparent;
-  color: #054054;
+  color: var(--brand-action);
   border: 1px solid #c9d8df;
   border-radius: 6px;
   padding: 7px 12px;
@@ -107,7 +107,7 @@
 .kpi-num {
   font-size: 1.25rem;
   font-weight: 600;
-  color: #054054;
+  color: var(--brand-action);
   line-height: 1;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -181,7 +181,7 @@
   margin: 0;
   font-size: 1rem;
   font-weight: 600;
-  color: #054054;
+  color: var(--brand-action);
   display: flex;
   align-items: center;
   gap: 7px;
@@ -196,7 +196,7 @@
   color: #8a99a4;
 }
 .fch {
-  border-left: 4px solid #054054;
+  border-left: 4px solid var(--brand-action);
 }
 .fch-steps {
   display: flex;
@@ -215,13 +215,13 @@
   justify-content: center;
 }
 .fch-step.ativa {
-  background: #054054;
+  background: var(--brand-action);
   color: #fff;
 }
 .fch-t {
   margin: 0 0 8px;
   font-size: 0.875rem;
-  color: #054054;
+  color: var(--brand-action);
 }
 .fch-linha {
   margin: 4px 0;
@@ -245,7 +245,7 @@
   color: #8a4a00;
 }
 .fch-link {
-  color: #1a6f8a;
+  color: var(--brand-secondary);
   font-size: 0.75rem;
 }
 .fch-ns {
@@ -362,7 +362,7 @@
   font-size: 1rem;
   padding: 8px 12px;
   border-radius: 6px;
-  background: #f4f8fa;
+  background: var(--brand-surface);
   font-variant-numeric: tabular-nums;
 }
 .tab-wrap {
@@ -378,7 +378,7 @@
   font-size: 0.875rem;
 }
 .tab thead th {
-  background: #f4f8fa;
+  background: var(--brand-surface);
   color: #40525d;
   font-size: 0.75rem;
   font-weight: 600;

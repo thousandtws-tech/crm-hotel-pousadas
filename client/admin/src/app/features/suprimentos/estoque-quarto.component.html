@@ -1,0 +1,219 @@
+<section class="estoque-quarto" aria-labelledby="estoque-quartos-titulo" [attr.aria-busy]="ocupada()">
+  <header class="cabecalho">
+    <div class="cabecalho-titulo">
+      <span class="icone-titulo"><mat-icon aria-hidden="true">inventory_2</mat-icon></span>
+      <div>
+        <span class="rotulo">Suprimentos</span>
+        <h3 id="estoque-quartos-titulo">Estoque por quarto</h3>
+        <p>Veja o que falta em cada acomodação e registre as movimentações.</p>
+      </div>
+    </div>
+    <div class="atualizacao">
+      <button type="button" class="botao" (click)="carregar()" [disabled]="ocupada() || !!pendente()">
+        <mat-icon aria-hidden="true">refresh</mat-icon> Atualizar
+      </button>
+      @if (ultimaLeitura(); as leitura) { <small>Atualizado às {{ leitura | date:'HH:mm' }}</small> }
+    </div>
+  </header>
+
+  @if (ocupada()) { <p class="feedback" role="status">Atualizando estoque…</p> }
+  @if (erro() && !detalheCarregado()) { <p class="feedback erro" role="alert">{{ erro() }}</p> }
+
+  <div class="indicadores" aria-label="Resumo do estoque">
+    <div class="indicador">
+      <span>Quartos ativos</span><strong>{{ ultimaLeitura() ? quartos().length : '–' }}</strong>
+    </div>
+    <div class="indicador" [class.atencao]="quartosComPendencias() > 0">
+      <span>Quartos com pendências</span><strong>{{ ultimaLeitura() ? quartosComPendencias() : '–' }}</strong>
+    </div>
+    <div class="indicador" [class.atencao]="itensARepor() > 0">
+      <span>Itens abaixo da meta</span><strong>{{ ultimaLeitura() ? itensARepor() : '–' }}</strong>
+    </div>
+  </div>
+
+  <div class="estacao">
+    <aside class="cartao seletor" aria-labelledby="quartos-disponiveis">
+      <div class="seletor-cab">
+        <h4 id="quartos-disponiveis">Acomodações</h4>
+        <span class="contagem">{{ quartosFiltrados().length }} de {{ quartos().length }}</span>
+      </div>
+      <label for="busca-quarto">Buscar quarto</label>
+      <input id="busca-quarto" type="search" #filtro placeholder="Nome ou número"
+        [value]="busca()" (input)="busca.set(filtro.value)">
+      <label class="check">
+        <input type="checkbox" [checked]="apenasPendencias()"
+          (change)="apenasPendencias.set(!apenasPendencias())"> Mostrar só com pendências
+      </label>
+      <div class="quartos">
+        @for (q of quartosFiltrados(); track q.id) {
+          <button type="button" class="quarto" [attr.aria-pressed]="quarto() === q.id"
+            [disabled]="ocupada() || !!pendente()" (click)="escolherQuarto(q.id)">
+            <span class="numero">{{ q.numero }}</span>
+            <span class="nome-quarto">
+              <strong>{{ q.nome }}</strong>
+              @if (q.faltando > 0) {
+                <small class="pendencia">{{ q.faltando }} {{ q.faltando === 1 ? 'item' : 'itens' }} para repor</small>
+              }
+            </span>
+            <mat-icon aria-hidden="true">chevron_right</mat-icon>
+          </button>
+        } @empty {
+          @if (!ocupada()) { <p class="vazio">Nenhum quarto encontrado com esse filtro.</p> }
+        }
+      </div>
+    </aside>
+
+    @if (quartoAtual(); as selecionado) {
+      <div class="detalhe">
+        <section class="cartao saldo" aria-labelledby="saldo-quarto">
+          <header class="saldo-cab">
+            <div>
+              <span class="rotulo">Quarto {{ selecionado.numero }}</span>
+              <h4 id="saldo-quarto" tabindex="-1">{{ selecionado.nome }}</h4>
+              <p>Saldo físico comparado à quantidade esperada.</p>
+            </div>
+            <div class="acoes">
+              <button type="button" class="botao primario" (click)="abrirAcao('movimento')"
+                [disabled]="!detalheCarregado() || ocupada() || !!pendente() || !configurados().length"
+                [attr.aria-expanded]="painel() === 'movimento'">
+                <mat-icon aria-hidden="true">swap_horiz</mat-icon> Movimentar
+              </button>
+              <button type="button" class="botao" (click)="abrirAcao('configuracao')"
+                [disabled]="!detalheCarregado() || ocupada() || !!pendente() || !itens().length"
+                [attr.aria-expanded]="painel() === 'configuracao'">
+                <mat-icon aria-hidden="true">tune</mat-icon> Configurar item
+              </button>
+            </div>
+          </header>
+          @if (detalheCarregado()) {
+            @if (saldosOrdenados().length) {
+              <div class="tabela"><table>
+                <thead><tr><th scope="col">Item</th><th scope="col">Saldo</th><th scope="col">Esperado</th>
+                  <th scope="col">Situação</th><th scope="col"><span class="leitor">Ação</span></th></tr></thead>
+                <tbody>
+                  @for (i of saldosOrdenados(); track i.id) {
+                    <tr><th scope="row">{{ i.nome }}</th><td>{{ i.saldo }}</td><td>{{ i.meta }}</td>
+                      <td>
+                        @if (faltam(i); as falta) {
+                          <span class="selo selo-repor">Faltam {{ falta }}</span>
+                        } @else { <span class="selo selo-ok">Em dia</span> }
+                      </td>
+                      <td>
+                        @if (faltam(i)) {
+                          <button type="button" class="botao compacto" [attr.aria-label]="'Repor ' + i.nome"
+                            [disabled]="ocupada() || !!pendente()" (click)="abrirAcao('movimento', i)">Repor</button>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table></div>
+            } @else {
+              <div class="vazio grande">
+                <mat-icon aria-hidden="true">inventory_2</mat-icon>
+                <strong>Nenhum item configurado neste quarto</strong>
+                @if (itens().length) {
+                  <p>Use <strong>Configurar item</strong> para definir a quantidade esperada. Depois registre a contagem inicial em <strong>Conferência</strong>.</p>
+                } @else {
+                  <p>Cadastre um item no estoque central antes de configurar a quantidade esperada aqui.</p>
+                }
+              </div>
+            }
+          }
+        </section>
+
+        @if (painel() === 'configuracao') {
+          <section class="cartao operacao" aria-labelledby="titulo-configuracao">
+            <header class="operacao-cab"><div>
+              <h4 id="titulo-configuracao">Configurar item</h4>
+              <p>Defina quantas unidades devem ficar neste quarto. Isso não muda o saldo atual.</p>
+            </div><button type="button" class="botao" (click)="painel.set(null)" [disabled]="ocupada()">Fechar</button></header>
+            <form [formGroup]="configuracao" (ngSubmit)="configurar()">
+              <fieldset [disabled]="ocupada() || !!pendente()">
+                <label>Item do catálogo
+                  <select id="estoque-quarto-item-meta" formControlName="item" (change)="escolherItem()">
+                    <option value="">Selecione</option>
+                    @for (i of itens(); track i.id) { <option [value]="i.id">{{ i.nome }}</option> }
+                  </select>
+                </label>
+                <label>Quantidade esperada <input type="number" min="0" step="1" formControlName="meta"></label>
+                <button class="botao primario formulario-acao" type="submit">Salvar quantidade esperada</button>
+              </fieldset>
+            </form>
+            @if (erro() && detalheCarregado()) { <p class="feedback erro" role="alert">{{ erro() }}</p> }
+            @if (mensagem()) { <p class="feedback sucesso" role="status">{{ mensagem() }}</p> }
+          </section>
+        }
+
+        @if (painel() === 'movimento') {
+          <section class="cartao operacao" aria-labelledby="titulo-movimento">
+            <header class="operacao-cab"><div>
+              <h4 id="titulo-movimento">Registrar movimentação</h4>
+              @if (conferencia()) {
+                <p>Informe o total contado, não a diferença. O sistema calcula o ajuste.</p>
+              } @else if (destinoVisivel()) {
+                <p>O item precisa estar configurado também no quarto de destino.</p>
+              } @else { <p>A movimentação fica no histórico deste quarto.</p> }
+            </div><button type="button" class="botao" (click)="painel.set(null)" [disabled]="ocupada() || !!pendente()">Fechar</button></header>
+            <form [formGroup]="movimento" (ngSubmit)="registrar()">
+              <fieldset [disabled]="ocupada() || !!pendente()">
+                <label>Item configurado
+                  <select id="estoque-quarto-item-movimento" formControlName="iditem">
+                    <option value="">Selecione</option>
+                    @for (i of configurados(); track i.id) { <option [value]="i.id">{{ i.nome }}</option> }
+                  </select>
+                </label>
+                <div class="campo">
+                  <label for="estoque-quarto-tipo">Tipo</label>
+                  <select id="estoque-quarto-tipo" formControlName="tipo" (change)="atualizarTipo()">
+                    <option value="reposicao">Reposição</option><option value="consumo">Consumo</option>
+                    <option value="perda">Perda</option><option value="transferencia">Transferência</option>
+                    <option value="conferencia">Conferência</option>
+                  </select>
+                </div>
+                @if (destinoVisivel()) {
+                  <label>Quarto de destino
+                    <select formControlName="iddestino">
+                      <option value="">Selecione</option>
+                      @for (q of quartos(); track q.id) {
+                        @if (q.id !== quarto()) { <option [value]="q.id">{{ q.numero }} · {{ q.nome }}</option> }
+                      }
+                    </select>
+                  </label>
+                }
+                <label>{{ conferencia() ? 'Total contado no quarto' : 'Quantidade' }}
+                  <input type="number" [min]="conferencia() ? 0 : 1" step="1" formControlName="quantidade">
+                </label>
+                <label class="linha">{{ conferencia() ? 'Motivo da conferência (obrigatório)' : 'Observação (opcional)' }}
+                  <input formControlName="motivo" maxlength="500" [attr.aria-required]="conferencia()">
+                </label>
+                <button class="botao primario formulario-acao" type="submit">Registrar movimentação</button>
+              </fieldset>
+              @if (pendente() && !ocupada()) { <button class="botao primario" type="submit">Tentar novamente</button> }
+            </form>
+            @if (erro() && detalheCarregado()) { <p class="feedback erro" role="alert">{{ erro() }}</p> }
+            @if (mensagem()) { <p class="feedback sucesso" role="status">{{ mensagem() }}</p> }
+          </section>
+        }
+
+        @if (detalheCarregado()) {
+          <details class="cartao historico">
+            <summary>Histórico de movimentações <span class="contagem">{{ historico().length }}</span></summary>
+            <div class="tabela"><table>
+              <thead><tr><th scope="col">Quando</th><th scope="col">Item / tipo</th><th scope="col">Variação</th>
+                <th scope="col">Outro quarto</th><th scope="col">Responsável</th><th scope="col">Motivo</th></tr></thead>
+              <tbody>
+                @for (m of historico(); track m.operacao) {
+                  <tr><td>{{ m.criado_em | date:'short' }}</td><td>{{ m.item }} · {{ tipos[m.tipo] }}</td>
+                    <td>{{ m.delta > 0 ? '+' : '' }}{{ m.delta }}</td><td>{{ m.outro_quarto || '–' }}</td>
+                    <td>{{ m.responsavel }}</td><td>{{ m.motivo || '–' }}</td></tr>
+                } @empty { <tr><td colspan="6">Nenhuma movimentação registrada neste quarto.</td></tr> }
+              </tbody>
+            </table></div>
+          </details>
+        }
+        <p class="nota">O saldo por quarto não altera o estoque central nem gera cobrança no frigobar.</p>
+      </div>
+    }
+  </div>
+</section>

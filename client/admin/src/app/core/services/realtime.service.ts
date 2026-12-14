@@ -26,6 +26,8 @@ export interface Delta {
 }
 
 export interface Aviso {
+  /** ID da notificação persistida, enviado pelo relay do PostgreSQL. */
+  id?: number;
   tipo: 'info' | 'sucesso' | 'alerta';
   titulo: string;
   mensagem: string;
@@ -57,6 +59,8 @@ export class RealtimeService {
    */
   private readonly _resync = signal(0);
   private readonly pendentes = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Janela limitada de IDs entregues; o replay do mesmo aviso não repete o toast. */
+  private readonly avisosRecentes = new Set<number>();
 
   private socket: Socket | null = null;
   private canalDeltas: Channel | null = null;
@@ -105,6 +109,7 @@ export class RealtimeService {
     this.rodando = false;
     for (const t of this.pendentes.values()) clearTimeout(t);
     this.pendentes.clear();
+    this.avisosRecentes.clear();
     this.canalDeltas?.leave();
     this.canalAvisos?.leave();
     this.canalPresenca?.leave();
@@ -189,6 +194,14 @@ export class RealtimeService {
   }
 
   private onAviso(a: Aviso): void {
+    if (a.id != null) {
+      if (this.avisosRecentes.has(a.id)) return;
+      this.avisosRecentes.add(a.id);
+      if (this.avisosRecentes.size > 256) {
+        const primeiro = this.avisosRecentes.values().next().value;
+        if (primeiro !== undefined) this.avisosRecentes.delete(primeiro);
+      }
+    }
     this.ultimoAviso.set(a);
     this.avisoSeq.update((s) => s + 1);
     this.tocarSino();

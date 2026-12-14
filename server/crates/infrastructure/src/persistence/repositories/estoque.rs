@@ -147,9 +147,13 @@ impl EstoqueRepository for PgEstoqueRepository {
             .await
             .map_err(map_db_err)?;
 
-        let items = sqlx::query_as::<_, ItemEstoque>(&format!(
-            "SELECT {ITEM_COLS} FROM estoque {where_} ORDER BY nome LIMIT $2 OFFSET $3"
-        ))
+        let items = sqlx::query_as::<_, ItemEstoque>(
+            "SELECT e.*, c.nome AS categoria_nome
+             FROM estoque e
+             LEFT JOIN categoria_estoque c ON c.id = e.idcategoria
+             WHERE ($1::bool = false OR e.ativo)
+             ORDER BY e.nome LIMIT $2 OFFSET $3",
+        )
         .bind(apenas_ativos)
         .bind(page.limit())
         .bind(page.offset())

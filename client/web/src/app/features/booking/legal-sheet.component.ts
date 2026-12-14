@@ -26,13 +26,13 @@ export type TipoLegal = 'privacidade' | 'termos';
         <span class="type-eyebrow text-[#8A5A1E] block text-[10px]">
           {{ tipo === 'privacidade' ? 'LGPD · Lei nº 13.709/2018' : 'Condições de Hospedagem' }}
         </span>
-        <h3 class="font-serif text-xl sm:text-2xl text-[#054054]">
+        <h3 class="font-serif text-xl sm:text-2xl text-[var(--color-ocean-deep)]">
           {{ tipo === 'privacidade' ? 'Política de Privacidade' : 'Termos de Reserva' }}
         </h3>
       </div>
       <button
         type="button"
-        class="w-9 h-9 p-0 leading-none rounded-full bg-[#EEF3F5] text-[#054054] inline-flex items-center justify-center hover:bg-[#DCE6EA] cursor-pointer"
+        class="w-9 h-9 p-0 leading-none rounded-full bg-[#EEF3F5] text-[var(--color-ocean-deep)] inline-flex items-center justify-center hover:bg-[#DCE6EA] cursor-pointer"
         aria-label="Fechar"
         (click)="fechar()"
       >
@@ -47,7 +47,7 @@ export type TipoLegal = 'privacidade' | 'termos';
       tabindex="0"
     >
       @if (tipo === 'privacidade') {
-        <div class="p-4 rounded-xl bg-[#FAF8F5] border border-[#DCE6EA] text-[#054054]">
+        <div class="p-4 rounded-xl bg-[#FAF8F5] border border-[#DCE6EA] text-[var(--color-ocean-deep)]">
           <p class="font-medium mb-1">Compromisso de Sigilo — {{ hotel.businessName }}</p>
           <p class="text-xs text-[#536B73]">
             Não comercializamos nem compartilhamos indevidamente seus dados pessoais. As informações
@@ -57,7 +57,7 @@ export type TipoLegal = 'privacidade' | 'termos';
         </div>
 
         <div>
-          <h4 class="font-serif text-base text-[#054054] mb-1.5">1. Dados Coletados e Finalidade</h4>
+          <h4 class="font-serif text-base text-[var(--color-ocean-deep)] mb-1.5">1. Dados Coletados e Finalidade</h4>
           <p>
             Coletamos nome completo, CPF, data de nascimento, e-mail e telefone para identificação do
             hóspede titular, emissão de comprovantes/voucher, comunicação transacional sobre a estadia
@@ -66,7 +66,7 @@ export type TipoLegal = 'privacidade' | 'termos';
         </div>
 
         <div>
-          <h4 class="font-serif text-base text-[#054054] mb-1.5">2. Compartilhamento e Segurança</h4>
+          <h4 class="font-serif text-base text-[var(--color-ocean-deep)] mb-1.5">2. Compartilhamento e Segurança</h4>
           <p>
             Os pagamentos online são processados diretamente por gateway certificado PCI-DSS, sem
             armazenamento de dados de cartão pela pousada. Seus dados são mantidos sob controle de
@@ -75,7 +75,7 @@ export type TipoLegal = 'privacidade' | 'termos';
         </div>
 
         <div>
-          <h4 class="font-serif text-base text-[#054054] mb-1.5">3. Direitos do Titular (LGPD)</h4>
+          <h4 class="font-serif text-base text-[var(--color-ocean-deep)] mb-1.5">3. Direitos do Titular (LGPD)</h4>
           <p>
             Você pode solicitar confirmação de tratamento, correção, atualização ou revogação de
             consentimentos opcionais a qualquer momento pelos canais oficiais da {{ hotel.businessName }}
@@ -83,7 +83,7 @@ export type TipoLegal = 'privacidade' | 'termos';
           </p>
         </div>
       } @else {
-        <div class="p-4 rounded-xl bg-[#FAF8F5] border border-[#DCE6EA] text-[#054054]">
+        <div class="p-4 rounded-xl bg-[#FAF8F5] border border-[#DCE6EA] text-[var(--color-ocean-deep)]">
           <p class="font-medium mb-1">Transparência na Reserva — {{ hotel.businessName }}</p>
           <p class="text-xs text-[#536B73]">
             Condições aplicáveis às reservas realizadas pelo motor oficial da pousada, em conformidade
@@ -92,16 +92,16 @@ export type TipoLegal = 'privacidade' | 'termos';
         </div>
 
         <div>
-          <h4 class="font-serif text-base text-[#054054] mb-1.5">1. Check-in, Check-out e Documentação</h4>
+          <h4 class="font-serif text-base text-[var(--color-ocean-deep)] mb-1.5">1. Check-in, Check-out e Documentação</h4>
           <p>
-            O check-in inicia a partir das 14h e o check-out encerra até as 12h. No momento da entrada é
+            O check-in inicia a partir das {{ hotel.checkInLabel }} e o check-out encerra até as {{ hotel.checkOutLabel }}. No momento da entrada é
             obrigatória a apresentação de documento oficial com foto de todos os hóspedes (e autorização
             legal no caso de menores desacompanhados dos pais).
           </p>
         </div>
 
         <div>
-          <h4 class="font-serif text-base text-[#054054] mb-1.5">2. Pagamento e Confirmação</h4>
+          <h4 class="font-serif text-base text-[var(--color-ocean-deep)] mb-1.5">2. Pagamento e Confirmação</h4>
           <p>
             As tarifas exibidas correspondem ao período e ao número de hóspedes informados. A confirmação
             definitiva da reserva ocorre mediante validação do pagamento pelo sistema ou confirmação com
@@ -110,7 +110,7 @@ export type TipoLegal = 'privacidade' | 'termos';
         </div>
 
         <div>
-          <h4 class="font-serif text-base text-[#054054] mb-1.5">3. Cancelamento e Alterações</h4>
+          <h4 class="font-serif text-base text-[var(--color-ocean-deep)] mb-1.5">3. Cancelamento e Alterações</h4>
           <p>
             Pedidos de alteração de datas ou cancelamento seguem a política vigente informada no voucher
             da reserva e o direito de arrependimento previsto no art. 49 do CDC para contratações online.
@@ -118,7 +118,7 @@ export type TipoLegal = 'privacidade' | 'termos';
         </div>
 
         <div>
-          <h4 class="font-serif text-base text-[#054054] mb-1.5">4. Convivência e Capacidade</h4>
+          <h4 class="font-serif text-base text-[var(--color-ocean-deep)] mb-1.5">4. Convivência e Capacidade</h4>
           <p>
             A ocupação máxima da acomodação deve respeitar a capacidade contratada. Dúvidas ou pedidos
             especiais podem ser tratados diretamente pelo telefone/WhatsApp {{ hotel.phone }}.

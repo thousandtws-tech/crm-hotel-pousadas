@@ -1,12 +1,14 @@
 // Lógica e estado de fluxo-caixa — separada da camada de UI (fluxo-caixa.component.ts).
 // O componente herda os membros; templates e comportamento não mudam.
 import { computed, effect, inject, signal, OnInit, Directive } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { catchError, map, of, Subject, switchMap } from 'rxjs';
 import { RealtimeService } from '@core/services/realtime.service';
 import { FormControl, FormGroup } from '@angular/forms';
 import { FinanceiroApi } from '@core/api/financeiro.api';
 import { num } from '@core/utils/num.utils';
 import { FluxoCaixa, FluxoCaixaDia } from '@core/models/financeiro.models';
-import { NotifyService } from '@core/services/notify.service';
+
 import { TourService } from '@core/services/tour.service';
 import type { ColDef } from 'ag-grid-community';
 import { ValorSinalCell } from '@shared/data-grid/grid-cells';
@@ -33,7 +35,24 @@ function fimMes(): string {
 export abstract class FinFluxoCaixaStore implements OnInit {
   private readonly rt = inject(RealtimeService);
 
+  private readonly consultas = new Subject<{ inicio: string; fim: string }>();
+
   constructor() {
+    this.consultas.pipe(
+      switchMap(({ inicio, fim }) => this.financeiroApi.fluxoCaixa(inicio, fim).pipe(
+        map((dados) => ({ tipo: 'sucesso', dados }) as const),
+        catchError(() => of({ tipo: 'erro' } as const)),
+      )),
+      takeUntilDestroyed(),
+    ).subscribe((resultado) => {
+      if (resultado.tipo === 'erro') {
+        this.estado.set('erro');
+        return;
+      }
+      this.fx.set(resultado.dados);
+      this.estado.set('pronto');
+    });
+
     let ultimo = -1;
     effect(() => {
       const v = this.rt.mudanca(
@@ -54,12 +73,12 @@ export abstract class FinFluxoCaixaStore implements OnInit {
   }
 
   private readonly financeiroApi = inject(FinanceiroApi);
-  private readonly notify = inject(NotifyService);
   private readonly tour = inject(TourService);
 
   readonly fmt = fmt;
   readonly num = num;
   readonly fx = signal<FluxoCaixa | null>(null);
+  readonly estado = signal<'carregando' | 'pronto' | 'erro'>('carregando');
 
   // -- AG Grid -----------------------------------------------------------------
   readonly colDias: ColDef<FluxoCaixaDia>[] = [
@@ -159,10 +178,8 @@ export abstract class FinFluxoCaixaStore implements OnInit {
 
   carregar(): void {
     this.fx.set(null);
-    this.financeiroApi.fluxoCaixa(this.ini, this.fim).subscribe({
-      next: (f) => this.fx.set(f),
-      error: (e) => this.notify.erro(e),
-    });
+    this.estado.set('carregando');
+    this.consultas.next({ inicio: this.ini, fim: this.fim });
   }
 
   chartOption(): EChartOption {

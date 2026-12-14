@@ -3,7 +3,7 @@
   <header class="rv-head">
     <div>
       <p class="eyebrow">Central de reservas</p>
-      <h2 class="titulo">Reservas</h2>
+      <h2 class="titulo" tabindex="-1" data-reserva-drawer-return>Reservas</h2>
       <p class="sub">{{ hojeExtenso }}</p>
     </div>
     <div class="rv-acoes">
@@ -179,6 +179,7 @@
     @if (visao() === 'lista') {
       <div id="tour-tabela" class="rv-tabela-wrap">
         <app-data-grid
+          variante="reservas"
           [dados]="items()"
           [colunas]="colunas"
           [carregando]="carregando()"
@@ -479,15 +480,20 @@
 }
 
 <!-- ===== Detalhe da reserva embutido — painel lateral sem sair da lista ===== -->
-@if (resAberta(); as idr) {
-  <div class="rd-ovl on" (click)="fecharDetalhe()"></div>
-  <aside
-    class="rd-drawer on"
-    role="dialog"
-    aria-modal="true"
-    aria-label="Detalhe da reserva"
-    (keydown.escape)="fecharDetalhe()"
-  >
+<div class="rd-ovl" [class.on]="!!resAberta()" aria-hidden="true" (click)="fecharDetalhe()"></div>
+<aside
+  class="rd-drawer"
+  tabindex="-1"
+  [class.on]="!!resAberta()"
+  [inert]="!resAberta()"
+  [attr.role]="resAberta() ? 'dialog' : null"
+  [attr.aria-hidden]="!resAberta() || null"
+  [attr.aria-modal]="!!resAberta() || null"
+  aria-label="Detalhe da reserva"
+  [appReservaDrawer]="!!resAberta()"
+  (drawerFechou)="fecharDetalhe()"
+>
+  @if (resAberta(); as idr) {
     <app-reserva-detail [idres]="idr" [emPainel]="true" (fechou)="fecharDetalhe()" />
-  </aside>
-}
+  }
+</aside>

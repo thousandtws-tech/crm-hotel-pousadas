@@ -54,7 +54,7 @@
 }
 .qt-topo b {
   font-size: 1rem;
-  color: #054054;
+  color: var(--brand-action);
   line-height: 1.1;
 }
 .qt-topo small {
@@ -108,14 +108,14 @@
   background: #e0e8ec;
 }
 .tg-btn:focus-visible {
-  outline: 2px solid #1a6f8a;
+  outline: 2px solid var(--brand-secondary);
   outline-offset: 1px;
 }
 .qt-livre {
   border-left-color: #2e9e5b;
 }
 .qt-ocup {
-  border-left-color: #4b95ab;
+  border-left-color: var(--brand-wave);
 }
 .qt-pend {
   border-left-color: #d4a017;
@@ -145,7 +145,7 @@
   border: 1px solid #d7e0e6;
   border-radius: 6px;
   background: #fff;
-  color: #1a6f8a;
+  color: var(--brand-secondary);
   cursor: pointer;
   text-decoration: none;
   transition:
@@ -153,7 +153,7 @@
     color 0.15s;
 }
 .qt-btn:hover {
-  border-color: #1a6f8a;
+  border-color: var(--brand-secondary);
 }
 .qt-btn.danger {
   color: #a33;
@@ -186,14 +186,14 @@
 }
 .dlg h3 {
   margin: 0;
-  color: #054054;
+  color: var(--brand-action);
   font-size: 1rem;
   display: flex;
   align-items: center;
   gap: 8px;
 }
 .dlg h3 mat-icon {
-  color: #4b95ab;
+  color: var(--brand-wave);
 }
 .dl {
   display: flex;
@@ -216,7 +216,7 @@
 }
 .inp:focus {
   outline: none;
-  border-color: #1a6f8a;
+  border-color: var(--brand-secondary);
   box-shadow: 0 0 0 3px rgba(26, 111, 138, 0.12);
 }
 .dlg-acoes {
@@ -246,14 +246,14 @@
 .gr-tit {
   margin: 0;
   font-size: 1rem;
-  color: #054054;
+  color: var(--brand-action);
   font-weight: 600;
   display: flex;
   align-items: center;
   gap: 8px;
 }
 .gr-tit mat-icon {
-  color: #4b95ab;
+  color: var(--brand-wave);
 }
 .gr-form {
   display: grid;
@@ -288,11 +288,11 @@
     background 0.14s;
 }
 .gr-unit:hover {
-  border-color: #4b95ab;
+  border-color: var(--brand-wave);
 }
 .gr-unit.sel {
   background: #e8f4f8;
-  border-color: #1a6f8a;
+  border-color: var(--brand-secondary);
 }
 .gr-blk {
   font-size: 0.8125rem;
@@ -329,7 +329,7 @@
   border-radius: 10px;
   flex-shrink: 0;
   background: #e4eef5;
-  color: #1a6f8a;
+  color: var(--brand-secondary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -342,7 +342,7 @@
   gap: 1px;
 }
 .gr-head-txt strong {
-  color: #054054;
+  color: var(--brand-action);
   font-size: 1rem;
 }
 .gr-datas {

@@ -15,7 +15,7 @@ import { MotionService } from '../../../../core/services/motion.service';
         
         <!-- Section Header -->
         <div class="suites-header flex flex-col items-center text-center mb-8 sm:mb-10 lg:mb-12 gap-4">
-          <h2 id="accommodations-heading" class="type-title text-[#054054] max-w-2xl">
+          <h2 id="accommodations-heading" class="type-title text-[var(--color-ocean-deep)] max-w-2xl">
             Quartos pensados para o seu descanso em Cabo Frio.
           </h2>
 
@@ -46,7 +46,7 @@ import { MotionService } from '../../../../core/services/motion.service';
             </div>
           } @else if (accommodationService.accommodations().length === 0) {
             <div class="max-w-md mx-auto text-center py-6">
-              <h3 class="font-serif text-2xl text-[#054054] mb-3">Catálogo em atualização</h3>
+              <h3 class="font-serif text-2xl text-[var(--color-ocean-deep)] mb-3">Catálogo em atualização</h3>
               <p class="type-body text-sm text-[#536B73] mb-6">
                 As categorias de acomodação estão sendo atualizadas. Consulte a disponibilidade diretamente com a recepção.
               </p>
@@ -66,7 +66,7 @@ import { MotionService } from '../../../../core/services/motion.service';
                   loading="lazy"
                   class="master-img parallax-image w-full h-full object-cover"
                 />
-                <span class="absolute top-4 right-4 z-10 inline-flex items-center gap-1.5 bg-[#032B38]/85 backdrop-blur-sm text-white text-xs font-medium px-3 py-1.5 rounded-lg">
+                <span class="absolute top-4 right-4 z-10 inline-flex items-center gap-1.5 bg-[var(--color-ocean-dark)]/85 backdrop-blur-sm text-white text-xs font-medium px-3 py-1.5 rounded-lg">
                   <app-icon name="users" [size]="12" class="text-white"></app-icon>
                   Até {{ master.guests }} hóspedes
                 </span>
@@ -75,7 +75,7 @@ import { MotionService } from '../../../../core/services/motion.service';
               <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-baseline">
                 <div class="lg:col-span-5">
                   <span class="type-caption block mb-1 text-[#8A5A1E]">{{ master.floor }}</span>
-                  <h3 class="font-serif text-3xl sm:text-4xl text-[#054054] group-hover:text-[#8A5A1E] transition-colors">
+                  <h3 class="font-serif text-3xl sm:text-4xl text-[var(--color-ocean-deep)] group-hover:text-[#8A5A1E] transition-colors">
                     <a [routerLink]="['/acomodacoes', master.slug]">
                       {{ master.name }}
                     </a>
@@ -96,7 +96,7 @@ import { MotionService } from '../../../../core/services/motion.service';
                 <div class="lg:col-span-3 lg:text-right flex flex-col lg:items-end justify-between self-stretch">
                   <div>
                     <span class="type-caption block text-[#536B73]">Tarifas e datas</span>
-                    <span class="font-serif text-2xl text-[#054054]">
+                    <span class="font-serif text-2xl text-[var(--color-ocean-deep)]">
                       {{ master.priceLabel }}
                     </span>
                   </div>
@@ -120,7 +120,7 @@ import { MotionService } from '../../../../core/services/motion.service';
                     [alt]="acc.name + ' na Pousada Espírito do Mar (imagem ilustrativa)'"
                     class="block w-full h-full"
                   />
-                  <span class="absolute top-4 right-4 z-10 inline-flex items-center gap-1.5 bg-[#032B38]/85 backdrop-blur-sm text-white text-xs font-medium px-3 py-1.5 rounded-lg">
+                  <span class="absolute top-4 right-4 z-10 inline-flex items-center gap-1.5 bg-[var(--color-ocean-dark)]/85 backdrop-blur-sm text-white text-xs font-medium px-3 py-1.5 rounded-lg">
                     <app-icon name="users" [size]="12" class="text-white"></app-icon>
                     Até {{ acc.guests }} hóspedes
                   </span>
@@ -128,7 +128,7 @@ import { MotionService } from '../../../../core/services/motion.service';
 
                 <div class="flex flex-col p-5 sm:p-6">
                   <span class="type-caption block mb-1.5 text-[#8A5A1E]">{{ acc.view }} · Até {{ acc.guests }} hóspedes</span>
-                  <h3 class="font-serif text-2xl text-[#054054] group-hover:text-[#8A5A1E] transition-colors mb-2">
+                  <h3 class="font-serif text-2xl text-[var(--color-ocean-deep)] group-hover:text-[#8A5A1E] transition-colors mb-2">
                     <a [routerLink]="['/acomodacoes', acc.slug]">
                       {{ acc.name }}
                     </a>
@@ -140,15 +140,15 @@ import { MotionService } from '../../../../core/services/motion.service';
 
                   <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-[#536B73] mb-5 pb-5 border-b border-[#DCE6EA]">
                     <span class="inline-flex items-center gap-1.5">
-                      <app-icon name="users" [size]="13" class="text-[#054054]"></app-icon>
+                      <app-icon name="users" [size]="13" class="text-[var(--color-ocean-deep)]"></app-icon>
                       {{ acc.guests }} hóspedes
                     </span>
                     <span class="inline-flex items-center gap-1.5">
-                      <app-icon name="wind" [size]="13" class="text-[#054054]"></app-icon>
+                      <app-icon name="wind" [size]="13" class="text-[var(--color-ocean-deep)]"></app-icon>
                       Ar-condicionado
                     </span>
                     <span class="inline-flex items-center gap-1.5">
-                      <app-icon name="bath" [size]="13" class="text-[#054054]"></app-icon>
+                      <app-icon name="bath" [size]="13" class="text-[var(--color-ocean-deep)]"></app-icon>
                       Banheiro privativo
                     </span>
                   </div>
@@ -156,7 +156,7 @@ import { MotionService } from '../../../../core/services/motion.service';
                   <div class="flex items-center justify-between gap-4 mt-auto">
                     <div class="flex flex-col">
                       <span class="type-caption text-[#536B73] text-xs">Tarifa</span>
-                      <span class="font-serif text-xl text-[#054054]">
+                      <span class="font-serif text-xl text-[var(--color-ocean-deep)]">
                         {{ acc.priceLabel }}
                       </span>
                     </div>

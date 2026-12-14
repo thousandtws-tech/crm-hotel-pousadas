@@ -4,11 +4,11 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, switchMap, throwError } from 'rxjs';
+import { catchError, from, switchMap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthStore } from '@core/services/auth.store';
 
-const ROTAS_PUBLICAS = ['/auth/login', '/auth/refresh', '/auth/logout'];
+const ROTAS_PUBLICAS = ['/auth/login', '/auth/refresh', '/auth/logout', '/publico/identidade'];
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const auth = inject(AuthStore);
@@ -19,9 +19,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const publica = !interna || ROTAS_PUBLICAS.some((p) => req.url.includes(p));
   const token = auth.accessToken();
 
-  const authed = !publica && token
-    ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } })
-    : req;
+  const authed =
+    !publica && token ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req;
 
   return next(authed).pipe(
     catchError((err: HttpErrorResponse) => {
@@ -29,13 +28,21 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       // VERIFICACAO_PENDENTE enquanto o KYC não aprova — a navegação
       // para a tela de verificação é a única saída. As chamadas
       // /verificacao/minha* passam (AtorBasico) e não chegam aqui.
-      if (
-        err.status === 403 &&
-        err.error?.erro?.codigo === 'VERIFICACAO_PENDENTE' &&
-        !req.url.includes('/verificacao/')
-      ) {
-        router.navigateByUrl('/verificacao-pendente');
-        return throwError(() => err);
+      if (err.status === 403 && !publica && !req.url.includes('/verificacao/')) {
+        const verificarPortao = (body: { erro?: { codigo?: string } } | null) => {
+          if (body?.erro?.codigo === 'VERIFICACAO_PENDENTE') {
+            void router.navigateByUrl('/verificacao');
+          }
+          return throwError(() => err);
+        };
+        if (err.error instanceof Blob) {
+          const body = err.error
+            .text()
+            .then((text) => JSON.parse(text))
+            .catch(() => null);
+          return from(body).pipe(switchMap(verificarPortao));
+        }
+        return verificarPortao(err.error);
       }
       if (err.status !== 401 || publica || req.headers.has('X-Retry')) {
         return throwError(() => err);

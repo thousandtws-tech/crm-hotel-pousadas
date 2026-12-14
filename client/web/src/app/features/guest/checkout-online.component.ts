@@ -5,6 +5,7 @@ import { Meta } from '@angular/platform-browser';
 import { GuestService, PreFichaInfo } from '../../core/services/guest.service';
 import { PaymentService, StatusReserva } from '../../core/services/payment.service';
 import { SeoService } from '../../core/services/seo.service';
+import { tokenDoLink } from '../../core/utils/token-link';
 
 type Estado = 'carregando' | 'ok' | 'erro';
 
@@ -13,7 +14,7 @@ type Estado = 'carregando' | 'ok' | 'erro';
   selector: 'app-checkout-online',
   imports: [RouterLink, DatePipe],
   template: `
-    <header class="pt-32 pb-12 bg-[#032B38] text-white">
+    <header class="pt-32 pb-12 bg-[var(--color-ocean-dark)] text-white">
       <div class="max-w-2xl mx-auto px-6">
         <p class="text-sm text-[#8FBECB] mb-2">Check-out</p>
         <h1 class="text-3xl sm:text-4xl font-semibold">Sua saída</h1>
@@ -29,13 +30,13 @@ type Estado = 'carregando' | 'ok' | 'erro';
           <div class="rounded-xl border border-red-200 bg-red-50 p-8 text-center">
             <h2 class="text-xl font-semibold text-red-800">Link inválido</h2>
             <p class="mt-2 text-red-700">Não encontramos esta reserva. Fale com a recepção.</p>
-            <a routerLink="/" class="inline-block mt-6 text-[#032B38] underline">Voltar ao site</a>
+            <a routerLink="/" class="inline-block mt-6 text-[var(--color-ocean-dark)] underline">Voltar ao site</a>
           </div>
         }
         @default {
           @if (info(); as i) {
             <div class="rounded-xl border border-gray-200 p-6 space-y-4">
-              <h2 class="text-lg font-semibold text-[#032B38]">Resumo da estadia</h2>
+              <h2 class="text-lg font-semibold text-[var(--color-ocean-dark)]">Resumo da estadia</h2>
               <dl class="grid sm:grid-cols-2 gap-3 text-sm">
                 <div><dt class="text-gray-500">Hóspede</dt><dd class="font-medium">{{ i.cliente_nome }}</dd></div>
                 <div><dt class="text-gray-500">Acomodação</dt><dd class="font-medium">{{ i.acomodacao }}</dd></div>
@@ -56,7 +57,7 @@ type Estado = 'carregando' | 'ok' | 'erro';
           }
 
           <div class="rounded-xl border border-gray-200 p-6 mt-6 space-y-3">
-            <h2 class="text-lg font-semibold text-[#032B38]">Antes de sair</h2>
+            <h2 class="text-lg font-semibold text-[var(--color-ocean-dark)]">Antes de sair</h2>
             <ul class="list-disc list-inside text-sm text-gray-700 space-y-1">
               <li>Libere o quarto até o horário limite do check-out</li>
               <li>Deixe a chave na recepção ou no local combinado</li>
@@ -86,7 +87,7 @@ export class CheckoutOnlineComponent implements OnInit {
   ngOnInit(): void {
     this.seo.updateSeo({ title: 'Check-out online', description: 'Informações de saída da sua hospedagem' });
     this.meta.updateTag({ name: 'robots', content: 'noindex' });
-    const token = this.route.snapshot.paramMap.get('token') ?? '';
+    const token = tokenDoLink(this.route);
     this.guest.preFicha(token).subscribe({
       next: (i) => {
         this.info.set(i);

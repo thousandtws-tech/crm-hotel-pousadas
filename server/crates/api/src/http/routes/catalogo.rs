@@ -3,6 +3,7 @@ use crate::http::state::AppState;
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::Json;
+use base64::{engine::general_purpose::STANDARD, Engine};
 use clarituz_application::actor::Ator;
 use clarituz_application::dto::{
     AcomodacaoInput, AtivoInput, EnderecoInput, EstabelecimentoInput, FrigobarInput,
@@ -10,8 +11,9 @@ use clarituz_application::dto::{
     TarifaPeriodoInput, VagaInput, VinculoAcomodacaoInput,
 };
 use clarituz_domain::entities::{
-    Acomodacao, EnderecoEstabelecimento, Estabelecimento, FormaPagamento, Frigobar, ItemFrigobar,
-    Quarto, TarifaHistorico, TarifaOcupacao, TarifaPeriodo, TipoAcomodacao, VagaEstacionamento,
+    Acomodacao, AlteracaoLogo, DadosIdentidadeVisual, EnderecoEstabelecimento, Estabelecimento,
+    FormaPagamento, Frigobar, IdentidadeVisual, ItemFrigobar, Quarto, TarifaHistorico,
+    TarifaOcupacao, TarifaPeriodo, TipoAcomodacao, VagaEstacionamento,
 };
 use clarituz_domain::queries::ItemFrigobarView;
 use clarituz_domain::DomainError;
@@ -609,22 +611,25 @@ pub async fn upload_logo(
     headers: axum::http::HeaderMap,
     body: axum::body::Bytes,
 ) -> Result<StatusCode, AppError> {
+    ator.exigir_admin()?;
     let content_type = headers
         .get(axum::http::header::CONTENT_TYPE)
         .and_then(|v| v.to_str().ok())
         .unwrap_or("");
-    if !content_type.starts_with("image/") {
-        return Err(DomainError::validacao("Envie uma imagem (png, jpg, webp ou svg).").into());
-    }
+    let ext = match content_type {
+        "image/png" => "png",
+        "image/jpeg" => "jpg",
+        "image/webp" => "webp",
+        "image/svg+xml" => "svg",
+        _ => {
+            return Err(DomainError::validacao("Envie uma imagem (png, jpg, webp ou svg).").into())
+        }
+    };
     if body.is_empty() || body.len() > 2 * 1024 * 1024 {
         return Err(DomainError::validacao("Imagem vazia ou maior que 2 MB.").into());
     }
-    let ext = content_type.strip_prefix("image/").map_or_else(
-        || "bin".into(),
-        |e| e.replace("jpeg", "jpg").replace("svg+xml", "svg"),
-    );
     let nome = format!("logo.{ext}");
-    let key = format!("logo/{nome}");
+    let key = format!("logo/{}.{ext}", uuid::Uuid::new_v4());
 
     s.store.put(&key, &body, content_type).await?;
 
@@ -635,16 +640,114 @@ pub async fn upload_logo(
     Ok(StatusCode::CREATED)
 }
 
+pub async fn obter_identidade(
+    State(s): State<AppState>,
+) -> Result<Json<IdentidadeVisual>, AppError> {
+    Ok(Json(s.services.estabelecimento.identidade().await?))
+}
+
+#[derive(Deserialize)]
+pub struct IdentidadeInput {
+    #[serde(flatten)]
+    dados: DadosIdentidadeVisual,
+    logo: Option<LogoInput>,
+    #[serde(default)]
+    restaurar_logo: bool,
+    icone: Option<LogoInput>,
+    #[serde(default)]
+    remover_icone: bool,
+}
+
+#[derive(Deserialize)]
+struct LogoInput {
+    mime: String,
+    conteudo: String,
+}
+
+struct ImagemMarca {
+    mime: String,
+    bytes: Vec<u8>,
+    ext: &'static str,
+}
+
+pub async fn salvar_identidade(
+    State(s): State<AppState>,
+    ator: Ator,
+    Json(input): Json<IdentidadeInput>,
+) -> Result<Json<IdentidadeVisual>, AppError> {
+    ator.exigir_admin()?;
+    let logo = validar_imagem_marca(input.logo, input.restaurar_logo, 2048)?;
+    let icone = validar_imagem_marca(input.icone, input.remover_icone, 512)?;
+    let logo = gravar_imagem_marca(&s, logo, input.restaurar_logo, "logo").await?;
+    let icone = gravar_imagem_marca(&s, icone, input.remover_icone, "icone").await?;
+    Ok(Json(
+        s.services
+            .estabelecimento
+            .salvar_identidade(&ator, input.dados, logo, icone)
+            .await?,
+    ))
+}
+
+fn validar_imagem_marca(
+    arquivo: Option<LogoInput>,
+    remover: bool,
+    limite_kb: usize,
+) -> Result<Option<ImagemMarca>, AppError> {
+    let Some(arquivo) = arquivo else { return Ok(None); };
+    if remover {
+        return Err(DomainError::validacao("Escolha entre substituir ou remover a imagem.").into());
+    }
+    let bytes = STANDARD.decode(arquivo.conteudo)
+        .map_err(|_| DomainError::validacao("Não foi possível ler a imagem enviada."))?;
+    if bytes.len() > limite_kb * 1024 {
+        return Err(DomainError::validacao(format!("Envie uma imagem de até {limite_kb} KB.")).into());
+    }
+    let ext = match arquivo.mime.as_str() {
+        "image/png" if bytes.starts_with(b"\x89PNG\r\n\x1a\n") => "png",
+        "image/jpeg" if bytes.starts_with(b"\xff\xd8\xff") => "jpg",
+        "image/webp" if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") => "webp",
+        _ => return Err(DomainError::validacao("Envie uma imagem PNG, JPG ou WebP válida.").into()),
+    };
+    Ok(Some(ImagemMarca { mime: arquivo.mime, bytes, ext }))
+}
+
+async fn gravar_imagem_marca(
+    s: &AppState,
+    imagem: Option<ImagemMarca>,
+    remover: bool,
+    tipo: &str,
+) -> Result<AlteracaoLogo, AppError> {
+    let Some(ImagemMarca { mime, bytes, ext }) = imagem else {
+        return Ok(if remover { AlteracaoLogo::Restaurar } else { AlteracaoLogo::Manter });
+    };
+    let caminho = format!("{tipo}/{}.{ext}", uuid::Uuid::new_v4());
+    s.store.put(&caminho, &bytes, &mime).await?;
+    Ok(AlteracaoLogo::Substituir { nome: format!("{tipo}.{ext}"), caminho })
+}
+
 /// Serve a logo atual — `204 No Content` quando não configurada (o admin
 /// consulta a cada abertura da tela; um 404 esperado viraria ruído de console).
 pub async fn logo(State(s): State<AppState>) -> Result<axum::response::Response, AppError> {
+    let caminho = s.services.estabelecimento.logo_atual().await?.map(|(_, caminho)| caminho);
+    servir_imagem_marca(&s, caminho).await
+}
+
+pub async fn icone_identidade(State(s): State<AppState>) -> Result<axum::response::Response, AppError> {
+    let identidade = s.services.estabelecimento.identidade().await?;
+    servir_imagem_marca(&s, identidade.icone_caminho).await
+}
+
+async fn servir_imagem_marca(
+    s: &AppState,
+    caminho: Option<String>,
+) -> Result<axum::response::Response, AppError> {
     use axum::response::IntoResponse;
-    let Some((_nome, caminho)) = s.services.estabelecimento.logo_atual().await? else {
+    let Some(caminho) = caminho else {
         return Ok(StatusCode::NO_CONTENT.into_response());
     };
     let bytes =
         s.store.get(&caminho).await?.ok_or_else(|| {
-            DomainError::nao_encontrado("Arquivo de logo não encontrado no storage.")
+            DomainError::nao_encontrado("Imagem da marca não encontrada.")
         })?;
     let mime = match caminho.rsplit('.').next() {
         Some("png") => "image/png",
@@ -656,6 +759,11 @@ pub async fn logo(State(s): State<AppState>) -> Result<axum::response::Response,
     Ok((
         [
             (axum::http::header::CONTENT_TYPE, mime.to_string()),
+            (axum::http::header::X_CONTENT_TYPE_OPTIONS, "nosniff".into()),
+            (
+                axum::http::header::CONTENT_SECURITY_POLICY,
+                "sandbox; default-src 'none'; style-src 'unsafe-inline'".into(),
+            ),
             (
                 axum::http::header::CACHE_CONTROL,
                 "public, max-age=300".into(),

@@ -200,7 +200,7 @@ pub async fn disponibilidade(
     Ok(Json(
         s.services
             .reservas
-            .disponibilidade(
+            .disponibilidade_tarifada(
                 q.inicio,
                 q.fim,
                 q.idacomodacao,
@@ -260,10 +260,16 @@ pub async fn checkin(
     body: Option<Json<CheckinRequest>>,
 ) -> Result<Json<Reserva>, AppError> {
     let req = body.map_or_default(|b| b.0);
+    let em = req.instante();
+    if em > chrono::Utc::now() {
+        return Err(clarituz_domain::DomainError::validacao(
+            "O horário do check-in não pode estar no futuro.",
+        ).into());
+    }
     Ok(Json(
         s.services
             .reservas
-            .checkin(&ator, id, req.instante())
+            .checkin_com_antecipacao(&ator, id, em, req.antecipacao)
             .await?,
     ))
 }
@@ -613,7 +619,7 @@ pub async fn fnrh_qr(
     Path(id): Path<i64>,
 ) -> Result<Json<Value>, AppError> {
     let token = s.services.reservas.fnrh_token(id).await?;
-    let url = format!("{}/fnrh/{}", s.site_base.trim_end_matches('/'), token);
+    let url = format!("{}/fnrh#{}", s.site_base.trim_end_matches('/'), token);
     let qr = qrcode::QrCode::new(url.as_bytes())
         .map_err(|e| DomainError::regra(format!("QR inválido: {e}")))?;
     let svg = qr
@@ -711,13 +717,13 @@ pub async fn painel_recepcao(
     let (chegadas, na_casa, mapa) = tokio::join!(
         s.services
             .reservas
-            .listar(filtro(StatusReserva::Pendente), pag(50)),
-        s.services.reservas.listar(na_casa_filtro, pag(100)),
+            .listar_itens(filtro(StatusReserva::Pendente), pag(50)),
+        s.services.reservas.listar_itens(na_casa_filtro, pag(100)),
         s.services.reservas.mapa_quartos(),
     );
     Ok(Json(json!({
-        "chegadas": chegadas?.items,
-        "na_casa": na_casa?.items,
+        "chegadas": chegadas?,
+        "na_casa": na_casa?,
         "mapa": mapa?,
     })))
 }

@@ -1,16 +1,20 @@
 <div class="page">
   <div class="est-head">
     <div class="est-titulo-grupo">
-      <p class="eyebrow">Suprimentos</p>
       <div class="est-titulo-linha">
         <h2 class="est-titulo">Estoque</h2>
-        <span class="est-contador" title="Total de itens cadastrados">
-          {{ itens().length }} {{ itens().length === 1 ? 'item' : 'itens' }}
-        </span>
-        @if (semEstoque() > 0) {
-          <span class="est-alerta" title="Itens ativos sem saldo em estoque">
-            {{ semEstoque() }} sem estoque
+        @if (itensProntos()) {
+          <span class="est-contador" title="Itens carregados">
+            {{ itens().length }} {{ itens().length === 1 ? 'item' : 'itens' }}
           </span>
+          @if (semEstoque() > 0) {
+            <span class="est-alerta" title="Itens ativos sem saldo em estoque">
+              {{ semEstoque() }} sem estoque
+            </span>
+          }
+        }
+        @if (carregando()) {
+          <span class="est-contador" role="status">{{ itensProntos() ? 'Atualizando estoque…' : 'Carregando estoque…' }}</span>
         }
       </div>
     </div>
@@ -23,9 +27,6 @@
       >
         <mat-icon>school</mat-icon> Tutorial
       </button>
-      <a class="btn-gray" routerLink="/insumos" aria-label="Insumos, fichas técnicas e NF-e">
-        <mat-icon>restaurant_menu</mat-icon> Insumos
-      </a>
       <button id="tour-categorias" class="btn-gray" type="button" (click)="abrirCategorias()">
         <mat-icon>category</mat-icon> Categorias
       </button>
@@ -35,39 +36,13 @@
     </div>
   </div>
 
-  <div class="est-info">
-    <div class="est-info-card">
-      <span class="est-info-icone"><mat-icon>inventory_2</mat-icon></span>
-      <div class="est-info-txt">
-        <strong>Entradas e saídas</strong>
-        <p>
-          Na aba <b>Entrada</b> você soma produtos ao estoque; na aba <b>Saída</b> você retira e
-          informa o motivo.
-        </p>
-      </div>
+  @if (erroItens()) {
+    <div class="aba-dica" role="status">
+      Não foi possível carregar o estoque.
+      @if (itensProntos()) { Mostrando a última consulta. }
+      <button class="btn-gray" type="button" (click)="carregar()">Tentar novamente</button>
     </div>
-    <div class="est-info-card">
-      <span class="est-info-icone"><mat-icon>history</mat-icon></span>
-      <div class="est-info-txt">
-        <strong>Movimentações registradas</strong>
-        <p>
-          Toda entrada e saída fica gravada com data, quantidade e o funcionário responsável — nada
-          se perde.
-        </p>
-      </div>
-    </div>
-    <div class="est-info-card">
-      <span class="est-info-icone"><mat-icon>print</mat-icon></span>
-      <div class="est-info-txt">
-        <strong>Impressora por categoria</strong>
-        <p>
-          Em <b>Categorias</b> você escolhe para qual impressora sai o ticket de produção de cada
-          grupo.
-        </p>
-      </div>
-    </div>
-  </div>
-
+  }
   <div class="inner-card est-card">
     <div class="est-toolbar">
       <div id="tour-busca" class="est-busca" [class.foco]="buscaFoco()">
@@ -112,10 +87,11 @@
         <!-- ============================== ITENS ============================== -->
         <mat-tab label="Itens">
           <div class="est-tabela-wrap" id="tour-tabela">
+            @if (!erroItens() || itensProntos()) {
             <app-data-grid
               [dados]="filtrados()"
               [colunas]="colunasItens"
-              [carregando]="carregando()"
+              [carregando]="carregando() && !itensProntos()"
               vazioIcone="inventory_2"
               [vazioTexto]="
                 termo() || apenasAtivos()
@@ -123,6 +99,7 @@
                   : 'Nenhum item cadastrado ainda.'
               "
             />
+            }
           </div>
         </mat-tab>
 
@@ -152,7 +129,7 @@
                         <strong class="est-item-nome">{{ i.nome }}</strong>
                       </td>
                       <td>
-                        <span class="est-tipo">{{ categoriaNome(i.idcategoria) }}</span>
+                        <span class="est-tipo">{{ categoriaNome(i) }}</span>
                       </td>
                       <td class="tr">
                         <span class="est-qtd">{{ i.quantidade }}</span>
@@ -178,7 +155,13 @@
                     <tr>
                       <td colspan="5" class="est-vazio">
                         <mat-icon>inventory_2</mat-icon>
-                        <p>Nenhum item ativo{{ termo() ? ' para essa busca' : '' }}.</p>
+                        @if (!itensProntos() && carregando()) {
+                          <p role="status">Carregando itens…</p>
+                        } @else if (!itensProntos()) {
+                          <p role="status">Itens indisponíveis no momento.</p>
+                        } @else {
+                          <p>Nenhum item ativo{{ termo() ? ' para essa busca' : '' }}.</p>
+                        }
                       </td>
                     </tr>
                   }
@@ -238,7 +221,7 @@
                         <strong class="est-item-nome">{{ i.nome }}</strong>
                       </td>
                       <td>
-                        <span class="est-tipo">{{ categoriaNome(i.idcategoria) }}</span>
+                        <span class="est-tipo">{{ categoriaNome(i) }}</span>
                       </td>
                       <td class="tr">
                         <span class="est-qtd">{{ i.quantidade }}</span>
@@ -275,7 +258,13 @@
                     <tr>
                       <td colspan="6" class="est-vazio">
                         <mat-icon>inventory_2</mat-icon>
-                        <p>Nenhum item com saldo{{ termo() ? ' para essa busca' : '' }}.</p>
+                        @if (!itensProntos() && carregando()) {
+                          <p role="status">Carregando saldos…</p>
+                        } @else if (!itensProntos()) {
+                          <p role="status">Saldos indisponíveis no momento.</p>
+                        } @else {
+                          <p>Nenhum item com saldo{{ termo() ? ' para essa busca' : '' }}.</p>
+                        }
                       </td>
                     </tr>
                   }
@@ -312,12 +301,22 @@
         <!-- ========================== MOVIMENTAÇÕES ========================== -->
         <mat-tab label="Movimentações">
           <div class="est-tabela-wrap">
-            <app-data-grid
-              [dados]="movimentos()"
-              [colunas]="colunasMov"
-              vazioIcone="history"
-              vazioTexto="Nenhuma movimentação registrada ainda."
-            />
+            @if (erroMovimentos()) {
+              <div class="aba-dica" role="status">
+                Não foi possível carregar as movimentações.
+                @if (movimentosProntos()) { Mostrando a última consulta. }
+                <button class="btn-gray" type="button" (click)="carregarMovimentos()">Tentar novamente</button>
+              </div>
+            }
+            @if (!erroMovimentos() || movimentosProntos()) {
+              <app-data-grid
+                [dados]="movimentos()"
+                [colunas]="colunasMov"
+                [carregando]="carregandoMovimentos() && !movimentosProntos()"
+                vazioIcone="history"
+                vazioTexto="Nenhuma movimentação registrada ainda."
+              />
+            }
           </div>
         </mat-tab>
       </mat-tab-group>

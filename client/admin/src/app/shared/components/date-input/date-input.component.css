@@ -5,6 +5,13 @@
 .dw-txt {
   width: 100%;
   padding-right: 32px;
+  min-height: var(--date-input-height, 0);
+  font-size: var(--date-input-font, 0.875rem);
+  border-radius: var(--date-input-radius, 0.25rem);
+  border-color: var(--date-input-border, #c3d2d9);
+}
+.dw-txt:focus {
+  border-color: var(--brand-wave);
 }
 .dw-btn {
   position: absolute;
@@ -25,7 +32,7 @@
 }
 .dw-btn:hover {
   background: rgba(0, 0, 0, 0.06);
-  color: #054054;
+  color: var(--brand-action);
 }
 .dw-btn:disabled {
   cursor: default;

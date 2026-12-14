@@ -1,4 +1,12 @@
-import { Routes } from '@angular/router';
+import type { Route, Routes } from '@angular/router';
+import { CAMINHOS_COM_TOKEN } from './core/utils/token-link';
+
+function linkPrivado(
+  path: (typeof CAMINHOS_COM_TOKEN)[number],
+  loadComponent: NonNullable<Route['loadComponent']>,
+): Routes {
+  return [{ path, loadComponent }, { path: `${path}/:token`, loadComponent }];
+}
 
 export const routes: Routes = [
   {
@@ -62,10 +70,8 @@ export const routes: Routes = [
         path: 'reservar',
         loadComponent: () => import('./features/booking/booking.component').then((m) => m.BookingComponent)
       },
-      {
-        path: 'pagar/:token',
-        loadComponent: () => import('./features/booking/pagar-reserva.component').then((m) => m.PagarReservaComponent)
-      },
+      ...linkPrivado('pagar', () =>
+        import('./features/booking/pagar-reserva.component').then((m) => m.PagarReservaComponent)),
       {
         path: 'reserva/pagamento/sucesso',
         loadComponent: () => import('./features/booking/payment-status.component').then((m) => m.PaymentStatusComponent)
@@ -74,26 +80,16 @@ export const routes: Routes = [
         path: 'reserva/pagamento/cancelado',
         loadComponent: () => import('./features/booking/payment-status.component').then((m) => m.PaymentStatusComponent)
       },
-      {
-        path: 'fnrh/:token',
-        loadComponent: () => import('./features/guest/fnrh-form.component').then((m) => m.FnrhFormComponent)
-      },
-      {
-        path: 'avaliacao/:token',
-        loadComponent: () => import('./features/guest/avaliacao-form.component').then((m) => m.AvaliacaoFormComponent)
-      },
-      {
-        path: 'checkout-online/:token',
-        loadComponent: () => import('./features/guest/checkout-online.component').then((m) => m.CheckoutOnlineComponent)
-      },
-      {
-        path: 'portal/:token',
-        loadComponent: () => import('./features/guest/portal.component').then((m) => m.PortalComponent)
-      },
-      {
-        path: 'voucher/:token',
-        loadComponent: () => import('./features/guest/voucher.component').then((m) => m.VoucherComponent)
-      },
+      ...linkPrivado('fnrh', () =>
+        import('./features/guest/fnrh-form.component').then((m) => m.FnrhFormComponent)),
+      ...linkPrivado('avaliacao', () =>
+        import('./features/guest/avaliacao-form.component').then((m) => m.AvaliacaoFormComponent)),
+      ...linkPrivado('checkout-online', () =>
+        import('./features/guest/checkout-online.component').then((m) => m.CheckoutOnlineComponent)),
+      ...linkPrivado('portal', () =>
+        import('./features/guest/portal.component').then((m) => m.PortalComponent)),
+      ...linkPrivado('voucher', () =>
+        import('./features/guest/voucher.component').then((m) => m.VoucherComponent)),
       {
         path: 'privacidade',
         loadComponent: () => import('./features/privacy/privacy.component').then((m) => m.PrivacyComponent)

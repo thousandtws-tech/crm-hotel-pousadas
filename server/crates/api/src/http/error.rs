@@ -26,6 +26,7 @@ impl IntoResponse for ApiError {
             DomainError::Validacao(m) => (StatusCode::BAD_REQUEST, m.clone()),
             DomainError::NaoEncontrado(m) => (StatusCode::NOT_FOUND, m.clone()),
             DomainError::Conflito(m) => (StatusCode::CONFLICT, m.clone()),
+            e @ DomainError::CpfJaCadastrado => (StatusCode::CONFLICT, e.to_string()),
             DomainError::RegraNegocio(m) => (StatusCode::UNPROCESSABLE_ENTITY, m.clone()),
             DomainError::Proibido(m) => (StatusCode::FORBIDDEN, m.clone()),
             DomainError::NaoAutenticado(m) => (StatusCode::UNAUTHORIZED, m.clone()),
@@ -42,5 +43,25 @@ impl IntoResponse for ApiError {
             }
         });
         (status, Json(body)).into_response()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::body::to_bytes;
+
+    #[tokio::test]
+    async fn resposta_cpf_duplicado_tem_codigo_estavel_sem_dados_do_cliente() {
+        let resposta = ApiError::from(DomainError::CpfJaCadastrado).into_response();
+        assert_eq!(resposta.status(), StatusCode::CONFLICT);
+        let body = to_bytes(resposta.into_body(), 1024).await.unwrap();
+        let retorno: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(retorno, json!({
+            "erro": {
+                "codigo": "CPF_JA_CADASTRADO",
+                "mensagem": "CPF já cadastrado. Use a busca para localizar o cadastro existente."
+            }
+        }));
     }
 }

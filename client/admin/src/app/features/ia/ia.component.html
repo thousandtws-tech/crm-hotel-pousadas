@@ -1,97 +1,68 @@
 <div class="ia">
-  <header class="ia-topo">
-    <h1><mat-icon>smart_toy</mat-icon> Assistente IA</h1>
-    <nav class="ia-abas" aria-label="Seções">
-      <button type="button" [class.ativa]="aba() === 'chat'" (click)="aba.set('chat')">
-        Chat
-      </button>
-      <button
-        type="button"
-        [class.ativa]="aba() === 'aprovacoes'"
-        (click)="aba.set('aprovacoes'); recarregarAprovacoes()"
-      >
-        Aprovações
-        @if (aprovacoes().length) {
-          <span class="badge">{{ aprovacoes().length }}</span>
-        }
-      </button>
-      <button type="button" [class.ativa]="aba() === 'agentes'" (click)="aba.set('agentes')">
-        Agentes
-      </button>
-      <button
-        type="button"
-        [class.ativa]="aba() === 'automacoes'"
-        (click)="aba.set('automacoes')"
-      >
-        Automações
-      </button>
-      <button
-        type="button"
-        [class.ativa]="aba() === 'conhecimento'"
-        (click)="aba.set('conhecimento')"
-      >
-        Conhecimento
-      </button>
-    </nav>
-  </header>
-
-  <!-- ============================ CHAT ============================ -->
-  @if (aba() === 'chat') {
-    <section class="chat">
-      <aside class="chat-rail">
-        <label class="campo">
-          <span>Agente</span>
-          <select
-            [value]="agenteId()"
-            (change)="agenteId.set(+$any($event.target).value)"
-            aria-label="Agente ativo"
-          >
-            @for (a of agentesAtivos(); track a.id) {
-              <option [value]="a.id">{{ a.nome }} — {{ a.provedor }}</option>
-            }
-          </select>
-        </label>
-        @if (agenteSel(); as ag) {
-          <p class="agente-desc">{{ ag.descricao }}</p>
-        }
-        <div class="rail-topo">
-          <span>Conversas</span>
-          <button type="button" class="mini" (click)="selecionarConversa(null)">
-            <mat-icon>add</mat-icon> Nova
-          </button>
-        </div>
-        <ul class="conversas">
-          @for (c of conversas(); track c.id) {
-            <li>
-              <button
-                type="button"
-                [class.ativa]="conversaId() === c.id"
-                (click)="selecionarConversa(c.id)"
-              >
-                <span class="tit">{{ c.titulo }}</span>
-                <span class="sub">{{ c.atualizado_em | date: 'dd/MM HH:mm' }}</span>
-              </button>
-            </li>
-          } @empty {
-            <li class="vazio">Nenhuma conversa ainda.</li>
-          }
-        </ul>
+    <ai-chat-container class="chat" [class.rail-recolhido]="!historicoExpandido()" aria-label="Chat IA">
+      <aside id="historico-chat" class="chat-rail" aria-label="Histórico de conversas">
+        <ng-container [ngTemplateOutlet]="listaConversas" [ngTemplateOutletContext]="{ $implicit: false }" />
       </aside>
 
-      <div class="chat-main">
-        <div class="thread" aria-live="polite" aria-label="Conversa" (scroll)="aoRolar($event)">
+      @let inicio = !mensagens().length && !carregandoMsgs() && !enviando() && !erroMsgs() && !execucao();
+      <div class="chat-main" [class.inicio]="inicio">
+        <header class="chat-cabecalho">
+          <button type="button" class="chat-controle chat-rail-toggle" aria-controls="historico-chat"
+            [attr.aria-expanded]="historicoExpandido()"
+            [attr.aria-label]="historicoExpandido() ? 'Recolher histórico' : 'Expandir histórico'"
+            [title]="historicoExpandido() ? 'Recolher histórico' : 'Expandir histórico'"
+            (click)="historicoExpandido.set(!historicoExpandido())">
+            <mat-icon aria-hidden="true">history</mat-icon>
+          </button>
+          <button type="button" class="chat-controle chat-historico-toggle" (click)="abrirPainel(painelHistorico, 'Histórico de conversas')"
+            aria-haspopup="dialog" aria-label="Histórico de conversas" title="Histórico de conversas">
+            <mat-icon aria-hidden="true">history</mat-icon>
+          </button>
+          <h1 class="chat-assunto" #cabecalho tabindex="-1">
+            @if (conversaId()) {
+              {{ conversaAtual()?.titulo || 'Conversa' }}
+            } @else {
+              <span class="chat-titulo-amplo">Nova conversa</span>
+              <span class="chat-titulo-compacto">Chat IA</span>
+            }
+          </h1>
+          <button type="button" class="chat-controle chat-nova-atalho" [disabled]="enviando()" aria-label="Iniciar nova conversa"
+            title="Iniciar nova conversa" (click)="selecionarConversa(null); mensagem.focus()">
+            <mat-icon aria-hidden="true">add</mat-icon>
+          </button>
+          @if (agentesAtivos().length && !erroAgentes()) {
+            <button type="button" class="chat-controle chat-agente" aria-haspopup="dialog" [disabled]="enviando()"
+              aria-label="Escolher assistente" (click)="abrirPainel(painelAssistentes, 'Escolher assistente')">
+              <span>{{ agenteSel()?.nome || 'Assistente' }}</span><mat-icon aria-hidden="true">expand_more</mat-icon>
+            </button>
+          }
+          <button type="button" class="chat-controle ia-gestao" aria-haspopup="dialog" aria-label="Gerenciar IA"
+            [attr.aria-description]="aprovacoes().length ? aprovacoes().length + ' aprovações pendentes' : null"
+            title="Gerenciar IA" (click)="abrirGestao(painelGestao)">
+            <mat-icon aria-hidden="true">tune</mat-icon>
+            <span class="ia-gestao-texto">Gerenciar IA</span>
+            @if (aprovacoes().length) { <span class="ia-contador" aria-hidden="true">{{ aprovacoes().length }}</span> }
+          </button>
+        </header>
+        <ai-message-list class="thread" aria-label="Mensagens da conversa" [attr.aria-busy]="carregandoMsgs()" (scroll)="aoRolar($event)">
+          @if (erroMsgs()) {
+            <div class="chat-aviso" role="status">
+              Não foi possível carregar esta conversa.
+              <button type="button" class="chat-link" (click)="selecionarConversa(conversaId(), true)">Tentar novamente</button>
+            </div>
+          }
           @if (carregandoMsgs()) {
             <div class="msg ia">
-              <span class="avatar" aria-hidden="true"><mat-icon>smart_toy</mat-icon></span>
-              <div class="dots" aria-label="Carregando"><i></i><i></i><i></i></div>
+              <span class="avatar" aria-hidden="true"><mat-icon>room_service</mat-icon></span>
+              <ai-typing-indicator text="Carregando conversa…" />
             </div>
           }
           @for (m of mensagens(); track m.id) {
             @if (m.papel === 'user') {
-              <article class="msg eu">
-                <p>{{ m.conteudo }}</p>
+              <ai-user-message class="msg eu" [content]="m.conteudo" [editDisabled]="!podeReusarTexto()"
+                (copy)="copiar($event)" (edit)="reusarTexto($event); mensagem.focus()">
                 <time>{{ m.criado_em | date: 'HH:mm' }}</time>
-              </article>
+              </ai-user-message>
             } @else if (m.papel === 'tool' && m.tool_call; as tc) {
               <details class="tool-msg">
                 <summary>
@@ -103,53 +74,41 @@
               </details>
             } @else {
               <article class="msg ia">
-                <span class="avatar" aria-hidden="true"><mat-icon>smart_toy</mat-icon></span>
+                <span class="avatar" aria-hidden="true"><mat-icon>room_service</mat-icon></span>
                 <div class="corpo">
-                  <div class="markdown" [innerHTML]="md(m.conteudo)"></div>
-                  <div class="msg-acoes">
+                  <ai-response [content]="m.conteudo" [canRetry]="podeReusarTexto() && perguntasPorResposta().has(m.id)"
+                    (copy)="copiar($event)" (retry)="reusarTexto(perguntasPorResposta().get(m.id)); mensagem.focus()">
                     <time>{{ m.criado_em | date: 'HH:mm' }}</time>
-                    <button
-                      type="button"
-                      (click)="copiar(m.conteudo)"
-                      aria-label="Copiar resposta"
-                      title="Copiar"
-                    >
-                      <mat-icon>content_copy</mat-icon>
-                    </button>
-                  </div>
+                  </ai-response>
                 </div>
               </article>
             }
           } @empty {
-            @if (!carregandoMsgs() && !enviando()) {
+            @if (inicio) {
               <div class="boas-vindas">
-                <span class="avatar grande" aria-hidden="true"
-                  ><mat-icon>smart_toy</mat-icon></span
-                >
-                <h2>{{ agenteSel()?.nome ?? 'Assistente' }}</h2>
-                <p>
-                  {{
-                    agenteSel()?.descricao ||
-                      'Converse — ele consulta dados reais do sistema e respeita aprovações.'
-                  }}
-                </p>
-                <div class="sugestoes">
-                  @for (s of sugestoes; track s) {
-                    <button type="button" class="chip" (click)="usarSugestao(s)">{{ s }}</button>
-                  }
-                </div>
+                <span class="avatar grande" aria-hidden="true"><mat-icon>room_service</mat-icon></span>
+                @if (carregandoAgentes()) {
+                  <h2>Carregando assistentes…</h2>
+                } @else if (erroAgentes()) {
+                  <h2>Não foi possível carregar os assistentes</h2>
+                  <button type="button" class="chat-link" (click)="recarregarAgentes()">Tentar novamente</button>
+                } @else if (!agentesAtivos().length) {
+                  <h2>Configure seu primeiro assistente</h2>
+                  <p>Escolha o provedor, o modelo e as permissões do assistente.</p>
+                  <button type="button" class="chat-nova" (click)="abrirGestao(painelGestao, 'agentes', true)">Configurar agente</button>
+                } @else {
+                  <h2>Como posso ajudar?</h2>
+                  <p>{{ agenteSel()?.descricao || 'Pergunte sobre reservas, recepção e a operação da pousada.' }}</p>
+                }
               </div>
             }
           }
 
           @if (enviando()) {
             <div class="msg ia">
-              <span class="avatar" aria-hidden="true"><mat-icon>smart_toy</mat-icon></span>
+              <span class="avatar" aria-hidden="true"><mat-icon>room_service</mat-icon></span>
               <div class="corpo">
-                <div class="dots" aria-label="Agente pensando"><i></i><i></i><i></i></div>
-                @if (progresso(); as p) {
-                  <span class="prog" role="status">{{ p }}</span>
-                }
+                <ai-typing-indicator [text]="progresso() || 'Pensando…'" />
               </div>
             </div>
           }
@@ -177,19 +136,17 @@
                     <pre>{{ json(t.argumentos) }}</pre>
                   </details>
                 }
-                @if (ex.aprovacao_pendente; as ap) {
+                @if (ex.aprovacao_pendente) {
                   <div class="aprovacao">
                     <p>O agente precisa da sua aprovação para continuar.</p>
-                    <div class="acoes">
-                      <button type="button" class="ok" (click)="decidir(ap, true)">Aprovar</button>
-                      <button type="button" class="nao" (click)="decidir(ap, false)">Recusar</button>
-                    </div>
+                    <button mat-stroked-button type="button" aria-haspopup="dialog"
+                      (click)="abrirPainel(painelRevisao, 'Revisar ação')">Revisar ação</button>
                   </div>
                 }
               </div>
             }
           }
-        </div>
+        </ai-message-list>
 
         @if (!pertoDoFim()) {
           <button
@@ -202,29 +159,22 @@
           </button>
         }
 
-        <form class="composer" (ngSubmit)="enviar()">
-          <div class="composer-caixa">
-            <textarea
-              [formControl]="fMsg"
-              rows="1"
-              placeholder="Pergunte algo ao agente…"
-              aria-label="Mensagem para o agente"
-              (keydown.enter)="enterNoTexto($event)"
-            ></textarea>
-            <button
-              type="submit"
-              [disabled]="enviando() || !agenteId() || !fMsg.value.trim()"
-              aria-label="Enviar mensagem"
-            >
-              <mat-icon>{{ enviando() ? 'hourglass_top' : 'arrow_upward' }}</mat-icon>
-            </button>
-          </div>
-          <p class="hint">Enter envia · Shift+Enter quebra linha</p>
-        </form>
+        <ai-chat-input #mensagem [control]="fMsg" [busy]="enviando()"
+          [readOnly]="!agenteSel()?.ativo || erroAgentes()"
+          [placeholder]="agenteSel()?.ativo ? 'Pergunte sobre a operação da pousada…' : 'Configure um agente para conversar…'"
+          [blocked]="enviando() || carregandoMsgs() || erroMsgs() || erroAgentes() || !agenteSel()?.ativo || execucao()?.execucao.status === 'aguardando_aprovacao'"
+          (messageSubmit)="enviar()" />
+        @if (inicio && agenteSel()?.ativo && !carregandoAgentes() && !erroAgentes()) {
+          <ai-prompt-suggestions [suggestions]="sugestoes" [disabled]="!!fMsg.value.trim()" (select)="reusarTexto($event); mensagem.focus()" />
+        }
       </div>
-    </section>
-  }
+    </ai-chat-container>
+</div>
 
+<ng-template #painelGestao>
+  <app-ia-sheet categoria="Configuração" titulo="Gerenciar IA" descricao="Agentes, aprovações e rotinas, sem sair da conversa." rotuloFechar="Fechar gestão" (fechar)="fecharPainel()">
+    <app-ia-manage-nav ia-sheet-nav [active]="secaoGestaoAtiva()" [pending]="aprovacoes().length" (selectSection)="irParaSecao($event)" />
+    <div class="ia-sheet-body">
   <!-- ========================= APROVAÇÕES ========================= -->
   @if (aba() === 'aprovacoes') {
     <section class="lista">
@@ -267,30 +217,26 @@
   <!-- ========================== AGENTES =========================== -->
   @if (aba() === 'agentes') {
     <section class="agentes">
-      <div class="agentes-lista">
-        <div class="rail-topo">
-          <span>Agentes</span>
-          <button type="button" class="mini" (click)="novoAgente()">
-            <mat-icon>add</mat-icon> Novo
-          </button>
+      <div class="agentes-lista gestao-agentes">
+        <div class="gestao-agentes-topo">
+          <div><h3>Agentes</h3><p>Configure os assistentes disponíveis no chat.</p></div>
+          <button mat-flat-button type="button" (click)="novoAgente()">Novo agente</button>
         </div>
-        @for (a of agentes(); track a.id) {
-          <article class="card agente" [class.inativo]="!a.ativo">
-            <header>
-              <strong>{{ a.nome }}</strong>
-              <span class="meta">v{{ a.versao }} · {{ a.provedor }}</span>
-            </header>
-            <p>{{ a.descricao }}</p>
-            <p class="meta">
-              {{ a.ferramentas.length }} ferramentas · {{ a.politica_aprovacao }}
-            </p>
-            <div class="acoes">
-              <button type="button" class="mini" (click)="editar(a)">Editar</button>
-              <button type="button" class="mini" (click)="alternarAtivo(a)">
-                {{ a.ativo ? 'Desabilitar' : 'Habilitar' }}
-              </button>
-            </div>
-          </article>
+        @if (carregandoAgentes()) {
+          <ai-typing-indicator text="Carregando agentes…" />
+        } @else if (erroAgentes()) {
+          <div class="chat-aviso" role="status">Não foi possível carregar os agentes.
+            <button mat-button type="button" (click)="recarregarAgentes()">Tentar novamente</button>
+          </div>
+        } @else {
+          <div class="gestao-agentes-grid" [class.duas-colunas]="!editando() && !criando()">
+            @for (a of agentes(); track a.id) {
+              <app-ia-agent-card [agent]="a" [provider]="provedores[a.provedor] || a.provedor"
+                [policy]="politicaAgente(a.politica_aprovacao)" (edit)="editar(a)" (toggle)="alternarAtivo(a)" />
+            } @empty {
+              <p class="chat-aviso">Ainda não há agentes. Selecione “Novo agente” para começar.</p>
+            }
+          </div>
         }
       </div>
 
@@ -307,7 +253,7 @@
           </label>
           <label class="campo">
             <span>Objetivo</span>
-            <textarea formControlName="objetivo" rows="2"></textarea>
+            <textarea formControlName="objetivo" aiAutoResize [content]="form.controls.objetivo.value" [minHeight]="54" [maxHeight]="160" rows="2"></textarea>
           </label>
           <div class="dupla">
             <label class="campo">
@@ -316,6 +262,7 @@
                 <option value="openai">OpenAI</option>
                 <option value="anthropic">Anthropic</option>
                 <option value="xai">xAI</option>
+                  <option value="muse">Muse AI (Meta)</option>
               </select>
             </label>
             <label class="campo">
@@ -325,7 +272,7 @@
           </div>
           <label class="campo">
             <span>Instruções</span>
-            <textarea formControlName="instrucoes" rows="6"></textarea>
+            <textarea formControlName="instrucoes" aiAutoResize [content]="form.controls.instrucoes.value" [minHeight]="104" [maxHeight]="240" rows="6"></textarea>
           </label>
           <fieldset class="campo">
             <legend>Ferramentas autorizadas</legend>
@@ -585,4 +532,98 @@
       }
     </section>
   }
-</div>
+    </div>
+  </app-ia-sheet>
+</ng-template>
+
+<ng-template #listaConversas let-modal>
+  <ai-conversation-list>
+        <div class="rail-topo">
+          <button type="button" class="chat-nova" [disabled]="enviando()" (click)="selecionarConversa(null); modal ? fecharPainel() : mensagem.focus()">
+            <mat-icon aria-hidden="true">add</mat-icon> Nova conversa
+          </button>
+        </div>
+        <label class="busca-conversa">
+          <mat-icon aria-hidden="true">search</mat-icon>
+          <input #busca type="search" aria-label="Buscar conversa" placeholder="Buscar conversa" [value]="buscaConversas()" (input)="buscaConversas.set(busca.value)" />
+        </label>
+        <h2 class="rail-titulo">Conversas recentes</h2>
+        <ul class="conversas" aria-label="Conversas recentes">
+          @if (carregandoConversas()) {
+            <li class="vazio" role="status">Carregando conversas…</li>
+          } @else if (erroConversas()) {
+            <li class="vazio">Não foi possível carregar o histórico.<br />
+              <button type="button" class="chat-link" (click)="recarregarConversas()">Tentar novamente</button>
+            </li>
+          } @else {
+            @for (c of conversasVisiveis(); track c.id) {
+              <li>
+                <button type="button" [class.ativa]="conversaId() === c.id" [attr.aria-current]="conversaId() === c.id ? 'true' : null"
+                  [disabled]="enviando()" (click)="selecionarConversa(c.id); modal ? fecharPainel() : cabecalho.focus()">
+                  <span class="conversa-texto">
+                    <span class="tit">{{ c.titulo || 'Conversa sem título' }}</span>
+                    <span class="sub">{{ c.atualizado_em | date: 'dd/MM · HH:mm' }}</span>
+                  </span>
+                </button>
+              </li>
+            } @empty {
+              <li class="vazio">{{ buscaConversas().trim() ? 'Nenhuma conversa encontrada.' : 'Suas conversas aparecem aqui.' }}</li>
+            }
+          }
+        </ul>
+  </ai-conversation-list>
+</ng-template>
+
+<ng-template #painelHistorico>
+  <app-ia-sheet categoria="Chat IA" titulo="Histórico de conversas" descricao="Busque ou retome uma conversa anterior." rotuloFechar="Fechar histórico" (fechar)="fecharPainel()">
+    <div class="ia-sheet-body ia-sheet-historico">
+      <ng-container [ngTemplateOutlet]="listaConversas" [ngTemplateOutletContext]="{ $implicit: true }" />
+    </div>
+  </app-ia-sheet>
+</ng-template>
+
+<ng-template #painelAssistentes>
+  <app-ia-sheet categoria="Chat IA" titulo="Escolher assistente" descricao="Escolha quem responde a sua próxima mensagem." rotuloFechar="Fechar assistentes" (fechar)="fecharPainel()">
+    <div class="ia-sheet-body">
+      <ul class="ia-sheet-opcoes" aria-label="Assistentes disponíveis">
+        @for (a of agentesAtivos(); track a.id) {
+          <li>
+            <button type="button" class="ia-opcao" [attr.aria-pressed]="agenteId() === a.id"
+              (click)="selecionarAgente(a.id); fecharPainel()">
+              <span class="ia-opcao-icone"><mat-icon aria-hidden="true">smart_toy</mat-icon></span>
+              <span class="ia-opcao-texto"><strong>{{ a.nome }}</strong><small>{{ provedores[a.provedor] || a.provedor }}@if (a.modelo) { · {{ a.modelo }} }</small>
+                @if (a.descricao) { <span>{{ a.descricao }}</span> }
+              </span>
+              @if (agenteId() === a.id) { <span class="ia-opcao-selecionado"><mat-icon aria-hidden="true">check</mat-icon><span>Ativo</span></span> }
+            </button>
+          </li>
+        } @empty { <li>Nenhum assistente disponível.</li> }
+      </ul>
+    </div>
+  </app-ia-sheet>
+</ng-template>
+
+<ng-template #painelRevisao>
+  <app-ia-sheet categoria="Aprovação" titulo="Revisar ação" descricao="Nada será autorizado até você confirmar." rotuloFechar="Fechar revisão" (fechar)="fecharPainel()">
+    <div class="ia-sheet-body">
+      @if (execucao(); as item) {
+        @if (item.aprovacao_pendente; as ap) {
+          @for (t of item.tool_calls; track t.id) {
+            <article class="ia-revisao-item">
+              <strong>{{ t.ferramenta }}</strong>
+              <span>{{ riscoLabel(t.risco) }}</span>
+              <details><summary>Dados da ação</summary><pre>{{ json(t.argumentos) }}</pre></details>
+            </article>
+          }
+          <label class="campo"><span>Motivo (opcional)</span><input [formControl]="fMotivo" type="text" /></label>
+          <div class="ia-sheet-acoes">
+            <button mat-stroked-button type="button" [disabled]="decidindo() != null" (click)="decidir(ap, false)">Recusar</button>
+            <button mat-flat-button type="button" [disabled]="decidindo() != null" (click)="decidir(ap, true)">Aprovar ação</button>
+          </div>
+        } @else {
+          <p role="status">A decisão foi registrada.</p>
+        }
+      }
+    </div>
+  </app-ia-sheet>
+</ng-template>

@@ -1,7 +1,7 @@
 //! Rate limit por IP — janela fixa em memória, por instância.
 //!
-//! Protege os endpoints públicos caros: `/auth/login` e `/auth/register`
-//! executam Argon2 (~50-100ms de CPU por tentativa — amplificador de DoS
+//! Protege os endpoints públicos caros: `/auth/login`
+//! executa Argon2 (~50-100ms de CPU por tentativa — amplificador de DoS
 //! e porta de brute-force) e `/publico/reservas` grava no banco. O teto
 //! é por réplica — com N réplicas o limite efetivo é N×, suficiente para
 //! deter abuso sem engessar a recepção.
@@ -14,7 +14,7 @@
 //! dispara um POST fire-and-forget para `ALERT_WEBHOOK_URL`
 //! (Discord/Slack genérico) — sem a env o layer nem é instalado.
 
-use axum::extract::{ConnectInfo, Request, State};
+use axum::extract::{ConnectInfo, MatchedPath, OriginalUri, Request, State};
 use axum::http::{header, Method, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
@@ -26,6 +26,12 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 const MAX_ENTRADAS: usize = 10_000;
+
+pub fn rota_para_log(req: &Request) -> &str {
+    req.extensions()
+        .get::<MatchedPath>()
+        .map_or("sem_rota", MatchedPath::as_str)
+}
 
 #[derive(Clone)]
 pub struct IpRateLimit {
@@ -106,8 +112,21 @@ impl IpRateLimit {
 /// upload de logo malicioso renderiza como imagem mas nunca executa
 /// script na origem da API (stored-XSS via upload).
 pub async fn security_headers(req: Request, next: Next) -> Response {
+    let path = req
+        .extensions()
+        .get::<OriginalUri>()
+        .map_or_else(|| req.uri().path(), |uri| uri.0.path());
+    let no_store = req.headers().contains_key(header::AUTHORIZATION)
+        || path.starts_with("/api/v1/auth/")
+        || (path.starts_with("/api/v1/publico/") && !catalogo_publico(path));
     let mut res = next.run(req).await;
     let h = res.headers_mut();
+    if no_store {
+        h.insert(
+            header::CACHE_CONTROL,
+            axum::http::HeaderValue::from_static("private, no-store"),
+        );
+    }
     for (k, v) in [
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
         (header::X_FRAME_OPTIONS, "DENY"),
@@ -136,6 +155,15 @@ pub async fn security_headers(req: Request, next: Next) -> Response {
         );
     }
     res
+}
+
+fn catalogo_publico(path: &str) -> bool {
+    matches!(
+        path,
+        "/api/v1/publico/cms/site" | "/api/v1/publico/acomodacoes" | "/api/v1/publico/regras"
+    ) || path
+        .strip_prefix("/api/v1/publico/acomodacoes/")
+        .is_some_and(|slug| !slug.is_empty() && !slug.contains('/'))
 }
 
 /// `Cache-Control` curto nos GETs de catálogo — dados que mudam por
@@ -199,8 +227,7 @@ const ALERTA_MAX_CHAVES: usize = 1_000;
 /// Timeout do POST — webhooks de chat respondem rápido; 3s já é folga.
 const ALERTA_TIMEOUT: Duration = Duration::from_secs(3);
 
-/// Chave de dedup: método + path com segmentos numéricos mascarados
-/// (`/clientes/42` e `/clientes/43` → mesma rota) + status.
+/// Chave de dedup: método + definição da rota + status.
 type ChaveAlerta = (Method, String, u16);
 
 struct AlertaEstado {
@@ -243,8 +270,7 @@ impl AlertaErro {
     /// para enxergar o status final (incl. o 500 do `CatchPanicLayer`).
     pub async fn middleware(State(a): State<Self>, req: Request, next: Next) -> Response {
         let metodo = req.method().clone();
-        // path sem query — query pode carregar segredos (stream ticket).
-        let path = mascara_ids(req.uri().path());
+        let path = rota_para_log(&req).to_owned();
         let inicio = Instant::now();
         let res = next.run(req).await;
         let status = res.status();
@@ -301,19 +327,4 @@ impl AlertaErro {
             }
         });
     }
-}
-
-/// Segmentos puramente numéricos viram `{id}` — ids variam por request e
-/// quebrariam a dedup (e poluem o canal com ruído distinto por recurso).
-fn mascara_ids(path: &str) -> String {
-    path.split('/')
-        .map(|seg| {
-            if !seg.is_empty() && seg.bytes().all(|b| b.is_ascii_digit()) {
-                "{id}"
-            } else {
-                seg
-            }
-        })
-        .collect::<Vec<_>>()
-        .join("/")
 }

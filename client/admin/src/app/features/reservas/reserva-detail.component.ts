@@ -1,5 +1,6 @@
 // UI de reserva-detail — template, estilos e bindings. A lógica vive em reserva-detail.store.ts.
 import { Component } from '@angular/core';
+import { A11yModule } from '@angular/cdk/a11y';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -16,6 +17,7 @@ import { LoaderComponent } from '@shared/loaders';
     DatePipe,
     DecimalPipe,
     ReactiveFormsModule,
+    A11yModule,
     MatIconModule,
     LoaderComponent,
     DateInputComponent,

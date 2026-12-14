@@ -11,6 +11,15 @@ export class NotificacoesApi extends ApiHttp {
     return this.get<M.Page<M.Notificacao>>('/notificacoes', { page, por_pagina: porPagina });
   }
 
+  historico(antesDe: number | null, somenteNaoLidas: boolean) {
+    return this.get<{ items: M.Notificacao[]; proximo_cursor: number | null }>('/notificacoes', {
+      historico: true,
+      antes_de: antesDe,
+      somente_nao_lidas: somenteNaoLidas,
+      por_pagina: 30,
+    });
+  }
+
   naoLidas() {
     return this.get<{ total: number }>('/notificacoes/nao-lidas');
   }

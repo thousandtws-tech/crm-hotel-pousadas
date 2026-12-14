@@ -1,0 +1,115 @@
+<div class="sup-painel">
+  <section class="cartao" aria-labelledby="titulo-reposicao">
+    <header class="cartao-cab">
+      <div>
+        <h3 id="titulo-reposicao">Atenção no estoque</h3>
+        <p>Saldos iguais ou inferiores ao mínimo cadastrado</p>
+      </div>
+      <a class="botao" routerLink="/suprimentos/estoque"
+        >Ver estoque <mat-icon aria-hidden="true">arrow_forward</mat-icon></a
+      >
+    </header>
+    @let saldo = reposicao();
+    @switch (saldo.estado) {
+      @case ('carregando') {
+        <p role="status" class="estado">Conferindo os saldos…</p>
+      }
+      @case ('erro') {
+        <div role="status" class="estado">
+          <p>Não foi possível conferir os saldos.</p>
+          <button type="button" class="botao" (click)="tentarNovamente('estoque')">
+            Tentar novamente
+          </button>
+        </div>
+      }
+      @case ('pronto') {
+        @if (saldo.itens.length) {
+          <div class="resumo">
+            <span
+              ><strong>{{ saldo.itens.length | number }}</strong> no mínimo ou abaixo</span
+            >
+            @if (saldo.semSaldo) {
+              <span class="critico"
+                ><strong>{{ saldo.semSaldo | number }}</strong> sem saldo</span
+              >
+            }
+          </div>
+          <ul class="reposicoes">
+            @for (item of saldo.itens.slice(0, limite()); track item.id) {
+              <li>
+                <div class="item">
+                  <strong>{{ item.nome }}</strong>
+                  <span [class.critico]="item.quantidade <= 0">
+                    {{ item.quantidade | number }} {{ item.unidade }} em estoque · Mínimo de
+                    {{ item.estoque_minimo | number }} {{ item.unidade }}
+                  </span>
+                  @if (item.falta > 0) {
+                    <span
+                      >Faltam <strong>{{ item.falta | number }} {{ item.unidade }}</strong> para o
+                      mínimo</span
+                    >
+                  }
+                </div>
+                <a
+                  class="botao botao-repor"
+                  routerLink="/suprimentos/compras"
+                  [queryParams]="{ repor: item.id }"
+                  [attr.aria-label]="'Preparar compra de ' + item.nome"
+                >
+                  Preparar compra <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+                </a>
+              </li>
+            }
+          </ul>
+          @if (saldo.itens.length > limite()) {
+            <button type="button" class="botao carregar-mais" (click)="verMais()">
+              Ver mais itens
+            </button>
+          }
+        } @else {
+          <p class="estado">
+            Nenhum item no mínimo ou abaixo entre os itens com mínimo cadastrado.
+          </p>
+        }
+      }
+    }
+  </section>
+
+  <section class="cartao cartao-compras" aria-labelledby="titulo-compras">
+    <header class="cartao-cab">
+      <div>
+        <h3 id="titulo-compras">Compras em andamento</h3>
+        <p>Acompanhe o que ainda falta receber</p>
+      </div>
+    </header>
+    @let pedidos = compras();
+    @switch (pedidos.estado) {
+      @case ('carregando') {
+        <p role="status" class="estado">Carregando pedidos…</p>
+      }
+      @case ('erro') {
+        <div role="status" class="estado">
+          <p>Não foi possível carregar os pedidos.</p>
+          <button type="button" class="botao" (click)="tentarNovamente('compras')">
+            Tentar novamente
+          </button>
+        </div>
+      }
+      @case ('pronto') {
+        <div class="pedidos">
+          <a routerLink="/suprimentos/compras" [queryParams]="{ status: 'pendente' }">
+            <strong>{{ pedidos.pendentes | number }}</strong> Aguardando entrega
+            <mat-icon aria-hidden="true">chevron_right</mat-icon>
+          </a>
+          <a routerLink="/suprimentos/compras" [queryParams]="{ status: 'parcial' }">
+            <strong>{{ pedidos.parciais | number }}</strong> Recebidos em parte
+            <mat-icon aria-hidden="true">chevron_right</mat-icon>
+          </a>
+        </div>
+      }
+    }
+    <a class="botao botao-compras" routerLink="/suprimentos/compras">
+      Ver pedidos e fornecedores <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+    </a>
+  </section>
+</div>

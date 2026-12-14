@@ -17,6 +17,22 @@ pub struct MesaView {
     pub garcom_nome: Option<String>,
 }
 
+/// Fotografia consistente da estadia: itens já na conta e comanda ainda aberta.
+#[derive(Debug, Clone, Serialize, FromRow)]
+pub struct EstadiaPdvView {
+    pub id: i64,
+    pub cliente_nome: String,
+    pub acomodacao_nome: String,
+    pub acomodacao_numero: i32,
+    pub idquarto: Option<i64>,
+    pub quarto_numero: Option<String>,
+    pub consumo_lancado: bool,
+    pub valor_lancado: Decimal,
+    pub idcomanda_aberta: Option<i64>,
+    pub itens_abertos: i64,
+    pub valor_aberto: Decimal,
+}
+
 /// Comanda enriquecida para listagens e painel de operação.
 #[derive(Debug, Clone, Serialize, FromRow)]
 pub struct ComandaView {

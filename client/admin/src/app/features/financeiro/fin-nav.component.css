@@ -29,14 +29,14 @@
   height: 17px;
 }
 .fin-nav-link:hover {
-  background: #eef4f6;
-  color: #054054;
+  background: var(--brand-hover);
+  color: var(--brand-action);
 }
 .fin-nav-link.ativo {
-  background: #054054;
+  background: var(--brand-action);
   color: #fff;
 }
 .fin-nav-link:focus-visible {
-  outline: 2px solid #1a6f8a;
+  outline: 2px solid var(--brand-secondary);
   outline-offset: 2px;
 }

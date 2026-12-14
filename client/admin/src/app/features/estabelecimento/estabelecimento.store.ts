@@ -43,11 +43,6 @@ export abstract class EstabelecimentoStore implements OnInit {
   private readonly tour = inject(TourService);
 
   protected readonly salvando = signal(false);
-  protected readonly enviando = signal(false);
-  protected readonly modalLogo = signal(false);
-  protected readonly logoPreview = signal<string | null>(null);
-  protected readonly logoArquivo = signal<File | null>(null);
-  protected readonly logoOk = signal(false);
   protected readonly impressoras = signal<M.Impressora[]>([]);
 
   // -- AG Grid -----------------------------------------------------------------
@@ -336,10 +331,6 @@ export abstract class EstabelecimentoStore implements OnInit {
     });
     this.carregarImpressoras();
     this.carregarDescobertas();
-    this.estabelecimentoApi.logoAtual().subscribe({
-      next: (b) => this.logoOk.set(b.size > 0),
-      error: () => this.logoOk.set(false),
-    });
     this.estabelecimentoApi.obterEndereco().subscribe({
       next: (e) => {
         if (!e) return;
@@ -359,7 +350,6 @@ export abstract class EstabelecimentoStore implements OnInit {
 
   onEsc(): void {
     if (this.modalImp()) this.modalImp.set(false);
-    else if (this.modalLogo()) this.modalLogo.set(false);
   }
 
   salvarDados(): void {
@@ -463,48 +453,6 @@ export abstract class EstabelecimentoStore implements OnInit {
           this.notify.erro(e);
         },
       });
-  }
-
-  // -- logo -----------------------------------------------------------------
-
-  abrirLogo(): void {
-    this.logoArquivo.set(null);
-    this.logoPreview.set(null);
-    // logo atual via GET /estabelecimento/logo (204 = não configurada)
-    this.estabelecimentoApi.logoAtual().subscribe({
-      next: (b) => {
-        if (b.size > 0) this.logoPreview.set(URL.createObjectURL(b));
-      },
-      error: () => undefined,
-    });
-    this.modalLogo.set(true);
-  }
-
-  selecionarLogo(e: Event): void {
-    const f = (e.target as HTMLInputElement).files?.[0] ?? null;
-    this.logoArquivo.set(f);
-    if (f) {
-      URL.revokeObjectURL(this.logoPreview() ?? '');
-      this.logoPreview.set(URL.createObjectURL(f));
-    }
-  }
-
-  enviarLogo(): void {
-    const f = this.logoArquivo();
-    if (!f) return;
-    this.enviando.set(true);
-    this.estabelecimentoApi.uploadLogo(f).subscribe({
-      next: () => {
-        this.enviando.set(false);
-        this.modalLogo.set(false);
-        this.logoOk.set(true);
-        this.notify.ok('Logo atualizada.');
-      },
-      error: (err) => {
-        this.enviando.set(false);
-        this.notify.erro(err);
-      },
-    });
   }
 
   // -- impressoras por setor --------------------------------------------------
@@ -643,7 +591,7 @@ export abstract class EstabelecimentoStore implements OnInit {
           title: 'Checklist de configuração',
           description:
             'Os 4 itens essenciais: <b>dados fiscais</b>, <b>endereço</b>, ' +
-            '<b>logo</b> e <b>impressora padrão</b>. O ícone verde indica ' +
+            'e <b>impressora padrão</b>. O ícone verde indica ' +
             'item pronto; o de alerta indica pendência.',
           side: 'bottom',
         },
@@ -673,10 +621,9 @@ export abstract class EstabelecimentoStore implements OnInit {
       {
         element: '#tour-logo',
         popover: {
-          title: 'Logo da pousada',
+          title: 'Identidade visual',
           description:
-            'Envie a logo aqui — ela aparece nos <b>comprovantes ' +
-            'impressos</b> e documentos do sistema.',
+            'Personalize o <b>nome, a logo e as cores</b> do painel e do site. Confira a prévia antes de publicar.',
           side: 'bottom',
         },
       },

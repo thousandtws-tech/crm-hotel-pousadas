@@ -4,6 +4,7 @@ export interface Cliente {
   id: number;
   nome: string;
   cpf: string;
+  internacional?: boolean;
   data_nascimento: string;
   email: string | null;
   telefone: string | null;
@@ -46,6 +47,12 @@ export interface ClienteInput {
   pais?: string | null;
   /** Concorrência otimista — só no PUT. */
   version?: number;
+}
+
+export interface ClienteInternacionalInput {
+  cliente: Omit<ClienteInput, 'cpf'> & { nacionalidade: string; pais: string };
+  pais_emissor: string;
+  passaporte: string;
 }
 
 // -- documentos de identidade do hóspede -------------------------------------

@@ -1,7 +1,7 @@
 // Lógica e estado de reserva-detail — separada da camada de UI (reserva-detail.component.ts).
 // O componente herda os membros; templates e comportamento não mudam.
 import { inject, signal, computed, input, output, OnInit, effect, Directive, DestroyRef } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormBuilder, Validators } from '@angular/forms';
 import { EstabelecimentoApi } from '@core/api/estabelecimento.api';
@@ -15,6 +15,7 @@ import { ComunicacaoApi } from '@core/api/comunicacao.api';
 import { ItemFila } from '@core/models/comunicacao.models';
 import { PixEstabelecimento } from '@core/models/estabelecimento.models';
 import { STATUS_RESERVA } from '@core/models/reservas.models';
+import { CheckoutsConfirmadosService } from '@core/services/checkouts-confirmados.service';
 import { num } from '@core/utils/num.utils';
 import {
   linkPagamento,
@@ -32,6 +33,7 @@ import {
   AdicionalConsumo,
   Fnrh,
   ItemConsumido,
+  Reserva,
   ReservaDetalhe,
 } from '@core/models/reservas.models';
 import { NotifyService } from '@core/services/notify.service';
@@ -39,7 +41,25 @@ import { RealtimeService } from '@core/services/realtime.service';
 import { TourService } from '@core/services/tour.service';
 import { AuthStore } from '@core/services/auth.store';
 import { imprimirFnrh } from '@shared/utils/fnrh-print';
-import { switchMap, debounceTime } from 'rxjs';
+import { IdentidadePousadaStore } from '@core/services/identidade-pousada.store';
+import { switchMap, debounceTime, distinctUntilChanged, map, of, Subscription, tap } from 'rxjs';
+
+/** Datas do calendário da reserva, sem conversão para o fuso do dispositivo. */
+export function noitesCobradas(entrada: string, saida: string): number {
+  const dias = (Date.parse(saida.slice(0, 10)) - Date.parse(entrada.slice(0, 10))) / 86_400_000;
+  return Number.isFinite(dias) ? Math.max(1, dias) : 0;
+}
+
+type PropostaCheckin = {
+  entrada: string;
+  entrada_prevista: string;
+  saida_prevista: string;
+  idacomodacao: number;
+  acrescimo: string;
+  valorLegivel: string;
+  noites: number;
+  entradaLegivel: string;
+};
 
 type Modal =
   'checkin' | 'checkout' | 'dados-checkin' | 'dados-checkout' | 'cancelar' | 'fnrh' | 'qr' | null;
@@ -80,6 +100,10 @@ interface AdicionalLinha {
 export abstract class ReservaDetailStore implements OnInit {
   private readonly rt = inject(RealtimeService);
   private readonly router = inject(Router);
+  private leituraReserva?: Subscription;
+  private leituraExtras?: Subscription;
+  private leituraRecebimentos?: Subscription;
+  private leituraPix?: Subscription;
 
   constructor() {
     let ultimo = -1;
@@ -91,20 +115,12 @@ export abstract class ReservaDetailStore implements OnInit {
       }
       if (v !== ultimo) {
         ultimo = v;
-        const id = this.id();
-        if (id > 0) {
-          this.reservasApi.buscarReserva(id).subscribe({
-            next: (r) => {
-              this.r.set(r);
-              this.carregarExtras(r);
-            },
-            error: () => undefined,
-          });
-        }
+        if (this.r() && !this.carregando()) this.carregarReservaAtual();
       }
     });
   }
   private readonly estabelecimentoApi = inject(EstabelecimentoApi);
+  private readonly identidade = inject(IdentidadePousadaStore);
   private readonly destroyRef = inject(DestroyRef);
   private readonly financeiroApi = inject(FinanceiroApi);
   private readonly frigobaresApi = inject(FrigobaresApi);
@@ -117,11 +133,13 @@ export abstract class ReservaDetailStore implements OnInit {
   private readonly notify = inject(NotifyService);
   private readonly route = inject(ActivatedRoute);
   protected readonly auth = inject(AuthStore);
+  private readonly checkoutsConfirmados = inject(CheckoutsConfirmadosService);
   private readonly fb = inject(FormBuilder);
 
   /** Id injetado quando embutido em painel (ex.: lista de reservas) —
    *  quando presente anula o parâmetro `id` da rota. */
   readonly idres = input<number | null>(null);
+  private readonly idEmbutido$ = toObservable(this.idres);
   /** Painel embutido — o botão voltar fecha o painel em vez de navegar. */
   readonly emPainel = input(false);
   /** Fechamento do painel — o host decide o que fazer (desmontar/recarregar). */
@@ -143,16 +161,31 @@ export abstract class ReservaDetailStore implements OnInit {
       .filter((p) => p.id !== meu && p.tela === rota)
       .map((p) => p.nome);
   });
+  protected readonly comConsumo = computed(() => {
+    const reserva = this.r();
+    if (!reserva || reserva.status === 'c') return false;
+    if (reserva.consumo_lancado !== undefined) return reserva.consumo_lancado;
+    const c = reserva.consumo;
+    return !!c && (c.status === 'pendente' || c.status === 'concluido') &&
+      (num(c.valor_itens) > 0 || num(c.valor_adicional) > 0);
+  });
   protected readonly itens = signal<ItemConsumido[]>([]);
+  protected readonly estadoItens = signal<'carregando' | 'pronto' | 'erro'>('carregando');
+  private leituraItens?: Subscription;
   protected readonly adicionaisList = signal<AdicionalConsumo[]>([]);
   protected readonly itensFrigobar = signal<ItemFrigobarView[]>([]);
   protected readonly carregando = signal(true);
+  protected readonly erroReserva = signal(false);
+  protected readonly atualizandoReserva = signal(false);
+  protected readonly recebimentosProntos = signal(false);
+  protected readonly erroRecebimentos = signal(false);
   protected readonly num = num;
 
   // modais
   protected readonly modal = signal<Modal>(null);
   protected readonly enviando = signal(false);
-  protected readonly checkinFake = signal(false);
+  protected readonly propostaAntecipacao = signal<PropostaCheckin | null>(null);
+  protected readonly erroCheckin = signal<string | null>(null);
   /** ECA — check-in bloqueado aguardando autorização de menor. */
   protected readonly ecaBloqueio = signal(false);
   protected readonly realizador = signal<string | null>(null);
@@ -164,8 +197,15 @@ export abstract class ReservaDetailStore implements OnInit {
   // recebimentos manuais — Pix direto ao dono, dinheiro, transferência
   protected readonly recebimentos = signal<BaixaView[]>([]);
   protected readonly contas = signal<ContaFinanceira[]>([]);
-  private contasCarregadas = false;
-  private pagamentosCarregados = false;
+  protected readonly estadoContas = signal<'pendente' | 'carregando' | 'pronto' | 'erro'>('pendente');
+  private readonly estadoFormas = signal<'pendente' | 'carregando' | 'pronto' | 'erro'>('pendente');
+  protected readonly erroOpcoesRecebimento = computed(
+    () => this.estadoContas() === 'erro' || this.estadoFormas() === 'erro',
+  );
+  protected readonly formularioRecebimentoPronto = computed(() =>
+    this.recebimentosProntos() && !this.atualizandoReserva() && !this.erroReserva() &&
+    this.estadoContas() === 'pronto' && this.estadoFormas() === 'pronto' && this.contas().length > 0,
+  );
   protected readonly recebArquivo = signal<File | null>(null);
   protected readonly recebForm = this.fb.group({
     valor: [null as number | null, [Validators.required, Validators.min(0.01)]],
@@ -198,10 +238,13 @@ export abstract class ReservaDetailStore implements OnInit {
     data: [''],
     hora: [''],
     autorizacao: [''],
+    motivoAntecipacao: [''],
   });
   protected readonly checkoutForm = this.fb.nonNullable.group({
     idforma_pagamento: [0, Validators.min(1)],
     desconto: [0, Validators.min(0)],
+    registrar_saldo: [false],
+    idconta_financeira: [0],
   });
   protected readonly adminForm = this.fb.nonNullable.group({
     login_admin: ['', Validators.required],
@@ -226,26 +269,42 @@ export abstract class ReservaDetailStore implements OnInit {
     return it ? num(it.valor_unitario) : 0;
   }
 
-  /** Check-in só liberado a partir da data de entrada prevista (legado). */
+  /** Check-in comum não altera a data contratada. */
   podeCheckin(res: ReservaDetalhe): boolean {
     return this.hoje() >= res.entradaprevista.slice(0, 10);
   }
 
-  hoje(): string {
-    return new Date().toISOString().slice(0, 10);
-  }
-  hojeMenosUm(): string {
-    return new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  private calcularPropostaCheckin(entrada: string): PropostaCheckin | null {
+    const res = this.r();
+    if (!res || res.status !== 'p' || !entrada || entrada >= res.entradaprevista.slice(0, 10)) {
+      return null;
+    }
+    const entradaPrevista = res.entradaprevista.slice(0, 10);
+    const noites = (Date.parse(entradaPrevista) - Date.parse(entrada)) / 86_400_000;
+    const centavos = Math.round(num(res.valordiaria) * 100) * noites;
+    return {
+      entrada,
+      entrada_prevista: entradaPrevista,
+      saida_prevista: res.saidaprevista.slice(0, 10),
+      idacomodacao: res.idacomodacao,
+      acrescimo: (centavos / 100).toFixed(2),
+      valorLegivel: new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(centavos / 100),
+      noites,
+      entradaLegivel: entrada.split('-').reverse().join('/'),
+    };
   }
 
-  /** Diárias efetivas: check-in → hoje, mínimo 1 (regra do mCheck-out.php). */
+  hoje(): string {
+    return new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+  }
+  hojeMenosUm(): string {
+    return new Date(Date.parse(this.hoje()) - 86_400_000).toISOString().slice(0, 10);
+  }
+
+  /** Usa o período tarifado da reserva, não o tempo decorrido até o check-out. */
   diarias(): number {
-    const cin = this.r()?.checkin_em;
-    if (!cin) return 1;
-    const diff = Math.floor(
-      (new Date(this.hoje()).getTime() - new Date(cin.slice(0, 10)).getTime()) / 86400000,
-    );
-    return Math.max(1, diff);
+    const reserva = this.r();
+    return reserva ? noitesCobradas(reserva.entradaprevista, reserva.saidaprevista) : 0;
   }
 
   /** Total do check-out — mesma fórmula do backend (estadia + itens +
@@ -253,7 +312,8 @@ export abstract class ReservaDetailStore implements OnInit {
   totalFinal(): number {
     const c = this.r()?.consumo;
     if (!c) return 0;
-    const novos = this.adicionaisCheckout().reduce((s, a) => s + (a.valor || 0), 0);
+    const novos = this.adicionaisCheckout().filter(a => a.motivo.trim() && a.valor > 0)
+      .reduce((s, a) => s + a.valor, 0);
     const t =
       num(c.valor_estadia) +
       num(c.valor_itens) +
@@ -264,27 +324,16 @@ export abstract class ReservaDetailStore implements OnInit {
   }
 
   ngOnInit(): void {
-    const embutido = this.idres();
-    const fonte =
-      embutido != null
-        ? this.reservasApi.buscarReserva(embutido)
-        : this.route.paramMap.pipe(
-            switchMap((p) => this.reservasApi.buscarReserva(Number(p.get('id')))),
-          );
-    fonte.subscribe({
-      next: (r) => {
-        this.id.set(r.id);
-        this.r.set(r);
-        this.carregarExtras(r);
-        this.carregarPix();
-      },
-      error: (e) => {
-        this.carregando.set(false);
-        this.notify.erro(e);
-      },
-    });
+    this.idEmbutido$.pipe(
+      switchMap(id => id != null ? of(id) : this.route.paramMap.pipe(map(p => Number(p.get('id'))))),
+      distinctUntilChanged(),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(id => this.selecionarReserva(id));
     this.recebForm.controls.valor.valueChanges
-      .pipe(debounceTime(500), takeUntilDestroyed(this.destroyRef))
+      .pipe(tap(() => {
+        this.leituraPix?.unsubscribe();
+        this.pixDados.set(null);
+      }), debounceTime(500), takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.carregarPix());
   }
 
@@ -296,34 +345,129 @@ export abstract class ReservaDetailStore implements OnInit {
       return;
     }
     if (this.emPainelEfetivo()) {
-      void this.router.navigate(['../'], { relativeTo: this.route });
+      void this.router.navigate(['/recepcao'], { replaceUrl: true });
       return;
     }
     void this.router.navigate(['/reservas']);
   }
 
-  private carregarExtras(res: ReservaDetalhe): void {
-    this.carregando.set(true);
-    this.reservasApi.itensConsumidos(res.id).subscribe({
-      next: (i) => this.itens.set(i),
-      error: () => undefined,
+  private selecionarReserva(id: number): void {
+    this.leituraReserva?.unsubscribe();
+    this.leituraExtras?.unsubscribe();
+    this.leituraRecebimentos?.unsubscribe();
+    this.leituraPix?.unsubscribe();
+    this.id.set(id);
+    this.r.set(null);
+    this.modal.set(null);
+    this.enviando.set(false);
+    this.leituraItens?.unsubscribe();
+    this.itens.set([]);
+    this.estadoItens.set('carregando');
+    this.adicionaisList.set([]);
+    this.itensFrigobar.set([]);
+    this.acompanhantes.set([]);
+    this.fichas.set([]);
+    this.comunicacoes.set([]);
+    this.recebimentos.set([]);
+    this.recebimentosProntos.set(false);
+    this.erroRecebimentos.set(false);
+    this.recebArquivo.set(null);
+    this.verFicha.set(false);
+    this.qrFnrh.set(null);
+    this.pixDados.set(null);
+    this.recebForm.reset({
+      valor: null,
+      idconta_financeira: this.recebForm.controls.idconta_financeira.value ?? 0,
+      idforma_pagamento: this.recebForm.controls.idforma_pagamento.value,
+      observacao: '',
+    }, { emitEvent: false });
+    this.carregarReservaAtual(true);
+  }
+
+  protected carregarReservaAtual(primeiraLeitura = false): void {
+    const id = this.id();
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      this.erroReserva.set(true);
+      this.carregando.set(false);
+      this.atualizandoReserva.set(false);
+      return;
+    }
+    this.leituraReserva?.unsubscribe();
+    this.erroReserva.set(false);
+    this.carregando.set(!this.r());
+    this.atualizandoReserva.set(Boolean(this.r()));
+    this.leituraReserva = this.reservasApi.buscarReserva(id).pipe(
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe({
+      next: r => {
+        if (this.id() !== id) return;
+        if (r.id !== id) {
+          this.erroReserva.set(true);
+          this.carregando.set(false);
+          this.atualizandoReserva.set(false);
+          return;
+        }
+        this.r.set(r);
+        this.carregarExtras(r);
+        this.carregando.set(false);
+        this.atualizandoReserva.set(false);
+        if (primeiraLeitura) {
+          this.carregarPix();
+          if (r.status === 'i' && this.emPainelEfetivo() &&
+              this.route.snapshot.queryParamMap.get('acao') === 'checkout') {
+            this.abrirCheckout();
+          }
+        }
+      },
+      error: e => {
+        if (this.id() !== id) return;
+        this.erroReserva.set(true);
+        this.carregando.set(false);
+        this.atualizandoReserva.set(false);
+        if (!this.r()) this.notify.erro(e);
+      },
     });
-    this.reservasApi.adicionais(res.id).subscribe({
+  }
+
+  private carregarExtras(res: ReservaDetalhe): void {
+    this.leituraExtras?.unsubscribe();
+    const extras = this.leituraExtras = new Subscription();
+    this.carregarItensConsumidos();
+    extras.add(this.reservasApi.adicionais(res.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (a) => this.adicionaisList.set(a),
       error: () => undefined,
-    });
-    this.reservasApi.listarAcompanhantes(res.id).subscribe({
+    }));
+    extras.add(this.reservasApi.listarAcompanhantes(res.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (a) => this.acompanhantes.set(a),
       error: () => undefined,
-    });
-    this.reservasApi.fnrhReserva(res.id).subscribe({
+    }));
+    extras.add(this.reservasApi.fnrhReserva(res.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (f) => this.fichas.set(f),
       error: () => undefined,
-    });
+    }));
     this.recarregarRecebimentos();
-    if (!this.contasCarregadas) {
-      this.contasCarregadas = true;
-      this.financeiroApi.listarContasFinanceiras(false).subscribe({
+    this.carregarOpcoesRecebimento();
+    this.carregarDemaisExtras(res, extras);
+  }
+
+  protected carregarItensConsumidos(): void {
+    const id = this.id();
+    this.leituraItens?.unsubscribe();
+    this.estadoItens.set('carregando');
+    this.leituraItens = this.reservasApi.itensConsumidos(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: itens => {
+        if (this.id() !== id) return;
+        this.itens.set(itens);
+        this.estadoItens.set('pronto');
+      },
+      error: () => { if (this.id() === id) this.estadoItens.set('erro'); },
+    });
+  }
+
+  protected carregarOpcoesRecebimento(): void {
+    if (this.estadoContas() === 'pendente' || this.estadoContas() === 'erro') {
+      this.estadoContas.set('carregando');
+      this.financeiroApi.listarContasFinanceiras(false).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: (c) => {
           this.contas.set(c);
           // Pix cai no banco — pré-seleciona a conta bancária (recepção só
@@ -335,15 +479,14 @@ export abstract class ReservaDetailStore implements OnInit {
               c[0];
             this.recebForm.controls.idconta_financeira.setValue(banco.id);
           }
+          this.estadoContas.set('pronto');
         },
-        error: () => {
-          this.contasCarregadas = false;
-        },
+        error: () => this.estadoContas.set('erro'),
       });
     }
-    if (!this.pagamentosCarregados) {
-      this.pagamentosCarregados = true;
-      this.pagamentosApi.listarPagamentos(true).subscribe({
+    if (this.estadoFormas() === 'pendente' || this.estadoFormas() === 'erro') {
+      this.estadoFormas.set('carregando');
+      this.pagamentosApi.listarPagamentos(true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: (p) => {
           this.pagamentos.set(p);
           // O QR Pix ao lado é o trilho dominante do recebimento manual —
@@ -352,58 +495,68 @@ export abstract class ReservaDetailStore implements OnInit {
             const pix = p.find((x) => x.nome.trim().toLowerCase() === 'pix');
             if (pix) this.recebForm.controls.idforma_pagamento.setValue(pix.id);
           }
+          this.estadoFormas.set('pronto');
         },
-        error: () => {
-          this.pagamentosCarregados = false;
-        },
+        error: () => this.estadoFormas.set('erro'),
       });
     }
-    this.comunicacaoApi.comunicacoesReserva(res.id).subscribe({
+  }
+
+  private carregarDemaisExtras(res: ReservaDetalhe, extras: Subscription): void {
+    extras.add(this.comunicacaoApi.comunicacoesReserva(res.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (c) => this.comunicacoes.set(c),
       error: () => undefined,
-    });
+    }));
     this.estabelecimentoApi.obterEstabelecimento().subscribe({
       next: (e) => this.retencaoAnos.set(e?.retencao_dados_anos ?? 5),
       error: () => undefined,
     });
     if (res.status === 'i') {
-      this.frigobaresApi.listarFrigobares().subscribe({
+      extras.add(this.frigobaresApi.listarFrigobares().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: (fs) => {
           const f = fs.find((x) => x.idacomodacao === res.idacomodacao && x.ativo);
           if (f) {
-            this.frigobaresApi.itensFrigobar(f.id).subscribe({
+            extras.add(this.frigobaresApi.itensFrigobar(f.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
               next: (its) => this.itensFrigobar.set(its.filter((i) => i.ativo && i.quantidade > 0)),
               error: () => undefined,
-            });
+            }));
           }
         },
         error: () => undefined,
-      });
+      }));
     }
-    this.carregando.set(false);
   }
 
   /** Preenche o valor com o saldo restante (total − já recebido) — o caso
    *  comum é quitar ou receber o sinal exato; a recepção ajusta se divergir.
    *  Só preenche se o campo estiver vazio para não atropelar digitação. */
   private preencherValorSugerido(): void {
-    if (this.recebForm.controls.valor.value) return;
+    if (this.recebForm.controls.valor.dirty) return;
     const r = this.r();
     if (!r) return;
-    const total =
-      Number(r.consumo?.valor_estadia ?? (r as { valor_total?: string }).valor_total ?? 0) || 0;
+    const c = r.consumo;
+    const total = c
+      ? (c.valor_final != null ? num(c.valor_final) : num(c.valor_estadia) + num(c.valor_itens) + num(c.valor_adicional))
+      : num(r.acomodacao_valor);
     const recebido = this.recebimentos().reduce((s, b) => s + Number(b.valor), 0);
     const saldo = Math.max(0, Math.round((total - recebido) * 100) / 100);
-    if (saldo > 0) this.recebForm.controls.valor.setValue(saldo);
+    const valor = saldo > 0 ? saldo : null;
+    if (this.recebForm.controls.valor.value !== valor) this.recebForm.controls.valor.setValue(valor);
   }
 
-  private recarregarRecebimentos(): void {
-    this.reservasApi.listarRecebimentos(this.id()).subscribe({
-      next: (b) => {
+  protected recarregarRecebimentos(): void {
+    this.leituraRecebimentos?.unsubscribe();
+    this.recebimentosProntos.set(false);
+    this.erroRecebimentos.set(false);
+    this.leituraRecebimentos = this.reservasApi.listarRecebimentos(this.id()).pipe(
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe({
+      next: b => {
         this.recebimentos.set(b);
         this.preencherValorSugerido();
+        this.recebimentosProntos.set(true);
       },
-      error: () => undefined,
+      error: () => this.erroRecebimentos.set(true),
     });
   }
 
@@ -416,13 +569,15 @@ export abstract class ReservaDetailStore implements OnInit {
    *  baixa o valor no título 'receber' da reserva — cai no financeiro
    *  como qualquer outro recebimento (fluxo, DRE, conciliação). */
   protected registrarRecebimento(): void {
-    if (this.recebForm.invalid || this.enviando()) return;
+    if (this.recebForm.invalid || this.enviando() || !this.formularioRecebimentoPronto()) return;
     this.enviando.set(true);
+    const id = this.id();
     const arquivo = this.recebArquivo();
+    const v = this.recebForm.getRawValue();
     const lancar = (comprovante: string | null) => {
-      const v = this.recebForm.getRawValue();
+      if (this.id() !== id) return;
       this.reservasApi
-        .registrarRecebimento(this.id(), {
+        .registrarRecebimento(id, {
           idconta_financeira: Number(v.idconta_financeira),
           valor: Number(v.valor),
           idforma_pagamento: v.idforma_pagamento || null,
@@ -431,6 +586,7 @@ export abstract class ReservaDetailStore implements OnInit {
         })
         .subscribe({
           next: () => {
+            if (this.id() !== id) return;
             this.notify.ok('Recebimento registrado — já consta no financeiro.');
             const contaAtual = this.recebForm.controls.idconta_financeira.value || 0;
             const formaAtual = this.recebForm.controls.idforma_pagamento.value ?? null;
@@ -451,7 +607,7 @@ export abstract class ReservaDetailStore implements OnInit {
         });
     };
     if (arquivo) {
-      this.reservasApi.uploadComprovanteRecebimento(this.id(), arquivo).subscribe({
+      this.reservasApi.uploadComprovanteRecebimento(id, arquivo).subscribe({
         next: (u) => lancar(u.comprovante),
         error: (e) => {
           this.notify.erro(e);
@@ -477,12 +633,17 @@ export abstract class ReservaDetailStore implements OnInit {
   }
 
   private recarregar(): void {
-    this.reservasApi.buscarReserva(this.id()).subscribe({
-      next: (r) => {
-        this.r.set(r);
-        this.carregarExtras(r);
-      },
-      error: (e) => this.notify.erro(e),
+    this.carregarReservaAtual();
+  }
+
+  /** Usa o estado confirmado pelo servidor enquanto o detalhe é consultado novamente. */
+  private atualizarReservaConfirmada(reserva?: Reserva, consumo?: ReservaDetalhe['consumo']): void {
+    const atual = this.r();
+    if (!atual || !reserva || reserva.id !== atual.id) return;
+    const { status, entradaprevista, saidaprevista, checkin_em, checkout_em } = reserva;
+    this.r.set({
+      ...atual, status, entradaprevista, saidaprevista, checkin_em, checkout_em,
+      consumo: consumo ?? atual.consumo,
     });
   }
 
@@ -512,8 +673,11 @@ export abstract class ReservaDetailStore implements OnInit {
     if (!res) return;
     const valor = Number(this.recebForm.controls.valor.value) || 0;
     const centavos = Math.round(valor * 100);
-    this.estabelecimentoApi
+    this.leituraPix?.unsubscribe();
+    this.pixDados.set(null);
+    this.leituraPix = this.estabelecimentoApi
       .pix(centavos > 0 ? centavos : undefined, `RES${res.id}`)
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (d) => this.pixDados.set(d),
         error: () => this.pixDados.set(null),
@@ -535,6 +699,7 @@ export abstract class ReservaDetailStore implements OnInit {
     this.enviando.set(true);
     this.reservasApi.fnrhQr(res.id).subscribe({
       next: (qr) => {
+        if (this.id() !== res.id) return;
         this.enviando.set(false);
         this.qrFnrh.set(qr);
         this.modal.set('qr');
@@ -787,29 +952,46 @@ export abstract class ReservaDetailStore implements OnInit {
       this.adminForm.reset({ login_admin: '', senha_admin: '' });
     }
     if (m === 'checkin') {
+      const reserva = this.r();
+      if (!reserva || reserva.status !== 'p' || this.atualizandoReserva() || this.erroReserva() ||
+          (!this.podeCheckin(reserva) && !this.auth.isAdmin())) return;
+      this.erroCheckin.set(null);
       this.ecaBloqueio.set(false);
-      this.checkinForm.reset({ modo: 'auto', data: this.hoje(), hora: '', autorizacao: '' });
+      const dia = this.hoje();
+      this.propostaAntecipacao.set(this.calcularPropostaCheckin(dia));
+      this.checkinForm.reset({
+        modo: 'auto', data: dia, hora: '', autorizacao: '', motivoAntecipacao: '',
+      });
     }
     this.modal.set(m);
   }
 
   fecharModal(): void {
+    if (this.modal() === 'checkin' && this.enviando()) return;
     this.modal.set(null);
     this.enviando.set(false);
-  }
-
-  mostrarCheckinFake(): void {
-    this.checkinFake.set(true);
-    setTimeout(() => this.checkinFake.set(false), 4000);
   }
 
   // -- check-in (mCheck-in.php: automático ou manual ±1 dia) ----------------------
 
   confirmarCheckin(): void {
+    if (this.enviando() || this.modal() !== 'checkin') return;
+    const id = this.id();
+    this.erroCheckin.set(null);
     const v = this.checkinForm.getRawValue();
     let data: string | null = null;
     let hora: string | null = null;
-    if (v.modo === 'manual') {
+    const proposta = this.propostaAntecipacao();
+    const motivo = v.motivoAntecipacao.trim();
+    if (proposta && (!this.auth.isAdmin() || motivo.length < 3 || motivo.length > 200)) {
+      this.notify.erro(new Error('A antecipação exige um administrador e um motivo de 3 a 200 caracteres.'));
+      return;
+    }
+    if (proposta && proposta.entrada !== this.hoje()) {
+      this.notify.erro(new Error('A data passou da meia-noite. Reabra o check-in para conferir o acréscimo.'));
+      return;
+    }
+    if (!proposta && v.modo === 'manual') {
       if (!v.data || !v.hora) {
         this.notify.erro(new Error('Informe a data e a hora do check-in.'));
         return;
@@ -823,21 +1005,33 @@ export abstract class ReservaDetailStore implements OnInit {
       hora = v.hora;
     }
     this.enviando.set(true);
-    this.reservasApi.checkin(this.id(), data, hora).subscribe({
-      next: () => {
-        this.notify.ok('Check-in realizado.');
+    const antecipacao = proposta ? {
+      entrada: proposta.entrada,
+      entrada_prevista: proposta.entrada_prevista,
+      saida_prevista: proposta.saida_prevista,
+      idacomodacao: proposta.idacomodacao,
+      acrescimo: proposta.acrescimo,
+      motivo,
+    } : undefined;
+    this.reservasApi.checkin(id, data, hora, antecipacao).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: reserva => {
+        if (this.id() !== id) return;
+        this.atualizarReservaConfirmada(reserva);
+        this.enviando.set(false);
+        this.notify.ok(proposta ? 'Check-in antecipado concluído na mesma reserva.' : 'Check-in realizado.');
         this.ecaBloqueio.set(false);
         this.fecharModal();
         this.recarregar();
       },
       error: (e) => {
+        if (this.id() !== id) return;
         this.enviando.set(false);
         // ECA art. 82 — menor desacompanhado pede autorização documentada.
         const msg = String(e?.error?.erro?.mensagem ?? e?.message ?? '');
-        if (/menor|ECA|autoriza/i.test(msg)) {
+        if (/menor|ECA/i.test(msg)) {
           this.ecaBloqueio.set(true);
         } else {
-          this.notify.erro(e);
+          this.erroCheckin.set(msg || 'Não foi possível realizar o check-in. Tente novamente.');
         }
       },
     });
@@ -848,8 +1042,13 @@ export abstract class ReservaDetailStore implements OnInit {
     const doc = this.checkinForm.value.autorizacao?.trim();
     if (!doc) return;
     this.enviando.set(true);
-    this.reservasApi.autorizacaoMenor(this.id(), doc).subscribe({
-      next: () => this.confirmarCheckin(),
+    const id = this.id();
+    this.reservasApi.autorizacaoMenor(id, doc).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        if (this.id() !== id) return;
+        this.enviando.set(false);
+        this.confirmarCheckin();
+      },
       error: (e) => {
         this.enviando.set(false);
         this.notify.erro(e);
@@ -859,13 +1058,32 @@ export abstract class ReservaDetailStore implements OnInit {
 
   // -- check-out (mCheck-out.php) --------------------------------------------------
 
+  protected podeReceberNoCheckout(): boolean {
+    const nivel = this.auth.user()?.nivel;
+    return nivel === 1 || nivel === 2;
+  }
+
+  protected saldoCheckout(): number {
+    const recebido = this.recebimentos().reduce((s, b) => s + num(b.valor), 0);
+    return Math.max(0, Math.round((this.totalFinal() - recebido) * 100) / 100);
+  }
+
+  protected checkoutBloqueado(): boolean {
+    const v = this.checkoutForm.getRawValue();
+    return this.enviando() || this.checkoutForm.invalid || this.atualizandoReserva() || this.erroReserva() ||
+      (v.registrar_saldo && (!this.recebimentosProntos() || !v.idconta_financeira || this.saldoCheckout() <= 0));
+  }
+
   abrirCheckout(): void {
-    this.pagamentosApi.listarPagamentos(true).subscribe({
+    const id = this.id();
+    this.recarregarRecebimentos();
+    this.pagamentosApi.listarPagamentos(true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (p) => {
+        if (this.id() !== id) return;
         this.pagamentos.set(p);
         this.custosAdicionais.set(false);
         this.adicionaisCheckout.set([]);
-        this.checkoutForm.reset({ idforma_pagamento: 0, desconto: 0 });
+        this.checkoutForm.reset({ idforma_pagamento: 0, desconto: 0, registrar_saldo: false, idconta_financeira: 0 });
         this.modal.set('checkout');
       },
       error: (e) => this.notify.erro(e),
@@ -893,21 +1111,33 @@ export abstract class ReservaDetailStore implements OnInit {
   }
 
   confirmarCheckout(): void {
+    if (this.checkoutBloqueado()) return;
+    const id = this.id();
     const v = this.checkoutForm.getRawValue();
+    const usuario = this.auth.user()?.id;
     this.enviando.set(true);
     this.reservasApi
-      .checkout(this.id(), {
+      .checkout(id, {
         idforma_pagamento: v.idforma_pagamento,
         total_desconto: v.desconto || null,
+        ...(v.registrar_saldo ? { recebimento: {
+          idconta_financeira: v.idconta_financeira,
+          saldo_confirmado: this.saldoCheckout().toFixed(2),
+        } } : {}),
         adicionais: this.adicionaisCheckout().filter((a) => a.motivo.trim() && a.valor > 0),
       })
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => {
+        next: resultado => {
+          this.checkoutsConfirmados.confirmar(resultado?.reserva, id, usuario);
+          if (this.id() !== id) return;
+          this.atualizarReservaConfirmada(resultado?.reserva, resultado?.consumo);
           this.notify.ok('Check-out concluído.');
           this.fecharModal();
           this.recarregar();
         },
         error: (e) => {
+          if (this.id() !== id) return;
           this.enviando.set(false);
           this.notify.erro(e);
         },
@@ -1073,7 +1303,7 @@ export abstract class ReservaDetailStore implements OnInit {
           this.fichas.update((xs) => [f, ...xs]);
           this.notify.ok('Ficha FNRH emitida.');
           this.fecharModal();
-          imprimirFnrh(f);
+          imprimirFnrh(f, this.identidade);
         },
         error: (e) => {
           this.enviando.set(false);
@@ -1083,7 +1313,7 @@ export abstract class ReservaDetailStore implements OnInit {
   }
 
   imprimirFnrh(f: Fnrh): void {
-    imprimirFnrh(f);
+    imprimirFnrh(f, this.identidade);
   }
 
   retencaoAte(emitidaEm: string): string {

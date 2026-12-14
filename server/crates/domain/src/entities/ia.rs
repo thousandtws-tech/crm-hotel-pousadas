@@ -11,10 +11,11 @@ use super::integracao::ProvedorIntegracao;
 
 /// Provedores de IA gerenciados pelo hub — subconjunto de
 /// `ProvedorIntegracao` com `as_str`/`parse` próprios pra CHECK do banco.
-pub const PROVEDORES_IA: [ProvedorIntegracao; 3] = [
+pub const PROVEDORES_IA: [ProvedorIntegracao; 4] = [
     ProvedorIntegracao::Openai,
     ProvedorIntegracao::Anthropic,
     ProvedorIntegracao::Xai,
+    ProvedorIntegracao::Muse,
 ];
 
 /// Chamada de ferramenta pedida pelo modelo — `id` é o identificador do

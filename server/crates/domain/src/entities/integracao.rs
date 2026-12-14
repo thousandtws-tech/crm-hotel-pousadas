@@ -19,6 +19,7 @@ pub enum ProvedorIntegracao {
     Openai,
     Anthropic,
     Xai,
+    Muse,
 }
 
 impl ProvedorIntegracao {
@@ -38,6 +39,7 @@ impl ProvedorIntegracao {
             Self::Openai => "openai",
             Self::Anthropic => "anthropic",
             Self::Xai => "xai",
+            Self::Muse => "muse",
         }
     }
 
@@ -57,6 +59,7 @@ impl ProvedorIntegracao {
             "openai" => Some(Self::Openai),
             "anthropic" => Some(Self::Anthropic),
             "xai" => Some(Self::Xai),
+            "muse" => Some(Self::Muse),
             _ => None,
         }
     }
@@ -69,7 +72,7 @@ impl ProvedorIntegracao {
             Self::Channex => "distribuicao",
             Self::Serpro => "governo",
             Self::Google => "google",
-            Self::Openai | Self::Anthropic | Self::Xai => "ia",
+            Self::Openai | Self::Anthropic | Self::Xai | Self::Muse => "ia",
             _ => "pagamento",
         }
     }
@@ -82,7 +85,8 @@ impl ProvedorIntegracao {
             | Self::Google
             | Self::Openai
             | Self::Anthropic
-            | Self::Xai => &[AmbienteIntegracao::Producao],
+            | Self::Xai
+            | Self::Muse => &[AmbienteIntegracao::Producao],
             _ => &[AmbienteIntegracao::Teste, AmbienteIntegracao::Producao],
         }
     }

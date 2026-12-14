@@ -4,6 +4,16 @@ export interface FaqItem {
   category: string;
 }
 
+// Horários oficiais da Pousada Espírito do Mar. Mantém UI e metadados alinhados.
+const CHECK_IN_TIME = '14:00';
+const CHECK_OUT_TIME = '12:00';
+
+const formatarHorario = (horario: string): string =>
+  horario.replace(/^0?(\d{1,2}):00$/, '$1h').replace(/^0?(\d{1,2}):(\d{2})$/, '$1h$2');
+
+const checkInLabel = formatarHorario(CHECK_IN_TIME);
+const checkOutLabel = formatarHorario(CHECK_OUT_TIME);
+
 export const HOTEL_CONFIG = {
   businessName: 'Pousada Espírito do Mar',
   name: 'Pousada Espírito do Mar',
@@ -19,8 +29,12 @@ export const HOTEL_CONFIG = {
   whatsappDefaultMessage:
     'Olá! Vim pelo site e gostaria de consultar a disponibilidade de hospedagem na Pousada Espírito do Mar.',
   email: null as string | null,
-  checkIn: 'A partir das 13h (confirme o horário no ato da reserva)',
-  checkOut: 'Até as 11h (confirme o horário no ato da reserva)',
+  checkIn: `A partir das ${checkInLabel}`,
+  checkOut: `Até as ${checkOutLabel}`,
+  checkInLabel,
+  checkOutLabel,
+  checkInTime: CHECK_IN_TIME,
+  checkOutTime: CHECK_OUT_TIME,
   location: {
     neighborhood: 'Peró',
     city: 'Cabo Frio',
@@ -104,7 +118,7 @@ export const HOTEL_CONFIG = {
       category: 'Horários',
       question: 'Quais são os horários de check-in e check-out?',
       answer:
-        'As referências divulgadas indicam check-in a partir das 13h (ou 14h conforme a modalidade) e check-out até as 11h (ou 12h). Recomendamos confirmar o horário exato aplicável à sua reserva diretamente pelo telefone de atendimento.'
+        `O check-in é a partir das ${checkInLabel} e o check-out é até as ${checkOutLabel}.`
     },
     {
       category: 'Café da manhã',

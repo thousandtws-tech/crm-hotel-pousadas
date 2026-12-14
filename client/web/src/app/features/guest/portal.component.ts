@@ -1,3 +1,4 @@
+import { IdentidadeVisualService } from '../../core/services/identidade-visual.service';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
@@ -6,6 +7,7 @@ import { Meta } from '@angular/platform-browser';
 import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { GuestService, MensagemChat, OfertaUpsell, PortalInfo } from '../../core/services/guest.service';
 import { SeoService } from '../../core/services/seo.service';
+import { tokenDoLink } from '../../core/utils/token-link';
 import { IconComponent } from '../../shared/components/icons/icon.component';
 
 type Estado = 'carregando' | 'ok' | 'erro';
@@ -23,7 +25,7 @@ type EstadoEnvio = 'ocioso' | 'enviando' | 'enviado' | 'erro';
   },
   template: `
     @if (emSheet) {
-      <div class="shrink-0 bg-[#032B38] text-white px-5 sm:px-7 pt-2.5 pb-4">
+      <div class="shrink-0 bg-[var(--color-ocean-dark)] text-white px-5 sm:px-7 pt-2.5 pb-4">
         <div class="flex justify-center pb-2" aria-hidden="true">
           <span class="w-9 h-1 rounded-full bg-white/30"></span>
         </div>
@@ -49,7 +51,7 @@ type EstadoEnvio = 'ocioso' | 'enviando' | 'enviado' | 'erro';
         </div>
       </div>
     } @else {
-      <header class="pt-32 pb-10 bg-[#032B38] text-white">
+      <header class="pt-32 pb-10 bg-[var(--color-ocean-dark)] text-white">
         <div class="max-w-5xl mx-auto px-6">
           <p class="text-xs font-medium text-white">Portal do hóspede</p>
           <h1 class="mt-2 text-3xl sm:text-4xl font-semibold">Sua hospedagem</h1>
@@ -77,7 +79,7 @@ type EstadoEnvio = 'ocioso' | 'enviando' | 'enviado' | 'erro';
             <h2 class="text-xl font-semibold text-red-800">Link inválido</h2>
             <p class="mt-2 text-sm text-red-700">Não encontramos esta reserva. Fale com a recepção.</p>
             <a routerLink="/"
-               class="mt-6 inline-block rounded-lg bg-[#032B38] px-6 py-2.5 text-sm font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#032B38] focus-visible:ring-offset-2">
+               class="mt-6 inline-block rounded-lg bg-[var(--color-ocean-dark)] px-6 py-2.5 text-sm font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ocean-dark)] focus-visible:ring-offset-2">
               Voltar ao site
             </a>
           </div>
@@ -86,9 +88,9 @@ type EstadoEnvio = 'ocioso' | 'enviando' | 'enviado' | 'erro';
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div class="lg:col-span-7">
           <section aria-labelledby="chat-titulo" class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-            <div class="flex items-center gap-3.5 border-b border-gray-100 bg-[#032B38] px-5 py-4">
+            <div class="flex items-center gap-3.5 border-b border-gray-100 bg-[var(--color-ocean-dark)] px-5 py-4">
               <span class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white p-1.5 shadow-sm">
-                <img src="/logo.svg" alt="" aria-hidden="true" class="h-full w-full object-contain" />
+                <img [src]="identidade.logo()" (error)="identidade.usarLogoPadrao()" alt="" aria-hidden="true" class="h-full w-full object-contain" />
               </span>
               <div class="min-w-0">
                 <h2 id="chat-titulo" class="font-serif text-lg leading-tight text-white">Maria</h2>
@@ -103,16 +105,16 @@ type EstadoEnvio = 'ocioso' | 'enviando' | 'enviado' | 'erro';
               @if (!mensagens().length) {
                 <div class="flex h-full flex-col items-center justify-center text-center">
                   <span class="inline-flex h-14 w-14 items-center justify-center rounded-full border border-gray-200 bg-white p-2 shadow-sm">
-                    <img src="/logo.svg" alt="" aria-hidden="true" class="h-full w-full object-contain" />
+                    <img [src]="identidade.logo()" (error)="identidade.usarLogoPadrao()" alt="" aria-hidden="true" class="h-full w-full object-contain" />
                   </span>
-                  <p class="mt-3 font-serif text-lg text-[#032B38]">Olá! Sou a Maria.</p>
+                  <p class="mt-3 font-serif text-lg text-[var(--color-ocean-dark)]">Olá! Sou a Maria.</p>
                   <p class="mt-1 max-w-xs text-sm text-gray-600">
                     Pergunte sobre check-in, café da manhã, Wi-Fi ou serviços.
                   </p>
                   <div class="mt-4 flex flex-wrap justify-center gap-2">
                     @for (s of sugestoes; track s) {
                       <button type="button" (click)="enviarSugestao(s)"
-                              class="rounded-full border border-gray-300 bg-white px-4 py-1.5 text-xs font-medium text-[#032B38] transition hover:border-[#032B38] hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8FBECB]">
+                              class="rounded-full border border-gray-300 bg-white px-4 py-1.5 text-xs font-medium text-[var(--color-ocean-dark)] transition hover:border-[var(--color-ocean-dark)] hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8FBECB]">
                         {{ s }}
                       </button>
                     }
@@ -123,7 +125,7 @@ type EstadoEnvio = 'ocioso' | 'enviando' | 'enviado' | 'erro';
                 <div class="flex items-end gap-2" [class.justify-end]="m.origem === 'hospede'">
                   @if (m.origem === 'inna') {
                     <span class="mb-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-white p-0.5">
-                      <img src="/logo.svg" alt="" aria-hidden="true" class="h-full w-full object-contain" />
+                      <img [src]="identidade.logo()" (error)="identidade.usarLogoPadrao()" alt="" aria-hidden="true" class="h-full w-full object-contain" />
                     </span>
                   }
                   <p class="max-w-[80%] whitespace-pre-line rounded-2xl px-4 py-2.5 text-sm"
@@ -132,7 +134,7 @@ type EstadoEnvio = 'ocioso' | 'enviando' | 'enviado' | 'erro';
                      [class.border]="m.origem === 'inna'"
                      [class.border-gray-200]="m.origem === 'inna'"
                      [class.rounded-bl-sm]="m.origem === 'inna'"
-                     [class.bg-[#032B38]]="m.origem === 'hospede'"
+                     [class.bg-[var(--color-ocean-dark)]]="m.origem === 'hospede'"
                      [class.text-white]="m.origem === 'hospede'"
                      [class.rounded-br-sm]="m.origem === 'hospede'">
                     {{ m.texto }}
@@ -142,7 +144,7 @@ type EstadoEnvio = 'ocioso' | 'enviando' | 'enviado' | 'erro';
               @if (enviando()) {
                 <div class="flex items-end gap-2" role="status" aria-label="Maria está digitando">
                   <span class="mb-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-gray-200 bg-white p-0.5" aria-hidden="true">
-                    <img src="/logo.svg" alt="" class="h-full w-full object-contain" />
+                    <img [src]="identidade.logo()" (error)="identidade.usarLogoPadrao()" alt="" class="h-full w-full object-contain" />
                   </span>
                   <p class="flex gap-1 rounded-2xl rounded-bl-sm border border-gray-200 bg-white px-4 py-3" aria-hidden="true">
                     <span class="h-1.5 w-1.5 animate-bounce rounded-full bg-gray-400"></span>
@@ -154,14 +156,14 @@ type EstadoEnvio = 'ocioso' | 'enviando' | 'enviado' | 'erro';
             </div>
 
             <form (ngSubmit)="enviar()" class="border-t border-gray-200 bg-white p-3">
-              <div class="flex items-center gap-1 rounded-full border border-gray-300 bg-white py-1.5 pl-4 pr-1.5 transition focus-within:border-[#032B38] focus-within:ring-2 focus-within:ring-[#8FBECB]/40">
+              <div class="flex items-center gap-1 rounded-full border border-gray-300 bg-white py-1.5 pl-4 pr-1.5 transition focus-within:border-[var(--color-ocean-dark)] focus-within:ring-2 focus-within:ring-[#8FBECB]/40">
                 <label for="msg" class="sr-only">Sua mensagem para a Maria</label>
                 <input id="msg" name="msg" [(ngModel)]="rascunho" maxlength="1000" required
                        placeholder="Escreva sua pergunta…" autocomplete="off"
                        class="flex-1 appearance-none border-0 bg-transparent p-0 text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-0" />
                 <button type="submit" [disabled]="enviando() || !rascunho.trim()"
                         aria-label="Enviar mensagem"
-                        class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#032B38] text-white transition hover:bg-[#054054] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#032B38] focus-visible:ring-offset-2">
+                        class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-ocean-dark)] text-white transition hover:bg-[var(--color-ocean-deep)] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ocean-dark)] focus-visible:ring-offset-2">
                   <svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M12 19V5M5 12l7-7 7 7"/>
                   </svg>
@@ -174,8 +176,8 @@ type EstadoEnvio = 'ocioso' | 'enviando' | 'enviado' | 'erro';
           <div class="lg:col-span-5 space-y-6 lg:sticky lg:top-28">
           @if (ofertas().length || ofertasErro()) {
             <section aria-labelledby="upsell-titulo" class="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-              <p class="text-xs font-medium text-[#032B38]/60">Extras</p>
-              <h2 id="upsell-titulo" class="mt-1 text-lg font-semibold text-[#032B38]">Melhore sua estadia</h2>
+              <p class="text-xs font-medium text-[var(--color-ocean-dark)]/60">Extras</p>
+              <h2 id="upsell-titulo" class="mt-1 text-lg font-semibold text-[var(--color-ocean-dark)]">Melhore sua estadia</h2>
               <p class="mt-1 text-sm text-gray-600">
                 Garanta agora pelo cartão ou Pix — a confirmação cai na sua reserva em instantes.
               </p>
@@ -189,15 +191,15 @@ type EstadoEnvio = 'ocioso' | 'enviando' | 'enviado' | 'erro';
                 @for (o of ofertas(); track o.oferta + (o.idacomodacao ?? 0)) {
                   <div class="flex items-center gap-4 rounded-xl border border-gray-200 p-4">
                     <div class="min-w-0 flex-1">
-                      <h3 class="text-sm font-semibold text-[#032B38]">{{ o.titulo }}</h3>
+                      <h3 class="text-sm font-semibold text-[var(--color-ocean-dark)]">{{ o.titulo }}</h3>
                       <p class="mt-0.5 text-xs text-gray-600">{{ o.descricao }}</p>
                     </div>
                     <div class="shrink-0 text-right">
-                      <p class="text-sm font-semibold text-[#032B38]">{{ moeda(o.valor_centavos) }}</p>
+                      <p class="text-sm font-semibold text-[var(--color-ocean-dark)]">{{ moeda(o.valor_centavos) }}</p>
                       <button type="button" (click)="comprarExtra(o)"
                               [disabled]="pagando() !== ''"
                               [attr.aria-busy]="pagando() === chaveOferta(o)"
-                              class="mt-1.5 rounded-lg bg-[#032B38] px-4 py-1.5 text-xs font-medium text-white disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#032B38] focus-visible:ring-offset-2">
+                              class="mt-1.5 rounded-lg bg-[var(--color-ocean-dark)] px-4 py-1.5 text-xs font-medium text-white disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ocean-dark)] focus-visible:ring-offset-2">
                         {{ pagando() === chaveOferta(o) ? 'Abrindo…' : 'Comprar' }}
                       </button>
                     </div>
@@ -209,7 +211,7 @@ type EstadoEnvio = 'ocioso' | 'enviando' | 'enviado' | 'erro';
 
           <section aria-labelledby="dados-titulo" class="rounded-2xl border border-[#DCE6EA] bg-white p-6 shadow-sm">
             <span class="type-eyebrow !text-[#8A5A1E] block text-[11px]">Privacidade & LGPD</span>
-            <h2 id="dados-titulo" class="mt-0.5 font-serif text-xl text-[#054054]">Seus dados</h2>
+            <h2 id="dados-titulo" class="mt-0.5 font-serif text-xl text-[var(--color-ocean-deep)]">Seus dados</h2>
             <p class="mt-1 text-xs text-[#536B73]">
               Acesse ou receba uma cópia dos dados da sua hospedagem quando quiser.
             </p>
@@ -219,14 +221,14 @@ type EstadoEnvio = 'ocioso' | 'enviando' | 'enviado' | 'erro';
               <a [href]="urlDadosPdf" download
                  class="flex items-center justify-between gap-3 px-4 py-3.5 bg-white hover:bg-[#F8FAFB] transition-colors">
                 <div class="flex items-center gap-3 min-w-0">
-                  <span class="w-9 h-9 rounded-full bg-[#EEF3F5] text-[#054054] inline-flex items-center justify-center shrink-0">
+                  <span class="w-9 h-9 rounded-full bg-[#EEF3F5] text-[var(--color-ocean-deep)] inline-flex items-center justify-center shrink-0">
                     <svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
                       <path d="M10 2a1 1 0 0 1 1 1v8.6l2.3-2.3a1 1 0 1 1 1.4 1.4l-4 4a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L9 11.6V3a1 1 0 0 1 1-1Z"/>
                       <path d="M3 15a1 1 0 0 1 1 1v1h12v-1a1 1 0 1 1 2 0v2a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1Z"/>
                     </svg>
                   </span>
                   <div class="min-w-0">
-                    <span class="block text-sm font-semibold text-[#054054]">Baixar arquivo PDF</span>
+                    <span class="block text-sm font-semibold text-[var(--color-ocean-deep)]">Baixar arquivo PDF</span>
                     <span class="block text-xs text-[#536B73]">Download imediato no dispositivo</span>
                   </div>
                 </div>
@@ -237,11 +239,11 @@ type EstadoEnvio = 'ocioso' | 'enviando' | 'enviado' | 'erro';
                       [attr.aria-busy]="envioDados() === 'enviando'"
                       class="w-full text-left flex items-center justify-between gap-3 px-4 py-3.5 bg-white hover:bg-[#F8FAFB] transition-colors disabled:opacity-40 cursor-pointer">
                 <div class="flex items-center gap-3 min-w-0">
-                  <span class="w-9 h-9 rounded-full bg-[#EEF3F5] text-[#054054] inline-flex items-center justify-center shrink-0">
+                  <span class="w-9 h-9 rounded-full bg-[#EEF3F5] text-[var(--color-ocean-deep)] inline-flex items-center justify-center shrink-0">
                     <app-icon name="mail" [size]="16"></app-icon>
                   </span>
                   <div class="min-w-0">
-                    <span class="block text-sm font-semibold text-[#054054]">Receber por e-mail</span>
+                    <span class="block text-sm font-semibold text-[var(--color-ocean-deep)]">Receber por e-mail</span>
                     <span class="block text-xs text-[#536B73]">Enviamos o PDF para o e-mail da reserva</span>
                   </div>
                 </div>
@@ -252,11 +254,11 @@ type EstadoEnvio = 'ocioso' | 'enviando' | 'enviado' | 'erro';
                       [attr.aria-busy]="envioDados() === 'enviando'"
                       class="w-full text-left flex items-center justify-between gap-3 px-4 py-3.5 bg-white hover:bg-[#F8FAFB] transition-colors disabled:opacity-40 cursor-pointer">
                 <div class="flex items-center gap-3 min-w-0">
-                  <span class="w-9 h-9 rounded-full bg-[#EEF3F5] text-[#054054] inline-flex items-center justify-center shrink-0">
+                  <span class="w-9 h-9 rounded-full bg-[#EEF3F5] text-[var(--color-ocean-deep)] inline-flex items-center justify-center shrink-0">
                     <app-icon name="phone" [size]="16"></app-icon>
                   </span>
                   <div class="min-w-0">
-                    <span class="block text-sm font-semibold text-[#054054]">Receber no WhatsApp</span>
+                    <span class="block text-sm font-semibold text-[var(--color-ocean-deep)]">Receber no WhatsApp</span>
                     <span class="block text-xs text-[#536B73]">Link direto no celular cadastrado</span>
                   </div>
                 </div>
@@ -281,7 +283,7 @@ type EstadoEnvio = 'ocioso' | 'enviando' | 'enviado' | 'erro';
             </div>
 
             <div class="mt-5 pt-5 border-t border-[#EEF3F5]">
-              <h3 class="text-sm font-semibold text-[#054054]">Solicitações sobre seus dados</h3>
+              <h3 class="text-sm font-semibold text-[var(--color-ocean-deep)]">Solicitações sobre seus dados</h3>
               <p class="mt-0.5 text-xs text-[#536B73]">
                 Correção, eliminação, portabilidade ou revogação de consentimentos — resposta em até 15 dias.
               </p>
@@ -295,7 +297,7 @@ type EstadoEnvio = 'ocioso' | 'enviando' | 'enviado' | 'erro';
                   <div>
                     <label for="tipo-lgpd" class="sr-only">Tipo de solicitação</label>
                     <select id="tipo-lgpd" name="tipo-lgpd" [(ngModel)]="tipoLgpd"
-                            class="w-full rounded-xl border border-[#DCE6EA] bg-[#F8FAFB] px-3.5 py-2.5 text-xs sm:text-sm text-[#054054] font-medium focus:border-[#054054] focus:bg-white focus:outline-none">
+                            class="w-full rounded-xl border border-[#DCE6EA] bg-[#F8FAFB] px-3.5 py-2.5 text-xs sm:text-sm text-[var(--color-ocean-deep)] font-medium focus:border-[var(--color-ocean-deep)] focus:bg-white focus:outline-none">
                       <option value="acesso">Confirmar / acessar meus dados</option>
                       <option value="retificacao">Corrigir meus dados</option>
                       <option value="eliminacao">Eliminar meus dados pessoais</option>
@@ -307,10 +309,10 @@ type EstadoEnvio = 'ocioso' | 'enviando' | 'enviado' | 'erro';
                     <label for="detalhe-lgpd" class="sr-only">Detalhe do pedido (opcional)</label>
                     <input id="detalhe-lgpd" name="detalhe-lgpd" [(ngModel)]="detalheLgpd" maxlength="500"
                            placeholder="Detalhe do pedido (opcional)"
-                           class="w-full rounded-xl border border-[#DCE6EA] bg-[#F8FAFB] px-3.5 py-2.5 text-xs sm:text-sm text-[#054054] placeholder:text-[#536B73]/70 focus:border-[#054054] focus:bg-white focus:outline-none" />
+                           class="w-full rounded-xl border border-[#DCE6EA] bg-[#F8FAFB] px-3.5 py-2.5 text-xs sm:text-sm text-[var(--color-ocean-deep)] placeholder:text-[#536B73]/70 focus:border-[var(--color-ocean-deep)] focus:bg-white focus:outline-none" />
                   </div>
                   <button type="submit" [disabled]="solicitando()"
-                          class="w-full rounded-xl bg-[#032B38] hover:bg-[#054054] transition-colors px-4 py-2.5 text-xs sm:text-sm font-semibold text-white disabled:opacity-40 cursor-pointer">
+                          class="w-full rounded-xl bg-[var(--color-ocean-dark)] hover:bg-[var(--color-ocean-deep)] transition-colors px-4 py-2.5 text-xs sm:text-sm font-semibold text-white disabled:opacity-40 cursor-pointer">
                     {{ solicitando() ? 'Enviando solicitação…' : 'Enviar solicitação' }}
                   </button>
                 </form>
@@ -326,6 +328,7 @@ type EstadoEnvio = 'ocioso' | 'enviando' | 'enviado' | 'erro';
   `,
 })
 export class PortalComponent implements OnInit {
+  protected readonly identidade = inject(IdentidadeVisualService);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly sheetRef = inject(MatBottomSheetRef<PortalComponent>, { optional: true });
   private readonly sheetToken = inject<string>(MAT_BOTTOM_SHEET_DATA, { optional: true });
@@ -365,7 +368,11 @@ export class PortalComponent implements OnInit {
       this.seo.updateSeo({ title: 'Portal do hóspede', description: 'Concierge digital da sua hospedagem' });
       this.meta.updateTag({ name: 'robots', content: 'noindex' });
     }
-    this.token = this.sheetToken || this.route?.snapshot.paramMap.get('token') || '';
+    this.token = this.sheetToken || tokenDoLink(this.route);
+    if (!this.token) {
+      this.estado.set('erro');
+      return;
+    }
     this.urlDadosPdf = this.guest.dadosPdfUrl(this.token);
     this.guest.portal(this.token).subscribe({
       next: (i) => {

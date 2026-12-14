@@ -1,11 +1,14 @@
-<header class="header" [class.header-open]="aberta()">
+<header class="header" [class.header-open]="aberta()" [inert]="menuMovelAberto()">
   <div class="header-left">
     <button
+      #menuToggle
       class="header_toggle"
       type="button"
       (click)="alternar()"
       aria-label="Alternar menu"
+      [attr.aria-controls]="!movel() || menuMovelAberto() ? 'shell-sidebar' : null"
       [attr.aria-expanded]="aberta()"
+      [title]="aberta() ? 'Recolher menu' : 'Abrir menu'"
     >
       <mat-icon>{{ aberta() ? 'menu_open' : 'menu' }}</mat-icon>
     </button>
@@ -71,7 +74,7 @@
             <div class="sino-head-top">
               <strong class="sino-titulo">Notificações</strong>
               @if (notifs.naoLidas() > 0) {
-                <button type="button" class="sino-ler-todas" (click)="notifs.lerTodas()">
+                <button type="button" class="sino-ler-todas" [disabled]="notifs.marcandoTodas()" (click)="notifs.lerTodas()">
                   <mat-icon>done_all</mat-icon> Marcar todas como lidas
                 </button>
               }
@@ -83,7 +86,7 @@
                 class="sino-tab"
                 [class.on]="notifs.filtro() === 'todas'"
                 [attr.aria-selected]="notifs.filtro() === 'todas'"
-                (click)="notifs.filtro.set('todas')"
+                (click)="notifs.definirFiltro('todas')"
               >
                 Todas
               </button>
@@ -93,7 +96,7 @@
                 class="sino-tab"
                 [class.on]="notifs.filtro() === 'nao_lidas'"
                 [attr.aria-selected]="notifs.filtro() === 'nao_lidas'"
-                (click)="notifs.filtro.set('nao_lidas')"
+                (click)="notifs.definirFiltro('nao_lidas')"
               >
                 Não lidas
                 @if (notifs.naoLidas() > 0) {
@@ -103,8 +106,22 @@
             </div>
           </header>
 
-          <div class="sino-lista">
-            @if (notifs.carregando()) {
+          <div class="sino-lista" [attr.aria-busy]="notifs.carregando() || notifs.carregandoMais()">
+            @if (notifs.erroAcao()) {
+              <p role="status" class="sino-historico-msg">Não foi possível concluir a ação. Tente novamente.</p>
+            }
+            @if (notifs.erro() === 'atualizacao') {
+              <p role="status" class="sino-historico-msg">
+                Não foi possível atualizar o histórico.
+                <button type="button" class="sino-mais-btn" (click)="notifs.carregarInbox()">Tentar novamente</button>
+              </p>
+            }
+            @if (notifs.erro() === 'inicio') {
+              <p role="status" class="sino-historico-msg">
+                Não foi possível carregar as notificações.
+                <button type="button" class="sino-mais-btn" (click)="notifs.carregarInbox()">Tentar novamente</button>
+              </p>
+            } @else if (notifs.carregando()) {
               <div class="sino-skel-list" aria-busy="true">
                 @for (s of [1, 2, 3]; track s) {
                   <div class="sino-skel">
@@ -186,6 +203,22 @@
                   </span>
                 </div>
               }
+              @if (notifs.temMais()) {
+                <footer class="sino-historico">
+                  @if (notifs.erro() === 'mais') {
+                    <p role="status" class="sino-historico-msg">Não foi possível carregar os avisos anteriores.</p>
+                  }
+                  @if (notifs.carregandoMais()) {
+                    <span role="status">Carregando notificações anteriores…</span>
+                  }
+                  <button
+                    type="button"
+                    class="sino-mais-btn"
+                    [disabled]="notifs.carregandoMais() || notifs.atualizando()"
+                    (click)="notifs.carregarMais()"
+                  >{{ notifs.erro() === 'mais' ? 'Tentar novamente' : 'Carregar mais' }}</button>
+                </footer>
+              }
             }
           </div>
         </div>
@@ -229,6 +262,14 @@
               <span>{{ usuario().login }} · {{ usuario().papel }}</span>
             </span>
           </div>
+          @if (versaoDestaAba; as versao) {
+            <div class="user-item" role="none" data-testid="versao-desta-aba">
+              <mat-icon aria-hidden="true">info</mat-icon>
+              <span>Versão desta aba: {{ versao.bundle?.slice(5, -3) }}
+                @if (versao.builtAt) { <br /><small>{{ versao.builtAt | date:"dd/MM/yyyy HH:mm":"-0300" }} (Brasília)</small> }
+              </span>
+            </div>
+          }
           @if (auth.isAdmin()) {
             <a
               class="user-item"
@@ -256,72 +297,132 @@
   </div>
 </header>
 
-<!-- backdrop mobile — toque fora fecha o menu -->
-<div
-  class="scrim"
-  [class.scrim-visivel]="aberta()"
-  (click)="aberta.set(false)"
-  (keydown)="aberta.set(false)"
-  role="button"
-  tabindex="-1"
-  aria-label="Fechar menu"
-></div>
+@if (menuMovelAberto()) {
+  <button
+    class="scrim"
+    type="button"
+    tabindex="-1"
+    aria-hidden="true"
+    (click)="fecharMenuMovel(menuToggle)"
+  ></button>
+}
 
-<aside class="l-navbar" [class.expanded]="aberta()" aria-label="Navegação principal">
-  <a class="nav_logo" routerLink="/dashboard" aria-label="Início">
-    <img src="logo.svg" alt="INNJOY" />
-  </a>
-
-  <nav class="nav">
-    @for (item of nav(); track item.rotulo) {
-      @if (item.filhos) {
-        <div class="nav_group" [class.aberto]="grupoAberto() === item.rotulo">
-          <button
-            type="button"
-            class="nav_link nav_group-btn"
-            [class.active]="grupoAtivo(item)"
-            [title]="item.rotulo"
-            [attr.aria-expanded]="grupoAberto() === item.rotulo"
-            (click)="alternarGrupo(item, $event)"
-          >
-            <mat-icon class="nav_icon">{{ item.icone }}</mat-icon>
-            <span class="nav_name">{{ item.rotulo }}</span>
-            <mat-icon class="nav_arrow">chevron_left</mat-icon>
-          </button>
-          <div class="nav_filhos">
-            <div class="nav_filhos-in">
-              @for (f of item.filhos; track f.rota) {
-                <a
-                  class="nav_link nav_sub"
-                  [routerLink]="f.rota"
-                  routerLinkActive="active"
-                  [routerLinkActiveOptions]="opcoesAtivo(item, f)"
-                  [title]="f.rotulo"
-                  (click)="clicouNav()"
-                >
-                  <span class="nav_bullet" aria-hidden="true"></span>
-                  <span class="nav_name">{{ f.rotulo }}</span>
-                </a>
-              }
-            </div>
-          </div>
-        </div>
-      } @else {
-        <a
-          class="nav_link"
-          [routerLink]="item.rota"
-          routerLinkActive="active"
-          [title]="item.rotulo"
-          (click)="clicouNav()"
+@if (!movel() || menuMovelAberto()) {
+  <aside
+    id="shell-sidebar"
+    class="l-navbar"
+    [class.expanded]="aberta()"
+    [attr.role]="movel() ? 'dialog' : null"
+    [attr.aria-modal]="movel() ? 'true' : null"
+    aria-label="Menu de navegação"
+    [cdkTrapFocus]="menuMovelAberto()"
+    [cdkTrapFocusAutoCapture]="menuMovelAberto()"
+    (keydown.escape)="fecharMenuMovel(menuToggle)"
+  >
+    <div class="nav_brand">
+      @let logoEstendida = aberta() && pousada.logoPersonalizada();
+      @let iconeMarca = logoEstendida ? null : pousada.iconeMarca();
+      <a
+        class="nav_logo"
+        [class.nav-logo-estendida]="logoEstendida"
+        routerLink="/dashboard"
+        aria-label="Início"
+        aria-describedby="nav-pousada-nome"
+        [attr.title]="pousada.nome()"
+        (click)="fecharMenuMovel(menuToggle)"
+      >
+        <span class="nav-logo-img">
+          <img
+            [ngSrc]="iconeMarca ?? pousada.logoMenu()"
+            alt=""
+            fill
+            (error)="iconeMarca ? pousada.ignorarIconeIndisponivel() : pousada.usarLogoPadrao()"
+          />
+        </span>
+        <strong class="nav_marca" id="nav-pousada-nome" [class.sr-only]="logoEstendida">
+          {{ pousada.nome() }}
+        </strong>
+      </a>
+      @if (movel()) {
+        <button
+          class="nav_fechar"
+          type="button"
+          aria-label="Fechar menu"
+          cdkFocusInitial
+          (click)="fecharMenuMovel(menuToggle)"
         >
-          <mat-icon class="nav_icon">{{ item.icone }}</mat-icon>
-          <span class="nav_name">{{ item.rotulo }}</span>
-        </a>
+          <mat-icon>close</mat-icon>
+        </button>
       }
-    }
-  </nav>
-</aside>
+    </div>
 
-<main class="content" [class.content-open]="aberta()">
+    <nav class="nav" aria-label="Navegação principal">
+      @for (secao of nav(); track secao.rotulo) {
+        <div class="nav_secao" role="group" [attr.aria-label]="secao.rotulo">
+          <p class="nav_secao-titulo" aria-hidden="true">{{ secao.rotulo }}</p>
+          @for (item of secao.itens; track item.rota) {
+            @if (item.filhos) {
+              @let grupoVisivel = aberta() && grupoAberto() === item.rotulo;
+              <div class="nav_group">
+                <button
+                  type="button"
+                  class="nav_link nav_group-btn"
+                  [class.active]="grupoAtivo(item)"
+                  [attr.aria-label]="item.rotulo"
+                  [attr.aria-expanded]="grupoVisivel"
+                  [attr.aria-controls]="grupoVisivel ? 'nav' + item.rota : null"
+                  [matTooltip]="item.rotulo"
+                  [matTooltipDisabled]="aberta()"
+                  matTooltipPosition="after"
+                  matTooltipTouchGestures="off"
+                  (click)="alternarGrupo(item)"
+                >
+                  <mat-icon class="nav_icon">{{ item.icone }}</mat-icon>
+                  <span class="nav_name">{{ item.rotulo }}</span>
+                  <mat-icon class="nav_arrow">expand_more</mat-icon>
+                </button>
+                @if (grupoVisivel) {
+                  <div class="nav_filhos" [id]="'nav' + item.rota">
+                    @for (filho of item.filhos; track filho.rota) {
+                      <a
+                        class="nav_link nav_sub"
+                        [routerLink]="filho.rota"
+                        routerLinkActive="active"
+                        ariaCurrentWhenActive="page"
+                        [routerLinkActiveOptions]="opcoesAtivo(item, filho)"
+                        (click)="fecharMenuMovel(menuToggle)"
+                      >
+                        <mat-icon class="nav_icon">{{ filho.icone }}</mat-icon>
+                        <span class="nav_name">{{ filho.rotulo }}</span>
+                      </a>
+                    }
+                  </div>
+                }
+              </div>
+            } @else {
+              <a
+                class="nav_link"
+                [routerLink]="item.rota"
+                routerLinkActive="active"
+                ariaCurrentWhenActive="page"
+                [attr.aria-label]="item.rotulo"
+                [matTooltip]="item.rotulo"
+                [matTooltipDisabled]="aberta()"
+                matTooltipPosition="after"
+                matTooltipTouchGestures="off"
+                (click)="fecharMenuMovel(menuToggle)"
+              >
+                <mat-icon class="nav_icon">{{ item.icone }}</mat-icon>
+                <span class="nav_name">{{ item.rotulo }}</span>
+              </a>
+            }
+          }
+        </div>
+      }
+    </nav>
+  </aside>
+}
+
+<main class="content" [class.content-open]="aberta()" [inert]="menuMovelAberto()">
   <router-outlet />
 </main>

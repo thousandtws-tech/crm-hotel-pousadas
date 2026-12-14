@@ -1,0 +1,166 @@
+@if (!reservando() && !confirmouSaida()) {
+  <app-bottom-sheet titulo="Hóspedes internacionais" descricao="Busque um cadastro ou inicie um novo pelo passaporte."
+    icone="public" [destaque]="true" [largura]="730" [ocupado]="salvando()"
+    [devolverFoco]="gatilho() ?? true" (fechou)="fechar()">
+    <div class="int-fluxo">
+      <p class="int-progresso">Etapa {{ etapa() + 1 }} de {{ etapas.length }}</p>
+      <ol class="int-etapas" aria-label="Etapas do atendimento">
+        @for (rotulo of etapas; track rotulo; let i = $index) {
+          <li [attr.aria-current]="etapa() === i ? 'step' : null" [class.concluida]="i < etapa()">
+            <span aria-hidden="true">{{ i + 1 }}</span>{{ rotulo }}
+          </li>
+        }
+      </ol>
+
+      @if (etapa() === 0) {
+        <section aria-labelledby="int-busca-titulo">
+          <h3 #tituloEtapa tabindex="-1" id="int-busca-titulo">Encontre um hóspede</h3>
+          <label>Buscar por nome ou nacionalidade <input type="search" [formControl]="busca" /></label>
+          @if (carregando()) {
+            <p class="espaco" role="status">Buscando hóspedes…</p>
+          } @else if (falhaLista()) {
+            <p class="espaco" role="alert">Não foi possível carregar os hóspedes.</p>
+            <button type="button" class="secondary espaco" (click)="irPara(pagina())">Tentar novamente</button>
+          } @else {
+            <ul class="hospedes">
+              @for (h of itens(); track h.id) {
+                <li>
+                  <div><strong>{{ h.nome }}</strong><small>{{ h.nacionalidade || 'Nacionalidade não informada' }} · Reside em {{ h.pais || 'país não informado' }}</small></div>
+                  <button type="button" class="secondary" (click)="iniciarReserva(h)" [attr.aria-label]="'Reservar para ' + h.nome">Reservar</button>
+                </li>
+              } @empty {
+                <li class="vazio">{{ busca.value ? 'Nenhum hóspede encontrado para esta busca.' : 'Nenhum hóspede internacional cadastrado.' }}</li>
+              }
+            </ul>
+            @if (paginas() > 1) {
+              <nav class="paginas" aria-label="Páginas de hóspedes">
+                <button type="button" class="secondary" [disabled]="pagina() <= 1" (click)="irPara(pagina() - 1)">Anterior</button>
+                <span>{{ pagina() }} de {{ paginas() }}</span>
+                <button type="button" class="secondary" [disabled]="pagina() >= paginas()" (click)="irPara(pagina() + 1)">Próxima</button>
+              </nav>
+            }
+          }
+        </section>
+      } @else {
+        <form id="int-form" class="int-form" [formGroup]="form" (ngSubmit)="etapa() < 3 ? avancar() : salvar()" novalidate>
+          @switch (etapa()) {
+            @case (1) {
+              <h3 #tituloEtapa tabindex="-1">Identificação e passaporte</h3>
+              <p>Preencha os dados do titular adulto conforme o documento. Não é necessário CPF.</p>
+              <section class="int-scan" aria-label="Leitura opcional do passaporte">
+                <div>
+                  <strong>Preencha pelo passaporte</strong>
+                  <p>Centralize as duas linhas na faixa. O preenchimento é automático e a imagem não fica salva.</p>
+                </div>
+                <div class="int-scan-acoes">
+                  <button type="button" class="secondary" [attr.aria-disabled]="lendoPassaporte() ? 'true' : null"
+                    (click)="abrirCamera(passaporteCamera, true)">
+                    <mat-icon aria-hidden="true">document_scanner</mat-icon> Ler passaporte
+                  </button>
+                </div>
+                <p class="int-scan-status" role="status" [class.int-scan-erro]="leituraFalhou()">{{ leituraMensagem() }}</p>
+              </section>
+              <fieldset>
+                <legend class="visually-hidden">Identificação do titular</legend>
+                <label class="full">Nome completo <input formControlName="nome" autocomplete="off" required maxlength="150" /></label>
+                <label>Nacionalidade <input formControlName="nacionalidade" required maxlength="100" /></label>
+                <label>País de residência <input formControlName="pais" required maxlength="100" /></label>
+                <label>Número do passaporte <input formControlName="passaporte" autocomplete="off" spellcheck="false" maxlength="40" required /></label>
+                <label>País emissor (código) <input formControlName="pais_emissor" aria-describedby="int-pais-ajuda" maxlength="2" autocomplete="off" required />
+                  <small id="int-pais-ajuda">2 letras. Ex.: AR, CL, PT.</small>
+                </label>
+                <div class="full int-data">
+                  <span>Data de nascimento</span>
+                  <app-date formControlName="data_nascimento" rotulo="Data de nascimento" [obrigatorio]="true" />
+                </div>
+              </fieldset>
+            }
+            @case (2) {
+              <h3 #tituloEtapa tabindex="-1">Contato do hóspede</h3>
+              <p>Os dois campos são opcionais. Se não tiver esses dados, avance para a revisão.</p>
+              <fieldset>
+                <legend class="visually-hidden">Contato opcional</legend>
+                <label>E-mail <input type="email" formControlName="email" maxlength="254" /></label>
+                <label>Telefone com DDI <input type="tel" formControlName="telefone" placeholder="+54 …" maxlength="32" /></label>
+              </fieldset>
+            }
+            @case (3) {
+              @let dados = form.getRawValue();
+              <h3 #tituloEtapa tabindex="-1">Revise antes de cadastrar</h3>
+              <dl class="int-resumo">
+                <div><dt>Nome</dt><dd>{{ dados.nome }}</dd></div>
+                <div><dt>Nascimento</dt><dd>{{ dados.data_nascimento | date: 'dd/MM/yyyy' : 'UTC' }}</dd></div>
+                <div><dt>Nacionalidade</dt><dd>{{ dados.nacionalidade }}</dd></div>
+                <div><dt>País de residência</dt><dd>{{ dados.pais }}</dd></div>
+                <div><dt>Passaporte</dt><dd>{{ dados.passaporte }} · {{ dados.pais_emissor.toUpperCase() }}</dd></div>
+                <div><dt>Contato</dt><dd>{{ dados.email || dados.telefone || 'Não informado' }}{{ dados.email && dados.telefone ? ' · ' + dados.telefone : '' }}</dd></div>
+              </dl>
+              <section class="int-foto" aria-labelledby="int-foto-titulo">
+                @if (fotoPreview(); as foto) {
+                  <img [src]="foto" alt="Prévia da foto do hóspede" width="64" height="64" />
+                } @else {
+                  <span class="int-foto-icone" aria-hidden="true"><mat-icon>person</mat-icon></span>
+                }
+                <div>
+                  <strong id="int-foto-titulo">Foto do hóspede <small>(opcional)</small></strong>
+                  <p>A foto fica na ficha interna, não vai para a FNRH.</p>
+                </div>
+                <div class="int-foto-acoes">
+                  <button type="button" class="secondary" [disabled]="salvando()" (click)="abrirCamera(camera)">
+                    <mat-icon aria-hidden="true">photo_camera</mat-icon> {{ fotoPreview() ? 'Tirar outra foto' : 'Tirar foto' }}
+                  </button>
+                  @if (fotoPreview()) {
+                    <button type="button" class="secondary" [disabled]="salvando()" (click)="removerFoto()">Remover foto</button>
+                  }
+                </div>
+              </section>
+              <p class="int-nota">O cadastro não envia a FNRH. Finalize a ficha no fluxo oficial da pousada.
+                <a href="https://www.gov.br/turismo/pt-br/acesso-a-informacao/acoes-e-programas/programas-projetos-acoes-obras-e-atividades/ficha-nacional-de-registro-de-hospedes/gestao-do-hospede-1/gestao-do-hospede" target="_blank" rel="noopener noreferrer">Orientações da FNRH Digital (nova aba)</a>
+              </p>
+            }
+          }
+          @if (falha()) { <p class="falha" role="alert">{{ falha() }}</p> }
+        </form>
+      }
+    </div>
+
+    <div sheet-actions class="int-acoes">
+      @switch (etapa()) {
+        @case (0) {
+          <button type="button" class="secondary" (click)="fechar()">Fechar</button>
+          <button type="button" class="primary" (click)="novo()"><mat-icon aria-hidden="true">person_add</mat-icon> Novo hóspede</button>
+        }
+        @case (1) {
+          <button type="button" class="secondary" (click)="irEtapa(0)">Voltar à busca</button>
+          <button type="submit" form="int-form" class="primary" [disabled]="lendoPassaporte()">Continuar para contato</button>
+        }
+        @case (2) {
+          <button type="button" class="secondary" (click)="irEtapa(1)">Voltar</button>
+          <button type="submit" form="int-form" class="primary">Revisar cadastro</button>
+        }
+        @case (3) {
+          <button type="button" class="secondary" [disabled]="salvando()" (click)="irEtapa(2)">Voltar</button>
+          <button type="submit" class="secondary" form="int-form" [disabled]="salvando()">Só cadastrar</button>
+          <button type="button" class="primary" [disabled]="salvando()" (click)="salvar(true)">
+            {{ salvando() ? 'Salvando…' : 'Cadastrar e reservar' }}
+          </button>
+        }
+      }
+    </div>
+  </app-bottom-sheet>
+}
+@if (reservando(); as hospede) {
+  <app-nova-reserva-dialog [clienteInicial]="hospede" [emBottomSheet]="true"
+    (fechar)="reservando.set(null)" (criada)="concluirReserva()" />
+}
+
+<ng-template #passaporteCamera let-dialogRef="dialogRef">
+  <app-foto-capture [emDialogo]="true" modo="documento" [passaporte]="true"
+    [statusPassaporte]="leituraMensagem()" [repetirPassaporte]="leituraFalhou()"
+    (videoPassaporte)="lerPassaporteAutomatico($event)" (cancelada)="dialogRef.close()" />
+</ng-template>
+
+<ng-template #camera let-dialogRef="dialogRef">
+  <app-foto-capture [emDialogo]="true" (confirmada)="confirmarFoto($event); dialogRef.close()"
+    (cancelada)="dialogRef.close()" />
+</ng-template>

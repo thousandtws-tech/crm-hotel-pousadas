@@ -6,7 +6,7 @@ import { Service, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, catchError, map, of, shareReplay, switchMap, tap, throwError } from 'rxjs';
 import { AuthApi } from '@core/api/auth.api';
-import { FuncionarioView, TokenResponse } from '@core/models/funcionarios.models';
+import { FuncionarioView, NIVEL_CONTADOR, TokenResponse } from '@core/models/funcionarios.models';
 
 const K_ACCESS = 'clarituz.access';
 const K_REFRESH = 'clarituz.refresh';
@@ -21,6 +21,7 @@ export class AuthStore {
   readonly user = this._user.asReadonly();
   readonly autenticado = computed(() => this._user() !== null && this.accessToken() !== null);
   readonly isAdmin = computed(() => this._user()?.nivel === 1);
+  readonly isContador = computed(() => this._user()?.nivel === NIVEL_CONTADOR);
   /** Pode consultar financeiro online e executar reembolsos (admin implícito). */
   readonly canFinanceiro = computed(() => this.isAdmin() || this._user()?.financeiro === true);
 

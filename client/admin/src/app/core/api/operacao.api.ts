@@ -59,20 +59,24 @@ export class OperacaoApi extends ApiHttp {
     return this.post<{ criadas: number }>('/governanca/gerar-d1', {});
   }
 
-  lavLotes() {
-    return this.get<M.LavLote[]>('/governanca/lavanderia');
+  lavLotes(data?: string) {
+    return this.get<M.LavLote[]>('/governanca/lavanderia', { data });
   }
 
   lavAbrir(input: unknown) {
     return this.post<M.LavLote>('/governanca/lavanderia', input);
   }
 
-  lavDevolver(id: number, qtd_devolvida: number, custo_centavos?: number) {
-    return this.post<M.LavLote>(`/governanca/lavanderia/${id}/devolver`, { qtd_devolvida, custo_centavos });
+  lavDevolver(id: number, qtd_devolvida: number, devolvido_antes: number, qtd_separada: number, motivo_separacao: string | null) {
+    return this.post<M.LavLote>(`/governanca/lavanderia/${id}/devolver`, { qtd_devolvida, devolvido_antes, qtd_separada, motivo_separacao });
   }
 
-  lavFechar(competencia: string) {
-    return this.post<{ idlancamento: number }>('/governanca/lavanderia/fechar', { competencia });
+  lavReinspecionar(id: number, quantidade: number, separadas_antes: number, motivo: string) {
+    return this.post<M.LavLote>(`/governanca/lavanderia/${id}/reinspecionar`, { quantidade, separadas_antes, motivo });
+  }
+
+  lavFechar(competencia: string, idfornecedor: number | null, vencimento: string, total_conferido: number) {
+    return this.post<{ idlancamento: number }>('/governanca/lavanderia/fechar', { competencia, idfornecedor, vencimento, total_conferido });
   }
 
   enxovalSaldo() {

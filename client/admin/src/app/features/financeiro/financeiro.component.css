@@ -13,7 +13,7 @@
   margin: 0;
   font-size: 1.5rem;
   font-weight: 600;
-  color: #054054;
+  color: var(--brand-action);
   letter-spacing: -0.02em;
 }
 .fin-periodo {
@@ -49,8 +49,8 @@
   height: 17px;
 }
 .btn-tour:hover {
-  border-color: #1a6f8a;
-  color: #1a6f8a;
+  border-color: var(--brand-secondary);
+  color: var(--brand-secondary);
 }
 
 /* ---------- período ---------- */
@@ -80,12 +80,12 @@
   transition: color 0.14s ease, background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, opacity 0.14s ease, transform 0.14s ease;
 }
 .pre-btn:hover {
-  border-color: #1a6f8a;
-  color: #1a6f8a;
+  border-color: var(--brand-secondary);
+  color: var(--brand-secondary);
 }
 .pre-btn.ativo {
-  background: #1a6f8a;
-  border-color: #1a6f8a;
+  background: var(--brand-secondary);
+  border-color: var(--brand-secondary);
   color: #fff;
 }
 .fin-range {
@@ -97,8 +97,8 @@
 .fin-resumo {
   display: flex;
   align-items: center;
-  background: #fff;
-  border: 1px solid #e3eaef;
+  background: var(--pms-card-surface);
+  border: 1px solid var(--card-custom-border, #e3eaef);
   border-radius: 10px;
   margin-bottom: 16px;
   overflow-x: auto;
@@ -118,7 +118,7 @@
 .fin-est-num {
   font-size: 1.5rem;
   font-weight: 600;
-  color: #054054;
+  color: var(--brand-action);
   line-height: 1;
   letter-spacing: 0;
   font-variant-numeric: tabular-nums;
@@ -138,7 +138,7 @@
   font-size: 14px;
   width: 14px;
   height: 14px;
-  color: #a5b6bf;
+  color: var(--icon-color, #a5b6bf);
 }
 .fin-est-online {
   font-size: 0.75rem;
@@ -186,8 +186,8 @@
   }
 }
 .fin-card {
-  background: #fff;
-  border: 1px solid #e3eaef;
+  background: var(--pms-card-surface);
+  border: 1px solid var(--card-custom-border, #e3eaef);
   border-radius: 10px;
   padding: 16px 16px 8px;
   min-width: 0;
@@ -205,7 +205,7 @@
   margin: 0;
   font-size: 1rem;
   font-weight: 600;
-  color: #054054;
+  color: var(--brand-action);
 }
 .fin-card-head small {
   font-size: 0.75rem;
@@ -214,7 +214,7 @@
 .fin-card-total {
   font-size: 1rem;
   font-weight: 600;
-  color: #1a6f8a;
+  color: var(--brand-secondary);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -260,7 +260,7 @@
   font-size: 0.875rem;
 }
 .fin-tabela thead th {
-  background: #f4f8fa;
+  background: var(--brand-surface);
   color: #40525d;
   font-size: 0.75rem;
   font-weight: 600;
@@ -287,7 +287,7 @@
 }
 .td-id {
   font-weight: 600;
-  color: #054054;
+  color: var(--brand-action);
   white-space: nowrap;
 }
 .td-valor {
@@ -316,7 +316,7 @@
   height: 34px;
   border-radius: 50%;
   flex-shrink: 0;
-  background: linear-gradient(135deg, #1a6f8a, #4b95ab);
+  background: linear-gradient(135deg, var(--brand-secondary), var(--brand-wave));
   color: #fff;
   display: inline-flex;
   align-items: center;
@@ -327,7 +327,7 @@
 }
 .fin-cell-nome {
   font-weight: 600;
-  color: #054054;
+  color: var(--brand-action);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

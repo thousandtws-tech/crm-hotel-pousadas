@@ -11,14 +11,15 @@ pub async fn serve(
     std::fs::create_dir_all(&settings.storage_dir).ok();
     let eventos = EventBus::new();
     spawn_pg_relay(pool.clone(), eventos.clone());
-    let built = clarituz_infrastructure::build_services(&settings, &pool, &eventos);
+    let store = clarituz_infrastructure::build_store(&settings)
+        .expect("object store inválido: confira as variáveis S3_*");
+    let built = clarituz_infrastructure::build_services(&settings, &pool, &eventos, store.clone());
     let state = AppState {
         services: Arc::new(built.services),
         issuer: built.issuer,
         pool: pool.clone(),
         storage_dir: settings.storage_dir.clone(),
-        store: clarituz_infrastructure::build_store(&settings)
-            .expect("object store inválido: confira as variáveis S3_*"),
+        store,
         eventos,
         cors_origins: settings.cors_origins.clone(),
         stripe_webhook_secret: settings.stripe_webhook_secret.clone(),

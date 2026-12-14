@@ -11,14 +11,14 @@ import { IconComponent } from '../../shared/components/icons/icon.component';
   imports: [RouterLink, IconComponent, DatePipe],
   template: `
     <!-- Header Hero -->
-    <header class="relative pt-28 pb-12 sm:pt-32 sm:pb-14 lg:pt-36 lg:pb-16 bg-[#032B38] text-white overflow-hidden">
+    <header class="relative pt-28 pb-12 sm:pt-32 sm:pb-14 lg:pt-36 lg:pb-16 bg-[var(--color-ocean-dark)] text-white overflow-hidden">
       <div class="absolute inset-0 z-0">
         <img
           src="https://images.unsplash.com/photo-1505142468610-359e7d316be0?auto=format&fit=crop&w=2200&q=85"
           alt="Guia do Peró e Cabo Frio — Pousada Espírito do Mar"
           class="w-full h-full object-cover object-center filter brightness-[0.5]"
         />
-        <div class="absolute inset-0 bg-gradient-to-t from-[#032B38] via-[#032B38]/50 to-transparent"></div>
+        <div class="absolute inset-0 bg-gradient-to-t from-[var(--color-ocean-dark)] via-[var(--color-ocean-dark)]/50 to-transparent"></div>
       </div>
 
       <div class="relative z-10 container-editorial text-center flex flex-col items-center">
@@ -44,7 +44,7 @@ import { IconComponent } from '../../shared/components/icons/icon.component';
                   loading="lazy"
                   class="w-full h-full object-cover transition-transform duration-500"
                 />
-                <span class="absolute top-4 left-4 z-10 inline-flex items-center bg-[#DDA554] text-[#032B38] text-xs font-semibold px-3 py-1.5 rounded-lg">
+                <span class="absolute top-4 left-4 z-10 inline-flex items-center bg-[var(--color-gold)] text-[var(--color-ocean-dark)] text-xs font-semibold px-3 py-1.5 rounded-lg">
                   {{ post.categoria }}
                 </span>
               </a>
@@ -53,7 +53,7 @@ import { IconComponent } from '../../shared/components/icons/icon.component';
                 <span class="text-xs text-[#536B73] mb-2">
                   {{ post.data | date: 'dd/MM/yyyy' }} · {{ post.tempoLeitura }} de leitura
                 </span>
-                <h2 class="font-serif text-2xl text-[#054054] group-hover:text-[#8A5A1E] transition-colors mb-2 leading-snug">
+                <h2 class="font-serif text-2xl text-[var(--color-ocean-deep)] group-hover:text-[#8A5A1E] transition-colors mb-2 leading-snug">
                   <a [routerLink]="['/guia', post.slug]">
                     {{ post.titulo }}
                   </a>

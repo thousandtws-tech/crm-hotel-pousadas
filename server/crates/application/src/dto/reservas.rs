@@ -51,8 +51,16 @@ pub struct RemanejarInput {
 
 #[derive(Debug, Deserialize)]
 pub struct ReservaPublicaInput {
+    /// Ausência preserva o fluxo legado dos clientes que ainda não enviam a escolha.
+    #[serde(default)]
+    pub pagamento: Option<clarituz_domain::enums::PagamentoReservaSite>,
     pub slug: Option<String>,
     pub idacomodacao: Option<i64>,
+    /// Seleção de uma unidade do catálogo, sem realocação automática.
+    #[serde(default)]
+    pub unidade_exata: bool,
+    /// Total visto pelo visitante. É apenas uma condição, nunca o valor usado para cobrar.
+    pub valor_total_esperado_centavos: Option<i64>,
     pub check_in: NaiveDate,
     pub check_out: NaiveDate,
     pub hospedes: i32,
@@ -82,10 +90,24 @@ pub struct ReservaPublicaInput {
 pub struct ReservaPublicaOutput {
     pub ok: bool,
     pub status: &'static str,
+    pub expira_em: Option<DateTime<Utc>>,
     pub idreserva: Option<i64>,
     pub idcliente: i64,
     pub token_publico: Option<uuid::Uuid>,
     pub mensagem: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub acomodacao_nome: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub acomodacao_numero: Option<i32>,
+    /// Composição da hospedagem antes de desconto/acréscimos.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub diarias: Vec<DiariaPublicaOut>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub valor_total: Option<Decimal>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub desconto_corporativo: Option<Decimal>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub taxas_horario: Option<Decimal>,
 }
 
 /// Regras públicas do motor — o site esconde early/late em alta
@@ -100,6 +122,7 @@ pub struct RegrasPublicas {
 pub struct CheckinRequest {
     pub data: Option<NaiveDate>,
     pub hora: Option<NaiveTime>,
+    pub antecipacao: Option<clarituz_domain::ports::AntecipacaoCheckin>,
 }
 
 impl CheckinRequest {
@@ -128,11 +151,20 @@ pub struct AdicionalInput {
 
 #[derive(Debug, Deserialize)]
 pub struct CheckoutRequest {
+    #[serde(default)]
+    pub recebimento: Option<RecebimentoCheckoutInput>,
     pub idforma_pagamento: i64,
     #[serde(default, deserialize_with = "de_decimal_opt")]
     pub total_desconto: Option<Decimal>,
     #[serde(default)]
     pub adicionais: Vec<AdicionalInput>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct RecebimentoCheckoutInput {
+    pub idconta_financeira: i64,
+    #[serde(deserialize_with = "de_decimal")]
+    pub saldo_confirmado: Decimal,
 }
 
 #[derive(Debug, Deserialize)]
@@ -223,6 +255,14 @@ pub struct CancelamentoResponse {
 pub const TOLERANCIAS_VALIDAS: [i32; 6] = [0, 1, 2, 3, 7, 14];
 
 #[derive(Debug, Deserialize)]
+pub struct DiariasCalendarioQuery {
+    pub inicio: NaiveDate,
+    pub fim: NaiveDate,
+    pub hospedes: i32,
+    pub acomodacao_slug: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
 pub struct BuscaHospedesInput {
     pub adults: i32,
     #[serde(default)]
@@ -267,6 +307,13 @@ pub struct BuscaPublicaInput {
     pub acomodacao_slug: Option<String>,
 }
 
+/// Tarifa efetiva de uma noite, com data e valor exatos retornados pelo motor.
+#[derive(Debug, Serialize)]
+pub struct DiariaPublicaOut {
+    pub data: NaiveDate,
+    pub valor: Decimal,
+}
+
 #[derive(Debug, Serialize)]
 pub struct BuscaAcomodacaoOut {
     pub id: i64,
@@ -279,6 +326,7 @@ pub struct BuscaAcomodacaoOut {
     /// Total exato da estadia — soma noite a noite com tarifa de
     /// período aplicada (fds, feriados, alta temporada).
     pub valor_total: Decimal,
+    pub diarias: Vec<DiariaPublicaOut>,
 }
 
 #[derive(Debug, Serialize)]
@@ -343,6 +391,23 @@ mod tests {
         assert!(drift < 10, "check-in automático divergiu {drift}s do agora");
     }
 
+    #[test]
+    fn antecipacao_conserva_o_valor_decimal_confirmado() {
+        let req: CheckinRequest = serde_json::from_value(serde_json::json!({
+            "antecipacao": {
+                "entrada": "2026-12-09",
+                "entrada_prevista": "2026-12-10",
+                "saida_prevista": "2026-12-12",
+                "idacomodacao": 80,
+                "acrescimo": "350.05",
+                "motivo": "Chegada adiantada"
+            }
+        })).unwrap();
+        let proposta = req.antecipacao.unwrap();
+        assert_eq!(proposta.acrescimo, Decimal::new(35005, 2));
+        assert_eq!(proposta.idacomodacao, 80);
+    }
+
     /// Manual: data + hora locais da pousada convertem para UTC correto
     /// (America/Sao_Paulo é UTC−3 sem horário de verão desde 2019).
     #[test]
@@ -350,6 +415,7 @@ mod tests {
         let req = CheckinRequest {
             data: NaiveDate::from_ymd_opt(2025, 6, 10),
             hora: NaiveTime::from_hms_opt(14, 30, 0),
+            antecipacao: None,
         };
         assert_eq!(
             req.instante(),

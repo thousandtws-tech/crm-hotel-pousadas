@@ -752,6 +752,7 @@ mod tests {
             id,
             nome: nome.into(),
             idcategoria: None,
+            categoria_nome: None,
             quantidade: 10,
             valor_unitario: Decimal::new(5, 0),
             unidade: "un".into(),

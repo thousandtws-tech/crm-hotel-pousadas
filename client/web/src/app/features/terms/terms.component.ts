@@ -10,14 +10,14 @@ import { MotionService } from '../../core/services/motion.service';
   imports: [RouterLink, IconComponent],
   template: `
     <!-- Header Hero -->
-    <header class="terms-page-header relative pt-28 pb-12 sm:pt-32 sm:pb-14 lg:pt-36 lg:pb-16 bg-[#032B38] text-white overflow-hidden">
+    <header class="terms-page-header relative pt-28 pb-12 sm:pt-32 sm:pb-14 lg:pt-36 lg:pb-16 bg-[var(--color-ocean-dark)] text-white overflow-hidden">
       <div class="absolute inset-0 z-0">
         <img
           src="https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=2200&q=85"
           alt="Informações e termos de reserva na Pousada Espírito do Mar"
           class="w-full h-full object-cover object-center filter brightness-[0.45]"
         />
-        <div class="absolute inset-0 bg-gradient-to-t from-[#032B38] via-[#032B38]/55 to-transparent"></div>
+        <div class="absolute inset-0 bg-gradient-to-t from-[var(--color-ocean-dark)] via-[var(--color-ocean-dark)]/55 to-transparent"></div>
       </div>
 
       <div class="relative z-10 container-editorial text-center flex flex-col items-center">
@@ -41,10 +41,10 @@ import { MotionService } from '../../core/services/motion.service';
           <!-- Executive Summary Callout -->
           <div class="terms-card p-6 sm:p-8 bg-white border border-[#DCE6EA] shadow-sm">
             <div class="flex items-center gap-3 mb-4">
-              <span class="w-2.5 h-2.5 rounded-full bg-[#DDA554]"></span>
-              <span class="type-eyebrow text-[#054054]">Transparência na Reserva</span>
+              <span class="w-2.5 h-2.5 rounded-full bg-[var(--color-gold)]"></span>
+              <span class="type-eyebrow text-[var(--color-ocean-deep)]">Transparência na Reserva</span>
             </div>
-            <p class="type-body text-base text-[#054054] font-medium leading-relaxed mb-3">
+            <p class="type-body text-base text-[var(--color-ocean-deep)] font-medium leading-relaxed mb-3">
               Todas as tarifas, políticas de pagamento e condições específicas são informadas e confirmadas diretamente no momento da reserva com a {{ hotelConfig.businessName }}.
             </p>
             <p class="type-body text-sm text-[#536B73] leading-relaxed">
@@ -52,14 +52,14 @@ import { MotionService } from '../../core/services/motion.service';
             </p>
             <div class="mt-4 pt-4 border-t border-[#DCE6EA] flex flex-wrap items-center justify-between gap-4 text-xs text-[#536B73]">
               <span>Atendimento: {{ hotelConfig.phone }}</span>
-              <span class="text-[#054054] font-medium">Bairro Peró · Cabo Frio, RJ</span>
+              <span class="text-[var(--color-ocean-deep)] font-medium">Bairro Peró · Cabo Frio, RJ</span>
             </div>
           </div>
 
           <!-- Chapter 1: Consulta e Confirmação de Reserva -->
           <article class="terms-chapter bg-white p-6 sm:p-8 border border-[#DCE6EA] shadow-sm">
             <span class="type-eyebrow text-[#8A5A1E] block mb-2">01 · Solicitação de Reserva</span>
-            <h2 class="font-serif text-2xl sm:text-3xl text-[#054054] mb-4">Cotação, Disponibilidade e Confirmação</h2>
+            <h2 class="font-serif text-2xl sm:text-3xl text-[var(--color-ocean-deep)] mb-4">Cotação, Disponibilidade e Confirmação</h2>
             
             <div class="space-y-4 type-body text-sm sm:text-base text-[#536B73]">
               <p>
@@ -68,11 +68,11 @@ import { MotionService } from '../../core/services/motion.service';
               
               <ul class="space-y-2.5 text-sm">
                 <li class="flex items-start gap-2.5">
-                  <span class="w-1.5 h-1.5 rounded-full bg-[#DDA554] mt-2 flex-shrink-0"></span>
+                  <span class="w-1.5 h-1.5 rounded-full bg-[var(--color-gold)] mt-2 flex-shrink-0"></span>
                   <span><strong>Tarifas sob consulta:</strong> Os valores variam conforme a época do ano, feriados, número de hóspedes e categoria de quarto selecionada.</span>
                 </li>
                 <li class="flex items-start gap-2.5">
-                  <span class="w-1.5 h-1.5 rounded-full bg-[#DDA554] mt-2 flex-shrink-0"></span>
+                  <span class="w-1.5 h-1.5 rounded-full bg-[var(--color-gold)] mt-2 flex-shrink-0"></span>
                   <span><strong>Condições de confirmação e cancelamento:</strong> As regras de pré-pagamento, alteração de datas e cancelamento variam conforme a modalidade tarifária e o período, sendo detalhadas ao hóspede no ato da cotação.</span>
                 </li>
               </ul>
@@ -82,18 +82,18 @@ import { MotionService } from '../../core/services/motion.service';
           <!-- Chapter 2: Check-in e Check-out -->
           <article class="terms-chapter bg-white p-6 sm:p-8 border border-[#DCE6EA] shadow-sm">
             <span class="type-eyebrow text-[#8A5A1E] block mb-2">02 · Horários de Referência</span>
-            <h2 class="font-serif text-2xl sm:text-3xl text-[#054054] mb-4">Check-in e Check-out</h2>
+            <h2 class="font-serif text-2xl sm:text-3xl text-[var(--color-ocean-deep)] mb-4">Check-in e Check-out</h2>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-              <div class="p-4 bg-[#FAF8F5] border-l-2 border-[#054054] border-t border-r border-b border-[#DCE6EA]">
+              <div class="p-4 bg-[#FAF8F5] border-l-2 border-[var(--color-ocean-deep)] border-t border-r border-b border-[#DCE6EA]">
                 <span class="type-caption block text-[#8A5A1E] font-medium mb-1">Entrada divulgada</span>
-                <span class="font-serif text-2xl text-[#054054] block mb-1">Check-in: a partir das 13h</span>
+                <span class="font-serif text-2xl text-[var(--color-ocean-deep)] block mb-1">Check-in: a partir das {{ hotelConfig.checkInLabel }}</span>
                 <p class="text-xs text-[#536B73]">Necessária apresentação de documento oficial de identificação com foto de todos os hóspedes.</p>
               </div>
 
-              <div class="p-4 bg-[#FAF8F5] border-l-2 border-[#DDA554] border-t border-r border-b border-[#DCE6EA]">
+              <div class="p-4 bg-[#FAF8F5] border-l-2 border-[var(--color-gold)] border-t border-r border-b border-[#DCE6EA]">
                 <span class="type-caption block text-[#8A5A1E] font-medium mb-1">Saída divulgada</span>
-                <span class="font-serif text-2xl text-[#054054] block mb-1">Check-out: até as 11h</span>
+                <span class="font-serif text-2xl text-[var(--color-ocean-deep)] block mb-1">Check-out: até as {{ hotelConfig.checkOutLabel }}</span>
                 <p class="text-xs text-[#536B73]">Confirme com a recepção eventuais variações de horário aplicáveis à sua reserva.</p>
               </div>
             </div>
@@ -102,7 +102,7 @@ import { MotionService } from '../../core/services/motion.service';
           <!-- Chapter 3: Comodidades e Serviços -->
           <article class="terms-chapter bg-white p-6 sm:p-8 border border-[#DCE6EA] shadow-sm">
             <span class="type-eyebrow text-[#8A5A1E] block mb-2">03 · Estrutura e Acomodações</span>
-            <h2 class="font-serif text-2xl sm:text-3xl text-[#054054] mb-4">Uso da Estrutura, Estacionamento e Categorias</h2>
+            <h2 class="font-serif text-2xl sm:text-3xl text-[var(--color-ocean-deep)] mb-4">Uso da Estrutura, Estacionamento e Categorias</h2>
 
             <div class="space-y-3 type-body text-sm sm:text-base text-[#536B73]">
               <p>
@@ -119,7 +119,7 @@ import { MotionService } from '../../core/services/motion.service';
           <!-- Chapter 4: Crianças e Animais de Estimação -->
           <article class="terms-chapter bg-white p-6 sm:p-8 border border-[#DCE6EA] shadow-sm">
             <span class="type-eyebrow text-[#8A5A1E] block mb-2">04 · Orientações Específicas</span>
-            <h2 class="font-serif text-2xl sm:text-3xl text-[#054054] mb-4">Menores de Idade e Animais de Estimação</h2>
+            <h2 class="font-serif text-2xl sm:text-3xl text-[var(--color-ocean-deep)] mb-4">Menores de Idade e Animais de Estimação</h2>
 
             <div class="space-y-4 type-body text-sm sm:text-base text-[#536B73]">
               <p>
@@ -132,7 +132,7 @@ import { MotionService } from '../../core/services/motion.service';
           </article>
 
           <!-- Direct Contact Card -->
-          <article class="terms-chapter p-6 sm:p-8 bg-[#054054] text-white">
+          <article class="terms-chapter p-6 sm:p-8 bg-[var(--color-ocean-deep)] text-white">
             <span class="type-eyebrow text-[#8A5A1E] block mb-2">Atendimento Direto</span>
             <h2 class="font-serif text-2xl sm:text-3xl text-white mb-4">Dúvidas sobre sua estadia?</h2>
             <p class="text-sm text-[#EEF3F5]/90 leading-relaxed mb-6">
@@ -146,7 +146,7 @@ import { MotionService } from '../../core/services/motion.service';
               </div>
               <a
                 [href]="'tel:' + hotelConfig.phoneHref"
-                class="btn-primary bg-[#DDA554] text-[#054054] hover:bg-white transition-colors"
+                class="btn-primary bg-[var(--color-gold)] text-[var(--color-ocean-deep)] hover:bg-white transition-colors"
               >
                 <span>Ligar agora</span>
                 <app-icon name="arrow-right" [size]="13"></app-icon>

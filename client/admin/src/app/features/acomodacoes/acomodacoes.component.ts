@@ -7,7 +7,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { num } from '@core/utils/num.utils';
-import { Quarto } from '@core/models/catalogo.models';
+import { BottomSheetComponent } from '@shared/components/bottom-sheet/bottom-sheet.component';
 import { AcomodacoesStore } from './acomodacoes.store';
 
 @Component({
@@ -21,6 +21,7 @@ import { AcomodacoesStore } from './acomodacoes.store';
     MatFormFieldModule,
     ReactiveFormsModule,
     DataGridComponent,
+    BottomSheetComponent,
   ],
   templateUrl: './acomodacoes.component.html',
   styleUrl: './acomodacoes.component.css',

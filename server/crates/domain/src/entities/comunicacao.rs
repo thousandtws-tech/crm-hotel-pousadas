@@ -23,7 +23,6 @@ pub struct ItemFila {
     #[sqlx(default)]
     pub idintegracao: Option<i64>,
     pub status: StatusEnvio,
-    /// Chave idempotente da intenção (reserva+canal+tipo+transição+versão).
     #[sqlx(default)]
     pub dedup_key: Option<String>,
     #[sqlx(default)]
@@ -49,8 +48,6 @@ pub struct NovoEnvio {
     pub agendado_para: DateTime<Utc>,
 }
 
-/// Evento recebido de provedor de comunicação (webhook Z-API & cia) —
-/// inbox durável antes do processamento.
 #[derive(Debug, Clone, FromRow, Serialize)]
 pub struct ComunicacaoEvento {
     pub id: i64,
@@ -118,8 +115,6 @@ pub struct RespostaAvaliacao {
     pub comentario: Option<String>,
 }
 
-/// Campanha de marketing WhatsApp — cabeçalho; cada destinatário é um
-/// item `fila_envio` com `dedup_key = 'campanha:{id}:cliente:{id}'`.
 #[derive(Debug, Clone, FromRow, Serialize)]
 pub struct Campanha {
     pub id: i64,
@@ -130,7 +125,6 @@ pub struct Campanha {
     pub disparada_em: Option<DateTime<Utc>>,
 }
 
-/// Linha do relatório — campanha + contadores agregados da fila.
 #[derive(Debug, Clone, FromRow, Serialize)]
 pub struct CampanhaView {
     pub id: i64,
@@ -138,14 +132,12 @@ pub struct CampanhaView {
     pub texto: String,
     pub criado_em: DateTime<Utc>,
     pub disparada_em: Option<DateTime<Utc>>,
-    /// Destinatários elegíveis no disparo (itens gerados).
     pub destinatarios: i64,
     pub enviados: i64,
     pub falhas: i64,
     pub pendentes: i64,
 }
 
-/// Destinatário elegível de marketing — opt-in + telefone presente.
 #[derive(Debug, Clone, FromRow)]
 pub struct CampanhaDestinatario {
     pub idcliente: i64,

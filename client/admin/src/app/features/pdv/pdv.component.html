@@ -1,43 +1,87 @@
 <div class="page">
   <header class="pdv-head">
-    <div>
-      <p class="eyebrow">Operação</p>
-      <h2 class="titulo">PDV &amp; Comandas</h2>
-      <p class="sub">Mesas, quartos e balcão. Tudo para atender sem complicar.</p>
+    <div class="pdv-heading">
+      <span class="pdv-heading-icon" aria-hidden="true"><mat-icon>restaurant</mat-icon></span>
+      <div>
+        <p class="eyebrow">Operação · Alimentos e bebidas</p>
+        <h2 class="titulo">PDV do restaurante</h2>
+        <p class="pdv-lead">{{ comanda() && !estacao() ? 'Confira o pedido antes de fechar a comanda.' : 'Escolha uma área para começar o atendimento.' }}</p>
+      </div>
     </div>
-  </header>
-  <nav class="abas" aria-label="Seções do PDV">
-    @for (a of abas; track a.id) {
-      <button type="button" class="aba" [class.ativa]="aba() === a.id" (click)="mudarAba(a.id)">
-        <mat-icon>{{ a.icone }}</mat-icon> {{ a.rotulo }}
+    @if (estacao() && comanda(); as c) {
+      <button type="button" class="pdv-cta pdv-cta-retomar" (click)="mudarAba('mesas')">
+        <mat-icon>receipt_long</mat-icon> Retomar {{ rotulo(c) }}
       </button>
     }
+  </header>
+
+  <nav class="pdv-areas" [class.pdv-areas-compact]="!!comanda() || !!estacao() || aba() !== 'mesas'" aria-label="Áreas do PDV">
+    @if (!estacao() && aba() === 'mesas' && !comanda() && !carregandoPainel() && !erroPainel()) {
+      <button type="button" class="pdv-area pdv-area-new" (click)="novoBalcao()" [disabled]="salvando()" aria-label="Nova venda no balcão">
+        <mat-icon aria-hidden="true">point_of_sale</mat-icon><strong>Nova venda</strong>
+      </button>
+    }
+    <button type="button" class="pdv-area" (click)="abrirAreaAtendimento('mesa')" [disabled]="salvando()" [attr.aria-pressed]="!estacao() && aba() === 'mesas' && tipoAtend() === 'mesa' && !comanda()">
+      <mat-icon aria-hidden="true">table_restaurant</mat-icon><strong>Mesas</strong>
+    </button>
+    <button type="button" class="pdv-area" (click)="abrirAreaAtendimento('quarto')" [disabled]="salvando()" [attr.aria-pressed]="!estacao() && aba() === 'mesas' && tipoAtend() === 'quarto' && !comanda()">
+      <mat-icon aria-hidden="true">hotel</mat-icon><strong>Quartos</strong>
+    </button>
+    <button type="button" class="pdv-area" (click)="abrirAreaAtendimento('balcao')" [disabled]="salvando()" [attr.aria-pressed]="!estacao() && aba() === 'mesas' && tipoAtend() === 'balcao' && !comanda()">
+      <mat-icon aria-hidden="true">storefront</mat-icon><strong>Balcão</strong>
+    </button>
+    <button type="button" class="pdv-area" [attr.aria-pressed]="!estacao() && aba() === 'comandas'" (click)="mudarAba('comandas')">
+      <mat-icon aria-hidden="true">receipt_long</mat-icon><strong>Comandas</strong>
+    </button>
+    <a class="pdv-area" routerLink="/pdv/cozinha" routerLinkActive="atual" ariaCurrentWhenActive="page">
+      <mat-icon aria-hidden="true">soup_kitchen</mat-icon><strong>Cozinha</strong>
+    </a>
+    <a class="pdv-area" routerLink="/pdv/cafe" routerLinkActive="atual" ariaCurrentWhenActive="page">
+      <mat-icon aria-hidden="true">free_breakfast</mat-icon><strong>Café da manhã</strong>
+    </a>
+    <button type="button" class="pdv-area" [attr.aria-pressed]="!estacao() && aba() === 'garcons'" (click)="mudarAba('garcons')">
+      <mat-icon aria-hidden="true">group</mat-icon><strong>Equipe</strong>
+    </button>
   </nav>
 
+  <router-outlet />
+
+  @if (!estacao()) {
+  @if (carregandoPainel() || carregandoComanda()) {
+    <div class="pdv-estado" role="status">
+      {{ carregandoComanda() ? 'Carregando a comanda…' : 'Carregando o atendimento…' }}
+    </div>
+  } @else if (erroPainel()) {
+    <div class="pdv-estado">
+      <span role="status">Não foi possível carregar o atendimento.</span>
+      <button class="pdv-cta" type="button" (click)="carregarPainel()">Tentar novamente</button>
+    </div>
+  } @else {
   <!-- =========================================== aba: mesas · workspace -->
   @if (aba() === 'mesas') {
     @if (!comanda()) {
       <!-- ============ VISÃO SALÃO — grade de atendimentos ============ -->
       <div class="salao">
-        <div class="salao-tools card0">
-          <div class="seg3" role="group" aria-label="Tipo de atendimento">
-            @for (t of tiposAtend; track t.id) {
-              <button
-                type="button"
-                class="seg3-btn"
-                [class.ativo]="tipoAtend() === t.id"
-                (click)="tipoAtend.set(t.id)"
-              >
-                {{ t.rotulo }}
-              </button>
-            }
+        <div class="salao-titulo">
+          <div>
+            <p class="eyebrow">Atendimento</p>
+            <h3>{{ tipoAtend() === 'mesa' ? 'Salão' : tipoAtend() === 'quarto' ? 'Consumo nos quartos' : 'Balcão' }}</h3>
+            <p>{{ tipoAtend() === 'mesa' ? 'Toque em uma mesa para abrir ou retomar uma comanda.' : tipoAtend() === 'quarto' ? 'Localize um quarto em estadia para lançar o consumo.' : 'Abra uma venda rápida ou retome uma comanda em andamento.' }}</p>
           </div>
+          @if (tipoAtend() === 'mesa') {
+            <div class="salao-contadores" aria-label="Ocupação do salão">
+              <span class="salao-livre"><strong>{{ contagemMesas().livres }}</strong> livres</span>
+              <span class="salao-ocupada"><strong>{{ contagemMesas().ocupadas }}</strong> com consumo</span>
+            </div>
+          }
+        </div>
+        <div class="salao-tools card0">
           <div class="salao-busca">
             <mat-icon>search</mat-icon>
             <input
               class="salao-inp"
               type="search"
-              placeholder="Mesa, quarto ou comanda"
+              [placeholder]="tipoAtend() === 'quarto' ? 'Nº do quarto ou nome do hóspede' : 'Mesa, quarto ou comanda'"
               [value]="buscaAtend()"
               (input)="buscaAtend.set($any($event.target).value)"
               aria-label="Buscar mesa, quarto ou comanda"
@@ -55,7 +99,7 @@
                 {{ tipoAtend() === 'mesa' ? 'Todas as mesas' : 'Todos os quartos' }}
               </option>
               <option value="livre">
-                {{ tipoAtend() === 'mesa' ? 'Livres' : 'Sem comanda' }}
+                {{ tipoAtend() === 'mesa' ? 'Livres' : 'Sem consumo' }}
               </option>
               <option value="ocupada">Com consumo</option>
             </select>
@@ -105,9 +149,10 @@
             @if (sel.tipo === 'balcao') {
               <input
                 class="inp"
+                id="pdv-balcao-nome"
                 formControlName="rotulo"
-                placeholder="Rótulo * — ex.: Delivery"
-                aria-label="Rótulo da comanda"
+                placeholder="Nome da comanda, ex.: João ou Delivery"
+                aria-label="Nome da comanda de balcão"
               />
             }
             <label class="lbl"
@@ -148,6 +193,7 @@
                     'Mesa ' + m.numero + (m.idcomanda !== null ? ' — com consumo' : ' — livre')
                   "
                 >
+                  <span class="tile-ref"><mat-icon aria-hidden="true">table_restaurant</mat-icon> Mesa</span>
                   <span class="tile-num">{{ m.numero }}</span>
                   <span class="tile-meta"> <mat-icon>event_seat</mat-icon> {{ m.lugares }} </span>
                   <span class="tile-status">{{
@@ -173,7 +219,13 @@
                 </button>
               </div>
             } @empty {
-              <p class="vazio tile-vazio">Nenhuma mesa encontrada.</p>
+              <p class="vazio tile-vazio">
+                @if (!mesas().length) {
+                  Nenhuma mesa cadastrada. Use “Nova mesa” para configurar o salão ou “Balcão” para vender sem mesa.
+                } @else {
+                  Nenhuma mesa corresponde ao filtro.
+                }
+              </p>
             }
           </div>
           @if (mesasInativas().length) {
@@ -204,37 +256,40 @@
         }
 
         @if (tipoAtend() === 'quarto') {
+          @if (erroEstadias()) {
+            <p class="vazio" role="alert">
+              Não foi possível atualizar as estadias.
+              <button type="button" class="btn-mini-cta" (click)="carregarEstadias()">Tentar novamente</button>
+            </p>
+          }
           <div class="tiles" role="list" aria-label="Quartos em estadia">
-            @for (r of quartosVisiveis(); track r.idquarto) {
-              @if (comandaDoQuarto(r.quarto_numero); as cq) {
-                <button
-                  type="button"
-                  class="tile ocupada"
-                  [class.sel]="cq.id === comanda()?.id"
-                  (click)="clicarQuarto(r)"
-                  [attr.aria-label]="'Quarto ' + r.quarto_numero + ' — com consumo'"
-                >
-                  <span class="tile-num">{{ r.quarto_numero }}</span>
-                  <span class="tile-meta tile-nome">{{ r.cliente_nome }}</span>
-                  <span class="tile-status">Com consumo</span>
-                  <span class="tile-val">{{ fmt(cq.total_itens) }}</span>
-                </button>
-              } @else {
-                <button
-                  type="button"
-                  class="tile"
-                  [class.sel]="selecao()?.tipo === 'quarto' && selecao()?.id === r.idquarto"
-                  (click)="clicarQuarto(r)"
-                  [attr.aria-label]="'Quarto ' + r.quarto_numero + ' — em estadia'"
-                >
-                  <span class="tile-num">{{ r.quarto_numero }}</span>
-                  <span class="tile-meta tile-nome">{{ r.cliente_nome }}</span>
-                  <span class="tile-status">Em estadia</span>
-                  <span class="tile-val"></span>
-                </button>
-              }
+            @for (r of quartosVisiveis(); track r.id) {
+              <button
+                type="button"
+                class="tile"
+                [class.ocupada]="quartoTemConsumo(r) || r.idcomanda_aberta != null"
+                [class.sel]="selecao()?.tipo === 'quarto' && selecao()?.id === r.id"
+                (click)="clicarQuarto(r)"
+                [attr.aria-label]="resumoQuarto(r)"
+              >
+                <span class="tile-num">{{ numeroQuarto(r) }}</span>
+                <span class="tile-meta tile-nome">{{ r.cliente_nome }}</span>
+                <span class="tile-status">{{ statusQuarto(r) }}</span>
+                @if (r.consumo_lancado) {
+                  <span class="tile-val">Na conta: {{ fmt(r.valor_lancado) }}</span>
+                }
+                @if (r.itens_abertos > 0) {
+                  <span class="tile-val">Na comanda: {{ fmt(r.valor_aberto) }}</span>
+                }
+              </button>
             } @empty {
-              <p class="vazio tile-vazio">Nenhum quarto em estadia.</p>
+              @if (carregandoEstadias()) {
+                <p class="vazio tile-vazio" role="status">Consultando estadias…</p>
+              } @else if (!erroEstadias()) {
+                <p class="vazio tile-vazio">
+                  {{ reservasEstadia().length ? 'Nenhum hóspede corresponde à busca.' : 'Nenhum quarto em estadia.' }}
+                </p>
+              }
             }
           </div>
         }
@@ -265,24 +320,23 @@
     } @else {
       <!-- ============ VISÃO PEDIDO — catálogo + comanda ============ -->
       <div class="atend">
-        <button type="button" class="cc-voltar voltar-salao" (click)="fecharDetalhe()">
-          <mat-icon>arrow_back</mat-icon> Voltar ao salão
-        </button>
+        <div class="pdv-pedido-atalhos">
+          <button type="button" class="cc-voltar voltar-salao" (click)="fecharDetalhe()">
+            <mat-icon>arrow_back</mat-icon> Voltar ao salão
+          </button>
+          <button type="button" class="pdv-cta pdv-ir-comanda" (click)="irParaComanda()">
+            <mat-icon>receipt_long</mat-icon> Ver comanda · {{ fmt(comanda()?.total_itens) }}
+          </button>
+        </div>
 
         <!-- ---------- catálogo ---------- -->
         <section class="cat-col" aria-label="Adicionar produtos">
           <header class="cat-head">
             <div>
-              <h3>Adicionar produtos</h3>
-              <p class="cat-sub">
-                {{
-                  comanda()
-                    ? 'Inclua itens na comanda ' + rotulo(comanda()!) + '.'
-                    : 'Selecione um atendimento para lançar itens.'
-                }}
-              </p>
+              <p class="eyebrow">Lançar itens</p>
+              <h3>Catálogo de produtos</h3>
+              <p class="pdv-lead">Busque um produto ou filtre por categoria.</p>
             </div>
-            <span class="pill-gold">Catálogo</span>
           </header>
 
           @if (comanda(); as com) {
@@ -302,6 +356,7 @@
                 <button
                   type="button"
                   class="cat-pill"
+                  [attr.aria-pressed]="catProd() === null"
                   [class.ativo]="catProd() === null"
                   (click)="catProd.set(null)"
                 >
@@ -311,6 +366,7 @@
                   <button
                     type="button"
                     class="cat-pill"
+                    [attr.aria-pressed]="catProd() === c"
                     [class.ativo]="catProd() === c"
                     (click)="catProd.set(c)"
                   >
@@ -342,7 +398,13 @@
                     </div>
                   </div>
                 } @empty {
-                  <p class="vazio">Nenhum produto encontrado.</p>
+                  <p class="vazio">
+                    @if (!itensVenda().length) {
+                      Sem produtos disponíveis para venda. Cadastre ou reponha um produto em Suprimentos → Estoque.
+                    } @else {
+                      Nenhum produto corresponde ao filtro.
+                    }
+                  </p>
                 }
               </div>
 
@@ -363,7 +425,7 @@
         </section>
 
         <!-- ---------- comanda ---------- -->
-        <aside class="com-card card0" aria-label="Comanda">
+        <aside id="pdv-comanda" class="com-card card0" aria-label="Comanda" tabindex="-1">
           @if (comanda(); as com) {
             <header class="cc-head">
               <div>
@@ -395,14 +457,6 @@
                 <h4>Pedido</h4>
                 <span>{{ itens().length }} {{ itens().length === 1 ? 'item' : 'itens' }}</span>
               </header>
-
-              <div class="cc-consumo">
-                <div>
-                  <strong>Consumo registrado</strong>
-                  <span class="cc-total-sm">{{ fmt(com.total_itens) }}</span>
-                </div>
-                <p>Valor acumulado dos itens lançados nesta comanda.</p>
-              </div>
 
               <ul class="cc-itens">
                 @for (i of itens(); track i.id) {
@@ -462,13 +516,18 @@
               @if (com.status === 'aberta') {
                 <button
                   type="button"
-                  class="btn-outline block"
-                  (click)="fechando.set(true)"
-                  [disabled]="itens().length === 0"
+                  class="btn-prim block pdv-fechar"
+                  (click)="iniciarFechamento()"
+                  [disabled]="!temItensAtivos()"
                 >
-                  <mat-icon>point_of_sale</mat-icon> Revisar fechamento
+                  <mat-icon>{{ com.tipo === 'quarto' ? 'hotel' : 'point_of_sale' }}</mat-icon>
+                  {{ com.tipo === 'quarto' ? 'Lançar na conta do quarto' : 'Revisar fechamento' }}
                 </button>
-                <p class="cc-nota">Confira a comanda antes de seguir para o pagamento.</p>
+                <p class="cc-nota">
+                  @if (!temItensAtivos()) { Adicione um produto para fechar a comanda. }
+                  @else if (com.tipo === 'quarto') { O hóspede paga no check-out, junto com a hospedagem. }
+                  @else { Confira a comanda antes de seguir para o pagamento. }
+                </p>
                 <button
                   type="button"
                   class="btn-ghost-danger block"
@@ -506,26 +565,10 @@
             </button>
           </div>
           <form class="modal-body" [formGroup]="fecharForm" (ngSubmit)="fecharComanda()">
-            <div class="seg" role="group" aria-label="Modo de fechamento">
-              <button
-                type="button"
-                class="seg-btn"
-                [class.ativo]="modo() === 'pagar'"
-                (click)="setModo('pagar')"
-              >
-                <mat-icon>payments</mat-icon> Pagar agora
-              </button>
-              @if (com.idreserva) {
-                <button
-                  type="button"
-                  class="seg-btn"
-                  [class.ativo]="modo() === 'faturar'"
-                  (click)="setModo('faturar')"
-                >
-                  <mat-icon>hotel</mat-icon> Faturar ao quarto
-                </button>
-              }
-            </div>
+            @if (modo() === 'faturar') {
+              <p class="fechar-total">O consumo vai para a reserva Nº{{ com.idreserva }}.
+                Pagamento e desconto são tratados no check-out.</p>
+            }
             <div class="fechar-grid">
               @if (modo() === 'pagar') {
                 <label class="lbl"
@@ -554,18 +597,18 @@
                     }
                   </select>
                 </label>
+                <label class="lbl"
+                  >Desconto
+                  <input
+                    class="inp"
+                    formControlName="desconto"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    aria-label="Desconto"
+                  />
+                </label>
               }
-              <label class="lbl"
-                >Desconto
-                <input
-                  class="inp"
-                  formControlName="desconto"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  aria-label="Desconto"
-                />
-              </label>
             </div>
             <p class="fechar-total">
               Subtotal {{ fmt(com.total_itens) }}
@@ -583,7 +626,7 @@
               </button>
               <button type="submit" class="btn-prim" [disabled]="!fecharValido() || salvando()">
                 <mat-icon>check_circle</mat-icon>
-                {{ modo() === 'pagar' ? 'Confirmar pagamento' : 'Faturar' }}
+                {{ modo() === 'pagar' ? 'Confirmar pagamento' : 'Confirmar lançamento no quarto' }}
               </button>
             </div>
           </form>
@@ -682,13 +725,13 @@
                 >Quarto (reserva em estadia) *
                 <select
                   class="inp"
-                  formControlName="idquarto"
+                  formControlName="idreserva"
                   aria-label="Quarto com reserva em estadia"
                 >
                   <option [ngValue]="null" disabled>Selecione…</option>
                   @for (r of reservasEstadia(); track r.id) {
-                    <option [ngValue]="r.idquarto">
-                      Quarto {{ r.quarto_numero }} — {{ r.cliente_nome }}
+                    <option [ngValue]="r.id">
+                      Quarto {{ numeroQuarto(r) }} — {{ r.cliente_nome }}
                     </option>
                   }
                 </select>
@@ -723,8 +766,14 @@
         </form>
       }
 
-      <div class="tab-wrap">
+      @if (erroComandas()) {
+        <p class="vazio" role="alert">Não foi possível carregar as comandas.
+          <button type="button" class="btn-mini-cta" (click)="carregarComandas()">Tentar novamente</button>
+        </p>
+      }
+      <div class="tab-wrap" [hidden]="erroComandas() && !comandas().length">
         <app-data-grid
+          [carregando]="carregandoComandas()"
           [dados]="comandas()"
           [colunas]="colunasComandas"
           vazioIcone="assignment"
@@ -887,5 +936,7 @@
         </form>
       }
     </section>
+  }
+  }
   }
 </div>

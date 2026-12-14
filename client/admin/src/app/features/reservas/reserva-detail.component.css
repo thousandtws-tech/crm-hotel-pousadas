@@ -70,11 +70,11 @@
   font-size: 0.8125rem;
 }
 .status-chip.bg-warn-t {
-  background: #b5811f;
+  background: var(--brand-highlight-text);
   color: #fff;
 }
 .status-chip.bg-blue {
-  background: #1a6f8a;
+  background: var(--brand-secondary);
   color: #fff;
 }
 .status-chip.bg-danger {
@@ -372,7 +372,7 @@ table.plain td {
 }
 .ret-badge {
   background: #eef4f6;
-  color: #054054;
+  color: var(--brand-action);
   border-radius: 10px;
   padding: 2px 8px;
   font-size: 0.75rem;
@@ -539,7 +539,7 @@ table.plain td {
   transition: background 0.12s, border-color 0.12s;
 }
 .btn-reenviar:hover:not(:disabled) {
-  background: #eef4f6;
+  background: var(--brand-hover);
   border-color: #b9c8cf;
 }
 .btn-reenviar:disabled {
@@ -565,7 +565,7 @@ table.plain td {
   padding: 8px 12px;
   margin: 0 12px;
   border-radius: 8px;
-  background: #f4f8fa;
+  background: var(--brand-surface);
   font-size: 0.8125rem;
 }
 .preck-st {
@@ -741,7 +741,7 @@ table.plain td {
   margin: 0 0 0.2rem;
   font-size: 0.92rem;
   font-weight: 700;
-  color: var(--pri, #054054);
+  color: var(--pri, var(--brand-action));
 }
 .receb-passo-titulo mat-icon {
   font-size: 20px;
@@ -777,7 +777,7 @@ table.plain td {
   transition: border-color 0.15s, background 0.15s;
 }
 .receb-drop:hover {
-  border-color: var(--pri, #054054);
+  border-color: var(--pri, var(--brand-action));
   background: rgba(5, 64, 84, 0.03);
 }
 .receb-drop-cheio {
@@ -840,7 +840,7 @@ table.plain td {
   gap: 6px;
   font-size: 0.88rem;
   font-weight: 700;
-  color: var(--pri, #054054);
+  color: var(--pri, var(--brand-action));
 }
 .pix-card-titulo mat-icon {
   font-size: 18px;

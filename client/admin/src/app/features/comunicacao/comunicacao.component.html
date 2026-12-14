@@ -1,9 +1,8 @@
 <section class="pg">
   <header class="pg-head">
     <div>
-      <p class="eyebrow">Central</p>
       <h2 class="pg-titulo">Comunicação</h2>
-      <p class="pg-sub">Avaliações, fila de envio e matriz de notificações</p>
+      <p class="pg-sub">Solicitações dos hóspedes, mensagens e avaliações</p>
     </div>
     <div class="pg-head-acoes">
       <button
@@ -13,20 +12,52 @@
         title="Ver tutorial da tela"
         aria-label="Ver tutorial da tela"
       >
-        <mat-icon>school</mat-icon>
+        <mat-icon aria-hidden="true">help_outline</mat-icon>
       </button>
-      <button id="tour-push" class="btn-mini" (click)="ativarPush()" [disabled]="pushAtivo()">
-        {{ pushAtivo() ? 'Notificações ativas' : 'Ativar notificações neste navegador' }}
+      <button
+        id="tour-push"
+        type="button"
+        class="btn-mini"
+        (click)="ativarPush()"
+        [disabled]="pushAtivo()"
+      >
+        <mat-icon aria-hidden="true">{{
+          pushAtivo() ? 'notifications_active' : 'notifications_none'
+        }}</mat-icon>
+        {{ pushAtivo() ? 'Notificações ativas' : 'Ativar notificações' }}
       </button>
     </div>
   </header>
 
   <nav class="abas" id="tour-abas" aria-label="Seções de comunicação">
     @for (a of abas; track a.id) {
-      <button class="aba" [class.ativa]="aba() === a.id" (click)="aba.set(a.id)">
+      <button
+        type="button"
+        class="aba"
+        [class.ativa]="aba() === a.id"
+        [attr.aria-pressed]="aba() === a.id"
+        (click)="aba.set(a.id)"
+      >
+        <mat-icon aria-hidden="true">{{ a.icone }}</mat-icon>
         {{ a.rotulo }}
       </button>
     }
+    <button
+      type="button"
+      class="aba"
+      [class.ativa]="outraAbaAtual()"
+      [matMenuTriggerFor]="maisAreas"
+    >
+      <mat-icon aria-hidden="true">more_horiz</mat-icon>
+      {{ outraAbaAtual()?.rotulo ?? 'Mais opções' }}
+    </button>
+    <mat-menu #maisAreas="matMenu">
+      @for (a of outrasAbas; track a.id) {
+        <button type="button" mat-menu-item (click)="aba.set(a.id)">
+          <mat-icon aria-hidden="true">{{ a.icone }}</mat-icon>{{ a.rotulo }}
+        </button>
+      }
+    </mat-menu>
   </nav>
 
   @if (aba() === 'avaliacoes') {
@@ -82,13 +113,14 @@
 
   @if (aba() === 'matriz') {
     <div class="bloco">
-      <h3>Quem recebe cada alerta — evento × canal × papel</h3>
+      <h3>Regras de alertas</h3>
+      <p class="sec-dica">Defina quem recebe cada alerta e por qual canal.</p>
       <table>
         <thead>
           <tr>
             <th>Evento</th>
             @for (c of canais; track c) {
-              <th>{{ c }}</th>
+              <th>{{ rotulo(c) }}</th>
             }
           </tr>
         </thead>
@@ -96,7 +128,7 @@
           @for (ev of eventos(); track ev) {
             <tr>
               <td>
-                <code>{{ ev }}</code>
+                {{ rotulo(ev) }}
               </td>
               @for (c of canais; track c) {
                 <td>
@@ -105,6 +137,7 @@
                       <input
                         type="checkbox"
                         [checked]="regra(ev, c, p)?.ativo ?? false"
+                        [attr.aria-label]="rotulo(ev) + ' · ' + rotulo(c) + ' · ' + papelRotulo[p]"
                         (change)="toggle(ev, c, p)"
                       />
                       <small>{{ papelRotulo[p] }}</small>
@@ -122,7 +155,7 @@
   @if (aba() === 'lgpd') {
     <div class="bloco">
       <h3>
-        Solicitações do titular (LGPD art. 18) — responder em até 15 dias
+        Solicitações de privacidade
         <button class="btn-mini" (click)="carregarLgpd()">Atualizar</button>
       </h3>
       <app-data-grid
@@ -135,87 +168,411 @@
   }
 
   @if (aba() === 'atend') {
-    @if (relatorio(); as rel) {
-      <div class="bloco">
-        <h3>
-          Relatório de atendimento
-          <input
-            type="date"
-            class="sel"
-            aria-label="Início do período"
-            [ngModel]="relInicio"
-            (ngModelChange)="relInicio = $event; carregarRelatorio()"
-          />
-          <input
-            type="date"
-            class="sel"
-            aria-label="Fim do período"
-            [ngModel]="relFim"
-            (ngModelChange)="relFim = $event; carregarRelatorio()"
-          />
-        </h3>
+    <div class="atendimento" [class.detalhe-aberto]="atendSel()">
+      <section class="caixa" aria-labelledby="fila-titulo">
+        <header class="caixa-head">
+          <div>
+            <h3 id="fila-titulo">Fila de atendimento</h3>
+            @if (estadoFila() === 'pronto') {
+              <p>
+                {{ filaVisivel().length }}
+                {{ filaVisivel().length === 1 ? 'protocolo' : 'protocolos' }}
+                @if (filaAtiva() && urgentesNaFila()) {
+                  <span class="urgencia"
+                    >· {{ urgentesNaFila() }}
+                    {{ urgentesNaFila() === 1 ? 'urgente' : 'urgentes' }}</span
+                  >
+                }
+              </p>
+            }
+          </div>
+          <button
+            type="button"
+            class="icon-btn"
+            aria-label="Atualizar fila de atendimento"
+            [disabled]="estadoFila() === 'carregando'"
+            (click)="carregarAtend()"
+          >
+            <mat-icon aria-hidden="true">refresh</mat-icon>
+          </button>
+        </header>
+
+        <div class="caixa-filtros">
+          <label class="busca-atend">
+            <mat-icon aria-hidden="true">search</mat-icon>
+            <input
+              #busca
+              type="search"
+              aria-label="Buscar protocolo, assunto ou reserva"
+              placeholder="Protocolo, assunto ou reserva"
+              [value]="buscaAtend()"
+              (input)="buscaAtend.set(busca.value)"
+            />
+          </label>
+          <div class="filtros-linha">
+            <label
+              >Situação
+              <select
+                class="sel"
+                [ngModel]="atendFiltro()"
+                (ngModelChange)="atendFiltro.set($event); carregarAtend()"
+              >
+                <option value="aberto">Abertos</option>
+                <option value="em_atendimento">Em atendimento</option>
+                <option value="escalado">Escalados</option>
+                <option value="resolvido">Resolvidos</option>
+              </select>
+            </label>
+            <label
+              >Setor
+              <select
+                class="sel"
+                [ngModel]="filtroSetor()"
+                (ngModelChange)="filtroSetor.set($event)"
+              >
+                <option value="">Todos os setores</option>
+                @for (setor of setores; track setor) {
+                  <option [value]="setor">{{ rotulo(setor) }}</option>
+                }
+              </select>
+            </label>
+          </div>
+        </div>
+
+        @if (estadoFila() === 'carregando') {
+          <p class="fila-mensagem" role="status">Carregando protocolos…</p>
+        } @else if (estadoFila() === 'erro') {
+          <div class="fila-mensagem">
+            <p role="status">Não foi possível carregar a fila.</p>
+            <button type="button" class="btn-mini" (click)="carregarAtend()">
+              Tentar novamente
+            </button>
+          </div>
+        } @else {
+          <ul class="protocolos" aria-label="Protocolos da fila">
+            @for (p of filaVisivel(); track p.id) {
+              <li>
+                <button
+                  type="button"
+                  class="protocolo"
+                  [attr.aria-current]="atendSel()?.id === p.id ? 'true' : null"
+                  (click)="abrirProtocolo(p)"
+                >
+                  <span class="protocolo-titulo">
+                    <strong>{{ p.assunto || p.protocolo }}</strong>
+                    @if (filaAtiva() && p.prioridade === 'urgente') {
+                      <span class="urgente-chip">Urgente</span>
+                    }
+                  </span>
+                  @if (p.ultima_msg) {
+                    <span class="protocolo-previa">{{ p.ultima_msg }}</span>
+                  }
+                  <span class="protocolo-meta"
+                    >{{ p.protocolo }} · {{ rotulo(p.setor) }} · {{ rotulo(p.origem) }}</span
+                  >
+                </button>
+              </li>
+            } @empty {
+              <li class="fila-mensagem">
+                @if (buscaAtend() || filtroSetor()) {
+                  <p>Nenhum protocolo corresponde aos filtros.</p>
+                  <button
+                    type="button"
+                    class="btn-mini"
+                    (click)="buscaAtend.set(''); filtroSetor.set('')"
+                  >
+                    Limpar filtros
+                  </button>
+                } @else {
+                  <p>Nenhum protocolo nesta situação.</p>
+                }
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      <section class="protocolo-painel" aria-label="Detalhes do atendimento">
+        @if (atendSel(); as a) {
+          @let etiquetasAtuais = a.tags;
+          <header class="protocolo-head">
+            <button type="button" class="voltar btn-mini" (click)="voltarParaFila()">
+              <mat-icon aria-hidden="true">arrow_back</mat-icon> Voltar à fila
+            </button>
+            <div class="protocolo-identificacao">
+              <div>
+                <p>{{ a.protocolo }} · {{ rotulo(a.origem) }}</p>
+                <h3 #tituloAtend tabindex="-1">{{ a.assunto || 'Detalhes do protocolo' }}</h3>
+              </div>
+              <span class="st" [class]="'st-' + a.status">{{ rotulo(a.status) }}</span>
+              @if (protocoloAtivo(a) && a.prioridade === 'urgente') {
+                <span class="urgente-chip">Urgente</span>
+              }
+            </div>
+            <div class="protocolo-contexto">
+              <span>{{ a.criado_em | date: "dd/MM/yyyy 'às' HH:mm" }}</span>
+              <span>{{ rotulo(a.setor) }}</span>
+              @if (podeAssumir(a) && a.prazo_aceite) {
+                <span>Prazo para assumir {{ a.prazo_aceite | date: "dd/MM 'às' HH:mm" }}</span>
+              }
+              @if (a.telefone) {
+                <span>{{ a.telefone }}</span>
+              }
+              @if (a.idreserva) {
+                <a [routerLink]="['/reservas', a.idreserva]"
+                  >Abrir reserva #{{ a.idreserva }}
+                  <mat-icon aria-hidden="true">arrow_outward</mat-icon></a
+                >
+              }
+            </div>
+            @if (protocoloAtivo(a)) {
+              <div class="protocolo-acoes">
+                @if (podeAssumir(a)) {
+                  <button
+                    type="button"
+                    class="btn"
+                    [disabled]="acaoEmCurso()"
+                    (click)="aceitarAtend(a)"
+                  >
+                    Assumir atendimento
+                  </button>
+                }
+                <button
+                  type="button"
+                  class="btn-sec"
+                  [disabled]="acaoEmCurso()"
+                  (click)="resolverAtend(a)"
+                >
+                  Marcar como resolvido
+                </button>
+                <label class="transferir"
+                  >Transferir para
+                  <select
+                    class="sel"
+                    [ngModel]="a.setor"
+                    [disabled]="acaoEmCurso()"
+                    (ngModelChange)="transferirAtend($event)"
+                  >
+                    @for (s of setores; track s) {
+                      <option [value]="s">{{ rotulo(s) }}</option>
+                    }
+                  </select>
+                </label>
+              </div>
+            }
+          </header>
+
+          <div class="protocolo-corpo">
+            @if (a.ultima_msg) {
+              <section aria-label="Última mensagem do hóspede" class="mensagem-hospede">
+                <h4>Última mensagem do hóspede</h4>
+                <p>{{ a.ultima_msg }}</p>
+              </section>
+            }
+            <details class="etiquetas">
+              <summary>
+                Etiquetas
+                @if (etiquetasAtuais.length) {
+                  <span>{{ etiquetasAtuais.length }}</span>
+                }
+              </summary>
+              <div class="tags">
+                @for (t of tagsSugeridas; track t) {
+                  <button
+                    type="button"
+                    class="tag"
+                    [class.tag-on]="etiquetasAtuais.includes(t)"
+                    [attr.aria-pressed]="etiquetasAtuais.includes(t)"
+                    [disabled]="acaoEmCurso()"
+                    (click)="toggleTag(t)"
+                  >
+                    {{ rotulo(t) }}
+                  </button>
+                }
+              </div>
+            </details>
+            <section class="notas" aria-labelledby="notas-atend">
+              <h4 id="notas-atend">Notas internas</h4>
+              @switch (estadoNotas()) {
+                @case ('carregando') {
+                  <p class="vazio" role="status">Carregando notas…</p>
+                }
+                @case ('erro') {
+                  <p class="vazio" role="status">Não foi possível carregar as notas.</p>
+                  <button type="button" class="btn-mini" (click)="carregarNotas(a.id)">
+                    Tentar novamente
+                  </button>
+                }
+                @case ('pronto') {
+                  @for (n of notas(); track n.id) {
+                    <article class="nota">
+                      <small
+                        >{{ n.funcionario_nome ?? 'Equipe' }} ·
+                        {{ n.criado_em | date: 'dd/MM HH:mm' }}</small
+                      >
+                      <p>{{ n.texto }}</p>
+                    </article>
+                  } @empty {
+                    <p class="vazio">Nenhuma nota interna neste protocolo.</p>
+                  }
+                }
+              }
+            </section>
+          </div>
+
+          <section class="compositor" aria-label="Registrar nota ou agendar mensagem">
+            @if (a.telefone && protocoloAtivo(a)) {
+              <div class="modos" role="group" aria-label="Tipo de mensagem">
+                <button
+                  type="button"
+                  class="aba"
+                  [class.ativa]="editorAtend() === 'nota'"
+                  [attr.aria-pressed]="editorAtend() === 'nota'"
+                  (click)="editorAtend.set('nota')"
+                >
+                  Nota interna
+                </button>
+                <button
+                  type="button"
+                  class="aba"
+                  [class.ativa]="editorAtend() === 'agendamento'"
+                  [attr.aria-pressed]="editorAtend() === 'agendamento'"
+                  (click)="editorAtend.set('agendamento')"
+                >
+                  Agendar WhatsApp
+                </button>
+              </div>
+            }
+            @if (editorAtend() === 'agendamento' && a.telefone && protocoloAtivo(a)) {
+              <app-rr-textarea
+                rotulo="Mensagem para o hóspede"
+                [(texto)]="agendarTexto"
+                [respostas]="respostas()"
+                [rows]="3"
+                placeholder="Escreva a mensagem para o hóspede"
+              />
+              <div class="compositor-acoes">
+                <label class="transferir"
+                  >Enviar em
+                  <input class="sel" type="datetime-local" [(ngModel)]="agendarQuando" />
+                </label>
+                <button
+                  type="button"
+                  class="btn"
+                  [disabled]="acaoEmCurso() || !agendarTexto.trim() || !agendarQuando"
+                  (click)="agendarMsg()"
+                >
+                  Agendar envio
+                </button>
+              </div>
+            } @else {
+              <app-rr-textarea
+                rotulo="Nota interna"
+                [(texto)]="notaTexto"
+                [respostas]="respostas()"
+                [rows]="3"
+                placeholder="Registre o que a equipe precisa saber"
+              />
+              <div class="compositor-acoes">
+                <small>Visível apenas para a equipe · Digite / para respostas rápidas</small>
+                <button
+                  type="button"
+                  class="btn"
+                  [disabled]="acaoEmCurso() || !notaTexto.trim()"
+                  (click)="anotarAtend()"
+                >
+                  Salvar nota
+                </button>
+              </div>
+            }
+          </section>
+        } @else {
+          <div class="protocolo-vazio">
+            <span class="ico-vazio"><mat-icon aria-hidden="true">support_agent</mat-icon></span>
+            <h3>Selecione um protocolo</h3>
+            <p>Veja a solicitação, a reserva vinculada e as próximas ações.</p>
+          </div>
+        }
+      </section>
+    </div>
+  }
+
+  @if (aba() === 'relatorio') {
+    <section class="bloco">
+      <header class="caixa-head">
+        <div>
+          <h3>Relatório de atendimento</h3>
+          <p>Volume e tempos de atendimento da equipe</p>
+        </div>
+        <div class="filtros-linha">
+          <label
+            >De
+            <input
+              type="date"
+              class="sel"
+              aria-label="Início do período"
+              [ngModel]="relInicio"
+              (ngModelChange)="relInicio = $event; carregarRelatorio()"
+          /></label>
+          <label
+            >Até
+            <input
+              type="date"
+              class="sel"
+              aria-label="Fim do período"
+              [ngModel]="relFim"
+              (ngModelChange)="relFim = $event; carregarRelatorio()"
+          /></label>
+        </div>
+      </header>
+      @if (estadoRelatorio() === 'carregando') {
+        <p class="fila-mensagem" role="status">Carregando relatório…</p>
+      } @else if (estadoRelatorio() === 'erro') {
+        <div class="fila-mensagem">
+          <p role="status">Não foi possível carregar o relatório.</p>
+          <button type="button" class="btn-mini" (click)="carregarRelatorio()">
+            Tentar novamente
+          </button>
+        </div>
+      } @else if (relatorio(); as rel) {
         <div class="cards">
           <div class="card">
-            <span>Protocolos</span><strong>{{ rel.total }}</strong>
-            <small>{{ rel.escalados }} escalados</small>
+            <span>Protocolos</span><strong>{{ rel.total }}</strong
+            ><small>{{ rel.escalados }} escalados</small>
           </div>
           <div class="card">
-            <span>Tempo de resposta</span><strong>{{ minFmt(rel.tempo_aceite_min) }}</strong>
-            <small>até alguém assumir</small>
+            <span>Tempo para assumir</span><strong>{{ minFmt(rel.tempo_aceite_min) }}</strong>
           </div>
           <div class="card">
-            <span>Tempo de resolução</span><strong>{{ minFmt(rel.tempo_resolucao_min) }}</strong>
-            <small>criação → resolvido</small>
+            <span>Tempo para resolver</span><strong>{{ minFmt(rel.tempo_resolucao_min) }}</strong>
           </div>
           <div class="card">
-            <span>SLA de aceite</span><strong>{{ pctSla() }}</strong>
-            <small>{{ rel.dentro_sla }}/{{ rel.atribuidos }} no prazo</small>
+            <span>Assumidos no prazo</span><strong>{{ pctSla() }}</strong
+            ><small>{{ rel.dentro_sla }} de {{ rel.atribuidos }} atribuídos</small>
           </div>
         </div>
         <div class="rel-vols">
           <div>
             <span class="atend-lbl">Por setor</span>
             @for (v of rel.por_setor; track v.rotulo) {
-              <span class="tag">{{ v.rotulo }} · {{ v.total }}</span>
+              <span class="tag">{{ rotulo(v.rotulo) }} · {{ v.total }}</span>
             }
           </div>
           <div>
             <span class="atend-lbl">Por origem</span>
             @for (v of rel.por_origem; track v.rotulo) {
-              <span class="tag">{{ v.rotulo }} · {{ v.total }}</span>
+              <span class="tag">{{ rotulo(v.rotulo) }} · {{ v.total }}</span>
             }
           </div>
         </div>
-      </div>
-    }
-    <div class="bloco">
-      <h3>
-        Fila de atendimento — protocolos por setor
-        <select
-          class="sel"
-          [ngModel]="atendFiltro()"
-          (ngModelChange)="atendFiltro.set($event); carregarAtend()"
-        >
-          <option value="aberto">Abertos</option>
-          <option value="em_atendimento">Em atendimento</option>
-          <option value="escalado">Escalados</option>
-          <option value="resolvido">Resolvidos</option>
-        </select>
-        <button class="btn-mini" (click)="carregarAtend()">Atualizar</button>
-      </h3>
-      <app-data-grid
-        [dados]="atends()"
-        [colunas]="colAtend"
-        vazioIcone="support_agent"
-        vazioTexto="Fila vazia — escaladas da Maria e urgências caem aqui."
-      />
-    </div>
+      }
+    </section>
   }
 
   @if (aba() === 'fnrh') {
     <div class="bloco">
       <h3>
-        Transmissões FNRH ao SERPRO — enviada sozinha após a emissão
+        Transmissões FNRH ao SERPRO
         <input
           type="date"
           class="sel"
@@ -255,11 +612,12 @@
   @if (aba() === 'respostas') {
     <div class="bloco">
       <h3>
-        Respostas rápidas — digite <code>/</code> num campo de resposta para expandir
+        Respostas rápidas
         @if (gerencial()) {
           <button class="btn-mini" (click)="novaResposta()">+ Nova resposta</button>
         }
       </h3>
+      <p class="sec-dica">Digite / em um campo de resposta para inserir um texto salvo.</p>
       <app-data-grid
         [dados]="respostas()"
         [colunas]="colRespostas"
@@ -270,29 +628,25 @@
   }
 
   @if (modalRr()) {
-    <div class="overlay" (click)="modalRr.set(null)" (keydown.escape)="modalRr.set(null)">
-      <div
-        class="modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Resposta rápida"
-        (click)="$event.stopPropagation()"
-        (keydown)="$event.stopPropagation()"
-      >
-        <h3>{{ rrForm.id ? 'Editar' : 'Nova' }} resposta rápida</h3>
+    <app-bottom-sheet
+      [titulo]="rrForm.id ? 'Editar resposta rápida' : 'Nova resposta rápida'"
+      [ocupado]="salvandoFormulario()"
+      (fechou)="modalRr.set(null)"
+    >
+      <div class="sheet-form">
         <label
-          >Atalho — o que o atendente digita após '/'
+          >Atalho
           <div class="at-wrap">
             <span>/</span>
             <input [(ngModel)]="rrForm.atalho" placeholder="wifi" />
           </div>
         </label>
         <label
-          >Título — aparece no menu de sugestões
+          >Título
           <input [(ngModel)]="rrForm.titulo" placeholder="Senha do Wi-Fi" />
         </label>
         <label
-          >Texto — substitui o atalho no campo de resposta
+          >Texto
           <textarea [(ngModel)]="rrForm.texto" rows="4"></textarea>
         </label>
         <div class="linha2">
@@ -304,199 +658,113 @@
             <input type="checkbox" [(ngModel)]="rrForm.ativo" /> Ativa
           </label>
         </div>
-        <div class="acoes">
-          <button class="btn-sec" (click)="modalRr.set(null)">Cancelar</button>
-          <button
-            class="btn"
-            [disabled]="!rrForm.atalho.trim() || !rrForm.titulo.trim() || !rrForm.texto.trim()"
-            (click)="salvarResposta()"
-          >
-            Salvar
-          </button>
-        </div>
       </div>
-    </div>
-  }
-
-  @if (atendSel(); as a) {
-    <div class="overlay" (click)="fecharAtend()" (keydown.escape)="fecharAtend()">
-      <div
-        class="modal modal-atend"
-        role="dialog"
-        aria-modal="true"
-        [attr.aria-label]="'Protocolo ' + a.protocolo"
-        (click)="$event.stopPropagation()"
-        (keydown)="$event.stopPropagation()"
-      >
-        <h3>
-          {{ a.protocolo }} — {{ a.assunto }}
-          <span
-            class="st"
-            [class]="a.prioridade === 'urgente' ? 'st st-escalado' : 'st st-resolvido'"
-            >{{ a.prioridade }}</span
-          >
-        </h3>
-        <p class="atend-meta">
-          {{ a.origem }} · {{ a.telefone ?? 'sem telefone' }}
-          {{ a.idreserva ? '· reserva #' + a.idreserva : '' }} · aberto
-          {{ a.criado_em | date: 'dd/MM/yy HH:mm' }}
-        </p>
-
-        <div class="atend-sec">
-          <span class="atend-lbl">Setor</span>
-          @for (s of setores; track s) {
-            <button
-              class="tag"
-              [class.tag-on]="a.setor === s"
-              [disabled]="a.setor === s || a.status === 'resolvido' || a.status === 'encerrado'"
-              (click)="transferirAtend(s)"
-            >
-              {{ s }}
-            </button>
-          }
-        </div>
-
-        <div class="atend-sec">
-          <span class="atend-lbl">Etiquetas</span>
-          @for (t of tagsSugeridas; track t) {
-            <button
-              class="tag"
-              [class.tag-on]="a.tags.includes(t)"
-              [attr.aria-pressed]="a.tags.includes(t)"
-              (click)="toggleTag(t)"
-            >
-              {{ t }}
-            </button>
-          }
-        </div>
-
-        <div class="atend-sec">
-          <span class="atend-lbl">Notas internas — visíveis só pra equipe</span>
-          @for (n of notas(); track n.id) {
-            <div class="nota">
-              <p>{{ n.texto }}</p>
-              <small
-                >{{ n.funcionario_nome ?? 'Equipe' }} ·
-                {{ n.criado_em | date: 'dd/MM/yy HH:mm' }}</small
-              >
-            </div>
-          } @empty {
-            <p class="vazio">Nenhuma nota — o turno seguinte agradece contexto aqui.</p>
-          }
-          <label
-            >Nova nota
-            <app-rr-textarea
-              [(texto)]="notaTexto"
-              [respostas]="respostas()"
-              [rows]="2"
-              placeholder="Ex.: hóspede pediu berço — governança levou ao 203 às 15h…"
-            />
-          </label>
-          <button class="btn-sec" [disabled]="!notaTexto.trim()" (click)="anotarAtend()">
-            Salvar nota
-          </button>
-        </div>
-
-        @if (a.telefone && a.status !== 'resolvido' && a.status !== 'encerrado') {
-          <div class="atend-sec">
-            <span class="atend-lbl">Mensagem agendada — WhatsApp do hóspede</span>
-            <label
-              >Texto
-              <app-rr-textarea
-                [(texto)]="agendarTexto"
-                [respostas]="respostas()"
-                [rows]="2"
-                placeholder="Ex.: lembrete checkout amanhã às 10h…"
-              />
-            </label>
-            <label
-              >Enviar em
-              <input
-                type="datetime-local"
-                class="sel"
-                [ngModel]="agendarQuando"
-                (ngModelChange)="agendarQuando = $event"
-              />
-            </label>
-            <button
-              class="btn-sec"
-              [disabled]="!agendarTexto.trim() || !agendarQuando"
-              (click)="agendarMsg()"
-            >
-              Agendar envio
-            </button>
-          </div>
-        }
-
-        <div class="acoes">
-          <button class="btn-sec" (click)="fecharAtend()">Fechar</button>
-        </div>
+      <div class="acoes" sheet-actions>
+        <button
+          type="button"
+          class="btn-sec"
+          (click)="modalRr.set(null)"
+          [disabled]="salvandoFormulario()"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          class="btn"
+          [disabled]="
+            salvandoFormulario() ||
+            !rrForm.atalho.trim() ||
+            !rrForm.titulo.trim() ||
+            !rrForm.texto.trim()
+          "
+          (click)="salvarResposta()"
+        >
+          Salvar
+        </button>
       </div>
-    </div>
+    </app-bottom-sheet>
   }
 
   @if (modalLgpd(); as sol) {
-    <div class="overlay" (click)="modalLgpd.set(null)" (keydown.escape)="modalLgpd.set(null)">
-      <div
-        class="modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Responder solicitação LGPD"
-        (click)="$event.stopPropagation()"
-        (keydown)="$event.stopPropagation()"
-      >
-        <h3>Solicitação #{{ sol.id }} — {{ tipoLgpd(sol.tipo) }}</h3>
+    <app-bottom-sheet
+      [titulo]="'Solicitação #' + sol.id + ' · ' + tipoLgpd(sol.tipo)"
+      [ocupado]="salvandoFormulario()"
+      (fechou)="modalLgpd.set(null)"
+    >
+      <div class="sheet-form">
         <p>{{ sol.detalhe ?? 'Sem detalhe informado pelo titular.' }}</p>
         <label
           >Resposta ao titular
           <app-rr-textarea
+            rotulo="Resposta ao titular"
             [(texto)]="textoLgpd"
             [respostas]="respostas()"
             [rows]="4"
             placeholder="Descreva como a solicitação foi atendida… (/ para respostas rápidas)"
           />
         </label>
-        <div class="acoes">
-          <button class="btn-sec" (click)="modalLgpd.set(null)">Cancelar</button>
-          <button class="btn" [disabled]="!textoLgpd.trim()" (click)="enviarRespostaLgpd()">
-            Registrar resposta
-          </button>
-        </div>
       </div>
-    </div>
+      <div class="acoes" sheet-actions>
+        <button
+          type="button"
+          class="btn-sec"
+          (click)="modalLgpd.set(null)"
+          [disabled]="salvandoFormulario()"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          class="btn"
+          [disabled]="salvandoFormulario() || !textoLgpd.trim()"
+          (click)="enviarRespostaLgpd()"
+        >
+          Registrar resposta
+        </button>
+      </div>
+    </app-bottom-sheet>
   }
 
   @if (modalAv(); as av) {
-    <div class="overlay" (click)="modalAv.set(null)" (keydown.escape)="modalAv.set(null)">
-      <div
-        class="modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Responder avaliação"
-        (click)="$event.stopPropagation()"
-        (keydown)="$event.stopPropagation()"
-      >
-        <h3>Responder avaliação #{{ av.idreserva }}</h3>
+    <app-bottom-sheet
+      [titulo]="'Responder avaliação da reserva #' + av.idreserva"
+      [ocupado]="salvandoFormulario()"
+      (fechou)="modalAv.set(null)"
+    >
+      <div class="sheet-form">
         <p>"{{ av.comentario }}"</p>
         <label
           >Resposta pública
           <app-rr-textarea
+            rotulo="Resposta pública"
             [(texto)]="textoResposta"
             [respostas]="respostas()"
             [rows]="4"
             placeholder="Digite / para expandir uma resposta rápida…"
           />
         </label>
-        <div class="acoes">
-          <button class="btn-sec" (click)="sugerirIa()" [disabled]="gerandoIa()">
-            {{ gerandoIa() ? 'Maria escrevendo…' : '✨ Sugerir com Maria' }}
-          </button>
-          <button class="btn-sec" (click)="modalAv.set(null)">Cancelar</button>
-          <button class="btn" [disabled]="!textoResposta.trim()" (click)="enviarResposta()">
-            Publicar
-          </button>
-        </div>
       </div>
-    </div>
+      <div class="acoes" sheet-actions>
+        <button type="button" class="btn-sec" (click)="sugerirIa()" [disabled]="gerandoIa()">
+          {{ gerandoIa() ? 'Maria escrevendo…' : 'Sugerir com Maria' }}
+        </button>
+        <button
+          type="button"
+          class="btn-sec"
+          (click)="modalAv.set(null)"
+          [disabled]="salvandoFormulario()"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          class="btn"
+          [disabled]="salvandoFormulario() || !textoResposta.trim()"
+          (click)="enviarResposta()"
+        >
+          Publicar
+        </button>
+      </div>
+    </app-bottom-sheet>
   }
 </section>

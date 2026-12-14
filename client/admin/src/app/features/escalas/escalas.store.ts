@@ -1,6 +1,7 @@
 // Lógica e estado de escalas — separada da camada de UI (escalas.component.ts).
 // O componente herda os membros; templates e comportamento não mudam.
 import { OnInit, inject, signal, Directive } from '@angular/core';
+import { finalize } from 'rxjs';
 import { OperacaoApi } from '@core/api/operacao.api';
 import { NotifyService } from '@core/services/notify.service';
 import { TourService } from '@core/services/tour.service';
@@ -11,12 +12,7 @@ import {
   RegimeEscala,
 } from '@core/models/operacao.models';
 import type { ColDef } from 'ag-grid-community';
-import {
-  AcaoDef,
-  AcoesCell,
-  fmtDataGrid,
-  StatusChipCell,
-} from '@shared/data-grid/grid-cells';
+import { AcaoDef, AcoesCell, fmtDataGrid, StatusChipCell } from '@shared/data-grid/grid-cells';
 
 type Aba = 'grade' | 'jornadas' | 'clt';
 
@@ -87,8 +83,7 @@ export abstract class EscalasStore implements OnInit {
     },
   ];
 
-  protected readonly chaveViolacao = (v: CltViolacao) =>
-    `${v.idfuncionario}-${v.data}-${v.regra}`;
+  protected readonly chaveViolacao = (v: CltViolacao) => `${v.idfuncionario}-${v.data}-${v.regra}`;
 
   protected readonly colunasViolacoes: ColDef<CltViolacao>[] = [
     { headerName: 'Funcionário', field: 'funcionario_nome', flex: 1.3, minWidth: 150 },
@@ -139,8 +134,14 @@ export abstract class EscalasStore implements OnInit {
     },
   ];
   protected readonly funcionarios = signal<{ id: number; nome: string }[]>([]);
+  protected readonly salvandoFormulario = signal(false);
   protected readonly modalJornada = signal(false);
   protected readonly alterados = signal<Set<number>>(new Set());
+  protected readonly estadoGrade = signal<'carregando' | 'pronto' | 'erro'>('carregando');
+  protected readonly estadoClt = signal<'carregando' | 'pronto' | 'erro' | 'indisponivel'>(
+    'carregando',
+  );
+  private consultaGrade = 0;
   // Datas locais (não UTC): toISOString vira o dia às 21h no horário de Brasília.
   protected inicio = EscalasStore.dataLocal(new Date());
   protected fim = EscalasStore.dataLocal(new Date(Date.now() + 13 * 864e5));
@@ -169,27 +170,48 @@ export abstract class EscalasStore implements OnInit {
 
   // 1 request consolidada — turnos + jornadas + violações CLT + funcionários.
   ngOnInit(): void {
+    const consulta = ++this.consultaGrade;
     this.operacaoApi.painelEscalas(this.inicio, this.fim).subscribe({
       next: (p) => {
         this.funcionarios.set(p.funcionarios.map((f) => ({ id: f.id, nome: f.nome })));
         this.nomes = new Map(p.funcionarios.map((f) => [f.id, f.nome]));
-        this.turnos.set(p.turnos);
-        this.alterados.set(new Set());
+        if (consulta === this.consultaGrade) this.atualizarGrade(p.turnos);
         this.jornadas.set(p.jornadas);
-        // null = sem nível gerencial — mesma ausência do 403 silencioso de antes.
-        if (p.violacoes_clt) this.violacoes.set(p.violacoes_clt);
+        if (this.aba() !== 'clt') {
+          this.violacoes.set(p.violacoes_clt ?? []);
+          this.estadoClt.set(p.violacoes_clt === null ? 'indisponivel' : 'pronto');
+        }
       },
-      error: () => this.notify.erroMsg('Falha ao carregar escalas.'),
+      error: () => {
+        if (consulta === this.consultaGrade) this.estadoGrade.set('erro');
+        if (this.aba() !== 'clt') this.estadoClt.set('erro');
+        this.notify.erroMsg('Falha ao carregar escalas.');
+      },
     });
   }
 
+  protected periodoInvalido(): boolean {
+    return !this.inicio || !this.fim || this.fim < this.inicio;
+  }
+
+  private atualizarGrade(turnos: EscalaTurno[]): void {
+    this.turnos.set(turnos);
+    this.alterados.set(new Set());
+    this.horasEdit.clear();
+    this.estadoGrade.set('pronto');
+  }
+
   carregar(): void {
+    const consulta = ++this.consultaGrade;
+    if (this.periodoInvalido()) return;
+    this.estadoGrade.set('carregando');
     this.operacaoApi.turnos(this.inicio, this.fim).subscribe({
       next: (t) => {
-        this.turnos.set(t);
-        this.alterados.set(new Set());
+        if (consulta === this.consultaGrade) this.atualizarGrade(t);
       },
-      error: () => this.notify.erroMsg('Falha ao carregar turnos.'),
+      error: () => {
+        if (consulta === this.consultaGrade) this.estadoGrade.set('erro');
+      },
     });
   }
 
@@ -232,6 +254,17 @@ export abstract class EscalasStore implements OnInit {
   }
 
   gravarJornada(): void {
+    if (
+      this.salvandoFormulario() ||
+      !this.jornadaForm.idfuncionario ||
+      !this.jornadaForm.entrada ||
+      !this.jornadaForm.saida ||
+      !this.jornadaForm.ancora ||
+      this.diasGerar < 7 ||
+      this.diasGerar > 90
+    )
+      return;
+    this.salvandoFormulario.set(true);
     this.operacaoApi
       .gravarJornada(
         {
@@ -241,6 +274,7 @@ export abstract class EscalasStore implements OnInit {
         },
         this.diasGerar,
       )
+      .pipe(finalize(() => this.salvandoFormulario.set(false)))
       .subscribe({
         next: () => {
           this.modalJornada.set(false);
@@ -255,9 +289,13 @@ export abstract class EscalasStore implements OnInit {
   }
 
   validarClt(): void {
+    this.estadoClt.set('carregando');
     this.operacaoApi.cltValidar(14).subscribe({
-      next: (v) => this.violacoes.set(v),
-      error: () => undefined,
+      next: (v) => {
+        this.violacoes.set(v);
+        this.estadoClt.set('pronto');
+      },
+      error: (e) => this.estadoClt.set(e.status === 403 ? 'indisponivel' : 'erro'),
     });
   }
 
@@ -276,11 +314,9 @@ export abstract class EscalasStore implements OnInit {
     this.tour.iniciar([
       {
         popover: {
-          title: 'Escalas & CLT',
+          title: 'Escalas',
           description:
-            'Jornadas 5x1, 6x1 e 12x36 com <b>validação automática</b> das ' +
-            'regras trabalhistas — o sistema aponta a violação antes de ela ' +
-            'virar passivo.',
+            'Cadastre jornadas nos regimes 5x1, 6x1 e 12x36 e consulte os turnos gerados.',
         },
       },
       {
@@ -288,7 +324,7 @@ export abstract class EscalasStore implements OnInit {
         popover: {
           title: 'Validação CLT',
           description:
-            'Roda a checagem no período: horas extras, descanso mínimo entre ' +
+            'Confere os próximos 14 dias: horas extras, descanso mínimo entre ' +
             'jornadas e folga semanal. Violações saem listadas com a ' +
             '<b>correção sugerida em 1 clique</b>.',
           side: 'bottom',
@@ -299,9 +335,9 @@ export abstract class EscalasStore implements OnInit {
         popover: {
           title: 'Seções',
           description:
-            '<b>Grade de turnos</b> — monte a escala da semana · ' +
-            '<b>Jornadas</b> — horas trabalhadas por funcionário · ' +
-            '<b>Violações</b> — o que precisa de correção.',
+            '<b>Grade de turnos</b> — consulte e ajuste horários · ' +
+            '<b>Jornadas</b> — consulte as jornadas cadastradas · ' +
+            '<b>Conformidade CLT</b> — veja pendências da verificação.',
           side: 'bottom',
         },
       },

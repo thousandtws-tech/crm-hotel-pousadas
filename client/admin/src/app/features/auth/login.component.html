@@ -1,7 +1,7 @@
 <main class="login-split">
   <div class="login-image" aria-hidden="true">
     <div class="login-image-content">
-      <img class="brand" src="logo.svg" alt="" />
+      <img class="brand" [src]="pousada.logo()" alt="" (error)="pousada.usarLogoPadrao()" />
       <div class="li-copy">
         <h2>A gestão completa<br />da sua pousada, <b>em um só lugar.</b></h2>
         <span class="li-rule"></span>
@@ -17,7 +17,7 @@
 
   <div class="login-form-panel">
     <div class="login-card">
-      <img class="login-logo" src="logo.svg" alt="Pousada Espírito do Mar" />
+      <img class="login-logo" [src]="pousada.logo()" [alt]="pousada.nome()" (error)="pousada.usarLogoPadrao()" />
       <p class="login-eyebrow">Painel de gestão</p>
       <h1 class="login-title">Acesse sua conta</h1>
 

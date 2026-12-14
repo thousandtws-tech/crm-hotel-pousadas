@@ -32,6 +32,9 @@ pub struct Cenario {
 }
 
 pub async fn cenario(pool: PgPool) -> Cenario {
+    cenario_com_recepcao_garantida(pool, false).await
+}
+pub async fn cenario_com_recepcao_garantida(pool: PgPool, garantir: bool) -> Cenario {
     let idfuncionario = sqlx::query_scalar::<_, i64>(
         "INSERT INTO funcionario (nome, login, senha_hash, nivel, cargo_id)
          VALUES ('Recepcionista Teste', 'recep.teste', 'x', 1,
@@ -98,7 +101,18 @@ pub async fn cenario(pool: PgPool) -> Cenario {
     .unwrap();
 
     Cenario {
-        services: build_services(&settings_teste(), &pool, &EventBus::new()).services,
+        services: build_services(
+            &Settings {
+                site_reserva_recepcao_garantida: garantir,
+                ..settings_teste()
+            },
+            &pool,
+            &EventBus::new(),
+            std::sync::Arc::new(clarituz_infrastructure::FsStore::new(
+                std::env::temp_dir().join(format!("pousada-test-{}", uuid::Uuid::new_v4())),
+            )),
+        )
+        .services,
         ator: Ator {
             id: idfuncionario,
             login: "recep.teste".into(),
@@ -148,6 +162,7 @@ fn settings_teste() -> Settings {
         stripe_cancel_url: "https://site.teste/cancel".into(),
         sinal_percentual: 30,
         hold_minutos: 30,
+        site_reserva_recepcao_garantida: false,
         resend_api_key: None,
         email_remetente: "Pousada <teste@local>".into(),
         whatsapp_token: None,

@@ -5,7 +5,7 @@
       <p class="eyebrow">Configurações</p>
       <h2 class="est-titulo">Estabelecimento</h2>
       <p class="est-sub">
-        Dados da pousada usados em comprovantes, documentos e na impressão térmica
+        Identidade visual, dados fiscais e configurações da pousada
       </p>
     </div>
     <div class="est-acoes">
@@ -16,9 +16,6 @@
         aria-label="Ver tutorial da tela"
       >
         <mat-icon>school</mat-icon> Tutorial
-      </button>
-      <button id="tour-logo" class="btn-dark-blue" type="button" (click)="abrirLogo()">
-        <mat-icon>image</mat-icon> Alterar logo
       </button>
     </div>
   </div>
@@ -42,13 +39,6 @@
         <small>{{ endOk() ? 'logradouro, cidade e CEP' : 'complete o endereço' }}</small>
       </span>
     </div>
-    <div class="est-check-item" [class.ok]="logoOk()">
-      <mat-icon>{{ logoOk() ? 'check_circle' : 'error' }}</mat-icon>
-      <span>
-        <b>Logo</b>
-        <small>{{ logoOk() ? 'enviada — aparece nos comprovantes' : 'não enviada ainda' }}</small>
-      </span>
-    </div>
     <div class="est-check-item" [class.ok]="impOk()">
       <mat-icon>{{ impOk() ? 'check_circle' : 'error' }}</mat-icon>
       <span>
@@ -57,6 +47,8 @@
       </span>
     </div>
   </div>
+
+  <app-identidade-visual id="tour-logo" />
 
   <!-- ================= Formulários ================= -->
   <div class="est-secoes">
@@ -682,65 +674,6 @@
           (click)="registrar()"
         >
           <mat-icon>save</mat-icon> Registrar
-        </button>
-      </div>
-    </div>
-  </div>
-}
-
-<!-- ================= Modal: Alterar logo ================= -->
-@if (modalLogo()) {
-  <div class="overlay" (click.self)="modalLogo.set(false)">
-    <div class="modal-inn" role="dialog" aria-modal="true" aria-label="Alterar logo">
-      <div class="modal-head">
-        <h5><mat-icon>image</mat-icon> Logo do estabelecimento</h5>
-        <button class="close" type="button" (click)="modalLogo.set(false)" aria-label="Fechar">
-          <mat-icon>close</mat-icon>
-        </button>
-      </div>
-      <div class="modal-body">
-        <div class="logo-box" [class.vazia]="!logoPreview()">
-          @if (logoPreview()) {
-            <img
-              loading="lazy"
-              decoding="async"
-              class="logo-img"
-              [src]="logoPreview()"
-              alt="Logo do estabelecimento"
-            />
-          } @else {
-            <div class="logo-vazia">
-              <mat-icon>add_photo_alternate</mat-icon>
-              <span>Nenhuma logo enviada</span>
-            </div>
-          }
-        </div>
-        <label class="est-upload">
-          <mat-icon>cloud_upload</mat-icon>
-          {{ logoArquivo() ? logoArquivo()!.name : 'Escolher arquivo de imagem' }}
-          <input
-            type="file"
-            hidden
-            accept="image/png,image/jpeg,image/webp,image/svg+xml"
-            (change)="selecionarLogo($event)"
-            aria-label="Arquivo da logo"
-          />
-        </label>
-        <small class="est-dica"
-          >PNG, JPG, WEBP ou SVG — máximo 2 MB. Fundo transparente fica melhor no
-          comprovante.</small
-        >
-      </div>
-      <div class="modal-foot">
-        <button class="btn-gray" type="button" (click)="modalLogo.set(false)">Cancelar</button>
-        <button
-          class="btn-dark-blue"
-          type="button"
-          [disabled]="!logoArquivo() || enviando()"
-          (click)="enviarLogo()"
-        >
-          <mat-icon>{{ enviando() ? 'hourglass_top' : 'save' }}</mat-icon>
-          {{ enviando() ? 'Enviando…' : 'Salvar logo' }}
         </button>
       </div>
     </div>

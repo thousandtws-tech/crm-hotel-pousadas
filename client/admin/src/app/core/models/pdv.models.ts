@@ -4,12 +4,25 @@ import { Page } from './comum.models';
 import { ContaFinanceira } from './financeiro.models';
 import { Funcionario } from './funcionarios.models';
 import { FormaPagamento } from './pagamentos.models';
-import { ReservaResumo } from './reservas.models';
 
 export type PdvComandaTipo = 'mesa' | 'quarto' | 'balcao';
 export type PdvComandaStatus = 'aberta' | 'fechada' | 'cancelada';
 export type PdvItemStatus = 'pendente' | 'em_preparo' | 'pronto' | 'entregue' | 'cancelado';
 export type PdvComissaoStatus = 'pendente' | 'paga';
+
+export interface EstadiaPdvView {
+  id: number;
+  cliente_nome: string;
+  acomodacao_nome: string;
+  acomodacao_numero: number;
+  idquarto: number | null;
+  quarto_numero: string | null;
+  consumo_lancado: boolean;
+  valor_lancado: string;
+  idcomanda_aberta: number | null;
+  itens_abertos: number;
+  valor_aberto: string;
+}
 
 export interface MesaView {
   id: number;
@@ -104,6 +117,7 @@ export interface AbrirComandaInput {
   tipo: PdvComandaTipo;
   idmesa?: number | null;
   idquarto?: number | null;
+  idreserva?: number | null;
   idcliente?: number | null;
   idgarcom?: number | null;
   rotulo?: string | null;
@@ -207,5 +221,5 @@ export interface PainelPdv {
   contas: ContaFinanceira[];
   formas: FormaPagamento[];
   funcionarios: Funcionario[];
-  reservas_estadia: ReservaResumo[];
+  reservas_estadia: EstadiaPdvView[];
 }

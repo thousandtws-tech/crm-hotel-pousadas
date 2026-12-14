@@ -31,6 +31,7 @@ impl AppError {
             DomainError::Validacao(_) => "VALIDACAO",
             DomainError::NaoEncontrado(_) => "NAO_ENCONTRADO",
             DomainError::Conflito(_) => "CONFLITO",
+            DomainError::CpfJaCadastrado => "CPF_JA_CADASTRADO",
             DomainError::RegraNegocio(_) => "REGRA_NEGOCIO",
             DomainError::Proibido(_) => "PROIBIDO",
             DomainError::NaoAutenticado(_) => "NAO_AUTENTICADO",

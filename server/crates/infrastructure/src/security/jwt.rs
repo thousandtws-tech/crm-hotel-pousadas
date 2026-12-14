@@ -11,7 +11,7 @@ pub struct JwtIssuer {
 impl JwtIssuer {
     pub fn new(secret: &str) -> Self {
         let mut validation = Validation::default();
-        validation.set_issuer(&["clarituz-api"]);
+        validation.set_issuer(&[TokenClaims::EMISSOR_CRM, TokenClaims::EMISSOR_CONTABIL]);
         validation.set_required_spec_claims(&["exp", "sub", "iss"]);
         Self {
             enc: EncodingKey::from_secret(secret.as_bytes()),

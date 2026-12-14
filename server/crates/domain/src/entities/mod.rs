@@ -47,7 +47,8 @@ pub use contrato::ContratoCorporativo;
 pub use distribuicao::*;
 pub use documento::ClienteDocumento;
 pub use estabelecimento::{
-    EnderecoEstabelecimento, Estabelecimento, JanelaTemporada, LogoEstabelecimento,
+    AlteracaoLogo, DadosIdentidadeVisual, EnderecoEstabelecimento, Estabelecimento,
+    IdentidadeVisual, JanelaTemporada, LogoEstabelecimento,
 };
 pub use estacionamento::VagaEstacionamento;
 pub use estoque::{

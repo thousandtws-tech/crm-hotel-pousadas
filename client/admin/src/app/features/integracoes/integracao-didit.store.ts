@@ -1,5 +1,6 @@
 // Lógica e estado de integracao-didit — separada da camada de UI (integracao-didit.component.ts).
 // O componente herda os membros; templates e comportamento não mudam.
+import { HttpErrorResponse } from '@angular/common/http';
 import { effect, inject, input, signal, Directive } from '@angular/core';
 import { FormControl, FormBuilder } from '@angular/forms';
 import { IntegracoesApi } from '@core/api/integracoes.api';
@@ -27,6 +28,7 @@ export abstract class IntegracaoDiditStore {
   readonly ambiente = input<M.AmbienteIntegracao, string>('producao', {
     transform: (v) => (v === 'teste' ? 'teste' : 'producao'),
   });
+  protected readonly falhou = signal(false);
   protected readonly carregando = signal(true);
   protected readonly salvando = signal(false);
   protected readonly salvandoCfg = signal(false);
@@ -72,7 +74,8 @@ export abstract class IntegracaoDiditStore {
     this.limpar.update((l) => ({ ...l, [nome]: !l[nome] }));
   }
 
-  private carregar(): void {
+  protected carregar(): void {
+    this.falhou.set(false);
     this.carregando.set(true);
     this.api.buscar('didit', this.ambiente()).subscribe({
       next: (i) => {
@@ -82,7 +85,8 @@ export abstract class IntegracaoDiditStore {
         this.fExigir.setValue(i?.config?.['exigir_verificacao'] === true);
         this.carregando.set(false);
       },
-      error: () => {
+      error: (erro: unknown) => {
+        this.falhou.set(!(erro instanceof HttpErrorResponse && erro.status === 404));
         this.i.set(null);
         this.carregando.set(false);
       },

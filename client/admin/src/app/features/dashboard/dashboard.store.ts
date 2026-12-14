@@ -1,11 +1,12 @@
 // Lógica e estado de dashboard — separada da camada de UI (dashboard.component.ts).
-// O componente herda os membros; templates e comportamento não mudam.
-import { computed, inject, signal, OnInit, effect, Directive } from '@angular/core';
+import { computed, inject, signal, OnInit, effect, Directive, DestroyRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RelatoriosApi } from '@core/api/relatorios.api';
 import type { StatusReserva } from '@core/models/comum.models';
 import {
-  DashboardCards,
   DashboardResponse,
+  PainelFinanceiro,
+  PendenciaDia,
   PontoSerie,
   ResumoFinanceiro,
 } from '@core/models/relatorios.models';
@@ -15,12 +16,22 @@ import { TourService } from '@core/services/tour.service';
 import { EChartOption } from '@shared/components/echart/echart.component';
 
 type Preset = 'd7' | 'd30' | 'mes' | 'mesAnt';
+type Movimento = 'chegadas' | 'saidas';
+
+const PERIODOS: { id: Preset; rotulo: string }[] = [
+  { id: 'd7', rotulo: '7 dias' },
+  { id: 'd30', rotulo: '30 dias' },
+  { id: 'mes', rotulo: 'Este mês' },
+  { id: 'mesAnt', rotulo: 'Mês passado' },
+];
 
 const BRL = new Intl.NumberFormat('pt-BR', {
   style: 'currency',
   currency: 'BRL',
 });
 const COMPACTO = new Intl.NumberFormat('pt-BR', {
+  style: 'currency',
+  currency: 'BRL',
   notation: 'compact',
   maximumFractionDigits: 1,
 });
@@ -29,6 +40,25 @@ const num = (v: string | null | undefined): number => {
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;
 };
+
+function respostaOperacionalValida(d: DashboardResponse | null | undefined): d is DashboardResponse {
+  if (!d?.cards) return false;
+  const c = d.cards;
+  return [c.total_acomodacoes, c.acomodacoes_ocupadas, c.hospedes_atuais, c.checkins_hoje,
+      c.checkouts_hoje, c.checkins_pendentes_hoje, c.checkouts_pendentes_hoje]
+      .every((n) => Number.isFinite(n)) &&
+    Array.isArray(d.ultimas_reservas) && Array.isArray(d.checkins_pendentes) &&
+    Array.isArray(d.checkouts_pendentes);
+}
+
+function respostaFinanceiraValida(p: PainelFinanceiro | null | undefined): p is PainelFinanceiro {
+  if (!p?.resumo) return false;
+  const r = p.resumo;
+  return [r.recebido, r.previsto, r.recebido_online]
+    .every((v) => v != null && String(v).trim() !== '' && Number.isFinite(Number(v))) &&
+    [p.serie_recebido, p.serie_reservas, p.serie_por_pagamento, p.serie_por_acomodacao]
+      .every(Array.isArray);
+}
 
 /** ISO local — toISOString() em UTC poderia virar o dia no fuso brasileiro. */
 const isoLocal = (d: Date): string =>
@@ -58,32 +88,57 @@ function rangeDe(p: Preset): [Date, Date] {
   return [ini, fim];
 }
 
-function axisCategoria(): Record<string, unknown> {
+function barrasDiarias(pontos: PontoSerie[], emReais: boolean): EChartOption {
   return {
-    type: 'category',
-    boundaryGap: false,
-    axisLine: { lineStyle: { color: '#dde6eb' } },
-    axisTick: { show: false },
-    axisLabel: { color: '#8fa3ab', fontSize: 11 },
-  };
-}
-function axisValor(): Record<string, unknown> {
-  return {
-    type: 'value',
-    axisLabel: {
-      color: '#8fa3ab',
-      fontSize: 11,
-      formatter: (v: number) => COMPACTO.format(v),
+    animation: false,
+    grid: { left: 8, right: 16, top: 18, bottom: 8, containLabel: true },
+    tooltip: {
+      trigger: 'axis',
+      renderMode: 'richText',
+      axisPointer: { type: 'shadow' },
+      valueFormatter: (v) => emReais ? BRL.format(Number(v)) : String(v),
     },
-    splitLine: { lineStyle: { color: '#eef2f5' } },
+    xAxis: {
+      type: 'category',
+      data: pontos.map((p) => p.rotulo),
+      axisLine: { lineStyle: { color: '#d2dfe5' } },
+      axisTick: { show: false },
+      axisLabel: { hideOverlap: true, color: '#526973', fontSize: 11 },
+    },
+    yAxis: {
+      type: 'value',
+      minInterval: emReais ? 0.01 : 1,
+      splitNumber: 4,
+      axisLabel: {
+        color: '#526973',
+        fontSize: 11,
+        formatter: (v: number) => emReais ? COMPACTO.format(v) : String(v),
+      },
+      splitLine: { lineStyle: { color: '#e7eef1' } },
+    },
+    series: [{
+      name: emReais ? 'Recebido' : 'Reservas criadas',
+      type: 'bar',
+      barMaxWidth: 24,
+      data: pontos.map((p) => emReais ? num(p.valor) : p.quantidade),
+      itemStyle: { color: '#246d80', borderRadius: [4, 4, 0, 0] },
+    }],
   };
 }
-const TOOLTIP_BRL = {
-  trigger: 'axis' as const,
-  valueFormatter: (v: unknown) => BRL.format(Number(v)),
-};
-function ttItem(fmtExtra: (p: { name: string; value: number }) => string) {
-  return (p: unknown) => fmtExtra(p as { name: string; value: number });
+
+function detalharMovimento(itens: PendenciaDia[], campo: 'entradaprevista' | 'saidaprevista', hoje: string) {
+  return itens.map((item) => ({
+    ...item,
+    atrasada: !!item[campo] && item[campo].slice(0, 10) < hoje,
+    data: item[campo],
+  }));
+}
+
+function barrasDeValores(pontos: PontoSerie[]) {
+  const linhas = pontos.map((p) => ({ rotulo: p.rotulo, valor: num(p.valor) }))
+    .filter((p) => p.valor !== 0);
+  const maximo = Math.max(0, ...linhas.map((p) => Math.abs(p.valor))) || 1;
+  return linhas.map((p) => ({ ...p, largura: Math.abs(p.valor) / maximo * 100 }));
 }
 
 @Directive()
@@ -92,6 +147,7 @@ export abstract class DashboardStore implements OnInit {
   private readonly relatoriosApi = inject(RelatoriosApi);
   private readonly notify = inject(NotifyService);
   private readonly tour = inject(TourService);
+  private readonly destroyRef = inject(DestroyRef);
 
   // getter (não campo): sessão aberta após a meia-noite mostra o novo dia.
   protected get hoje(): Date {
@@ -99,15 +155,22 @@ export abstract class DashboardStore implements OnInit {
   }
   protected readonly carregandoOps = signal(true);
   protected readonly carregandoFin = signal(true);
+  protected readonly erroOps = signal(false);
+  protected readonly erroFin = signal(false);
+  protected readonly finPronto = signal(false);
+  private opsDia: string | null = null;
+  private finPeriodo: string | null = null;
   protected readonly dados = signal<DashboardResponse | null>(null);
   protected readonly resumo = signal<ResumoFinanceiro | null>(null);
-  protected readonly serieRecebido = signal<PontoSerie[]>([]);
-  protected readonly serieReservas = signal<PontoSerie[]>([]);
-  protected readonly seriePagamento = signal<PontoSerie[]>([]);
-  protected readonly serieAcomodacao = signal<PontoSerie[]>([]);
+  private readonly serieRecebido = signal<PontoSerie[]>([]);
+  private readonly serieReservas = signal<PontoSerie[]>([]);
+  private readonly seriePagamento = signal<PontoSerie[]>([]);
+  private readonly serieAcomodacao = signal<PontoSerie[]>([]);
+  protected readonly periodos = PERIODOS;
   protected readonly preset = signal<Preset>('d30');
   protected readonly ini = signal<Date>(new Date());
   protected readonly fim = signal<Date>(new Date());
+  protected readonly expandidos = signal<ReadonlySet<Movimento>>(new Set());
 
   protected readonly ocupacao = computed(() => {
     const c = this.dados()?.cards;
@@ -117,6 +180,38 @@ export abstract class DashboardStore implements OnInit {
 
   protected readonly totalRecebido = computed(() =>
     this.serieRecebido().reduce((acc, p) => acc + num(p.valor), 0),
+  );
+  protected readonly diasComRecebimentos = computed(() =>
+    this.serieRecebido().filter((p) => num(p.valor) !== 0),
+  );
+  protected readonly diasComReservas = computed(() =>
+    this.serieReservas().filter((p) => p.quantidade > 0),
+  );
+  protected readonly totalReservas = computed(() =>
+    this.serieReservas().reduce((total, p) => total + (p.quantidade ?? 0), 0),
+  );
+  protected readonly pagamentos = computed(() => barrasDeValores(this.seriePagamento()));
+  protected readonly estadias = computed(() => barrasDeValores(this.serieAcomodacao()));
+
+  protected readonly movimentos = computed(() => {
+    const d = this.dados();
+    if (!d) return [];
+    const hoje = isoLocal(this.hoje);
+    return [
+      {
+        id: 'chegadas' as const, rotulo: 'Chegadas', icone: 'login',
+        feitas: d.cards.checkins_hoje, pendentes: d.cards.checkins_pendentes_hoje,
+        itens: detalharMovimento(d.checkins_pendentes, 'entradaprevista', hoje),
+      },
+      {
+        id: 'saidas' as const, rotulo: 'Saídas', icone: 'logout',
+        feitas: d.cards.checkouts_hoje, pendentes: d.cards.checkouts_pendentes_hoje,
+        itens: detalharMovimento(d.checkouts_pendentes, 'saidaprevista', hoje),
+      },
+    ];
+  });
+  protected readonly atrasos = computed(() =>
+    this.movimentos().reduce((total, grupo) => total + grupo.itens.filter((p) => p.atrasada).length, 0),
   );
 
   constructor() {
@@ -163,24 +258,30 @@ export abstract class DashboardStore implements OnInit {
     this.carregarFin();
   }
 
+  private seqOps = 0;
+
   carregarOps(): void {
     this.carregandoOps.set(true);
-    this.relatoriosApi.dashboard().subscribe({
+    this.erroOps.set(false);
+    const dia = isoLocal(this.hoje);
+    if (this.opsDia !== dia) this.dados.set(null);
+    const seq = ++this.seqOps;
+    this.relatoriosApi.dashboard().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (d) => {
-        // normalização na borda: payload parcial (mock/seção ausente)
-        // não pode envenenar o signal e derrubar a view inteira.
-        this.dados.set({
-          ...d,
-          cards: d.cards ?? ({} as DashboardCards),
-          checkins_pendentes: d.checkins_pendentes ?? [],
-          checkouts_pendentes: d.checkouts_pendentes ?? [],
-          ultimas_reservas: d.ultimas_reservas ?? [],
-        });
+        if (seq !== this.seqOps) return;
         this.carregandoOps.set(false);
+        if (!respostaOperacionalValida(d)) {
+          this.erroOps.set(true);
+          return;
+        }
+        this.opsDia = dia;
+        this.dados.set(d);
       },
       error: (e) => {
+        if (seq !== this.seqOps) return;
         this.carregandoOps.set(false);
-        this.notify.erro(e);
+        this.erroOps.set(true);
+        if (!this.dados()) this.notify.erro(e);
       },
     });
   }
@@ -191,216 +292,52 @@ export abstract class DashboardStore implements OnInit {
 
   carregarFin(): void {
     this.carregandoFin.set(true);
+    this.erroFin.set(false);
     const seq = ++this.seqFin;
     const i = isoLocal(this.ini());
     const f = isoLocal(this.fim());
+    const periodo = `${i}/${f}`;
+    if (periodo !== this.finPeriodo) {
+      this.finPronto.set(false);
+      this.resumo.set(null);
+    }
     // 1 request consolidada — o backend resolve as 5 leituras em paralelo.
-    this.relatoriosApi.painelFinanceiro(i, f).subscribe({
+    this.relatoriosApi.painelFinanceiro(i, f).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (p) => {
         if (seq !== this.seqFin) return;
-        this.resumo.set(p.resumo ?? null);
-        // `?? []` na borda da API: payload parcial não pode envenenar o
-        // signal — um computed que lê .reduce/.map quebraria a view toda.
-        this.serieRecebido.set(p.serie_recebido ?? []);
-        this.serieReservas.set(p.serie_reservas ?? []);
-        this.seriePagamento.set(p.serie_por_pagamento ?? []);
-        this.serieAcomodacao.set(p.serie_por_acomodacao ?? []);
         this.carregandoFin.set(false);
+        if (!respostaFinanceiraValida(p)) {
+          this.erroFin.set(true);
+          return;
+        }
+        this.finPeriodo = periodo;
+        this.resumo.set(p.resumo);
+        this.serieRecebido.set(p.serie_recebido);
+        this.serieReservas.set(p.serie_reservas);
+        this.seriePagamento.set(p.serie_por_pagamento);
+        this.serieAcomodacao.set(p.serie_por_acomodacao);
+        this.finPronto.set(true);
       },
       error: (e) => {
         if (seq !== this.seqFin) return;
-        this.resumo.set(null);
-        this.notify.erro(e);
+        this.erroFin.set(true);
         this.carregandoFin.set(false);
+        if (!this.finPronto()) this.notify.erro(e);
       },
     });
   }
 
-  /* ================= gráficos ================= */
+  protected readonly optFluxo = computed(() => barrasDiarias(this.serieRecebido(), true));
+  protected readonly optReservas = computed(() => barrasDiarias(this.serieReservas(), false));
 
-  protected readonly optFluxo = computed<EChartOption>(() => ({
-    tooltip: TOOLTIP_BRL,
-    grid: { left: 6, right: 14, top: 18, bottom: 4, containLabel: true },
-    xAxis: {
-      ...axisCategoria(),
-      data: this.serieRecebido().map((p) => p.rotulo),
-    },
-    yAxis: axisValor(),
-    series: [
-      {
-        name: 'Recebido',
-        type: 'line',
-        smooth: true,
-        symbol: 'circle',
-        symbolSize: 5,
-        data: this.serieRecebido().map((p) => num(p.valor)),
-        lineStyle: { color: '#1a6f8a', width: 2.5 },
-        itemStyle: { color: '#1a6f8a' },
-        areaStyle: {
-          color: {
-            type: 'linear',
-            x: 0,
-            y: 0,
-            x2: 0,
-            y2: 1,
-            colorStops: [
-              { offset: 0, color: 'rgba(26,111,138,0.22)' },
-              { offset: 1, color: 'rgba(26,111,138,0.01)' },
-            ],
-          },
-        },
-      },
-    ],
-  }));
-
-  protected readonly optOcupacao = computed<EChartOption>(() => ({
-    series: [
-      {
-        type: 'gauge',
-        startAngle: 205,
-        endAngle: -25,
-        min: 0,
-        max: 100,
-        radius: '100%',
-        center: ['50%', '58%'],
-        progress: {
-          show: true,
-          width: 15,
-          roundCap: true,
-          itemStyle: { color: '#054054' },
-        },
-        axisLine: {
-          roundCap: true,
-          lineStyle: { width: 15, color: [[1, '#e8eff3']] },
-        },
-        pointer: { show: false },
-        axisTick: { show: false },
-        splitLine: { show: false },
-        axisLabel: { show: false },
-        title: {
-          show: true,
-          offsetCenter: [0, '32%'],
-          fontSize: 11,
-          fontWeight: 600,
-          color: '#7d97a1',
-        },
-        detail: {
-          valueAnimation: true,
-          fontSize: 38,
-          fontWeight: 800,
-          color: '#054054',
-          offsetCenter: [0, '-4%'],
-          formatter: '{value}%',
-        },
-        data: [{ value: this.ocupacao(), name: 'ACOMODAÇÕES OCUPADAS' }],
-      },
-    ],
-  }));
-
-  protected readonly optReservas = computed<EChartOption>(() => ({
-    tooltip: {
-      trigger: 'axis',
-      formatter: ttItem((p) => `${p.name}<br/><b>${p.value}</b> reserva(s)`),
-    },
-    grid: { left: 6, right: 10, top: 14, bottom: 4, containLabel: true },
-    xAxis: {
-      ...axisCategoria(),
-      boundaryGap: true,
-      data: this.serieReservas().map((p) => p.rotulo),
-    },
-    yAxis: {
-      type: 'value',
-      minInterval: 1,
-      axisLabel: { color: '#8fa3ab', fontSize: 11 },
-      splitLine: { lineStyle: { color: '#eef2f5' } },
-    },
-    series: [
-      {
-        name: 'Reservas',
-        type: 'bar',
-        barMaxWidth: 18,
-        data: this.serieReservas().map((p) => p.quantidade),
-        itemStyle: { color: '#054054', borderRadius: [3, 3, 0, 0] },
-      },
-    ],
-  }));
-
-  protected readonly optAcomodacao = computed<EChartOption>(() => {
-    const pts = [...this.serieAcomodacao()].reverse();
-    return {
-      tooltip: {
-        trigger: 'item',
-        formatter: ttItem((p) => `${p.name}<br/><b>${BRL.format(p.value)}</b>`),
-      },
-      grid: { left: 6, right: 70, top: 8, bottom: 4, containLabel: true },
-      xAxis: {
-        type: 'value',
-        splitLine: { show: false },
-        axisLabel: { show: false },
-      },
-      yAxis: {
-        type: 'category',
-        data: pts.map((p) => p.rotulo),
-        axisLine: { show: false },
-        axisTick: { show: false },
-        axisLabel: { color: '#5d6d7e', fontSize: 11 },
-      },
-      series: [
-        {
-          name: 'Receita',
-          type: 'bar',
-          barMaxWidth: 16,
-          data: pts.map((p) => num(p.valor)),
-          itemStyle: { color: '#1a6f8a', borderRadius: [0, 3, 3, 0] },
-          label: {
-            show: true,
-            position: 'right',
-            color: '#40525d',
-            fontSize: 11,
-            fontWeight: 600,
-            formatter: (p: { value: unknown }) => BRL.format(Number(p.value)),
-          },
-        },
-      ],
-    };
-  });
-
-  protected readonly optPagamento = computed<EChartOption>(() => ({
-    tooltip: {
-      trigger: 'item',
-      formatter: ttItem((p) => `${p.name}<br/><b>${BRL.format(p.value)}</b>`),
-    },
-    legend: {
-      bottom: 0,
-      itemWidth: 10,
-      itemHeight: 10,
-      textStyle: { color: '#5d6d7e', fontSize: 11 },
-    },
-    series: [
-      {
-        name: 'Pagamento',
-        type: 'pie',
-        radius: ['52%', '76%'],
-        center: ['50%', '44%'],
-        avoidLabelOverlap: true,
-        itemStyle: { borderRadius: 4, borderColor: '#fff', borderWidth: 2 },
-        label: {
-          show: true,
-          formatter: '{d}%',
-          fontSize: 11,
-          color: '#40525d',
-          fontWeight: 600,
-        },
-        data: this.seriePagamento().map((p, i) => ({
-          name: p.rotulo,
-          value: num(p.valor),
-          itemStyle: {
-            color: ['#054054', '#1a6f8a', '#4b95ab', '#8ab4c4', '#b9ccd4'][i % 5],
-          },
-        })),
-      },
-    ],
-  }));
+  alternarMovimento(id: Movimento): void {
+    this.expandidos.update((atual) => {
+      const proximo = new Set(atual);
+      if (proximo.has(id)) proximo.delete(id);
+      else proximo.add(id);
+      return proximo;
+    });
+  }
 
   /* ================= helpers ================= */
 
@@ -413,10 +350,10 @@ export abstract class DashboardStore implements OnInit {
 
   /** Status na paleta da pousada (o STATUS_RESERVA global é do legado). */
   private readonly STATUS: Record<StatusReserva, { rotulo: string; bg: string; fg: string }> = {
-    p: { rotulo: 'Pendente', bg: '#eef2f5', fg: '#8a6200' },
-    i: { rotulo: 'Hospedado', bg: '#eef2f5', fg: '#1a6f8a' },
+    p: { rotulo: 'Pendente', bg: '#fff1dd', fg: '#784916' },
+    i: { rotulo: 'Hospedado', bg: '#e7f3ed', fg: '#215747' },
     f: { rotulo: 'Finalizado', bg: '#eef2f5', fg: '#40525d' },
-    c: { rotulo: 'Cancelada', bg: '#eef2f5', fg: '#7d97a1' },
+    c: { rotulo: 'Cancelada', bg: '#faeded', fg: '#773838' },
   };
 
   statusRotulo(s: string): string {
@@ -432,81 +369,38 @@ export abstract class DashboardStore implements OnInit {
   iniciarTour(): void {
     this.tour.iniciar([
       {
+        element: '#tour-movimento',
         popover: {
-          title: 'Bem-vindo ao Dashboard!',
-          description:
-            'A visão de raio-x da pousada — operação de <b>hoje</b> e resultado ' +
-            'financeiro do <b>período</b> escolhido. Avance com <b>Próximo</b>.',
-        },
-      },
-      {
-        element: '#tour-slicer',
-        popover: {
-          title: 'Slicer de período',
-          description:
-            'Como no Power BI: este filtro controla <b>todos</b> os gráficos e ' +
-            'os valores de Recebido/Previsto. Os números de chegadas, saídas e ' +
-            'ocupação são sempre de <b>agora</b>.',
-          side: 'bottom',
-        },
-      },
-      {
-        element: '#tour-kpis',
-        popover: {
-          title: 'Os tiles de indicadores',
-          description:
-            'Hóspedes na casa, <b>ocupação</b> com barra de progresso, ' +
-            '<b>chegadas e saídas pendentes</b> (em dourado quando há ' +
-            'pendência) e os valores financeiros do período.',
-          side: 'bottom',
-        },
-      },
-      {
-        element: '#tour-receita',
-        popover: {
-          title: 'Receita recebida',
-          description:
-            'A área teal mostra o caixa que entrou por dia no período ' +
-            'escolhido no slicer. O total aparece no canto do card.',
-          side: 'top',
+          title: 'Chegadas e saídas',
+          description: 'Abra uma reserva pela lista. O aviso de atraso indica uma entrada ou saída prevista para um dia anterior.',
         },
       },
       {
         element: '#tour-ocupacao',
         popover: {
-          title: 'Taxa de ocupação',
-          description:
-            'O <b>medidor</b> mostra quantos quartos estão ocupados ' +
-            'neste momento — sempre em tempo real.',
-          side: 'top',
+          title: 'Ocupação agora',
+          description: 'Veja quantos hóspedes estão na pousada e quantas acomodações estão ocupadas.',
         },
       },
       {
-        element: '#tour-movimento',
+        element: '#tour-slicer',
         popover: {
-          title: 'Movimento de hoje',
-          description:
-            'A lista de trabalho da recepção: <b>quem chega</b> e <b>quem sai</b>. ' +
-            'Clique numa linha para abrir a reserva e fazer o check-in/check-out.',
-          side: 'top',
+          title: 'Escolha um período',
+          description: 'A data escolhida atualiza os resultados desta seção. A operação da recepção continua mostrando o dia atual.',
+        },
+      },
+      {
+        element: '#tour-receita',
+        popover: {
+          title: 'Recebimentos por dia',
+          description: 'Cada barra mostra o dinheiro registrado naquele dia. Passe o mouse para ver o valor exato.',
         },
       },
       {
         element: '#tour-reservas',
         popover: {
           title: 'Últimas reservas',
-          description:
-            'As reservas mais recentes com situação e período. ' +
-            '<b>Ver todas</b> leva ao módulo completo de Reservas.',
-          side: 'top',
-        },
-      },
-      {
-        popover: {
-          title: 'Pronto!',
-          description:
-            'Tudo atualiza <b>em tempo real</b>: um check-in feito em outra aba ' +
-            'reflete aqui automaticamente. Bom turno!',
+          description: 'Abra uma reserva pela lista ou selecione Ver todas para consultar o histórico.',
         },
       },
     ]);

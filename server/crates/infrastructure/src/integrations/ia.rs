@@ -489,6 +489,7 @@ impl IaProvedor for AnthropicAdapter {
 // -- xAI Grok ----------------------------------------------------------------
 
 pub struct XaiAdapter {
+    provedor: ProvedorIntegracao,
     leitura: Client,
     geracao: Client,
     api_key: String,
@@ -498,10 +499,45 @@ pub struct XaiAdapter {
 impl XaiAdapter {
     pub fn new(c: &CredenciaisIa) -> Self {
         Self {
+            provedor: ProvedorIntegracao::Xai,
             leitura: http(TIMEOUT_LEITURA),
             geracao: http(TIMEOUT_GERACAO),
             api_key: c.api_key.clone(),
             base: base_da(c, XAI_BASE),
+        }
+    }
+    fn muse(c: &CredenciaisIa) -> Self {
+        Self {
+            provedor: ProvedorIntegracao::Muse,
+            base: "https://api.meta.ai".into(),
+            leitura: Self::cliente_muse(TIMEOUT_LEITURA),
+            geracao: Self::cliente_muse(TIMEOUT_GERACAO),
+            ..Self::new(c)
+        }
+    }
+
+    fn cliente_muse(timeout: Duration) -> Client {
+        Client::builder()
+            .timeout(timeout)
+            .https_only(true)
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+            .expect("static Meta HTTP configuration")
+    }
+
+    async fn erro_resposta(&self, contexto: &str, r: reqwest::Response) -> DomainError {
+        if self.provedor != ProvedorIntegracao::Muse {
+            return erro_status(contexto, r).await;
+        }
+        let status = r.status();
+        match status.as_u16() {
+            401 | 403 => DomainError::regra(format!(
+                "Chave da Meta recusada ou acesso indisponivel ({status})."
+            )),
+            429 => DomainError::regra(
+                "Limite da Meta Model API atingido. Tente novamente em instantes.",
+            ),
+            _ => DomainError::regra(format!("A Meta Model API recusou a chamada ({status}).")),
         }
     }
 }
@@ -509,7 +545,7 @@ impl XaiAdapter {
 #[async_trait]
 impl IaProvedor for XaiAdapter {
     fn provedor(&self) -> ProvedorIntegracao {
-        ProvedorIntegracao::Xai
+        self.provedor
     }
 
     async fn listar_modelos(&self) -> Result<Vec<IaModeloInfo>, DomainError> {
@@ -521,7 +557,7 @@ impl IaProvedor for XaiAdapter {
             .await
             .map_err(|e| erro_http("xai.models", &e))?;
         if !r.status().is_success() {
-            return Err(erro_status("xai.models", r).await);
+            return Err(self.erro_resposta("ia.models", r).await);
         }
         let resp: serde_json::Value = r.json().await.map_err(|e| erro_http("xai.parse", &e))?;
         Ok(resp["data"]
@@ -529,8 +565,16 @@ impl IaProvedor for XaiAdapter {
             .into_iter()
             .flatten()
             .filter_map(|m| {
+                let id = m["id"].as_str()?;
+                if self.provedor == ProvedorIntegracao::Muse
+                    && !["muse-spark-", "muse-wonder-", "muse-ember-"]
+                        .iter()
+                        .any(|p| id.starts_with(p))
+                {
+                    return None;
+                }
                 Some(IaModeloInfo {
-                    id: m["id"].as_str()?.to_string(),
+                    id: id.to_string(),
                     nome: None,
                     criado_epoch: m["created"].as_i64(),
                 })
@@ -597,7 +641,11 @@ impl IaProvedor for XaiAdapter {
                 .collect::<Vec<_>>());
         }
         if let Some(mt) = input.max_tokens {
-            corpo["max_tokens"] = serde_json::json!(mt);
+            corpo[if self.provedor == ProvedorIntegracao::Muse {
+                "max_completion_tokens"
+            } else {
+                "max_tokens"
+            }] = serde_json::json!(mt);
         }
         if let Some(t) = input.temperatura {
             corpo["temperature"] = serde_json::json!(t);
@@ -611,7 +659,7 @@ impl IaProvedor for XaiAdapter {
             .await
             .map_err(|e| erro_http("xai.chat", &e))?;
         if !r.status().is_success() {
-            return Err(erro_status("xai.chat", r).await);
+            return Err(self.erro_resposta("ia.chat", r).await);
         }
         let resp: serde_json::Value = r.json().await.map_err(|e| erro_http("xai.parse", &e))?;
         let escolha = &resp["choices"][0];
@@ -639,7 +687,7 @@ impl IaProvedor for XaiAdapter {
             })
             .collect();
         Ok(IaGeracao {
-            provedor: "xai".into(),
+            provedor: self.provedor.as_str().into(),
             modelo: input.modelo.clone(),
             texto,
             id_provedor: resp["id"].as_str().map(str::to_string),
@@ -654,7 +702,7 @@ impl IaProvedor for XaiAdapter {
     fn capabilities(&self) -> serde_json::Value {
         serde_json::json!({
             "chat": true, "streaming": false, "function_calling": true,
-            "structured_outputs": false, "vision": true, "search": true,
+            "structured_outputs": false, "vision": self.provedor != ProvedorIntegracao::Muse, "search": self.provedor != ProvedorIntegracao::Muse,
             "api": "chat_completions",
         })
     }
@@ -666,6 +714,7 @@ fn adapter_da(c: &CredenciaisIa, provedor: ProvedorIntegracao) -> Arc<dyn IaProv
         ProvedorIntegracao::Openai => Arc::new(OpenAiAdapter::new(c)),
         ProvedorIntegracao::Anthropic => Arc::new(AnthropicAdapter::new(c)),
         ProvedorIntegracao::Xai => Arc::new(XaiAdapter::new(c)),
+        ProvedorIntegracao::Muse => Arc::new(XaiAdapter::muse(c)),
         _ => unreachable!("adapter IA para provedor não-IA"),
     }
 }
@@ -841,5 +890,117 @@ mod tests {
             ..c
         };
         assert_eq!(base_da(&c2, OPENAI_BASE), OPENAI_BASE);
+    }
+}
+
+#[cfg(test)]
+mod muse_contract {
+    use super::*;
+    use clarituz_domain::entities::IaMensagem;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    #[tokio::test]
+    async fn muse_usa_endpoint_oficial_e_contrato_chat() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let endpoint = format!("http://{}", listener.local_addr().unwrap());
+        let c = CredenciaisIa {
+            idintegracao: 1,
+            api_key: "qa-muse-ficticia".into(),
+            modelo_padrao: Some("muse-spark-1.3".into()),
+            base_url: Some("https://extraneous.invalid".into()),
+        };
+        let mut a = XaiAdapter::muse(&c);
+        assert_eq!(a.provedor(), ProvedorIntegracao::Muse);
+        assert_eq!(a.base, "https://api.meta.ai");
+        a.base = endpoint;
+        a.leitura = http(Duration::from_secs(5));
+        a.geracao = http(Duration::from_secs(5));
+
+        let mock = tokio::spawn(async move {
+            for i in 0..3 {
+                let (mut s, _) = listener.accept().await.unwrap();
+                let mut dados = Vec::new();
+                let mut buf = [0u8; 2048];
+                let (hdr, body) = loop {
+                    let n = s.read(&mut buf).await.unwrap();
+                    assert!(n > 0);
+                    dados.extend_from_slice(&buf[..n]);
+                    assert!(dados.len() < 30_000);
+                    let Some(end) = dados.windows(4).position(|w| w == b"\r\n\r\n") else {
+                        continue;
+                    };
+                    let hdr = String::from_utf8_lossy(&dados[..end]).to_string();
+                    let size = hdr
+                        .lines()
+                        .filter_map(|l| l.split_once(':'))
+                        .find(|(key, _)| key.eq_ignore_ascii_case("content-length"))
+                        .map(|(_, v)| v.trim().parse::<usize>().unwrap())
+                        .unwrap_or(0);
+                    if dados.len() >= end + 4 + size {
+                        break (hdr, dados[end + 4..end + 4 + size].to_vec());
+                    }
+                };
+                assert!(hdr
+                    .to_ascii_lowercase()
+                    .contains("authorization: bearer qa-muse-ficticia"));
+                let (status, json) = match i {
+                    0 => {
+                        assert!(hdr.starts_with("GET /v1/models "));
+                        (
+                            "200 OK",
+                            r#"{"data":[{"id":"muse-spark-1.3"},{"id":"muse-ember-1.1"},{"id":"muse-image-1.0"}]}"#,
+                        )
+                    }
+                    1 => {
+                        assert!(hdr.starts_with("POST /v1/chat/completions "));
+                        let b: serde_json::Value = serde_json::from_slice(&body).unwrap();
+                        assert_eq!(b["model"], "muse-spark-1.3");
+                        assert_eq!(b["messages"][0]["role"], "system");
+                        assert_eq!(b["messages"][1]["content"], "Teste ficticio");
+                        assert_eq!(b["max_completion_tokens"], 32);
+                        assert!(b.get("max_tokens").is_none());
+                        (
+                            "200 OK",
+                            r#"{"id":"fake-chat","choices":[{"message":{"content":"OK"},"finish_reason":"stop"}],"usage":{"prompt_tokens":11,"completion_tokens":3}}"#,
+                        )
+                    }
+                    _ => (
+                        "401 Unauthorized",
+                        r#"{"error":{"message":"do-not-expose-provider-body"}}"#,
+                    ),
+                };
+                let resp = format!("HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{json}",json.len());
+                s.write_all(resp.as_bytes()).await.unwrap();
+            }
+        });
+        let modelos = a.listar_modelos().await.unwrap();
+        assert_eq!(
+            modelos.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(),
+            ["muse-spark-1.3", "muse-ember-1.1"]
+        );
+        let out = a
+            .gerar(&IaGeracaoInput {
+                modelo: "muse-spark-1.3".into(),
+                instrucoes: Some("Responda OK.".into()),
+                mensagens: vec![IaMensagem::usuario("Teste ficticio")],
+                ferramentas: vec![],
+                max_tokens: Some(32),
+                temperatura: None,
+            })
+            .await
+            .unwrap();
+        assert_eq!(
+            (
+                out.provedor.as_str(),
+                out.texto.as_str(),
+                out.prompt_tokens,
+                out.completion_tokens
+            ),
+            ("muse", "OK", 11, 3)
+        );
+        let erro = a.listar_modelos().await.unwrap_err().to_string();
+        assert!(erro.contains("401"));
+        assert!(!erro.contains("do-not-expose-provider-body"));
+        mock.await.unwrap();
     }
 }

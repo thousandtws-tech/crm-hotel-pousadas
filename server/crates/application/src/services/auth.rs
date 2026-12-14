@@ -6,6 +6,7 @@ use crate::dto::{FuncionarioView, TokenResponse};
 use crate::error::AppResult;
 use chrono::{Duration, Utc};
 use clarituz_domain::entities::{Funcionario, NovoLog};
+use clarituz_domain::enums::NivelAcesso;
 use clarituz_domain::ports::{
     FuncionarioRepository, LogAcessoRepository, LogRepository, PasswordHasher, SessaoRepository,
     TokenIssuer,
@@ -183,15 +184,21 @@ impl AuthService {
 
     async fn emitir_tokens(&self, f: &Funcionario, ctx: &RequestCtx) -> AppResult<TokenResponse> {
         let now = Utc::now();
+        let contador = f.nivel == NivelAcesso::Contador.as_i16();
         let claims = TokenClaims {
             sub: f.id.to_string(),
             login: f.login.clone(),
             nome: f.nome.clone(),
             nivel: f.nivel,
-            financeiro: f.financeiro,
+            financeiro: f.financeiro && !contador,
             iat: now.timestamp(),
             exp: (now + Duration::seconds(self.access_ttl_secs)).timestamp(),
-            iss: "clarituz-api".into(),
+            iss: if contador {
+                TokenClaims::EMISSOR_CONTABIL
+            } else {
+                TokenClaims::EMISSOR_CRM
+            }
+            .into(),
             aud: None,
         };
         let access_token = self.issuer.emitir(&claims)?;

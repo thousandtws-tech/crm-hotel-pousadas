@@ -4,8 +4,7 @@ use axum::extract::State;
 use axum::Json;
 use clarituz_application::actor::{Ator, RequestCtx};
 use clarituz_application::dto::{
-    FuncionarioView, LoginRequest, LogoutRequest, Mensagem, RefreshRequest, RegistroInput,
-    TokenResponse,
+    FuncionarioView, LoginRequest, LogoutRequest, Mensagem, RefreshRequest, TokenResponse,
 };
 
 pub async fn login(
@@ -37,19 +36,6 @@ pub async fn logout(
 ) -> Result<Json<Mensagem>, AppError> {
     s.services.auth.logout(&body.refresh_token).await?;
     Ok(Json(Mensagem::ok("Sessão encerrada.")))
-}
-
-pub async fn register(
-    State(s): State<AppState>,
-    Json(body): Json<RegistroInput>,
-) -> Result<(axum::http::StatusCode, Json<Mensagem>), AppError> {
-    s.services.funcionarios.registrar(body).await?;
-    Ok((
-        axum::http::StatusCode::CREATED,
-        Json(Mensagem::ok(
-            "Administrador cadastrado! Faça login para continuar.",
-        )),
-    ))
 }
 
 pub async fn me(State(s): State<AppState>, ator: Ator) -> Result<Json<FuncionarioView>, AppError> {

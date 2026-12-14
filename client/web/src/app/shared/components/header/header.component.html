@@ -7,16 +7,18 @@
     <a
       routerLink="/"
       (click)="closeMobileMenu()"
-      class="group flex items-center focus:outline-none focus-visible:ring-1 focus-visible:ring-[#DDA554]"
-      aria-label="Pousada Espírito do Mar - Página Inicial"
+      class="group flex items-center focus:outline-none focus-visible:ring-1 focus-visible:ring-[var(--color-gold)]"
+      [attr.aria-label]="identidade.nome() + ' · Página inicial'"
     >
       <img
-        src="/logo.svg"
-        alt="Pousada Espírito do Mar"
+        ngSrc="/logo.svg"
+        width="2396"
+        height="1432"
+        priority
+        [alt]="identidade.nome()"
+        [class.logo-white]="!isScrolled()"
         class="w-auto object-contain transition duration-300 ease-out"
-        [class]="isScrolled()
-          ? 'h-[52px] sm:h-[58px] lg:h-[64px] logo-original'
-          : 'h-14 sm:h-16 lg:h-18 xl:h-20 logo-white'"
+        [class]="isScrolled() ? 'h-[52px] sm:h-[58px] lg:h-[64px]' : 'h-14 sm:h-16 lg:h-18'"
       />
     </a>
 
@@ -24,49 +26,49 @@
     <nav class="hidden lg:flex items-center gap-7 xl:gap-9" aria-label="Navegação Principal">
       <a
         routerLink="/acomodacoes"
-        routerLinkActive="nav-active text-[#DDA554] font-medium"
-        class="nav-link-editorial text-xs py-1 hover:text-[#DDA554]"
-        [class]="isScrolled() ? 'text-[#054054]' : 'text-white/90'"
+        routerLinkActive="nav-active text-[var(--color-gold)] font-medium"
+        class="nav-link-editorial text-xs py-1 hover:text-[var(--color-gold)]"
+        [class]="isScrolled() ? 'text-[var(--color-ocean-deep)]' : 'text-white/90'"
       >
         Acomodações
       </a>
       <a
         routerLink="/experiencias"
-        routerLinkActive="nav-active text-[#DDA554] font-medium"
-        class="nav-link-editorial text-xs py-1 hover:text-[#DDA554]"
-        [class]="isScrolled() ? 'text-[#054054]' : 'text-white/90'"
+        routerLinkActive="nav-active text-[var(--color-gold)] font-medium"
+        class="nav-link-editorial text-xs py-1 hover:text-[var(--color-gold)]"
+        [class]="isScrolled() ? 'text-[var(--color-ocean-deep)]' : 'text-white/90'"
       >
         Estrutura
       </a>
       <a
         routerLink="/galeria"
-        routerLinkActive="nav-active text-[#DDA554] font-medium"
-        class="nav-link-editorial text-xs py-1 hover:text-[#DDA554]"
-        [class]="isScrolled() ? 'text-[#054054]' : 'text-white/90'"
+        routerLinkActive="nav-active text-[var(--color-gold)] font-medium"
+        class="nav-link-editorial text-xs py-1 hover:text-[var(--color-gold)]"
+        [class]="isScrolled() ? 'text-[var(--color-ocean-deep)]' : 'text-white/90'"
       >
         Galeria
       </a>
       <a
         routerLink="/sobre"
-        routerLinkActive="nav-active text-[#DDA554] font-medium"
-        class="nav-link-editorial text-xs py-1 hover:text-[#DDA554]"
-        [class]="isScrolled() ? 'text-[#054054]' : 'text-white/90'"
+        routerLinkActive="nav-active text-[var(--color-gold)] font-medium"
+        class="nav-link-editorial text-xs py-1 hover:text-[var(--color-gold)]"
+        [class]="isScrolled() ? 'text-[var(--color-ocean-deep)]' : 'text-white/90'"
       >
         A Pousada
       </a>
       <a
         routerLink="/localizacao"
-        routerLinkActive="nav-active text-[#DDA554] font-medium"
-        class="nav-link-editorial text-xs py-1 hover:text-[#DDA554]"
-        [class]="isScrolled() ? 'text-[#054054]' : 'text-white/90'"
+        routerLinkActive="nav-active text-[var(--color-gold)] font-medium"
+        class="nav-link-editorial text-xs py-1 hover:text-[var(--color-gold)]"
+        [class]="isScrolled() ? 'text-[var(--color-ocean-deep)]' : 'text-white/90'"
       >
         Localização
       </a>
       <a
         routerLink="/contato"
-        routerLinkActive="nav-active text-[#DDA554] font-medium"
-        class="nav-link-editorial text-xs py-1 hover:text-[#DDA554]"
-        [class]="isScrolled() ? 'text-[#054054]' : 'text-white/90'"
+        routerLinkActive="nav-active text-[var(--color-gold)] font-medium"
+        class="nav-link-editorial text-xs py-1 hover:text-[var(--color-gold)]"
+        [class]="isScrolled() ? 'text-[var(--color-ocean-deep)]' : 'text-white/90'"
       >
         Contato
       </a>
@@ -78,8 +80,8 @@
         routerLink="/reservar"
         class="hidden sm:inline-flex items-center justify-center px-5 py-2.5 text-xs font-medium transition duration-300"
         [class]="isScrolled()
-          ? 'bg-[#054054] text-white border border-[#054054] hover:bg-[#DDA554] hover:border-[#DDA554] hover:text-[#054054]'
-          : 'bg-white/10 text-white border border-white/35 backdrop-blur-sm hover:bg-[#DDA554] hover:border-[#DDA554] hover:text-[#054054]'"
+          ? 'bg-[var(--color-ocean-deep)] text-white border border-[var(--color-ocean-deep)] hover:bg-[var(--color-gold)] hover:border-[var(--color-gold)] hover:text-[var(--color-ocean-deep)]'
+          : 'bg-white/10 text-white border border-white/35 backdrop-blur-sm hover:bg-[var(--color-gold)] hover:border-[var(--color-gold)] hover:text-[var(--color-ocean-deep)]'"
       >
         Consultar disponibilidade
       </a>
@@ -89,7 +91,7 @@
         type="button"
         (click)="toggleMobileMenu()"
         class="lg:hidden p-2.5 -mr-1.5 transition-colors duration-200"
-        [class]="isScrolled() ? 'text-[#054054]' : 'text-white'"
+        [class]="isScrolled() ? 'text-[var(--color-ocean-deep)]' : 'text-white'"
         [attr.aria-expanded]="isMobileMenuOpen()"
         aria-controls="mobile-nav-dialog"
         aria-label="Abrir menu de navegação"
@@ -105,7 +107,7 @@
 @if (isMobileMenuOpen()) {
   <div
     id="mobile-nav-dialog"
-    class="fixed inset-0 z-50 bg-[#032B38] text-white flex flex-col justify-between p-6 sm:p-12 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] overflow-y-auto animate-fadeIn"
+    class="fixed inset-0 z-50 bg-[var(--color-ocean-dark)] text-white flex flex-col justify-between p-6 sm:p-12 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] overflow-y-auto animate-fadeIn"
     role="dialog"
     aria-modal="true"
     aria-label="Menu principal"
@@ -114,9 +116,7 @@
   >
     <!-- Top Bar inside Modal -->
     <div class="flex items-center justify-between border-b border-white/10 pb-5">
-      <div class="flex items-center gap-3">
-        <img src="/logo.svg" alt="Pousada Espírito do Mar" class="h-12 sm:h-14 w-auto object-contain logo-white" />
-      </div>
+      <img ngSrc="/logo.svg" width="2396" height="1432" [alt]="identidade.nome()" class="logo-white h-12 sm:h-14 w-auto object-contain" />
       <button
         type="button"
         (click)="closeMobileMenu()"
@@ -132,56 +132,56 @@
       <a
         routerLink="/"
         (click)="closeMobileMenu()"
-        class="font-serif text-3xl sm:text-4xl text-white hover:text-[#DDA554] transition-colors"
+        class="font-serif text-3xl sm:text-4xl text-white hover:text-[var(--color-gold)] transition-colors"
       >
         Início
       </a>
       <a
         routerLink="/acomodacoes"
         (click)="closeMobileMenu()"
-        class="font-serif text-3xl sm:text-4xl text-white hover:text-[#DDA554] transition-colors"
+        class="font-serif text-3xl sm:text-4xl text-white hover:text-[var(--color-gold)] transition-colors"
       >
         Acomodações
       </a>
       <a
         routerLink="/experiencias"
         (click)="closeMobileMenu()"
-        class="font-serif text-3xl sm:text-4xl text-white hover:text-[#DDA554] transition-colors"
+        class="font-serif text-3xl sm:text-4xl text-white hover:text-[var(--color-gold)] transition-colors"
       >
         Estrutura
       </a>
       <a
         routerLink="/galeria"
         (click)="closeMobileMenu()"
-        class="font-serif text-3xl sm:text-4xl text-white hover:text-[#DDA554] transition-colors"
+        class="font-serif text-3xl sm:text-4xl text-white hover:text-[var(--color-gold)] transition-colors"
       >
         Galeria
       </a>
       <a
         routerLink="/sobre"
         (click)="closeMobileMenu()"
-        class="font-serif text-3xl sm:text-4xl text-white hover:text-[#DDA554] transition-colors"
+        class="font-serif text-3xl sm:text-4xl text-white hover:text-[var(--color-gold)] transition-colors"
       >
         A Pousada
       </a>
       <a
         routerLink="/localizacao"
         (click)="closeMobileMenu()"
-        class="font-serif text-3xl sm:text-4xl text-white hover:text-[#DDA554] transition-colors"
+        class="font-serif text-3xl sm:text-4xl text-white hover:text-[var(--color-gold)] transition-colors"
       >
         Localização
       </a>
       <a
         routerLink="/guia"
         (click)="closeMobileMenu()"
-        class="font-serif text-3xl sm:text-4xl text-white hover:text-[#DDA554] transition-colors"
+        class="font-serif text-3xl sm:text-4xl text-white hover:text-[var(--color-gold)] transition-colors"
       >
         Guia
       </a>
       <a
         routerLink="/contato"
         (click)="closeMobileMenu()"
-        class="font-serif text-3xl sm:text-4xl text-white hover:text-[#DDA554] transition-colors"
+        class="font-serif text-3xl sm:text-4xl text-white hover:text-[var(--color-gold)] transition-colors"
       >
         Contato
       </a>
@@ -197,7 +197,7 @@
       <a
         routerLink="/reservar"
         (click)="closeMobileMenu()"
-        class="w-full sm:w-auto btn-primary bg-[#DDA554] text-[#054054] border-[#DDA554] hover:bg-white"
+        class="w-full sm:w-auto btn-primary bg-[var(--color-gold)] text-[var(--color-ocean-deep)] border-[var(--color-gold)] hover:bg-white"
       >
         Consultar disponibilidade
       </a>

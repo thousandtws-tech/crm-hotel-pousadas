@@ -1,90 +1,96 @@
-<section class="pg">
+<section class="pg" aria-labelledby="fd-pagamentos-titulo">
   <header class="pg-head">
     <div>
-      <h2 class="pg-titulo">Pagamentos Online</h2>
-      <p class="pg-sub">Recebimentos do site via Stripe — cartão e Pix</p>
+      <h2 class="pg-titulo" id="fd-pagamentos-titulo">Pagamentos online</h2>
+      <p class="pg-sub">Cobranças do site por cartão e Pix.</p>
     </div>
-    <div class="filtros" id="tour-filtros">
-      <button
-        class="btn-ghost"
-        type="button"
-        (click)="iniciarTour()"
-        title="Ver tutorial da tela"
-        aria-label="Ver tutorial da tela"
-      >
-        <mat-icon>school</mat-icon>
+    <div class="pg-acoes">
+      <button class="btn-mini" type="button" (click)="iniciarTour()">
+        <mat-icon>help_outline</mat-icon> Como usar
       </button>
-      <input type="date" [(ngModel)]="de" (change)="mudouPeriodo()" aria-label="De" />
-      <input type="date" [(ngModel)]="ate" (change)="mudouPeriodo()" aria-label="Até" />
-      <select [(ngModel)]="status" (change)="carregar()" aria-label="Status">
-        <option value="">Todos os status</option>
+      <button
+        class="btn-mini"
+        type="button"
+        [disabled]="sincronizando()"
+        (click)="sincronizarTudo()"
+        title="Consultar todos os pagamentos pendentes no provedor"
+      >
+        <mat-icon>sync</mat-icon>
+        {{ sincronizando() ? "Sincronizando…" : "Sincronizar pendentes" }}
+      </button>
+    </div>
+  </header>
+
+  <div class="filtros" id="tour-filtros" role="group" aria-label="Filtros de pagamentos">
+    <label>De <input type="date" [(ngModel)]="de" (change)="mudouPeriodo()" /></label>
+    <label>Até <input type="date" [(ngModel)]="ate" (change)="mudouPeriodo()" /></label>
+    <label
+      >Estado da cobrança
+      <select [(ngModel)]="status" (change)="carregar()">
+        <option value="">Todos</option>
         <option value="pago">Pagos</option>
         <option value="pendente">Pendentes</option>
         <option value="falhou">Recusados</option>
         <option value="expirado">Expirados</option>
         <option value="reembolsado">Reembolsados</option>
       </select>
-      <button
-        class="btn-mini"
-        type="button"
-        [disabled]="sincronizando()"
-        (click)="sincronizarTudo()"
-        title="Consulta o status dos pendentes no provedor (Pix/cartão)"
-      >
-        {{ sincronizando() ? 'Sincronizando…' : '↻ Sincronizar' }}
-      </button>
-    </div>
-  </header>
+    </label>
+  </div>
 
-  @if (resumo(); as r) {
-    <div class="cards">
-      <div class="card">
-        <span>Recebido</span><strong>{{ brl(r.recebido_centavos) }}</strong>
-        <small>{{ r.total_pagos }} pagamentos</small>
+  @if (!carregando()) {
+    @if (resumo(); as r) {
+      <div class="cards" aria-label="Resumo de pagamentos no período" role="group">
+        <div class="card">
+          <span>Recebido</span><strong>{{ brl(r.recebido_centavos) }}</strong>
+          <small>Cartão {{ brl(r.card_centavos) }} · Pix {{ brl(r.pix_centavos) }}</small>
+        </div>
+        <div class="card">
+          <span>Aguardando pagamento</span><strong>{{ brl(r.pendente_centavos) }}</strong>
+          <small
+            >{{ r.total_pendentes }} {{ r.total_pendentes === 1 ? "cobrança" : "cobranças" }}</small
+          >
+        </div>
+        <div class="card">
+          <span>Reembolsado</span><strong>{{ brl(r.reembolsado_centavos) }}</strong>
+        </div>
+        <div class="card">
+          <span>Pagamentos recusados</span><strong>{{ r.total_recusados }}</strong>
+        </div>
       </div>
-      <div class="card">
-        <span>Pendente</span><strong>{{ brl(r.pendente_centavos) }}</strong>
-        <small>{{ r.total_pendentes }} aguardando</small>
-      </div>
-      <div class="card">
-        <span>Reembolsado</span><strong>{{ brl(r.reembolsado_centavos) }}</strong>
-      </div>
-      <div class="card">
-        <span>Recusados</span><strong>{{ r.total_recusados }}</strong>
-      </div>
-      <div class="card">
-        <span>Cartão</span><strong>{{ brl(r.card_centavos) }}</strong>
-      </div>
-      <div class="card">
-        <span>Pix</span><strong>{{ brl(r.pix_centavos) }}</strong>
-      </div>
-    </div>
-  }
-
-  @if (porAcomodacao().length) {
-    <div class="bloco">
-      <h3>Receita por acomodação</h3>
-      <app-data-grid
-        [dados]="porAcomodacao()"
-        [colunas]="colAcomod"
-        campoId="idacomodacao"
-        vazioIcone="hotel"
-        vazioTexto="Sem receita por acomodação no período."
-      />
-    </div>
+    } @else {
+      <p class="pg-estado" role="status">Resumo de pagamentos indisponível.</p>
+    }
   }
 
   <div class="bloco">
     <h3>Transações</h3>
-    <app-data-grid
-      [dados]="lista()"
-      [colunas]="colunas"
-      [carregando]="carregando()"
-      [paginacao]="true"
-      vazioIcone="payments"
-      vazioTexto="Nenhuma transação no período."
-    />
+    @if (carregando()) {
+      <p class="pg-estado" role="status">Carregando as transações…</p>
+    } @else if (erroLista()) {
+      <div class="pg-estado">
+        <span role="status">Não foi possível carregar as transações.</span>
+        <button class="btn-mini" type="button" (click)="carregar()">Tentar novamente</button>
+      </div>
+    } @else if (lista().length) {
+      <app-data-grid [dados]="lista()" [colunas]="colunas" [paginacao]="lista().length > 20" />
+    } @else {
+      <p class="pg-estado" role="status">
+        <mat-icon>payments</mat-icon>
+        {{
+          status
+            ? "Nenhuma transação com esse status no período."
+            : "Nenhuma transação neste período."
+        }}
+      </p>
+    }
   </div>
+
+  @if (!carregando() && porAcomodacao().length) {
+    <div class="bloco">
+      <h3>Recebido por acomodação</h3>
+      <app-data-grid [dados]="porAcomodacao()" [colunas]="colAcomod" campoId="idacomodacao" />
+    </div>
+  }
 
   @if (modal(); as p) {
     <div class="overlay" (click)="modal.set(null)" (document:keydown.escape)="modal.set(null)">

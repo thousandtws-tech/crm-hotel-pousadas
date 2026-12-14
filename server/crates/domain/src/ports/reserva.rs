@@ -43,14 +43,29 @@ pub struct NovaReserva {
     pub late_checkout: bool,
     /// Prazo de hold da reserva online (None = recepção, sem expiração).
     pub expira_em: Option<DateTime<Utc>>,
+    pub pagamento_site: Option<crate::enums::PagamentoReservaSite>,
     /// Operadora B2B de origem (extranet) — None em venda direta.
     pub idoperadora: Option<i64>,
     /// Contrato corporativo aplicado (código público do motor).
     pub idcontrato: Option<i64>,
 }
 
+/// Proposta de antecipação que o administrador viu e confirmou.
+#[derive(Debug, Clone, serde::Deserialize)]
+pub struct AntecipacaoCheckin {
+    pub entrada: NaiveDate,
+    pub entrada_prevista: NaiveDate,
+    pub saida_prevista: NaiveDate,
+    pub idacomodacao: i64,
+    /// Decimal em string no JSON, sem arredondamento de ponto flutuante.
+    #[serde(with = "rust_decimal::serde::str")]
+    pub acrescimo: Decimal,
+    pub motivo: String,
+}
+
 #[derive(Debug, Clone)]
 pub struct ComandoCheckout {
+    pub recebimento: Option<(i64, Decimal)>,
     pub idreserva: i64,
     pub idforma_pagamento: i64,
     pub valor_estadia: Decimal,
@@ -110,6 +125,12 @@ pub trait ReservaRepository: Send + Sync {
         filtro: &FiltroReserva,
         page: PageParams,
     ) -> Result<Page<ReservaResumo>, DomainError>;
+    /// Itens com os mesmos filtros e limites da listagem, sem contar o total.
+    async fn listar_itens(
+        &self,
+        filtro: &FiltroReserva,
+        page: PageParams,
+    ) -> Result<Vec<ReservaResumo>, DomainError>;
     /// Eventos do calendário (todas as reservas que intersectam o período).
     async fn listar_eventos(
         &self,
@@ -146,6 +167,13 @@ pub trait ReservaRepository: Send + Sync {
         hospedes: i32,
         idacomodacoes: &[i64],
     ) -> Result<Vec<PrecoDia>, DomainError>;
+
+    async fn menores_diarias_publicadas(
+        &self,
+        periodo: PeriodoEstadia,
+        hospedes: i32,
+        acomodacao_slug: Option<&str>,
+    ) -> Result<Vec<(NaiveDate, Decimal)>, DomainError>;
 
     /// Cria reserva + conta de consumo 'pendente' + log — uma transação.
     ///
@@ -246,6 +274,7 @@ pub trait ReservaRepository: Send + Sync {
         &self,
         id: i64,
         em: DateTime<Utc>,
+        antecipacao: Option<&AntecipacaoCheckin>,
         log: NovoLog,
     ) -> Result<Reserva, DomainError>;
 

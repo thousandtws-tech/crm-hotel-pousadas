@@ -16,6 +16,10 @@ pub enum DomainError {
     #[error("{0}")]
     Conflito(String),
 
+    /// O CPF canônico pertence a um cadastro existente (HTTP 409).
+    #[error("CPF já cadastrado. Use a busca para localizar o cadastro existente.")]
+    CpfJaCadastrado,
+
     /// Regra de negócio violada (HTTP 422).
     #[error("{0}")]
     RegraNegocio(String),

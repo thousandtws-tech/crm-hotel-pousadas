@@ -18,6 +18,42 @@ use common::{cenario, datas, input_reserva};
 use rust_decimal_macros::dec;
 use sqlx::PgPool;
 
+// O relógio do check-in acompanha a entrada planejada dos casos sintéticos.
+fn instante_operacional(entrada: NaiveDate) -> chrono::DateTime<Utc> {
+    entrada.and_hms_opt(15, 0, 0).unwrap().and_utc()
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn turno_lista_sem_total_preserva_filtros_e_limites(pool: PgPool) {
+    use clarituz_domain::ports::reserva::FiltroReserva;
+    let c = cenario(pool).await;
+    let (entrada, saida) = datas();
+    let a = c.services.reservas.criar(&c.ator, input_reserva(&c, entrada, saida)).await.unwrap();
+    let b = c.services.reservas.criar(
+        &c.ator,
+        input_reserva(&c, saida + Duration::days(1), saida + Duration::days(3)),
+    ).await.unwrap();
+    let page = clarituz_shared::pagination::PageParams { page: 1, per_page: 1 };
+    let filtro = |status| FiltroReserva {
+        periodo: None,
+        status: Some(status),
+        idacomodacao: None,
+        idcliente: None,
+        busca: None,
+        saida_em: None,
+        saida_ate: None,
+    };
+    let reservas = &c.services.reservas;
+    let totalizado = reservas.listar(filtro(StatusReserva::Pendente), page).await.unwrap();
+    let turno = reservas.listar_itens(filtro(StatusReserva::Pendente), page).await.unwrap();
+    assert_eq!(totalizado.total, 2);
+    assert_eq!(turno.iter().map(|r| r.id).collect::<Vec<_>>(), vec![totalizado.items[0].id]);
+    assert_eq!(turno[0].id, b.id);
+    reservas.checkin(&c.ator, a.id, instante_operacional(entrada)).await.unwrap();
+    let na_casa = reservas.listar_itens(filtro(StatusReserva::Iniciada), page).await.unwrap();
+    assert_eq!(na_casa.iter().map(|r| r.id).collect::<Vec<_>>(), vec![a.id]);
+}
+
 /// reserva → check-in → item do frigobar → check-out com adicional e
 /// desconto — verifica status, valores e trilha de auditoria.
 #[sqlx::test(migrations = "../../migrations")]
@@ -37,7 +73,7 @@ async fn fluxo_estadia_completo(pool: PgPool) {
     let reserva = c
         .services
         .reservas
-        .checkin(&c.ator, reserva.id, Utc::now())
+        .checkin(&c.ator, reserva.id, instante_operacional(entrada))
         .await
         .expect("check-in");
     assert_eq!(reserva.status, StatusReserva::Iniciada);
@@ -65,6 +101,7 @@ async fn fluxo_estadia_completo(pool: PgPool) {
             &c.ator,
             reserva.id,
             CheckoutRequest {
+                recebimento: None,
                 idforma_pagamento: c.idforma_pagamento,
                 total_desconto: Some(dec!(50.00)),
                 adicionais: vec![AdicionalInput {
@@ -185,6 +222,9 @@ async fn reserva_publica_site(pool: PgPool) {
     let input_site = |check_in: NaiveDate, check_out: NaiveDate| ReservaPublicaInput {
         slug: None,
         idacomodacao: Some(c.idacomodacao),
+        unidade_exata: false,
+        valor_total_esperado_centavos: None,
+        pagamento: None,
         check_in,
         check_out,
         hospedes: 2,
@@ -479,7 +519,7 @@ async fn hospede_sem_checkout_nao_some_do_mapa(pool: PgPool) {
         .expect("reserva");
     c.services
         .reservas
-        .checkin(&c.ator, reserva.id, Utc::now())
+        .checkin(&c.ator, reserva.id, instante_operacional(entrada))
         .await
         .expect("check-in");
 

@@ -71,7 +71,7 @@ type Painel = '' | 'datas' | 'hospedes';
           <div class="flex items-center gap-2.5 min-w-0">
             <img src="/emblem.svg" alt="" class="h-9 w-9 shrink-0" loading="eager" />
             <div class="min-w-0">
-              <p class="wg-head-tit text-[15px] font-semibold text-[#054054] leading-tight truncate">
+              <p class="wg-head-tit text-[15px] font-semibold text-[var(--color-ocean-deep)] leading-tight truncate">
                 Pousada Espírito do Mar
               </p>
               <p class="wg-head-sub text-xs text-[#536B73] leading-tight">
@@ -80,9 +80,9 @@ type Painel = '' | 'datas' | 'hospedes';
             </div>
           </div>
           <span
-            class="wg-badge hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[#EEF4F6] px-3 py-1 text-[11px] font-medium text-[#1A6F8A]"
+            class="wg-badge hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[var(--color-ocean-tint)] px-3 py-1 text-[11px] font-medium text-[var(--color-ocean-medium)]"
           >
-            <span class="inline-block h-1.5 w-1.5 rounded-full bg-[#1A6F8A]"></span>
+            <span class="inline-block h-1.5 w-1.5 rounded-full bg-[var(--color-ocean-medium)]"></span>
             Site oficial
           </span>
         </header>
@@ -142,6 +142,7 @@ type Painel = '' | 'datas' | 'hospedes';
                 [(checkOut)]="checkOut"
                 [hoje]="hoje()"
                 [horizonte]="horizonte()"
+                [hospedes]="guests()"
               />
               <p class="pt-3 text-xs text-[#536B73]">
                 @if (noites() > 0) {

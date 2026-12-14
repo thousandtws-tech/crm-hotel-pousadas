@@ -4,6 +4,15 @@ import { firstValueFrom } from 'rxjs';
 import { API_URL } from '../config/api-url';
 import { SearchQuery, SearchResponse } from '../models/search.models';
 
+export interface DiariasCalendarioQuery {
+  inicio: string;
+  fim: string;
+  hospedes: number;
+  acomodacao_slug: string;
+}
+
+export type DiariasCalendario = Readonly<Record<string, string | number>>;
+
 /**
  * Adapter do endpoint público `POST /publico/disponibilidade/busca`.
  * O corpo é a consulta serializada — o servidor regera e revalida todos
@@ -18,5 +27,12 @@ export class AvailabilityService {
     return firstValueFrom(
       this.http.post<SearchResponse>(`${this.api}/publico/disponibilidade/busca`, query),
     );
+  }
+
+  public diariasCalendario(consulta: DiariasCalendarioQuery) {
+    const { inicio, fim, hospedes, acomodacao_slug } = consulta;
+    return this.http.get<DiariasCalendario>(`${this.api}/publico/disponibilidade/diarias`, {
+      params: { inicio, fim, hospedes, ...(acomodacao_slug ? { acomodacao_slug } : {}) },
+    });
   }
 }

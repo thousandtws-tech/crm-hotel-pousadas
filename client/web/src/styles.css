@@ -1,17 +1,17 @@
 @import 'tailwindcss';
 @import '@angular/material/prebuilt-themes/cyan-orange.css' layer(components);
 
-@theme {
+@theme static {
   /* Brand Palette Extracted Directly From Official Logo */
-  --color-ocean-deep: #054054;   /* Primary Dark Navy Teal (Logotipo: ESPÍRITO DO MAR) */
-  --color-ocean-dark: #032B38;   /* Night Blue / Deep Navy (Footer & Hero Overlay) */
-  --color-ocean-medium: #1A6F8A; /* Wave Teal / Mid Ocean */
-  --color-ocean-light: #4B95AB;  /* Coastal Wave / Translucent Sea */
-  --color-ocean-tint: #EEF4F6;   /* Mist / Light Ocean Background */
+  --color-ocean-deep: var(--identidade-primaria, #054054);   /* Primary Dark Navy Teal (Logotipo: ESPÍRITO DO MAR) */
+  --color-ocean-dark: color-mix(in srgb, var(--identidade-primaria, #043647) 80%, black);   /* Night Blue / Deep Navy (Footer & Hero Overlay) */
+  --color-ocean-medium: var(--identidade-secundaria, #1A6F8A); /* Wave Teal / Mid Ocean */
+  --color-ocean-light: var(--identidade-secundaria, #4B95AB);  /* Coastal Wave / Translucent Sea */
+  --color-ocean-tint: color-mix(in srgb, var(--identidade-primaria, #6095a9) 10%, white);   /* Mist / Light Ocean Background */
 
-  --color-gold: #DDA554;         /* Primary Sun Gold (Logotipo: POUSADA & Sun Ring) */
-  --color-gold-light: #F2C06F;   /* Sun Top Gradient Stop */
-  --color-gold-dark: #C6903D;    /* Amber Ochre */
+  --color-gold: var(--identidade-destaque, #DDA554);         /* Primary Sun Gold (Logotipo: POUSADA & Sun Ring) */
+  --color-gold-light: var(--identidade-destaque, #F2C06F);   /* Sun Top Gradient Stop */
+  --color-gold-dark: var(--identidade-destaque, #C6903D);    /* Amber Ochre */
 
   --color-sand-50: #FCFBF9;
   --color-sand-100: #FFFFFF;     /* Primary Warm Sand Linen */
@@ -19,7 +19,7 @@
   --color-sand-300: #E0E7EA;
   --color-sand-400: #CBD7DC;
   
-  --color-stone-text: #054054;   /* Primary Typography: Deep Ocean Navy Teal */
+  --color-stone-text: var(--identidade-primaria, #054054);   /* Primary Typography: Deep Ocean Navy Teal */
   --color-stone-muted: #536B73;  /* Secondary Typography: Slate Ocean Gray (WCAG AA compliant) */
   --color-stone-light: #8BA0A8;
   --color-stone-border: #DCE6EA; /* Subtle Hairline Ocean Border */
@@ -124,7 +124,7 @@
   line-height: 1.12;
   letter-spacing: -0.02em;
   font-weight: 400;
-  color: #054054;
+  color: var(--color-ocean-deep);
 }
 
 .type-subheading {
@@ -162,7 +162,7 @@
   line-height: 1.15;
   letter-spacing: -0.02em;
   font-weight: 400;
-  color: #054054;
+  color: var(--color-ocean-deep);
 }
 
 .section-editorial {
@@ -188,7 +188,7 @@
 
 /* Focus visibility — WCAG 2.4.7 */
 :focus-visible {
-  outline: 2px solid #1A6F8A;
+  outline: 2px solid var(--color-ocean-medium);
   outline-offset: 2px;
 }
 
@@ -199,7 +199,7 @@
   left: 0.5rem;
   z-index: 100;
   padding: 0.75rem 1.25rem;
-  background-color: #054054;
+  background-color: var(--color-ocean-deep);
   color: #FFFFFF;
   font-size: 0.8125rem;
   letter-spacing: 0.02em;
@@ -230,18 +230,18 @@
   justify-content: center;
   gap: 0.5rem;
   padding: 0.875rem 1.75rem;
-  background-color: #054054;
+  background-color: var(--color-ocean-deep);
   color: #FFFFFF;
   font-size: 0.8125rem;
   font-weight: 600;
   border-radius: 0.625rem;
-  border: 1px solid #054054;
+  border: 1px solid var(--color-ocean-deep);
   transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 
 .btn-primary:hover {
-  background-color: #1A6F8A;
-  border-color: #1A6F8A;
+  background-color: var(--color-ocean-medium);
+  border-color: var(--color-ocean-medium);
   color: #FFFFFF;
 }
 
@@ -252,7 +252,7 @@
   gap: 0.5rem;
   padding: 0.875rem 1.75rem;
   background-color: transparent;
-  color: #054054;
+  color: var(--color-ocean-deep);
   font-size: 0.8125rem;
   font-weight: 600;
   border-radius: 0.625rem;
@@ -261,8 +261,8 @@
 }
 
 .btn-secondary:hover {
-  border-color: #054054;
-  background-color: #054054;
+  border-color: var(--color-ocean-deep);
+  background-color: var(--color-ocean-deep);
   color: #FFFFFF;
 }
 
@@ -282,9 +282,9 @@
 }
 
 .btn-secondary-light:hover {
-  border-color: #DDA554;
-  background-color: #DDA554;
-  color: #054054;
+  border-color: var(--color-gold);
+  background-color: var(--color-gold);
+  color: var(--color-ocean-deep);
 }
 
 .btn-text {
@@ -293,7 +293,7 @@
   gap: 0.5rem;
   font-size: 0.8125rem;
   font-weight: 600;
-  color: #054054;
+  color: var(--color-ocean-deep);
   padding-bottom: 0.25rem;
   border-bottom: 1px solid rgba(5, 64, 84, 0.3);
   transition: color 0.2s ease, border-color 0.2s ease;
@@ -328,7 +328,7 @@
   left: 0;
   width: 100%;
   height: 1px;
-  background-color: #DDA554;
+  background-color: var(--color-gold);
   transform: scaleX(0);
   transform-origin: right;
   transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
@@ -355,17 +355,13 @@
 
 /* White logo over dark hero background & full original color on scrolled header */
 .logo-white {
-  filter: brightness(0) invert(1) drop-shadow(0 2px 8px rgba(0, 0, 0, 0.35));
-}
-
-.logo-original {
-  filter: none;
+  filter: brightness(0) invert(1) drop-shadow(0 1px 3px rgb(0 0 0 / 35%));
 }
 
 /* Subtle Editorial Image Zoom */
 .editorial-image-container {
   overflow: hidden;
-  background-color: #032B38;
+  background-color: var(--color-ocean-dark);
   border-radius: 0.75rem;
 }
 
@@ -474,7 +470,7 @@ html.lenis body {
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #DDA554;
+  background: var(--color-gold);
 }
 
 /* ========================================================
@@ -487,24 +483,24 @@ html.lenis body {
   --mat-sys-surface-container: #FFFFFF;
   --mat-sys-surface-container-low: #FCFBF9;
   --mat-sys-surface-container-high: #FFFFFF;
-  --mat-sys-surface-container-highest: #EEF4F6;
+  --mat-sys-surface-container-highest: var(--color-ocean-tint);
   --mat-sys-surface-bright: #FFFFFF;
   --mat-sys-surface-dim: #E0E7EA;
-  --mat-sys-on-surface: #054054;
+  --mat-sys-on-surface: var(--color-ocean-deep);
   --mat-sys-on-surface-variant: #536B73;
   --mat-sys-outline: #CBD7DC;
   --mat-sys-outline-variant: #DCE6EA;
 
-  --mat-sys-primary: #1A6F8A;
+  --mat-sys-primary: var(--color-ocean-medium);
   --mat-sys-on-primary: #FFFFFF;
   --mat-sys-primary-container: #DCEBF0;
-  --mat-sys-on-primary-container: #054054;
-  --mat-sys-secondary: #4B95AB;
+  --mat-sys-on-primary-container: var(--color-ocean-deep);
+  --mat-sys-secondary: var(--color-ocean-light);
   --mat-sys-on-secondary: #FFFFFF;
-  --mat-sys-tertiary: #DDA554;
-  --mat-sys-on-tertiary: #054054;
+  --mat-sys-tertiary: var(--color-gold);
+  --mat-sys-on-tertiary: var(--color-ocean-deep);
   --mat-sys-tertiary-container: #F7EBD8;
-  --mat-sys-on-tertiary-container: #054054;
+  --mat-sys-on-tertiary-container: var(--color-ocean-deep);
 
   --mat-sys-body-large-font: 'Manrope', sans-serif;
   --mat-sys-body-medium-font: 'Manrope', sans-serif;
@@ -524,7 +520,7 @@ html.lenis body {
   width: 28px;
   height: 28px;
   padding: 0;
-  color: #054054;
+  color: var(--color-ocean-deep);
 }
 
 .booking-bar .mat-mdc-select,
@@ -532,7 +528,7 @@ html.lenis body {
   font-family: var(--font-sans);
   font-size: 0.875rem;
   font-weight: 500;
-  color: #054054;
+  color: var(--color-ocean-deep);
 }
 
 .booking-bar .mat-mdc-select-trigger,
@@ -545,12 +541,12 @@ html.lenis body {
   font-family: var(--font-sans);
   font-size: 0.875rem;
   font-weight: 500;
-  color: #054054;
+  color: var(--color-ocean-deep);
 }
 
 .booking-bar .mat-mdc-select-arrow,
 .contact-material-form .mat-mdc-select-arrow {
-  color: #054054;
+  color: var(--color-ocean-deep);
 }
 
 /* Each datepicker opens anchored directly below its own field */
@@ -572,7 +568,7 @@ html.lenis body {
   font-family: var(--font-sans);
   font-size: 0.875rem;
   font-weight: 500;
-  color: #054054;
+  color: var(--color-ocean-deep);
   display: block;
   width: 100%;
 }
@@ -585,13 +581,13 @@ html.lenis body {
   font-family: var(--font-sans);
   font-size: 0.875rem;
   font-weight: 500;
-  color: #032B38;
+  color: var(--color-ocean-dark);
 }
 .book-widget .mat-mdc-select-arrow {
-  color: #054054;
+  color: var(--color-ocean-deep);
 }
 .book-submit.mat-mdc-unelevated-button {
-  --mdc-filled-button-container-color: #054054;
+  --mdc-filled-button-container-color: var(--color-ocean-deep);
   --mdc-filled-button-label-text-color: #ffffff;
   --mdc-filled-button-container-shape: 8px;
   --mdc-filled-button-container-height: 48px;
@@ -600,7 +596,7 @@ html.lenis body {
   --mdc-filled-button-label-text-weight: 600;
 }
 .book-submit.mat-mdc-unelevated-button:not(:disabled):hover {
-  --mdc-filled-button-container-color: #032B38;
+  --mdc-filled-button-container-color: var(--color-ocean-dark);
 }
 
 /* Cookie consent — sobe com fade ao aparecer */
@@ -639,19 +635,19 @@ footer div.border {
 }
 
 footer a.border,
-footer a.bg-\[\#DDA554\] {
+footer a[class~='bg-[var(--color-gold)]'] {
   border-radius: 0.5rem;
 }
 
 /* Highlight the stay range between Check-in and Check-out */
 .booking-datepicker-panel .stay-range-middle .mat-calendar-body-cell-content {
   background-color: #DCEBF0 !important;
-  color: #054054 !important;
+  color: var(--color-ocean-deep) !important;
   border-radius: 9999px;
 }
 
 .booking-datepicker-panel .stay-range-edge .mat-calendar-body-cell-content {
-  background-color: #1A6F8A !important;
+  background-color: var(--color-ocean-medium) !important;
   color: #FFFFFF !important;
   border-radius: 9999px;
 }
@@ -713,4 +709,8 @@ html.cdk-global-scrollblock {
 .qt-sheet-wide .mat-bottom-sheet-container {
   max-width: 1080px;
   max-height: 92dvh;
+}
+
+[class~='bg-[var(--color-gold)]']:not(:hover) {
+  color: var(--identidade-sobre-destaque, var(--color-ocean-dark));
 }

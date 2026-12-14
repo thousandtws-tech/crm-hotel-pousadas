@@ -33,7 +33,7 @@ const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' 
         aria-hidden="true"
         class="absolute inset-0 h-full w-full object-cover object-center"
       />
-      <div class="absolute inset-0 bg-gradient-to-b from-[#032B38]/72 via-[#032B38]/55 to-[#032B38]/35" aria-hidden="true"></div>
+      <div class="absolute inset-0 bg-gradient-to-b from-[var(--color-ocean-dark)]/72 via-[var(--color-ocean-dark)]/55 to-[var(--color-ocean-dark)]/35" aria-hidden="true"></div>
       <div class="relative pt-32 sm:pt-36 pb-14 sm:pb-16">
         <app-search-bar (buscar)="refazer()" />
       </div>
@@ -45,7 +45,7 @@ const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' 
           <p class="text-sm font-medium text-[#9A3B3B]">{{ msg }}</p>
           <button
             type="button"
-            class="mt-3 px-5 py-2 rounded-lg bg-[#054054] text-white text-xs font-semibold hover:bg-[#0a5a73]"
+            class="mt-3 px-5 py-2 rounded-lg bg-[var(--color-ocean-deep)] text-white text-xs font-semibold hover:bg-[#0a5a73]"
             (click)="refazer()"
           >Tentar novamente</button>
         </div>
@@ -65,7 +65,7 @@ const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' 
         </div>
       } @else if (state.result(); as r) {
         <div class="mt-6 flex items-baseline justify-between flex-wrap gap-2">
-          <h1 class="text-lg font-semibold text-[#054054]">
+          <h1 class="text-lg font-semibold text-[var(--color-ocean-deep)]">
             {{ r.com_disponibilidade === 0
               ? 'Nenhuma alternativa disponível'
               : r.com_disponibilidade + (r.com_disponibilidade === 1 ? ' período disponível' : ' períodos disponíveis') }}
@@ -79,7 +79,7 @@ const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' 
 
         @if (r.com_disponibilidade === 0) {
           <div class="mt-6 rounded-xl border border-[#DCE6EA] bg-white p-8 text-center">
-            <p class="text-sm text-[#054054] font-medium">Não encontramos vagas para essa seleção.</p>
+            <p class="text-sm text-[var(--color-ocean-deep)] font-medium">Não encontramos vagas para essa seleção.</p>
             <p class="text-xs text-[#536B73] mt-1">
               Tente aumentar a margem de dias, escolher outros meses ou reduzir os hóspedes.
             </p>
@@ -90,7 +90,7 @@ const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' 
               <li class="rounded-xl border border-[#DCE6EA] bg-white overflow-hidden">
                 <div class="px-5 py-4 flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-[#F0F5F6]">
                   <div>
-                    <p class="text-sm font-semibold text-[#054054]">
+                    <p class="text-sm font-semibold text-[var(--color-ocean-deep)]">
                       {{ alt.inicio | date: "d 'de' MMM" : '' : 'pt-BR' }} →
                       {{ alt.fim | date: "d 'de' MMM 'de' y" : '' : 'pt-BR' }}
                     </p>
@@ -102,7 +102,7 @@ const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' 
                     <span
                       class="text-xs font-medium px-2.5 py-1 rounded-lg"
                       [class]="alt.deslocamento === 0
-                        ? 'bg-[#DCE6EA] text-[#054054]'
+                        ? 'bg-[#DCE6EA] text-[var(--color-ocean-deep)]'
                         : 'bg-[#F4F8F9] text-[#536B73] border border-[#DCE6EA]'"
                     >
                       {{ rotuloDeslocamento(alt) }}
@@ -114,7 +114,7 @@ const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' 
                     <li>
                       <button
                         type="button"
-                        class="group w-full text-left bg-white border border-[#DCE6EA] rounded-xl overflow-hidden shadow-raised hover:shadow-[0_16px_44px_rgba(5,64,84,0.12)] hover:border-[#054054]/40 transition-all duration-200 flex flex-col"
+                        class="group w-full text-left bg-white border border-[#DCE6EA] rounded-xl overflow-hidden shadow-raised hover:shadow-[0_16px_44px_rgba(5,64,84,0.12)] hover:border-[var(--color-ocean-deep)]/40 transition-all duration-200 flex flex-col"
                         (click)="escolher(alt, acc.slug)"
                         [attr.aria-label]="'Reservar ' + acc.nome + ' — ' + total(alt, acc)"
                       >
@@ -126,17 +126,17 @@ const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' 
                               class="block w-full h-full"
                             />
                           } @else {
-                            <span class="w-full h-full flex items-center justify-center text-[#054054]/30">
+                            <span class="w-full h-full flex items-center justify-center text-[var(--color-ocean-deep)]/30">
                               <app-icon name="bed" [size]="30"></app-icon>
                             </span>
                           }
-                          <span class="absolute top-3 right-3 z-10 inline-flex items-center gap-1.5 bg-[#032B38]/85 backdrop-blur-sm text-white text-[11px] font-medium px-2.5 py-1 rounded-lg">
+                          <span class="absolute top-3 right-3 z-10 inline-flex items-center gap-1.5 bg-[var(--color-ocean-dark)]/85 backdrop-blur-sm text-white text-[11px] font-medium px-2.5 py-1 rounded-lg">
                             <app-icon name="users" [size]="11" class="text-white"></app-icon>
                             Até {{ acc.capacidade }}
                           </span>
                         </span>
                         <span class="flex flex-col flex-1 p-4">
-                          <span class="font-serif text-lg text-[#054054] group-hover:text-[#8A5A1E] transition-colors leading-snug truncate">
+                          <span class="font-serif text-lg text-[var(--color-ocean-deep)] group-hover:text-[#8A5A1E] transition-colors leading-snug truncate">
                             {{ acc.nome }}
                           </span>
                           <span class="text-xs text-[#536B73] mt-0.5 truncate">
@@ -145,13 +145,13 @@ const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' 
                           </span>
                           <span class="flex items-end justify-between gap-3 mt-3 pt-3 border-t border-[#F0F5F6]">
                             <span>
-                              <span class="font-serif text-lg text-[#054054]">{{ total(alt, acc) }}</span>
+                              <span class="font-serif text-lg text-[var(--color-ocean-deep)]">{{ total(alt, acc) }}</span>
                               <span class="block text-[11px] text-[#536B73]">
                                 {{ alt.noites }} {{ alt.noites === 1 ? 'noite' : 'noites' }} ·
                                 {{ preco(acc.valor) }}/noite
                               </span>
                             </span>
-                            <span class="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#054054] text-white text-xs font-semibold group-hover:bg-[#032B38] transition-colors">
+                            <span class="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--color-ocean-deep)] text-white text-xs font-semibold group-hover:bg-[var(--color-ocean-dark)] transition-colors">
                               Reservar
                               <app-icon name="arrow-right" [size]="12"></app-icon>
                             </span>

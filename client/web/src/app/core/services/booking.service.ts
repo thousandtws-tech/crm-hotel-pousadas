@@ -4,8 +4,20 @@ import { firstValueFrom } from 'rxjs';
 import { API_URL } from '../config/api-url';
 import { HOTEL_CONFIG } from '../config/hotel-config';
 import { BookingFilter, BookingSubmission } from '../models/booking-request.model';
+import { addDays, formatDate, hojeHotel } from './search-periods';
+import type { DiariaInformada } from '../utils/preco-reserva';
 
-interface ReservaCriadaResponse {
+interface DetalhesReserva {
+  status?: string;
+  expira_em?: string | null;
+  acomodacao_nome?: string;
+  acomodacao_numero?: number;
+  diarias?: DiariaInformada[];
+  valor_total?: string | number;
+  desconto_corporativo?: string | number;
+  taxas_horario?: string | number;
+}
+interface ReservaCriadaResponse extends DetalhesReserva {
   idreserva?: number | null;
   token_publico?: string | null;
   mensagem?: string;
@@ -17,9 +29,10 @@ interface ContratoResponse {
   desconto_pct?: number;
 }
 
-export interface BookingResult {
+export interface BookingResult extends DetalhesReserva {
   success: boolean;
   message: string;
+  conflito?: boolean;
   idreserva?: number | null;
   token?: string | null;
 }
@@ -42,9 +55,9 @@ export interface RegrasPublicas {
 export class BookingService {
   private readonly http = inject(HttpClient);
   private readonly api = inject(API_URL);
-  // Pre-fill with reasonable future dates
-  private readonly defaultCheckIn = this.formatDate(new Date(Date.now() + 86400000 * 7));
-  private readonly defaultCheckOut = this.formatDate(new Date(Date.now() + 86400000 * 10));
+  private readonly hoje = hojeHotel(new Date());
+  private readonly defaultCheckIn = formatDate(this.hoje);
+  private readonly defaultCheckOut = formatDate(addDays(this.hoje, 2));
 
   private readonly filterState = signal<BookingFilter>({
     checkIn: this.defaultCheckIn,
@@ -131,6 +144,10 @@ export class BookingService {
       const data = await firstValueFrom(
         this.http.post<ReservaCriadaResponse>(`${this.api}/publico/reservas`, {
           slug: submission.accommodationSlug,
+          ...(submission.valorEsperadoCentavos !== undefined
+            ? { valor_total_esperado_centavos: submission.valorEsperadoCentavos } : {}),
+          ...(submission.pagamento ? { pagamento: submission.pagamento } : {}),
+          ...(submission.unidadeExata ? { unidade_exata: true, idacomodacao: submission.idAcomodacao } : {}),
           check_in: submission.checkIn,
           check_out: submission.checkOut,
           hospedes: Number(submission.guests) || 2,
@@ -153,6 +170,14 @@ export class BookingService {
         success: true,
         idreserva: data?.idreserva ?? null,
         token: data?.token_publico ?? null,
+        status: data?.status,
+        expira_em: data?.expira_em,
+        acomodacao_nome: data?.acomodacao_nome,
+        acomodacao_numero: data?.acomodacao_numero,
+        diarias: data?.diarias,
+        valor_total: data?.valor_total,
+        desconto_corporativo: data?.desconto_corporativo,
+        taxas_horario: data?.taxas_horario,
         message:
           data?.mensagem ||
           'Reserva registrada com sucesso! Nossa recepção já foi notificada em tempo real.'
@@ -163,14 +188,8 @@ export class BookingService {
           ? (e.error as ReservaCriadaResponse | null)?.erro?.mensagem ||
             'Não foi possível registrar a reserva. Verifique os dados informados.'
           : 'Falha de conexão com o servidor. Por favor, tente novamente ou fale conosco pelo telefone.';
-      return { success: false, message: mensagem };
+      return { success: false, message: mensagem, conflito: e instanceof HttpErrorResponse && e.status === 409 };
     }
   }
 
-  private formatDate(d: Date): string {
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  }
 }

@@ -9,7 +9,7 @@
   align-items: center;
   gap: 4px;
   font-size: 0.8125rem;
-  color: #1a6f8a;
+  color: var(--brand-secondary);
   width: fit-content;
 }
 .volta mat-icon {
@@ -32,14 +32,14 @@
   margin: 0;
   font-size: 0.75rem;
   font-weight: 600;
-  color: #4b95ab;
+  color: var(--brand-wave);
   letter-spacing: 0.04em;
 }
 .titulo {
   margin: 2px 0 0;
   font-size: 1.5rem;
   font-weight: 600;
-  color: #054054;
+  color: var(--brand-action);
 }
 .env {
   font-size: 0.75rem;
@@ -74,7 +74,7 @@
   font-size: 0.75rem;
   font-weight: 600;
   background: rgba(26, 111, 138, 0.1);
-  color: #1a6f8a;
+  color: var(--brand-secondary);
   white-space: nowrap;
 }
 .pill mat-icon {
@@ -96,7 +96,7 @@
 }
 .pill-info {
   background: rgba(26, 111, 138, 0.1);
-  color: #1a6f8a;
+  color: var(--brand-secondary);
 }
 .pill-gold {
   background: rgba(181, 129, 31, 0.14);
@@ -144,7 +144,7 @@
   margin: 0 0 4px;
   font-size: 1rem;
   font-weight: 600;
-  color: #054054;
+  color: var(--brand-action);
 }
 .card-sub {
   margin: 0 0 12px;
@@ -199,7 +199,7 @@
 }
 .input-inn:focus {
   outline: none;
-  border-color: #1a6f8a;
+  border-color: var(--brand-secondary);
   box-shadow: 0 0 0 3px rgba(26, 111, 138, 0.14);
 }
 .input-inn:disabled {
@@ -225,7 +225,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: #1a6f8a;
+  background: var(--brand-secondary);
   color: #fff;
   border: none;
   border-radius: 8px;
@@ -250,7 +250,7 @@
   gap: 6px;
   border: 1px solid #d7e0e6;
   background: #fff;
-  color: #1a6f8a;
+  color: var(--brand-secondary);
   border-radius: 8px;
   padding: 0 16px;
   min-height: 38px;
@@ -259,7 +259,7 @@
   font-family: inherit;
 }
 .btn-sec:hover:not(:disabled) {
-  border-color: #1a6f8a;
+  border-color: var(--brand-secondary);
 }
 .btn-sec:disabled {
   opacity: 0.6;
@@ -282,7 +282,7 @@
   gap: 4px;
   border: 1px solid #d7e0e6;
   background: #fff;
-  color: #1a6f8a;
+  color: var(--brand-secondary);
   border-radius: 6px;
   padding: 5px 8px;
   font-size: 0.75rem;
@@ -295,7 +295,7 @@
   height: 16px;
 }
 .mini-btn:hover {
-  border-color: #1a6f8a;
+  border-color: var(--brand-secondary);
 }
 .mini-btn.perigo {
   color: #b3402a;
@@ -347,7 +347,7 @@
 }
 .res-info {
   background: rgba(26, 111, 138, 0.08);
-  color: #1a6f8a;
+  color: var(--brand-secondary);
 }
 
 /* ---------- sessão / QR ---------- */
@@ -491,7 +491,7 @@
   transition: left 0.15s;
 }
 .sw.on {
-  background: #1a6f8a;
+  background: var(--brand-secondary);
 }
 .sw.on .sw-dot {
   left: 21px;
@@ -501,7 +501,7 @@
   cursor: default;
 }
 .sw:focus-visible {
-  outline: 2px solid #1a6f8a;
+  outline: 2px solid var(--brand-secondary);
   outline-offset: 2px;
 }
 

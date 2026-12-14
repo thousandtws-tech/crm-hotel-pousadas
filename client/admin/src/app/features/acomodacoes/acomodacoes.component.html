@@ -19,11 +19,14 @@
       >
         <mat-icon>school</mat-icon> Tutorial
       </button>
-      <button id="tour-tipos" class="btn-gray" type="button" (click)="abrirTipos()">
-        <mat-icon>category</mat-icon> Tipos
-      </button>
-      <button id="tour-nova" class="btn-dark-blue" type="button" (click)="abrirForm()">
-        <mat-icon>add_box</mat-icon> Nova acomodação
+      <button
+        id="tour-nova"
+        class="btn-dark-blue"
+        type="button"
+        aria-haspopup="dialog"
+        (click)="abrirForm()"
+      >
+        <mat-icon>hotel</mat-icon> Gerenciar acomodações
       </button>
     </div>
   </div>
@@ -95,17 +98,17 @@
 
     <div id="tour-tabela" class="acm-tabela-wrap">
       <app-data-grid
-          [dados]="filtradas()"
-          [colunas]="colunas"
-          [carregando]="carregando()"
-          vazioIcone="hotel"
-          [vazioTexto]="
-            termo() || apenasAtivas()
-              ? 'Nenhuma acomodação encontrada para esses filtros.'
-              : 'Nenhuma acomodação cadastrada ainda.'
-          "
-          (clicou)="visualizar($event.data!)"
-        />
+        [dados]="filtradas()"
+        [colunas]="colunas"
+        [carregando]="carregando()"
+        vazioIcone="hotel"
+        [vazioTexto]="
+          termo() || apenasAtivas()
+            ? 'Nenhuma acomodação encontrada para esses filtros.'
+            : 'Nenhuma acomodação cadastrada ainda.'
+        "
+        (clicou)="visualizar($event.data!)"
+      />
     </div>
   </div>
 </div>
@@ -227,8 +230,8 @@
 
         <h4><mat-icon>event</mat-icon> Tarifas por período</h4>
         <p class="det-dica">
-          Diária diferenciada para as noites do período — fds, feriados e alta temporada.
-          Sobrepõe a tarifa por ocupação e a base; períodos sobrepostos resolvem pela
+          Diária diferenciada para as noites do período — fds, feriados e alta temporada. Sobrepõe a
+          tarifa por ocupação e a base; períodos sobrepostos resolvem pela
           <b>prioridade</b> maior.
         </p>
         @if (auth.isAdmin()) {
@@ -326,260 +329,250 @@
 }
 
 <!-- ============ Drawer Acomodação (criar/editar) ============ -->
-@if (drawerAberto()) {
-  <div class="drawer-backdrop" (click.self)="fecharDrawer()">
-    <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="titulo-drawer">
-      <header class="drawer-head">
-        <div class="drawer-head-txt">
-          <h5 id="titulo-drawer">{{ editando() ? 'Editar acomodação' : 'Nova acomodação' }}</h5>
-          <p>
-            {{
-              editando()
-                ? 'Atualize os dados da acomodação'
-                : 'Preencha os dados para cadastrar a acomodação'
-            }}
-          </p>
-        </div>
-        <button
-          type="button"
-          class="drawer-fechar"
-          (click)="fecharDrawer()"
-          aria-label="Fechar painel"
-        >
-          <mat-icon>close</mat-icon>
-        </button>
-      </header>
-
-      <form [formGroup]="form" (ngSubmit)="salvar()" autocomplete="off" class="drawer-form">
-        <div class="drawer-body">
-          <!-- Identificação -->
-          <section class="dsec">
-            <div class="dsec-tit"><mat-icon>hotel</mat-icon> Identificação</div>
-            <div class="dgrid">
-              <div class="campo full">
-                <label class="lbl" for="ac-nome">Nome <small class="req">*</small></label>
-                <input
-                  id="ac-nome"
-                  class="input-inn"
-                  type="text"
-                  formControlName="nome"
-                  placeholder="Ex.: Suíte Master"
-                  [class.inval]="invalido('nome')"
-                />
-                @if (invalido('nome')) {
-                  <small class="erro-campo">Informe o nome da acomodação.</small>
-                }
-              </div>
-              <div class="campo">
-                <label class="lbl" for="ac-numero">Número <small class="req">*</small></label>
-                <input
-                  id="ac-numero"
-                  class="input-inn"
-                  type="number"
-                  min="0"
-                  formControlName="numero"
-                  placeholder="Ex.: 1"
-                  [class.inval]="invalido('numero')"
-                />
-                @if (invalido('numero')) {
-                  <small class="erro-campo">Informe o número.</small>
-                }
-              </div>
-              <div class="campo">
-                <label class="lbl" for="ac-andar">Andar</label>
-                <input
-                  id="ac-andar"
-                  class="input-inn"
-                  type="number"
-                  min="0"
-                  max="99"
-                  formControlName="andar"
-                  placeholder="0 = térreo"
-                />
-              </div>
-              <div class="campo">
-                <label class="lbl" for="ac-tipo">Tipo <small class="req">*</small></label>
-                <mat-form-field
-                  appearance="outline"
-                  subscriptSizing="dynamic"
-                  class="campo-mat"
-                  [class.err]="invalido('idtipo_acomodacao')"
-                >
-                  <mat-select
-                    id="ac-tipo"
-                    formControlName="idtipo_acomodacao"
-                    placeholder="Selecione…"
-                  >
-                    @for (t of tipos(); track t.id) {
-                      @if (t.ativo || t.id === editando()?.idtipo_acomodacao) {
-                        <mat-option [value]="t.id">{{ t.nome }}</mat-option>
-                      }
-                    }
-                  </mat-select>
-                </mat-form-field>
-                @if (invalido('idtipo_acomodacao')) {
-                  <small class="erro-campo">Escolha o tipo.</small>
-                }
-              </div>
-              <div class="campo full">
-                <label class="lbl" for="ac-desc">Descrição</label>
-                <textarea
-                  id="ac-desc"
-                  class="input-inn"
-                  rows="3"
-                  maxlength="240"
-                  formControlName="descricao"
-                  placeholder="Ex.: Vista para o mar, varanda com rede…"
-                ></textarea>
-              </div>
-            </div>
-          </section>
-
-          <!-- Diária & capacidade -->
-          <section class="dsec">
-            <div class="dsec-tit"><mat-icon>payments</mat-icon> Diária &amp; capacidade</div>
-            <div class="dgrid">
-              <div class="campo">
-                <label class="lbl" for="ac-valor">Valor da diária</label>
-                <div class="input-group-inn">
-                  <span class="addon">R$</span>
-                  <input
-                    id="ac-valor"
-                    class="input-inn"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    formControlName="valor"
-                    placeholder="Ex.: 350,00"
-                  />
-                </div>
-              </div>
-              <div class="campo">
-                <label class="lbl" for="ac-cap">Capacidade <small class="req">*</small></label>
-                <div class="input-group-inn">
-                  <span class="addon"><mat-icon>group</mat-icon></span>
-                  <input
-                    id="ac-cap"
-                    class="input-inn"
-                    type="number"
-                    min="1"
-                    formControlName="capacidade"
-                    placeholder="Ex.: 4"
-                    [class.inval]="invalido('capacidade')"
-                  />
-                </div>
-                @if (invalido('capacidade')) {
-                  <small class="erro-campo">Mínimo de 1 pessoa.</small>
-                }
-              </div>
-              <div class="campo">
-                <label class="lbl" for="ac-cor">Cor no calendário</label>
-                <input id="ac-cor" class="input-inn cor" type="color" formControlName="cor" />
-              </div>
-            </div>
-          </section>
-
-          <!-- Estacionamento (somente no cadastro) -->
-          @if (!editando()) {
-            <section class="dsec">
-              <div class="dsec-tit"><mat-icon>local_parking</mat-icon> Estacionamento</div>
-              <p class="dsec-sub">
-                Opcional — vincule vagas livres do estacionamento a esta acomodação.
-              </p>
-              <div class="check-inn">
-                <input
-                  id="ac-vaga-check"
-                  type="checkbox"
-                  [disabled]="vagasLivres().length === 0"
-                  (change)="comVaga.set(chk($event))"
-                />
-                <label for="ac-vaga-check">
-                  {{
-                    vagasLivres().length
-                      ? 'Vincular vaga(s) de estacionamento'
-                      : 'Sem vagas livres no estacionamento'
-                  }}
-                </label>
-              </div>
-              @if (comVaga()) {
-                <mat-form-field
-                  appearance="outline"
-                  subscriptSizing="dynamic"
-                  class="campo-mat vagas-mat"
-                >
-                  <mat-select
-                    multiple
-                    [value]="vagasSel()"
-                    (selectionChange)="vagasSel.set($event.value)"
-                    placeholder="Escolha as vagas"
-                    aria-label="Vagas disponíveis"
-                  >
-                    @for (v of vagasLivres(); track v.id) {
-                      <mat-option [value]="v.id">Vaga {{ v.numero }}</mat-option>
-                    }
-                  </mat-select>
-                </mat-form-field>
-                <small class="dsec-dica">Você pode escolher mais de uma vaga.</small>
+@if (painelAberto()) {
+  <app-bottom-sheet
+    titulo="Gerenciar acomodações"
+    icone="hotel"
+    [destaque]="true"
+    [largura]="780"
+    [ocupado]="painelOcupado()"
+    (fechou)="fecharPainel()"
+  >
+    <div class="painel-navegacao" role="group" aria-label="Seções do painel">
+      <button
+        type="button"
+        [attr.aria-pressed]="abaPainel() === 'acomodacao'"
+        [disabled]="painelOcupado()"
+        (click)="abaPainel.set('acomodacao')"
+      >
+        <mat-icon aria-hidden="true">{{ editando() ? 'edit' : 'add' }}</mat-icon>
+        {{ editando() ? 'Editar acomodação' : 'Nova acomodação' }}
+      </button>
+      <button
+        #abaTipos
+        type="button"
+        [attr.aria-pressed]="abaPainel() === 'tipos'"
+        [disabled]="painelOcupado()"
+        (click)="abaPainel.set('tipos')"
+      >
+        <mat-icon aria-hidden="true">category</mat-icon>
+        Tipos de acomodação
+      </button>
+    </div>
+    @if (abaPainel() === 'acomodacao') {
+      <form id="form-acomodacao" [formGroup]="form" (ngSubmit)="salvar()" autocomplete="off">
+        <!-- Identificação -->
+        <section class="dsec">
+          <div class="dsec-tit"><mat-icon>hotel</mat-icon> Identificação</div>
+          <div class="dgrid">
+            <div class="campo full">
+              <label class="lbl" for="ac-nome">Nome <small class="req">*</small></label>
+              <input
+                id="ac-nome"
+                class="input-inn"
+                type="text"
+                formControlName="nome"
+                placeholder="Ex.: Suíte Master"
+                [class.inval]="invalido('nome')"
+              />
+              @if (invalido('nome')) {
+                <small class="erro-campo">Informe o nome da acomodação.</small>
               }
-            </section>
-          }
-        </div>
-
-        <footer class="drawer-foot">
-          <span class="drawer-req"><small class="req">*</small> Campos obrigatórios</span>
-          <div class="drawer-foot-acoes">
-            <button class="btn-gray" type="button" (click)="fecharDrawer()">Cancelar</button>
-            <button class="btn-dark-blue" type="submit">
-              <mat-icon>save</mat-icon>
-              {{ editando() ? 'Salvar alterações' : 'Cadastrar acomodação' }}
-            </button>
+            </div>
+            <div class="campo">
+              <label class="lbl" for="ac-numero">Número <small class="req">*</small></label>
+              <input
+                id="ac-numero"
+                class="input-inn"
+                type="number"
+                min="0"
+                formControlName="numero"
+                placeholder="Ex.: 1"
+                [class.inval]="invalido('numero')"
+              />
+              @if (invalido('numero')) {
+                <small class="erro-campo">Informe o número.</small>
+              }
+            </div>
+            <div class="campo">
+              <label class="lbl" for="ac-andar">Andar</label>
+              <input
+                id="ac-andar"
+                class="input-inn"
+                type="number"
+                min="0"
+                max="99"
+                formControlName="andar"
+                placeholder="0 = térreo"
+              />
+            </div>
+            <div class="campo">
+              <div class="campo-cabecalho">
+                <label class="lbl" for="ac-tipo">Tipo <small class="req">*</small></label>
+                <button
+                  class="link-tipos"
+                  type="button"
+                  [disabled]="salvandoAcomodacao()"
+                  (click)="abaPainel.set('tipos'); abaTipos.focus()"
+                >
+                  Gerenciar tipos
+                </button>
+              </div>
+              <mat-form-field
+                appearance="outline"
+                subscriptSizing="dynamic"
+                class="campo-mat"
+                [class.err]="invalido('idtipo_acomodacao')"
+              >
+                <mat-select
+                  id="ac-tipo"
+                  formControlName="idtipo_acomodacao"
+                  placeholder="Selecione…"
+                >
+                  @for (t of tipos(); track t.id) {
+                    @if (t.ativo || t.id === editando()?.idtipo_acomodacao) {
+                      <mat-option [value]="t.id">{{ t.nome }}</mat-option>
+                    }
+                  }
+                </mat-select>
+              </mat-form-field>
+              @if (invalido('idtipo_acomodacao')) {
+                <small class="erro-campo">Escolha o tipo.</small>
+              }
+            </div>
+            <div class="campo full">
+              <label class="lbl" for="ac-desc">Descrição</label>
+              <textarea
+                id="ac-desc"
+                class="input-inn"
+                rows="3"
+                maxlength="240"
+                formControlName="descricao"
+                placeholder="Ex.: Vista para o mar, varanda com rede…"
+              ></textarea>
+            </div>
           </div>
-        </footer>
-      </form>
-    </aside>
-  </div>
-}
+        </section>
 
-<!-- ============ Modal Tipos de acomodação ============ -->
-@if (modal() === 'tipos') {
-  <div class="overlay" (click.self)="fecharModal()">
-    <div class="modal-inn" role="dialog" aria-modal="true" aria-labelledby="titulo-tipos">
-      <div class="modal-head">
-        <h5 id="titulo-tipos">Tipos de acomodação</h5>
-        <button type="button" class="close" (click)="fecharModal()" aria-label="Fechar">
-          &times;
-        </button>
-      </div>
-      <div class="modal-body">
-        <p class="modal-dica">
-          Os tipos agrupam as acomodações (ex.: Suíte, Chalé, Apartamento) e facilitam a busca no
-          cadastro.
-        </p>
-        <form class="input-group-inn mb" (submit)="$event.preventDefault(); criarTipo()">
+        <!-- Diária & capacidade -->
+        <section class="dsec">
+          <div class="dsec-tit"><mat-icon>payments</mat-icon> Diária &amp; capacidade</div>
+          <div class="dgrid">
+            <div class="campo">
+              <label class="lbl" for="ac-valor">Valor da diária</label>
+              <div class="input-group-inn">
+                <span class="addon">R$</span>
+                <input
+                  id="ac-valor"
+                  class="input-inn"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  formControlName="valor"
+                  placeholder="Ex.: 350,00"
+                />
+              </div>
+            </div>
+            <div class="campo">
+              <label class="lbl" for="ac-cap">Capacidade <small class="req">*</small></label>
+              <div class="input-group-inn">
+                <span class="addon"><mat-icon>group</mat-icon></span>
+                <input
+                  id="ac-cap"
+                  class="input-inn"
+                  type="number"
+                  min="1"
+                  formControlName="capacidade"
+                  placeholder="Ex.: 4"
+                  [class.inval]="invalido('capacidade')"
+                />
+              </div>
+              @if (invalido('capacidade')) {
+                <small class="erro-campo">Mínimo de 1 pessoa.</small>
+              }
+            </div>
+            <div class="campo">
+              <label class="lbl" for="ac-cor">Cor no calendário</label>
+              <input id="ac-cor" class="input-inn cor" type="color" formControlName="cor" />
+            </div>
+          </div>
+        </section>
+
+        <!-- Estacionamento (somente no cadastro) -->
+        @if (!editando()) {
+          <section class="dsec">
+            <div class="dsec-tit"><mat-icon>local_parking</mat-icon> Estacionamento</div>
+            <p class="dsec-sub">
+              Opcional — vincule vagas livres do estacionamento a esta acomodação.
+            </p>
+            <div class="check-inn">
+              <input
+                id="ac-vaga-check"
+                type="checkbox"
+                [disabled]="vagasLivres().length === 0"
+                (change)="comVaga.set(chk($event))"
+              />
+              <label for="ac-vaga-check">
+                {{
+                  vagasLivres().length
+                    ? 'Vincular vaga(s) de estacionamento'
+                    : 'Sem vagas livres no estacionamento'
+                }}
+              </label>
+            </div>
+            @if (comVaga()) {
+              <mat-form-field
+                appearance="outline"
+                subscriptSizing="dynamic"
+                class="campo-mat vagas-mat"
+              >
+                <mat-select
+                  multiple
+                  [value]="vagasSel()"
+                  (selectionChange)="vagasSel.set($event.value)"
+                  placeholder="Escolha as vagas"
+                  aria-label="Vagas disponíveis"
+                >
+                  @for (v of vagasLivres(); track v.id) {
+                    <mat-option [value]="v.id">Vaga {{ v.numero }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+              <small class="dsec-dica">Você pode escolher mais de uma vaga.</small>
+            }
+          </section>
+        }
+      </form>
+    } @else {
+      <section class="tipos-painel" aria-label="Gerenciamento dos tipos">
+        <form class="tipo-cadastro" (submit)="$event.preventDefault(); criarTipo()">
+          <label class="lbl" for="ac-novo-tipo">Nome do novo tipo</label>
           <input
+            id="ac-novo-tipo"
             class="input-inn"
             type="text"
             [formControl]="novoTipo"
             placeholder="Ex.: Suíte"
-            aria-label="Nome do tipo de acomodação"
           />
-          <button class="btn-dark-blue" type="submit" [disabled]="novoTipo.invalid">
-            Cadastrar
+          <button
+            class="btn-dark-blue"
+            type="submit"
+            [disabled]="novoTipo.invalid || criandoTipo()"
+          >
+            {{ criandoTipo() ? 'Adicionando…' : 'Adicionar tipo' }}
           </button>
         </form>
-        <table class="plain bordered">
+        <table class="plain tipos-tabela" aria-label="Tipos cadastrados">
           <thead>
             <tr>
-              <th>#</th>
-              <th>Nome</th>
-              <th>Status</th>
-              <th class="tc">Ações</th>
+              <th scope="col">Tipo</th>
+              <th scope="col">Status</th>
+              <th scope="col">Ações</th>
             </tr>
           </thead>
           <tbody>
             @for (t of tipos(); track t.id) {
               <tr>
-                <td>{{ t.id }}</td>
                 <td>
                   @if (editandoTipo() === t.id) {
                     <input
@@ -604,47 +597,78 @@
                     {{ t.ativo ? 'Ativo' : 'Inativo' }}
                   </button>
                 </td>
-                <td class="tc">
-                  @if (editandoTipo() === t.id) {
-                    <button type="button" class="acao-btn" title="Salvar" (click)="salvarTipo(t)">
-                      <mat-icon>check</mat-icon>
-                    </button>
-                    <button
-                      type="button"
-                      class="acao-btn"
-                      title="Cancelar"
-                      (click)="editandoTipo.set(null)"
-                    >
-                      <mat-icon>close</mat-icon>
-                    </button>
-                  } @else {
-                    <button type="button" class="acao-btn" title="Editar" (click)="editarTipo(t)">
-                      <mat-icon>edit</mat-icon>
-                    </button>
-                    <button
-                      type="button"
-                      class="acao-btn"
-                      title="Preço por ocupação"
-                      aria-label="Preço por ocupação"
-                      (click)="toggleTarifas(t)"
-                    >
-                      <mat-icon>attach_money</mat-icon>
-                    </button>
-                    <button
-                      type="button"
-                      class="acao-btn perigo"
-                      title="Excluir"
-                      aria-label="Excluir tipo"
-                      (click)="excluirTipo(t)"
-                    >
-                      <mat-icon>delete</mat-icon>
-                    </button>
-                  }
+                <td>
+                  <div class="tipo-acoes">
+                    @if (editandoTipo() === t.id) {
+                      <button type="button" class="acao-btn" title="Salvar" (click)="salvarTipo(t)">
+                        <mat-icon>check</mat-icon>
+                      </button>
+                      <button
+                        type="button"
+                        class="acao-btn"
+                        title="Cancelar"
+                        (click)="editandoTipo.set(null)"
+                      >
+                        <mat-icon>close</mat-icon>
+                      </button>
+                    } @else {
+                      <button type="button" class="acao-btn" title="Editar" (click)="editarTipo(t)">
+                        <mat-icon>edit</mat-icon>
+                      </button>
+                      <button
+                        type="button"
+                        class="acao-btn"
+                        title="Preço por ocupação"
+                        aria-label="Preço por ocupação"
+                        [attr.aria-expanded]="tarifasTipo() === t.id"
+                        (click)="toggleTarifas(t)"
+                      >
+                        <mat-icon>attach_money</mat-icon>
+                      </button>
+                      <button
+                        type="button"
+                        class="acao-btn perigo"
+                        title="Excluir"
+                        aria-label="Excluir tipo"
+                        [disabled]="excluindoTipo()"
+                        (click)="confirmandoTipo.set(t.id)"
+                      >
+                        <mat-icon>delete</mat-icon>
+                      </button>
+                    }
+                  </div>
                 </td>
               </tr>
+              @if (confirmandoTipo() === t.id) {
+                <tr class="fx-row">
+                  <td colspan="3">
+                    <div class="tipo-confirmacao">
+                      <p role="status">
+                        Excluir o tipo <strong>{{ t.nome }}</strong>?
+                      </p>
+                      <button
+                        class="btn-gray"
+                        type="button"
+                        [disabled]="excluindoTipo()"
+                        (click)="confirmandoTipo.set(null)"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        class="btn-danger"
+                        type="button"
+                        [disabled]="excluindoTipo()"
+                        (click)="excluirTipo(t)"
+                      >
+                        {{ excluindoTipo() ? 'Excluindo…' : 'Confirmar exclusão' }}
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              }
               @if (tarifasTipo() === t.id) {
                 <tr class="fx-row">
-                  <td colspan="4">
+                  <td colspan="3">
                     <div class="fx-box">
                       <p class="fx-tit">
                         Diária por ocupação — {{ t.nome }}
@@ -652,67 +676,109 @@
                           >(criança conta como hóspede; sem faixa, usa o valor da acomodação)</small
                         >
                       </p>
-                      @for (f of faixas(); track $index) {
-                        <div class="fx-linha">
-                          <label class="dl">
-                            <span>Hóspedes</span>
-                            <input
-                              class="input-inn fx-inp"
-                              type="number"
-                              min="1"
-                              max="20"
-                              [value]="f.hospedes"
-                              aria-label="Número de hóspedes"
-                              (input)="faixaCampo($index, 'hospedes', $event)"
-                            />
-                          </label>
-                          <label class="dl">
-                            <span>Diária R$</span>
-                            <input
-                              class="input-inn fx-inp"
-                              type="number"
-                              min="0"
-                              step="0.01"
-                              [value]="f.valor"
-                              aria-label="Valor da diária"
-                              (input)="faixaCampo($index, 'valor', $event)"
-                            />
-                          </label>
+                      @if (carregandoFaixas()) {
+                        <p class="muted" role="status">Carregando faixas…</p>
+                      } @else {
+                        @for (f of faixas(); track $index) {
+                          <div class="fx-linha">
+                            <label class="dl">
+                              <span>Hóspedes</span>
+                              <input
+                                class="input-inn fx-inp"
+                                type="number"
+                                min="1"
+                                max="20"
+                                [value]="f.hospedes"
+                                aria-label="Número de hóspedes"
+                                (input)="faixaCampo($index, 'hospedes', $event)"
+                              />
+                            </label>
+                            <label class="dl">
+                              <span>Diária R$</span>
+                              <input
+                                class="input-inn fx-inp"
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                [value]="f.valor"
+                                aria-label="Valor da diária"
+                                (input)="faixaCampo($index, 'valor', $event)"
+                              />
+                            </label>
+                            <button
+                              type="button"
+                              class="acao-btn"
+                              title="Remover faixa"
+                              (click)="remFaixa($index)"
+                            >
+                              <mat-icon>close</mat-icon>
+                            </button>
+                          </div>
+                        }
+                        <div class="fx-acoes">
+                          <button type="button" class="mc-btn" (click)="addFaixa()">
+                            Adicionar faixa
+                          </button>
                           <button
                             type="button"
-                            class="acao-btn"
-                            title="Remover faixa"
-                            (click)="remFaixa($index)"
+                            class="btn-dark-blue"
+                            [disabled]="salvandoFaixas()"
+                            (click)="salvarFaixas(t)"
                           >
-                            <mat-icon>close</mat-icon>
+                            {{ salvandoFaixas() ? 'Salvando…' : 'Salvar faixas' }}
                           </button>
                         </div>
                       }
-                      <div class="fx-acoes">
-                        <button type="button" class="mc-btn" (click)="addFaixa()">+ faixa</button>
-                        <button
-                          type="button"
-                          class="btn-dark-blue"
-                          [disabled]="salvandoFaixas()"
-                          (click)="salvarFaixas(t)"
-                        >
-                          {{ salvandoFaixas() ? 'Salvando…' : 'Salvar faixas' }}
-                        </button>
-                      </div>
                     </div>
                   </td>
                 </tr>
               }
             } @empty {
               <tr>
-                <td colspan="4" class="muted tc">Nenhum tipo cadastrado.</td>
+                <td colspan="3" class="muted tc">Nenhum tipo cadastrado.</td>
               </tr>
             }
           </tbody>
         </table>
-      </div>
+      </section>
+    }
+    <div class="painel-rodape" sheet-actions>
+      @if (abaPainel() === 'acomodacao') {
+        <span class="painel-obrigatorios"><small class="req">*</small> Campos obrigatórios</span>
+        <button
+          class="btn-gray"
+          type="button"
+          [disabled]="painelOcupado()"
+          (click)="fecharPainel()"
+        >
+          Cancelar
+        </button>
+        <button
+          class="btn-dark-blue"
+          type="submit"
+          form="form-acomodacao"
+          [disabled]="salvandoAcomodacao()"
+        >
+          {{
+            salvandoAcomodacao()
+              ? 'Salvando…'
+              : editando()
+                ? 'Salvar alterações'
+                : 'Cadastrar acomodação'
+          }}
+        </button>
+      } @else {
+        <button
+          class="btn-gray"
+          type="button"
+          [disabled]="painelOcupado()"
+          (click)="fecharPainel()"
+        >
+          Fechar painel
+        </button>
+      }
     </div>
-  </div>
+  </app-bottom-sheet>
 }
 
 <!-- ============ Modal novo quarto ============ -->

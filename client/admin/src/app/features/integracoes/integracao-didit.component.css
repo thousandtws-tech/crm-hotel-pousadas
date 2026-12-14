@@ -16,7 +16,7 @@
   align-items: center;
   gap: 4px;
   font-size: 13px;
-  color: #4b95ab;
+  color: var(--brand-wave);
   text-decoration: none;
   font-weight: 600;
 }
@@ -34,7 +34,7 @@
 .amb {
   font-size: 13px;
   font-weight: 600;
-  color: #4b95ab;
+  color: var(--brand-wave);
 }
 .sub {
   font-size: 13px;
@@ -58,7 +58,7 @@
   margin: 0 0 8px;
 }
 .card-t mat-icon {
-  color: #054054;
+  color: var(--brand-action);
   font-size: 20px;
   width: 20px;
   height: 20px;
@@ -93,7 +93,7 @@
   font-family: inherit;
 }
 .fld-i:focus {
-  outline: 2px solid #4b95ab;
+  outline: 2px solid var(--brand-wave);
   border-color: transparent;
 }
 .fld-d {
@@ -120,7 +120,7 @@
   padding: 8px 16px;
   border: 0;
   border-radius: 999px;
-  background: #054054;
+  background: var(--brand-action);
   color: #fff;
   font-size: 14px;
   font-weight: 600;
@@ -137,7 +137,7 @@
   border: 1px solid #d5e0e6;
   border-radius: 999px;
   background: #fff;
-  color: #054054;
+  color: var(--brand-action);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;

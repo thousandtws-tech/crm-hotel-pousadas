@@ -11,14 +11,14 @@ import { MotionService } from '../../core/services/motion.service';
   imports: [RouterLink, IconComponent],
   template: `
     <!-- Header Hero -->
-    <header class="exp-page-header relative pt-28 pb-12 sm:pt-32 sm:pb-14 lg:pt-36 lg:pb-16 bg-[#032B38] text-white overflow-hidden">
+    <header class="exp-page-header relative pt-28 pb-12 sm:pt-32 sm:pb-14 lg:pt-36 lg:pb-16 bg-[var(--color-ocean-dark)] text-white overflow-hidden">
       <div class="absolute inset-0 z-0">
         <img
           src="https://images.unsplash.com/photo-1576013551627-0cc20b96c2a7?auto=format&fit=crop&w=2200&q=85"
           alt="Estrutura e comodidades na Pousada Espírito do Mar (imagem ilustrativa)"
           class="w-full h-full object-cover object-center filter brightness-[0.5]"
         />
-        <div class="absolute inset-0 bg-gradient-to-t from-[#032B38] via-[#032B38]/50 to-transparent"></div>
+        <div class="absolute inset-0 bg-gradient-to-t from-[var(--color-ocean-dark)] via-[var(--color-ocean-dark)]/50 to-transparent"></div>
       </div>
 
       <div class="relative z-10 container-editorial text-center flex flex-col items-center">
@@ -48,14 +48,14 @@ import { MotionService } from '../../core/services/motion.service';
                   loading="lazy"
                   class="w-full h-full object-cover"
                 />
-                <span class="absolute top-4 left-4 z-10 inline-flex items-center bg-[#DDA554] text-[#032B38] text-xs font-semibold px-3 py-1.5 rounded-lg">
+                <span class="absolute top-4 left-4 z-10 inline-flex items-center bg-[var(--color-gold)] text-[var(--color-ocean-dark)] text-xs font-semibold px-3 py-1.5 rounded-lg">
                   {{ exp.category }}
                 </span>
               </div>
 
               <!-- Card body -->
               <div class="flex flex-col flex-1 p-5 sm:p-6">
-                <h3 class="font-serif text-2xl text-[#054054] mb-1.5">
+                <h3 class="font-serif text-2xl text-[var(--color-ocean-deep)] mb-1.5">
                   {{ exp.title }}
                 </h3>
 
@@ -68,7 +68,7 @@ import { MotionService } from '../../core/services/motion.service';
                 </p>
 
                 @if (exp.schedule) {
-                  <span class="type-caption block text-[#054054] font-medium mb-4">
+                  <span class="type-caption block text-[var(--color-ocean-deep)] font-medium mb-4">
                     {{ exp.schedule }}
                   </span>
                 }

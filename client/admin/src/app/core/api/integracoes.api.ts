@@ -250,12 +250,12 @@ export class IntegracoesApi extends ApiHttp {
   // ------------------------------------------------------------------
 
   /** GET /ia/modelos — registry persistido, opcional por provedor. */
-  iaModelos(provedor?: 'openai' | 'anthropic' | 'xai') {
+  iaModelos(provedor?: 'openai' | 'anthropic' | 'xai' | 'muse') {
     return this.get<M.IaModelo[]>('/ia/modelos', provedor ? { provedor } : {});
   }
 
   /** POST /ia/modelos/{provedor}/sincronizar — GET /models real → registry. */
-  iaSincronizar(provedor: 'openai' | 'anthropic' | 'xai') {
+  iaSincronizar(provedor: 'openai' | 'anthropic' | 'xai' | 'muse') {
     return this.post<M.IaSincronizacao>(`/ia/modelos/${provedor}/sincronizar`, {});
   }
 

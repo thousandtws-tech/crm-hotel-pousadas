@@ -1,0 +1,301 @@
+<section class="identidade" aria-labelledby="identidade-titulo">
+  <header class="identidade-head">
+    <span class="identidade-icone"><mat-icon aria-hidden="true">palette</mat-icon></span>
+    <div>
+      <h3 id="identidade-titulo">Identidade visual</h3>
+      <p>Personalize o painel, o site público e os documentos emitidos pelo PMS.</p>
+    </div>
+  </header>
+
+  @if (identidade.carregando()) {
+    <p class="identidade-estado" role="status">Carregando identidade visual…</p>
+  } @else if (!identidade.configuracao()) {
+    <div class="identidade-estado">
+      <p>Não foi possível carregar a identidade visual.</p>
+      <button type="button" class="btn-dark-blue" (click)="identidade.carregar()">
+        Tentar novamente
+      </button>
+    </div>
+  } @else {
+    <form [formGroup]="form" (ngSubmit)="publicar()">
+      <fieldset class="identidade-edicao" [disabled]="gravando()">
+        <legend class="sr-only">Configuração da marca</legend>
+        <label class="nome-marca" for="nome-marca">Nome de exibição</label>
+        <input
+          class="input-inn"
+          id="nome-marca"
+          formControlName="nome"
+          maxlength="80"
+          placeholder="Pousada Espírito do Mar"
+          aria-describedby="nome-ajuda"
+        />
+        <small id="nome-ajuda"
+          >Nome usado no painel e no site. A razão social é editada nos dados fiscais.</small
+        >
+
+        <div class="logo-controles">
+          <div>
+            <strong>Logo</strong>
+            <small>PNG, JPG ou WebP, até 2 MB</small>
+          </div>
+          <div class="identidade-botoes">
+            <button class="secundario" type="button" (click)="arquivoLogo.click()">
+              <mat-icon aria-hidden="true">upload</mat-icon> Escolher logo
+            </button>
+            @if (arquivo() || (identidade.configuracao()?.logo_versao && !restaurarLogo())) {
+              <button class="secundario" type="button" (click)="usarLogoOriginal()">
+                Usar logo oficial
+              </button>
+            }
+          </div>
+          <input
+            type="file"
+            id="logo-identidade"
+            hidden
+            #arquivoLogo
+            accept="image/png,image/jpeg,image/webp"
+            (change)="selecionarLogo($event)"
+          />
+          @if (arquivo(); as selecionado) {
+            <small class="arquivo-nome">{{ selecionado.name }}</small>
+          }
+          @if (erroLogo()) {
+            <p class="identidade-erro" role="alert">{{ erroLogo() }}</p>
+          }
+        </div>
+
+        <div class="logo-controles">
+          <div>
+            <strong>Ícone do menu</strong>
+            <small>Opcional para o menu recolhido. PNG, JPG ou WebP, até 512 KB.</small>
+          </div>
+          <div class="identidade-botoes">
+            <button class="secundario" type="button" (click)="entradaIcone.click()">
+              <mat-icon aria-hidden="true">upload</mat-icon> Escolher ícone
+            </button>
+            @if (arquivoIcone() || (identidade.configuracao()?.icone_versao && !removerIcone())) {
+              <button class="secundario" type="button" (click)="usarIconeAutomatico()">
+                Remover ícone
+              </button>
+            }
+          </div>
+          <input type="file" id="icone-identidade" hidden #entradaIcone accept="image/png,image/jpeg,image/webp"
+            (change)="selecionarIcone($event)" />
+          @if (arquivoIcone(); as selecionado) {
+            <small class="arquivo-nome">{{ selecionado.name }}</small>
+          }
+          @if (erroIcone()) {
+            <p class="identidade-erro" role="alert">{{ erroIcone() }}</p>
+          }
+        </div>
+
+        <h4>Paletas prontas</h4>
+        <div class="identidade-paletas" role="group" aria-label="Paletas prontas">
+          @for (paleta of paletas; track paleta.nome) {
+            <button type="button" class="secundario" (click)="aplicarPaleta(paleta.cores)">
+              <span class="paleta-amostra" aria-hidden="true">
+                <i [style.background]="paleta.cores.primaria"></i>
+                <i [style.background]="paleta.cores.secundaria"></i>
+                <i [style.background]="paleta.cores.destaque"></i>
+              </span>
+              {{ paleta.nome }}
+            </button>
+          }
+        </div>
+
+        <div class="cores" role="group" aria-label="Ajuste fino das cores">
+          @for (campo of campos; track campo.chave) {
+            <div class="cor">
+              <label [for]="'cor-' + campo.chave">{{ campo.rotulo }}</label>
+              <div class="cor-controle">
+                <input
+                  type="color"
+                  #seletor
+                  [attr.aria-label]="'Seletor da cor ' + campo.rotulo"
+                  [value]="coresPreview()[campo.chave]"
+                  (input)="form.controls[campo.chave].setValue(seletor.value); form.markAsDirty()"
+                />
+                <input
+                  class="input-inn"
+                  type="text"
+                  [id]="'cor-' + campo.chave"
+                  [formControlName]="campo.chave"
+                  maxlength="7"
+                  spellcheck="false"
+                  [attr.aria-invalid]="form.controls[campo.chave].invalid"
+                />
+              </div>
+              <small>{{ campo.descricao }}</small>
+              @if (form.controls[campo.chave].invalid) {
+                <small class="identidade-erro">Use #RRGGBB</small>
+              }
+            </div>
+          }
+        </div>
+        @if (!contrasteValido()) {
+          <p class="identidade-erro" role="status">
+            Escureça as cores principal e secundária até atingir contraste de 4,5:1 com texto
+            branco.
+          </p>
+        }
+        <div class="aparencia">
+          <h4>Aparência do painel</h4>
+          <small>Os ícones ajustam o tom para manter o contraste. O fundo dos cartões recebe um tom suave.</small>
+          @for (grupo of gruposAparencia; track grupo.titulo; let primeiro = $first) {
+            <details class="aparencia-grupo">
+              <summary>{{ grupo.titulo }}</summary>
+              <div class="aparencia-campos">
+                @for (campo of grupo.cores; track campo.chave) {
+                  <div class="cor">
+                    <label [for]="campo.chave">{{ campo.rotulo }}</label>
+                    <div class="cor-controle">
+                      <input
+                        type="color"
+                        #amostra
+                        [attr.aria-label]="'Seletor de cor: ' + campo.rotulo"
+                        [value]="aparenciaPreview()[campo.chave]"
+                        (input)="form.controls[campo.chave].setValue(amostra.value)"
+                      />
+                      <input
+                        class="input-inn"
+                        [id]="campo.chave"
+                        [formControlName]="campo.chave"
+                        placeholder="Automática"
+                        maxlength="7"
+                        spellcheck="false"
+                        [attr.aria-invalid]="form.controls[campo.chave].invalid"
+                      />
+                      @if (form.controls[campo.chave].value) {
+                        <button
+                          type="button"
+                          class="secundario cor-limpar"
+                          [attr.aria-label]="'Restaurar cor automática de ' + campo.rotulo"
+                          (click)="form.controls[campo.chave].setValue('')"
+                        ><mat-icon aria-hidden="true">restart_alt</mat-icon></button>
+                      }
+                    </div>
+                    @if (form.controls[campo.chave].invalid) {
+                      <small class="identidade-erro">Use #RRGGBB</small>
+                    }
+                  </div>
+                }
+              </div>
+              @if (primeiro) {
+                <div class="eixos-icones">
+                  <label class="eixo-fill">
+                    Preenchimento
+                    <select class="input-inn" formControlName="preenchimento_icones">
+                      <option [ngValue]="0">Contorno</option>
+                      <option [ngValue]="1">Preenchido</option>
+                    </select>
+                  </label>
+                  @for (eixo of eixosIcones; track eixo.chave) {
+                    <label class="eixo-range">
+                      {{ eixo.rotulo }}
+                      <output [attr.for]="eixo.chave">{{ form.controls[eixo.chave].value }}</output>
+                      <input
+                        type="range"
+                        [id]="eixo.chave"
+                        [formControlName]="eixo.chave"
+                        [attr.min]="eixo.min"
+                        [attr.max]="eixo.max"
+                        [attr.aria-label]="eixo.rotulo"
+                        step="1"
+                      />
+                    </label>
+                  }
+                </div>
+              }
+            </details>
+          }
+        </div>
+      </fieldset>
+
+      <div
+        class="identidade-preview"
+        [style.--prev-primaria]="coresPreview().primaria"
+        [style.--prev-secundaria]="coresPreview().secundaria"
+        [style.--prev-destaque]="coresPreview().destaque"
+        [style.--prev-texto-destaque]="textoDestaque()"
+        [style.--icon-fill]="aparenciaPreview().fill"
+        [style.--icon-weight]="aparenciaPreview().peso"
+        [style.--icon-grade]="aparenciaPreview().grau"
+        [style.--icon-optical]="aparenciaPreview().optico"
+        [style.--icon-color]="aparenciaPreview().cor_icones"
+        [style.--icon-nav-color]="aparenciaPreview().cor_icones_menu"
+        [style.--card-custom-tint]="aparenciaPreview().fundo_cartoes"
+        [style.--card-custom-border]="aparenciaPreview().borda_cartoes"
+      >
+        <h4>Prévia ao vivo</h4>
+        <div class="prev-sistema">
+          <div class="prev-nav" [class.prev-nav-logo]="logoEstendidaPreview()">
+            <span class="prev-logo"><img [src]="marcaMenuPreview()" alt="" /></span>
+            <strong [class.sr-only]="logoEstendidaPreview()">{{ nomePreview() }}</strong>
+          </div>
+          <div class="prev-corpo">
+            <span>Painel de gestão</span>
+            <strong>Recepção</strong>
+            <div>
+              <span class="prev-secundario">Hóspedes</span
+              ><span class="prev-destaque">Nova reserva</span>
+            </div>
+          </div>
+        </div>
+        <div class="prev-compacto">
+          <span><img [src]="iconePreview()" alt="" /></span>
+          <small>Menu recolhido</small>
+        </div>
+        <div class="prev-exemplo">
+          <div class="prev-menu" aria-label="Exemplo de ícone do menu">
+            <mat-icon aria-hidden="true">dashboard</mat-icon> Visão geral
+          </div>
+          <div class="prev-cartao">
+            <strong><mat-icon aria-hidden="true">bar_chart</mat-icon> Reservas por canal</strong>
+            <div class="prev-grafico" role="img" aria-label="Exemplo das três cores dos gráficos">
+              <span [style.background]="aparenciaPreview().grafico_primaria"></span>
+              <span [style.background]="aparenciaPreview().grafico_secundaria"></span>
+              <span [style.background]="aparenciaPreview().grafico_terciaria"></span>
+            </div>
+          </div>
+        </div>
+        <div class="prev-site">
+          <span>Site público</span>
+          <strong>{{ nomePreview() }}</strong>
+          <span class="prev-destaque">Ver disponibilidade</span>
+        </div>
+      </div>
+
+      <footer class="identidade-rodape">
+        @if (conflito()) {
+          <p class="identidade-erro" role="alert">
+            Outra sessão publicou uma alteração. Carregue a versão atual para continuar.
+          </p>
+        } @else if (restaurandoAparencia()) {
+          <small role="status">Cores e estilo padrão na prévia. Publique para aplicar ao painel e aos documentos.</small>
+        }
+        <div class="identidade-botoes">
+          <button
+            class="secundario"
+            type="button"
+            (click)="restaurarAparenciaPadrao()"
+            [disabled]="gravando() || conflito()"
+          >
+            <mat-icon aria-hidden="true">restart_alt</mat-icon>
+            Restaurar cores e estilo
+          </button>
+          <button class="secundario" type="button" (click)="descartar()" [disabled]="gravando()">
+            {{ conflito() ? 'Carregar versão atual' : 'Descartar alterações' }}
+          </button>
+          <button
+            class="btn-dark-blue"
+            type="submit"
+            [disabled]="gravando() || form.invalid || !contrasteValido() || conflito()"
+          >
+            <mat-icon aria-hidden="true">check</mat-icon>
+            {{ gravando() ? 'Publicando…' : 'Publicar identidade' }}
+          </button>
+        </div>
+      </footer>
+    </form>
+  }
+</section>

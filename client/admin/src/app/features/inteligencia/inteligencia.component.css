@@ -180,11 +180,11 @@ th {
 .barra {
   width: 100%;
   min-height: 2px;
-  background: var(--inn-accent, #4b95ab);
+  background: var(--inn-accent, var(--brand-wave));
   border-radius: 4px 4px 0 0;
 }
 .barra.alta {
-  background: var(--inn-gold, #b5811f);
+  background: var(--inn-gold, var(--brand-highlight-text));
 }
 .legenda {
   display: flex;
@@ -194,5 +194,5 @@ th {
   margin-top: 0.5rem;
 }
 .legenda .quente {
-  color: var(--inn-gold, #b5811f);
+  color: var(--inn-gold, var(--brand-highlight-text));
 }

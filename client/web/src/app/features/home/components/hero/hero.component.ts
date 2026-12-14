@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { IconComponent } from '../../../../shared/components/icons/icon.component';
 import { MotionService } from '../../../../core/services/motion.service';
 import { SiteContentService } from '../../../../core/services/site-content.service';
+import { IdentidadeVisualService } from '../../../../core/services/identidade-visual.service';
 
 @Component({
   selector: 'app-hero',
@@ -14,10 +15,12 @@ export class HeroComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly motion = inject(MotionService);
   private readonly site = inject(SiteContentService);
+  private readonly identidade = inject(IdentidadeVisualService);
 
   // Conteúdo editável pelo CMS — fallback preserva o texto original.
   protected readonly titulo = computed(
-    () => this.site.hero()?.titulo || 'Pousada Espírito do Mar: sua estadia pertinho da Praia do Peró'
+    () => this.site.hero()?.titulo?.replaceAll('Pousada Espírito do Mar', this.identidade.nome())
+      || `${this.identidade.nome()}: sua estadia pertinho da Praia do Peró`
   );
   protected readonly subtitulo = computed(
     () => this.site.hero()?.subtitulo

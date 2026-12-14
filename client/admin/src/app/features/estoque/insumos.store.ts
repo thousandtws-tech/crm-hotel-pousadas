@@ -1,6 +1,6 @@
 // Lógica e estado de insumos — separada da camada de UI (insumos.component.ts).
 // O componente herda os membros; templates e comportamento não mudam.
-import { computed, effect, inject, signal, OnInit, Directive } from '@angular/core';
+import { computed, effect, inject, signal, Directive, untracked } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { EstoqueApi } from '@core/api/estoque.api';
 import { num } from '@core/utils/num.utils';
@@ -9,7 +9,6 @@ import { NotifyService } from '@core/services/notify.service';
 import { TourService } from '@core/services/tour.service';
 import {
   ConversaoUnidade,
-  EstoqueBaixoView,
   FichaItemView,
   ItemEstoque,
   NfeImportRequest,
@@ -30,7 +29,7 @@ interface LinhaNfe {
 }
 
 @Directive()
-export abstract class InsumosStore implements OnInit {
+export abstract class InsumosStore {
   private readonly estoqueApi = inject(EstoqueApi);
   private readonly notify = inject(NotifyService);
   private readonly tour = inject(TourService);
@@ -40,11 +39,10 @@ export abstract class InsumosStore implements OnInit {
   protected readonly num = num;
 
   protected readonly itens = signal<ItemEstoque[]>([]);
-  protected readonly alertas = signal<EstoqueBaixoView[]>([]);
   protected readonly selecionado = signal<ItemEstoque | null>(null);
   protected readonly ficha = signal<FichaItemView[]>([]);
   protected readonly conversoes = signal<ConversaoUnidade[]>([]);
-  protected readonly busca = new FormControl('', { nonNullable: true });
+  protected readonly termoBusca = signal('');
 
   protected readonly formFicha = new FormGroup({
     idinsumo: new FormControl<number | null>(null, Validators.required),
@@ -76,7 +74,7 @@ export abstract class InsumosStore implements OnInit {
   protected readonly importando = signal(false);
 
   protected readonly itensFiltrados = computed(() => {
-    const t = this.busca.value.trim().toLowerCase();
+    const t = this.termoBusca().trim().toLowerCase();
     const base = this.itens();
     return t ? base.filter((i) => i.nome.toLowerCase().includes(t)) : base;
   });
@@ -92,30 +90,22 @@ export abstract class InsumosStore implements OnInit {
   );
 
   constructor() {
-    // RealtimeService: deltas de estoque/ficha/conversao recarregam o painel
+    let inicial = true;
     effect(() => {
-      this.rt.delta('estoque');
-      this.rt.delta('ficha_tecnica');
-      this.rt.delta('estoque_conversao');
-      this.rt.delta('estoque_nfe');
-      this.carregar(true);
-      const sel = this.selecionado();
-      if (sel) this.carregarDetalhe(sel);
+      this.rt.mudanca('estoque', 'ficha_tecnica', 'estoque_conversao', 'estoque_nfe');
+      untracked(() => {
+        this.carregar(!inicial);
+        inicial = false;
+        const sel = this.selecionado();
+        if (sel) this.carregarDetalhe(sel);
+      });
     });
-  }
-
-  ngOnInit() {
-    this.carregar();
   }
 
   protected carregar(silencioso = false) {
     this.estoqueApi.listarItens(1, 500, true).subscribe({
       next: (p) => this.itens.set(p.items),
       error: () => !silencioso && this.notify.erro('Falha ao carregar itens.'),
-    });
-    this.estoqueApi.alertasEstoque().subscribe({
-      next: (a) => this.alertas.set(a),
-      error: () => {},
     });
   }
 
@@ -273,7 +263,7 @@ export abstract class InsumosStore implements OnInit {
     this.tour.iniciar([
       {
         popover: {
-          title: 'Insumos & Compras',
+          title: 'Insumos',
           description:
             'Fichas técnicas dos itens do estoque: unidades, conversões e ' +
             'importação direta da <b>nota fiscal eletrônica</b>.',

@@ -1,7 +1,7 @@
 //! Casos de uso de clientes.
 
 use crate::actor::Ator;
-use crate::dto::ClienteInput;
+use crate::dto::{ClienteInput, ClienteInternacionalInput};
 use crate::error::AppResult;
 use clarituz_domain::entities::Cliente;
 use clarituz_domain::ports::{ClienteRepository, FiltroCliente, NovoCliente};
@@ -35,6 +35,7 @@ impl ClienteService {
         &self,
         busca: Option<String>,
         apenas_ativos: bool,
+        apenas_internacionais: bool,
         page: PageParams,
     ) -> AppResult<Page<Cliente>> {
         self.repo
@@ -42,6 +43,7 @@ impl ClienteService {
                 &FiltroCliente {
                     busca,
                     apenas_ativos,
+                    apenas_internacionais,
                 },
                 page,
             )
@@ -50,13 +52,13 @@ impl ClienteService {
     }
 
     pub async fn criar(&self, ator: &Ator, input: ClienteInput) -> AppResult<Cliente> {
-        let novo = Self::validar(input)?;
-        self.garantir_unicidade(&novo.cpf, novo.email.as_deref(), 0)
+        let novo = Self::validar(input, false)?;
+        self.garantir_unicidade(novo.cpf.as_deref(), novo.email.as_deref(), 0)
             .await?;
 
         let log = ator.log(
             "cadastro",
-            format!("Cadastrou o cliente {} (CPF {})", novo.nome, novo.cpf),
+            format!("Cadastrou o cliente {}", novo.nome),
             "cliente",
             0,
             None,
@@ -64,10 +66,33 @@ impl ClienteService {
         Ok(self.repo.criar(&novo, log).await?)
     }
 
+    pub async fn criar_internacional(&self, ator: &Ator, input: ClienteInternacionalInput) -> AppResult<Cliente> {
+        let pais = input.pais_emissor.trim().to_ascii_uppercase();
+        if pais.len() != 2 || !pais.bytes().all(|c| c.is_ascii_uppercase()) {
+            return Err(DomainError::validacao("Informe o país emissor (código de duas letras).").into());
+        }
+        let raw = input.passaporte.trim();
+        if raw.len() > 40 || !raw.bytes().all(|c| c.is_ascii_alphanumeric() || c == b' ' || c == b'-') {
+            return Err(DomainError::validacao("Informe um número de passaporte válido.").into());
+        }
+        let passaporte: String = raw.bytes().filter(|c| c.is_ascii_alphanumeric())
+            .map(|c| char::from(c.to_ascii_uppercase())).collect();
+        if passaporte.is_empty() || passaporte.len() > 24 {
+            return Err(DomainError::validacao("Informe o passaporte (até 24 letras e dígitos).").into());
+        }
+        let novo = Self::validar(input.cliente, true)?;
+        if novo.nacionalidade.is_none() || novo.pais.is_none() {
+            return Err(DomainError::validacao("Informe nacionalidade e país de residência.").into());
+        }
+        self.garantir_unicidade(novo.cpf.as_deref(), novo.email.as_deref(), 0).await?;
+        let log = ator.log("cadastro", "Cadastrou hóspede internacional", "cliente", 0, None);
+        Ok(self.repo.criar_internacional(&novo, &pais, &passaporte, log).await?)
+    }
+
     pub async fn atualizar(&self, ator: &Ator, id: i64, input: ClienteInput) -> AppResult<Cliente> {
-        self.buscar(id).await?;
-        let dados = Self::validar(input)?;
-        self.garantir_unicidade(&dados.cpf, dados.email.as_deref(), id)
+        let anterior = self.buscar(id).await?;
+        let dados = Self::validar(input, anterior.internacional)?;
+        self.garantir_unicidade(dados.cpf.as_deref(), dados.email.as_deref(), id)
             .await?;
 
         let log = ator.log(
@@ -148,12 +173,16 @@ impl ClienteService {
         Ok(self.repo.remover(id, log).await?)
     }
 
-    fn validar(input: ClienteInput) -> AppResult<NovoCliente> {
+    fn validar(input: ClienteInput, cpf_opcional: bool) -> AppResult<NovoCliente> {
         if input.nome.trim().is_empty() {
             return Err(DomainError::validacao("Nome é obrigatório.").into());
         }
 
-        let cpf = Cpf::new(&input.cpf)?;
+        let cpf = if cpf_opcional && input.cpf.trim().is_empty() {
+            None
+        } else {
+            Some(Cpf::new(&input.cpf)?.digits().to_string())
+        };
         let email = match input
             .email
             .as_deref()
@@ -173,7 +202,7 @@ impl ClienteService {
 
         Ok(NovoCliente {
             nome: input.nome.trim().to_string(),
-            cpf: cpf.digits().to_string(),
+            cpf,
             data_nascimento: input.data_nascimento,
             email,
             telefone: opt_str(input.telefone),
@@ -197,12 +226,14 @@ impl ClienteService {
 
     async fn garantir_unicidade(
         &self,
-        cpf: &str,
+        cpf: Option<&str>,
         email: Option<&str>,
         exceto_id: i64,
     ) -> AppResult<()> {
-        if self.repo.cpf_em_uso(cpf, exceto_id).await? {
-            return Err(DomainError::conflito("CPF já cadastrado anteriormente.").into());
+        if let Some(cpf) = cpf {
+            if self.repo.cpf_em_uso(cpf, exceto_id).await? {
+                return Err(DomainError::CpfJaCadastrado.into());
+            }
         }
         if let Some(email) = email {
             if self.repo.email_em_uso(email, exceto_id).await? {

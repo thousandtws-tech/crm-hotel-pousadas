@@ -8,7 +8,7 @@
 use crate::actor::Ator;
 use crate::dto::{
     AcompanhanteInput, AdicionalInput, CancelamentoResponse, CancelarReservaRequest,
-    CheckoutExtraInput, CheckoutRequest, DisponibilidadeResponse, FnrhEmitRequest, GrupoInput,
+    CheckoutExtraInput, CheckoutRequest, DiariaPublicaOut, DisponibilidadeResponse, FnrhEmitRequest, GrupoInput,
     ItemConsumidoRequest, OfertaCheckout, OfertaUpsell, RemanejarInput, ReservaInput,
     ReservaPublicaInput, ReservaPublicaOutput,
 };
@@ -19,11 +19,11 @@ use clarituz_domain::entities::{
     Acompanhante, AdicionalConsumo, Bloqueio, Cliente, Consumo, Fnrh, Grupo, GrupoUnidadeView,
     ItemConsumido, NovoLog, Reserva,
 };
-use clarituz_domain::enums::StatusReserva;
+use clarituz_domain::enums::{PagamentoReservaSite, StatusReserva};
 use clarituz_domain::events::{Aviso, TipoAviso};
 use clarituz_domain::ports::{
-    AcomodacaoRepository, AcompanhanteRepository, ClienteRepository, ComandoCheckout,
-    ContratoRepository, EstabelecimentoRepository, EventoPublisher, FilaEnvioRepository,
+    AcomodacaoRepository, AcompanhanteRepository, AntecipacaoCheckin, ClienteRepository,
+    ComandoCheckout, ContratoRepository, EstabelecimentoRepository, EventoPublisher, FilaEnvioRepository,
     FiltroReserva, FnrhRepository, FormaPagamentoRepository, ImpressoraGateway,
     ImpressoraRepository, LgpdRepository, LinhaRecibo, NovaFnrh, NovaReserva, NovoAcompanhante,
     NovoAdicional, NovoClienteSite, NovoItemConsumido, PrecoDia, ReservaRepository,
@@ -38,6 +38,12 @@ use std::fmt::Write as _;
 use std::sync::Arc;
 use tracing::instrument;
 use uuid::Uuid;
+
+/// Acrescenta o titular do cadastro sem confundi-lo com o autor da operação.
+fn titular_no_aviso(nome: Option<&str>) -> String {
+    nome.filter(|n| !n.trim().is_empty())
+        .map_or_else(String::new, |n| format!(" Hóspede: {n}."))
+}
 
 /// Dependências do serviço de reservas — agrupadas para manter o
 /// construtor enxuto conforme novos ports são adicionados.
@@ -62,6 +68,7 @@ pub struct ReservaDeps {
     pub contratos: Arc<dyn ContratoRepository>,
     /// Minutos do hold de pagamento nas reservas criadas pelo site.
     pub hold_minutos: i64,
+    pub site_reserva_recepcao_garantida: bool,
     /// Distribuição (Channex) — notifica mudança de estoque pós-commit.
     pub dist: Option<Arc<crate::services::channex::ChannexService>>,
     /// Comunicação transacional pós-reserva — enfileira avisos
@@ -88,6 +95,7 @@ pub struct ReservaService {
     fila: Arc<dyn FilaEnvioRepository>,
     contratos: Arc<dyn ContratoRepository>,
     hold_minutos: i64,
+    site_reserva_recepcao_garantida: bool,
     dist: Option<Arc<crate::services::channex::ChannexService>>,
     comunicacao: Option<Arc<crate::services::comunicacao::ComunicacaoService>>,
     fnrh_resolver: Option<Arc<dyn clarituz_domain::ports::FnrhResolver>>,
@@ -111,10 +119,15 @@ impl ReservaService {
             fila: d.fila,
             contratos: d.contratos,
             hold_minutos: d.hold_minutos,
+            site_reserva_recepcao_garantida: d.site_reserva_recepcao_garantida,
             dist: d.dist,
             comunicacao: d.comunicacao,
             fnrh_resolver: d.fnrh_resolver,
         }
+    }
+
+    pub fn recepcao_garante_reserva(&self) -> bool {
+        self.site_reserva_recepcao_garantida
     }
 
     /// Enfileira a mudança de estoque na outbox da distribuição —
@@ -475,6 +488,14 @@ impl ReservaService {
             .map_err(Into::into)
     }
 
+    pub async fn listar_itens(
+        &self,
+        filtro: FiltroReserva,
+        page: PageParams,
+    ) -> AppResult<Vec<ReservaResumo>> {
+        Ok(self.reservas.listar_itens(&filtro, page).await?)
+    }
+
     pub async fn eventos(&self, periodo: Option<PeriodoEstadia>) -> AppResult<Vec<ReservaResumo>> {
         self.reservas
             .listar_eventos(periodo)
@@ -516,6 +537,43 @@ impl ReservaService {
             fim,
             acomodacoes,
         })
+    }
+
+    /// Cotação operacional com as mesmas tarifas por noite usadas na
+    /// criação da reserva e na grade do mapa. O total não é reconstruído
+    /// a partir da diária média já arredondada.
+    pub async fn disponibilidade_tarifada(
+        &self,
+        inicio: chrono::NaiveDate,
+        fim: chrono::NaiveDate,
+        idacomodacao: Option<i64>,
+        excluir_reserva: Option<i64>,
+        hospedes: Option<i32>,
+    ) -> AppResult<DisponibilidadeResponse> {
+        let ocupacao = hospedes.unwrap_or(2);
+        if ocupacao <= 0 {
+            return Err(DomainError::validacao("Informe uma quantidade válida de hóspedes.").into());
+        }
+        if (fim - inicio).num_days() > 366 {
+            return Err(DomainError::validacao("Consulte um período de até 366 diárias.").into());
+        }
+        let mut resp = self
+            .disponibilidade(inicio, fim, idacomodacao, excluir_reserva, Some(ocupacao))
+            .await?;
+        if resp.acomodacoes.is_empty() {
+            return Ok(resp);
+        }
+        let ids: Vec<i64> = resp.acomodacoes.iter().map(|a| a.id).collect();
+        let periodo = PeriodoEstadia::new(inicio, fim)?;
+        let precos = self.reservas.precos_estadia(periodo, ocupacao, &ids).await?;
+        let noites = Decimal::from(resp.diarias);
+        for a in &mut resp.acomodacoes {
+            if let Some(total) = precos.get(&a.id) {
+                a.valor = money::round2(*total / noites);
+                a.valor_estadia = Some(money::round2(*total));
+            }
+        }
+        Ok(resp)
     }
 
     /// Diária efetiva: faixa de ocupação do tipo (maior faixa <= hóspedes,
@@ -832,6 +890,20 @@ impl ReservaService {
         Ok((reserva, idreserva))
     }
 
+    /// Enriquecimento opcional após os casos que não precisam buscar o titular.
+    /// A indisponibilidade dessa leitura não invalida a operação já confirmada.
+    async fn nome_titular_para_aviso(&self, idcliente: i64) -> Option<String> {
+        tokio::time::timeout(
+            std::time::Duration::from_millis(350),
+            self.clientes.buscar(idcliente),
+        )
+        .await
+        .ok()
+        .and_then(Result::ok)
+        .flatten()
+        .map(|cliente| cliente.nome)
+    }
+
     /// Cria reserva em status `pendente` com conta de consumo aberta.
     ///
     /// Concorrência: a exclusão `daterange` no Postgres garante que duas
@@ -855,7 +927,8 @@ impl ReservaService {
             .filter(|a| a.ativo)
             .ok_or_else(|| DomainError::nao_encontrado("Acomodação não encontrada."))?;
 
-        self.clientes
+        let cliente = self
+            .clientes
             .buscar(input.idcliente)
             .await?
             .filter(|c| c.ativo)
@@ -908,6 +981,7 @@ impl ReservaService {
             early_checkin: early,
             late_checkout: late,
             expira_em: None,
+            pagamento_site: None,
             idoperadora: input.idoperadora,
             idcontrato: input.idcontrato,
         };
@@ -916,7 +990,7 @@ impl ReservaService {
             "cadastro",
             format!(
                 "Reservou a acomodação Nº{} de {} até {}",
-                nova.idacomodacao, nova.periodo.entrada, nova.periodo.saida
+                acomodacao.numero, nova.periodo.entrada, nova.periodo.saida
             ),
             "reserva",
             0,
@@ -939,14 +1013,22 @@ impl ReservaService {
         self.eventos.avisar(
             Aviso::novo(
                 TipoAviso::Info,
-                "Nova reserva",
+                format!("Nova reserva #{}", reserva.id),
                 format!(
-                    "{} reservou a acomodação Nº{} ({} → {}).",
-                    ator.nome, nova.idacomodacao, nova.periodo.entrada, nova.periodo.saida
+                    "Reserva registrada em {} Nº{} ({} → {}).{}",
+                    acomodacao.nome,
+                    acomodacao.numero,
+                    nova.periodo.entrada.format("%d/%m/%Y"),
+                    nova.periodo.saida.format("%d/%m/%Y"),
+                    titular_no_aviso(Some(&cliente.nome)),
                 ),
             )
             .de_ator(ator.id, &ator.nome)
-            .dados(serde_json::json!({"idreserva": reserva.id})),
+            .dados(serde_json::json!({
+                "idreserva": reserva.id,
+                "idacomodacao": acomodacao.id,
+                "acomodacao_numero": acomodacao.numero,
+            })),
         );
         Ok(reserva)
     }
@@ -1081,8 +1163,11 @@ impl ReservaService {
             None
         };
         let mut acomodacao = match acomodacao {
-            Some(a) => a,
-            None => self.acomodacoes.primeira_ativa().await?.ok_or_else(|| {
+            Some(a) if !input.unidade_exata || input.idacomodacao == Some(a.id) => a,
+            _ if input.unidade_exata => {
+                return Err(DomainError::validacao("Selecione uma unidade do catálogo.").into());
+            }
+            _ => self.acomodacoes.primeira_ativa().await?.ok_or_else(|| {
                 DomainError::nao_encontrado("Nenhuma acomodação ativa encontrada.")
             })?,
         };
@@ -1090,7 +1175,14 @@ impl ReservaService {
         // da unidade representativa. Se ela estiver ocupada no período,
         // atribui outra unidade livre do mesmo tipo; categoria esgotada
         // impede a reserva em vez de sobrepor outra.
-        if let Some(tipo) = acomodacao.idtipo_acomodacao {
+        if input.unidade_exata {
+            if input.hospedes < 1 || input.hospedes > acomodacao.capacidade {
+                return Err(DomainError::validacao("Quantidade de hóspedes incompatível com a unidade escolhida.").into());
+            }
+            if self.reservas.disponibilidade(periodo, None, Some(acomodacao.id), None).await?.is_empty() {
+                return Err(DomainError::conflito("A unidade escolhida não está mais livre. Consulte novamente.").into());
+            }
+        } else if let Some(tipo) = acomodacao.idtipo_acomodacao {
             let livres = self
                 .reservas
                 .disponibilidade(periodo, None, None, None)
@@ -1116,6 +1208,63 @@ impl ReservaService {
         }
 
         let hospedes = input.hospedes.clamp(1, acomodacao.capacidade.max(1));
+
+        let early = input.early_checkin.unwrap_or(false);
+        let late = input.late_checkout.unwrap_or(false);
+        let taxas = self
+            .taxas_horario(acomodacao.id, &periodo, early, late)
+            .await?;
+        // A confirmação usa as mesmas linhas autoritativas que formaram a
+        // cobrança, sem reconsultar tarifas nem dividir um total já arredondado.
+        let diarias_confirmadas: Vec<DiariaPublicaOut> = if periodo.entrada == periodo.saida {
+            // Compatibilidade do dia único: é uma diária na faixa do tipo, como antes.
+            vec![DiariaPublicaOut {
+                data: periodo.entrada,
+                valor: self.diaria_para(&acomodacao, hospedes).await?,
+            }]
+        } else {
+            self.reservas.precos_diarios(periodo, hospedes, &[acomodacao.id])
+                .await?.into_iter().map(|p| DiariaPublicaOut {
+                    data: p.dia,
+                    valor: p.valor,
+                }).collect()
+        };
+        if diarias_confirmadas.len() != time::diarias(periodo.entrada, periodo.saida) as usize {
+            return Err(DomainError::conflito("Não foi possível cotar todas as diárias. Consulte novamente.").into());
+        }
+        let base_estadia = money::round2(diarias_confirmadas.iter().map(|d| d.valor).sum());
+
+        // Contrato corporativo — código público aplica o desconto negociado
+        // na diária cobrada. Inválido/expirado não gera erro (não vaza a
+        // existência do contrato) — a reserva segue na tarifa balcão.
+        let contrato = match input
+            .codigo_corporativo
+            .as_deref()
+            .map(str::trim)
+            .filter(|c| !c.is_empty())
+        {
+            Some(codigo) => self
+                .contratos
+                .por_codigo(codigo)
+                .await?
+                .filter(|c| c.vigente(Utc::now().date_naive())),
+            None => None,
+        };
+        let (base, idcontrato) = match &contrato {
+            Some(c) => (
+                money::round2(base_estadia * (Decimal::ONE - c.desconto_pct / Decimal::from(100))),
+                Some(c.id),
+            ),
+            None => (base_estadia, None),
+        };
+        let valor_total = money::round2(base + taxas);
+        if input.valor_total_esperado_centavos.is_some_and(|centavos| {
+            Decimal::new(centavos, 2) != valor_total
+        }) {
+            return Err(DomainError::conflito(
+                "O total da estadia mudou. Confira os valores atualizados antes de reservar.",
+            ).into());
+        }
 
         // CPF limpo localiza o cadastro; sem CPF válido gera `SITE-…`
         // para satisfazer a coluna NOT NULL até o check-in completar a ficha.
@@ -1157,40 +1306,8 @@ impl ReservaService {
             Some(o) => format!("[Site] Tel: {telefone} | E-mail: {email} | Obs: {o}"),
             None => format!("[Reserva pelo Site] Tel: {telefone} | E-mail: {email}"),
         };
-        let early = input.early_checkin.unwrap_or(false);
-        let late = input.late_checkout.unwrap_or(false);
-        let taxas = self
-            .taxas_horario(acomodacao.id, &periodo, early, late)
-            .await?;
-        // Preço da estadia resolvido noite a noite (período > ocupação >
-        // base) — o site exibe o mesmo total que o servidor cobra.
-        let base_estadia = self
-            .preco_estadia(acomodacao.id, &periodo, hospedes, &acomodacao)
-            .await?;
-
-        // Contrato corporativo — código público aplica o desconto negociado
-        // na diária cobrada. Inválido/expirado não gera erro (não vaza a
-        // existência do contrato) — a reserva segue na tarifa balcão.
-        let contrato = match input
-            .codigo_corporativo
-            .as_deref()
-            .map(str::trim)
-            .filter(|c| !c.is_empty())
-        {
-            Some(codigo) => self
-                .contratos
-                .por_codigo(codigo)
-                .await?
-                .filter(|c| c.vigente(Utc::now().date_naive())),
-            None => None,
-        };
-        let (base, idcontrato) = match &contrato {
-            Some(c) => (
-                money::round2(base_estadia * (Decimal::ONE - c.desconto_pct / Decimal::from(100))),
-                Some(c.id),
-            ),
-            None => (base_estadia, None),
-        };
+        let recepcao_garantida = input.pagamento == Some(PagamentoReservaSite::Recepcao)
+            && self.recepcao_garante_reserva();
         // `valordiaria` guarda a diária média — relatórios e o detalhe
         // da reserva exibem o preço efetivo por noite.
         let diaria = money::round2(base / diarias);
@@ -1202,12 +1319,14 @@ impl ReservaService {
             periodo,
             obs: Some(obs),
             valordiaria: diaria,
-            valor_total: money::round2(base + taxas),
+            valor_total,
             early_checkin: early,
             late_checkout: late,
-            // Reserva do site segura a acomodação por `hold_minutos`
-            // aguardando o pagamento; expirada, o sweeper a cancela.
-            expira_em: Some(Utc::now() + Duration::minutes(self.hold_minutos)),
+            // Só o pagamento na recepção explicitamente garantido pela
+            // política comercial dispensa o prazo; Pix e legado mantêm hold.
+            expira_em: (!recepcao_garantida)
+                .then(|| Utc::now() + Duration::minutes(self.hold_minutos)),
+            pagamento_site: input.pagamento,
             idoperadora: None,
             idcontrato,
         };
@@ -1240,6 +1359,7 @@ impl ReservaService {
                 if input.aceito_marketing {
                     let _ = self.lgpd.registrar_consent(idcliente).await;
                 }
+                // site_upsert já grava este nome, em inserções e atualizações.
                 self.eventos.avisar(
                     Aviso::novo(
                         TipoAviso::Sucesso,
@@ -1248,9 +1368,10 @@ impl ReservaService {
                             acomodacao.numero, acomodacao.nome
                         ),
                         format!(
-                            "{nome} ({telefone}) reservou de {} a {} para {hospedes} hóspede(s).",
+                            "Reserva registrada pelo site de {} a {} para {hospedes} hóspede(s). Telefone: {telefone}.{}",
                             periodo.entrada.format("%d/%m/%Y"),
                             periodo.saida.format("%d/%m/%Y"),
+                            titular_no_aviso(Some(&nome)),
                         ),
                     )
                     .dados(json!({
@@ -1268,20 +1389,46 @@ impl ReservaService {
                             "pós-reserva: sinalização de criação falhou");
                     }
                 }
+                let (status, mensagem) = match input.pagamento {
+                    Some(PagamentoReservaSite::Recepcao) if recepcao_garantida => (
+                        "reserva_pagamento_recepcao",
+                        "Reserva garantida. O pagamento será feito na recepção.".to_owned(),
+                    ),
+                    Some(PagamentoReservaSite::Recepcao) => (
+                        "aguardando_recepcao",
+                        "Preferência registrada. A acomodação fica reservada temporariamente, mas a reserva ainda não está garantida. Fale com a recepção antes do prazo; depois dele, a acomodação pode ser liberada.".to_owned(),
+                    ),
+                    Some(PagamentoReservaSite::Pix) => (
+                        "aguardando_pix",
+                        "Aguardando Pix. O pagamento direto precisa ser confirmado pela recepção; confira o prazo antes de pagar.".to_owned(),
+                    ),
+                    None => (
+                        "reserva_criada",
+                        format!(
+                            "Reserva Nº #{} registrada com sucesso! Nossa recepção já foi notificada em tempo real.",
+                            reserva.id
+                        ),
+                    ),
+                };
                 Ok(ReservaPublicaOutput {
                     ok: true,
-                    status: "reserva_criada",
+                    status,
+                    expira_em: reserva.expira_em,
                     idreserva: Some(reserva.id),
                     idcliente,
                     token_publico: Some(reserva.token_publico),
-                    mensagem: format!(
-                        "Reserva Nº #{} registrada com sucesso! Nossa recepção já foi notificada em tempo real.",
-                        reserva.id
-                    ),
+                    acomodacao_nome: Some(acomodacao.nome.clone()),
+                    acomodacao_numero: Some(acomodacao.numero),
+                    diarias: diarias_confirmadas,
+                    valor_total: Some(nova.valor_total),
+                    desconto_corporativo: Some(money::round2(base_estadia - base)),
+                    taxas_horario: Some(taxas),
+                    mensagem,
                 })
             }
-            // Período ocupado: lead para a recepção, não erro para o visitante.
-            Err(DomainError::Conflito(_)) => {
+            // Modo legado: período ocupado vira lead para a recepção.
+            // A seleção explícita exige nova consulta em caso de concorrência.
+            Err(DomainError::Conflito(_)) if !input.unidade_exata => {
                 self.eventos.avisar(
                     Aviso::novo(
                         TipoAviso::Alerta,
@@ -1304,9 +1451,16 @@ impl ReservaService {
                 Ok(ReservaPublicaOutput {
                     ok: true,
                     status: "consulta_registrada",
+                    expira_em: None,
                     idreserva: None,
                     idcliente,
                     token_publico: None,
+                    acomodacao_nome: None,
+                    acomodacao_numero: None,
+                    diarias: Vec::new(),
+                    valor_total: None,
+                    desconto_corporativo: None,
+                    taxas_horario: None,
                     mensagem: "Sua solicitação foi enviada em tempo real para a recepção! Como este quarto já possui bloqueio em parte das datas escolhidas, nossa equipe entrará em contato para confirmar a melhor opção.".into(),
                 })
             }
@@ -1314,29 +1468,68 @@ impl ReservaService {
         }
     }
 
-    #[instrument(skip(self, ator))]
     pub async fn checkin(
         &self,
         ator: &Ator,
         id: i64,
         em: chrono::DateTime<chrono::Utc>,
     ) -> AppResult<Reserva> {
-        let log = ator.log(
-            "checkin",
-            format!("Realizou o check-in na reserva Nº{id}"),
-            "reserva",
-            id,
-            Some(serde_json::json!({"idreserva": id, "acao": "check-in"})),
-        );
+        self.checkin_com_antecipacao(ator, id, em, None).await
+    }
+
+    #[instrument(skip(self, ator, antecipacao))]
+    pub async fn checkin_com_antecipacao(
+        &self,
+        ator: &Ator,
+        id: i64,
+        em: chrono::DateTime<chrono::Utc>,
+        mut antecipacao: Option<AntecipacaoCheckin>,
+    ) -> AppResult<Reserva> {
+        let dia_negocio = em.with_timezone(&chrono_tz::America::Sao_Paulo).date_naive();
+        let log = if let Some(a) = antecipacao.as_mut() {
+            ator.exigir_admin()?;
+            if dia_negocio != time::hoje() || a.entrada != dia_negocio {
+                return Err(DomainError::validacao(
+                    "Confirme a antecipação para a data de hoje, no fuso da pousada.",
+                ).into());
+            }
+            a.motivo = a.motivo.trim().to_owned();
+            if !(3..=200).contains(&a.motivo.chars().count()) {
+                return Err(DomainError::validacao(
+                    "Informe o motivo da antecipação (3 a 200 caracteres).",
+                ).into());
+            }
+            ator.log(
+                "checkin_antecipado",
+                format!("Antecipou a entrada e realizou o check-in da reserva Nº{id}"),
+                "reserva",
+                id,
+                Some(json!({
+                    "entrada_anterior": a.entrada_prevista,
+                    "entrada": a.entrada,
+                    "saida": a.saida_prevista,
+                    "idacomodacao": a.idacomodacao,
+                    "acrescimo": a.acrescimo,
+                    "motivo": a.motivo,
+                })),
+            )
+        } else {
+            ator.log(
+                "checkin",
+                format!("Realizou o check-in na reserva Nº{id}"),
+                "reserva",
+                id,
+                Some(json!({"idreserva": id, "acao": "check-in"})),
+            )
+        };
         // ECA (art. 82): menor só se hospeda acompanhado dos pais/responsável
         // ou com autorização documentada. Sem adulto na reserva e sem
         // autorização registrada → check-in bloqueado.
         let reserva_atual = self.buscar(id).await?;
-        let hoje = em.date_naive();
-        let titular_adulto = self
-            .clientes
-            .buscar(reserva_atual.idcliente)
-            .await?
+        let hoje = dia_negocio;
+        let titular = self.clientes.buscar(reserva_atual.idcliente).await?;
+        let titular_adulto = titular
+            .as_ref()
             .is_none_or(|c| Cliente::maior_de_idade(c.data_nascimento, hoje));
         let acompanhantes = self.acompanhantes.listar(id).await?;
         let adulto_acomp = acompanhantes.iter().any(|a| {
@@ -1359,12 +1552,26 @@ impl ReservaService {
             }
         }
 
-        let reserva = self.reservas.checkin(id, em, log).await?;
+        let reserva = self
+            .reservas
+            .checkin(id, em, antecipacao.as_ref(), log)
+            .await?;
+        if antecipacao.is_some() {
+            self.notificar_distribuicao(
+                reserva.idacomodacao,
+                reserva.entradaprevista,
+                reserva.saidaprevista,
+                "reserva_remanejada",
+            ).await;
+        }
         self.eventos.avisar(
             Aviso::novo(
                 TipoAviso::Sucesso,
                 "Check-in realizado",
-                format!("Reserva Nº{id} em estadia — por {}.", ator.nome),
+                format!(
+                    "Reserva Nº{id} em estadia.{}",
+                    titular_no_aviso(titular.as_ref().map(|c| c.nome.as_str()))
+                ),
             )
             .de_ator(ator.id, &ator.nome)
             .dados(serde_json::json!({"idreserva": id})),
@@ -1416,10 +1623,11 @@ impl ReservaService {
             .filter(|p| p.ativo)
             .ok_or_else(|| DomainError::validacao("Forma de pagamento inválida."))?;
 
-        let desconto = req.total_desconto.unwrap_or(Decimal::ZERO);
-        if desconto < Decimal::ZERO {
+        let desconto_bruto = req.total_desconto.unwrap_or(Decimal::ZERO);
+        if desconto_bruto < Decimal::ZERO {
             return Err(DomainError::validacao("Desconto não pode ser negativo.").into());
         }
+        let desconto = money::round2(desconto_bruto);
 
         // adicionais válidos (motivo + valor positivo)
         let adicionais: Vec<NovoAdicional> = req
@@ -1456,7 +1664,15 @@ impl ReservaService {
             uuid::Uuid::new_v4().as_u128() as u64
         );
 
+        let recebimento = req.recebimento.map(|r| (r.idconta_financeira, r.saldo_confirmado));
+        if let Some((idconta, saldo)) = recebimento {
+            ator.exigir_gerencial()?;
+            if idconta <= 0 || saldo <= Decimal::ZERO || saldo != money::round2(saldo) {
+                return Err(DomainError::validacao("Conta financeira ou saldo confirmado inválido.").into());
+            }
+        }
         let cmd = ComandoCheckout {
+            recebimento,
             idreserva: id,
             idforma_pagamento: pagamento.id,
             valor_estadia: consumo.valor_estadia,
@@ -1475,17 +1691,19 @@ impl ReservaService {
                 "idreserva": id,
                 "acao": "check-out",
                 "valor_final": valor_final,
+                "recebimento": recebimento.map(|(conta, valor)| serde_json::json!({"idconta": conta, "valor": valor})),
             })),
         );
 
         let out = self.reservas.checkout(&cmd, time::agora(), log).await?;
+        let nome = self.nome_titular_para_aviso(out.0.idcliente).await;
         self.eventos.avisar(
             Aviso::novo(
                 TipoAviso::Sucesso,
                 "Check-out realizado",
                 format!(
-                    "Reserva Nº{id} finalizada — R$ {valor_final} — por {}.",
-                    ator.nome
+                    "Reserva Nº{id} finalizada — R$ {valor_final}.{}",
+                    titular_no_aviso(nome.as_deref())
                 ),
             )
             .de_ator(ator.id, &ator.nome)
@@ -1551,11 +1769,15 @@ impl ReservaService {
             "reserva_cancelada",
         )
         .await;
+        let nome = self.nome_titular_para_aviso(reserva.idcliente).await;
         self.eventos.avisar(
             Aviso::novo(
                 TipoAviso::Alerta,
                 "Reserva cancelada",
-                format!("Reserva Nº{id} cancelada por {}.", ator.nome),
+                format!(
+                    "Reserva Nº{id} cancelada.{}",
+                    titular_no_aviso(nome.as_deref()),
+                ),
             )
             .de_ator(ator.id, &ator.nome)
             .dados(serde_json::json!({"idreserva": id})),
@@ -2056,6 +2278,13 @@ impl ReservaService {
             .buscar(reserva.idcliente)
             .await?
             .ok_or_else(|| DomainError::nao_encontrado("Cliente não encontrado."))?;
+        // O conector SERPRO existente ainda não tem os códigos de país mapeados
+        // para este fluxo. Não emita cópia local como se fosse a ficha oficial.
+        if cliente.internacional {
+            return Err(DomainError::regra(
+                "Para hóspedes internacionais, finalize a ficha no portal oficial da FNRH Digital.",
+            ).into());
+        }
         let acompanhantes = self.acompanhantes.listar(idreserva).await?;
 
         let motivo_viagem = input

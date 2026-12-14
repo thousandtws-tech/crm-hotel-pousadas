@@ -32,6 +32,8 @@ export interface SearchQuery {
   acomodacaoSlug?: string;
 }
 
+import type { DiariaInformada } from '../utils/preco-reserva';
+
 export interface SearchAcomodacao {
   id: number;
   slug: string;
@@ -41,7 +43,8 @@ export interface SearchAcomodacao {
   /** Diária média da estadia (ocupação + tarifas de período). */
   valor: string;
   /** Total exato da estadia — noite a noite com tarifa de período. */
-  valor_total?: string;
+  valor_total?: string | number;
+  diarias?: DiariaInformada[];
 }
 
 export interface SearchAlternativa {

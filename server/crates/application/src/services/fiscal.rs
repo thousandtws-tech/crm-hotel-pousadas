@@ -22,7 +22,8 @@ use serde::Serialize;
 use tracing::{info, warn};
 
 use clarituz_domain::entities::{
-    integration_id, AmbienteIntegracao, Integracao, ProvedorIntegracao, StatusFiscal,
+    integration_id, AmbienteIntegracao, FiscalDocumento, Integracao, ProvedorIntegracao,
+    StatusFiscal,
 };
 use clarituz_domain::ports::{
     ClienteRepository, CredentialVault, EstabelecimentoRepository, FiltroDocumentos,
@@ -158,13 +159,17 @@ impl FiscalService {
         &self,
         doc: &clarituz_domain::entities::FiscalDocumento,
     ) -> AppResult<(Integracao, Arc<dyn clarituz_domain::ports::ProvedorFiscal>)> {
-        let integ = self
+        let integ = self.integracao_do_doc(doc).await?;
+        let (_, cli) = self.cliente(integ.ambiente, false).await?;
+        Ok((integ, cli))
+    }
+
+    async fn integracao_do_doc(&self, doc: &FiscalDocumento) -> AppResult<Integracao> {
+        Ok(self
             .integracoes
             .buscar_por_id(doc.idintegracao)
             .await?
-            .ok_or_else(|| DomainError::regra("Integração do documento removida."))?;
-        let (_, cli) = self.cliente(integ.ambiente, false).await?;
-        Ok((integ, cli))
+            .ok_or_else(|| DomainError::regra("Integração do documento removida."))?)
     }
 
     /// Aplica a visão remota ao documento — mapeamento explícito, com
@@ -661,6 +666,32 @@ impl FiscalService {
 
     // -- acompanhamento -----------------------------------------------------
 
+    pub async fn notas_contabeis(
+        &self,
+        inicio: chrono::NaiveDate,
+        fim: chrono::NaiveDate,
+        canceladas: bool,
+        pagina: i64,
+    ) -> AppResult<(Vec<FiscalDocumento>, i64)> {
+        let status = if canceladas {
+            StatusFiscal::Cancelada
+        } else {
+            StatusFiscal::Autorizada
+        };
+        Ok(self
+            .repo
+            .listar(&FiltroDocumentos {
+                idreserva: None,
+                status: Some(status),
+                de: Some(inicio),
+                ate: Some(fim),
+                ambiente: Some(AmbienteIntegracao::Producao),
+                pagina,
+                por_pagina: 25,
+            })
+            .await?)
+    }
+
     pub async fn listar(
         &self,
         ator: &Ator,
@@ -836,6 +867,33 @@ impl FiscalService {
     pub async fn arquivo(&self, ator: &Ator, id: i64, tipo: &str) -> AppResult<(Vec<u8>, String)> {
         ator.exigir_financeiro()?;
         let doc = self.doc(id).await?;
+        self.arquivo_oficial(&doc, tipo, false).await
+    }
+
+    pub async fn arquivo_contabil(&self, id: i64, tipo: &str) -> AppResult<(Vec<u8>, String)> {
+        let doc = self.doc(id).await?;
+        self.arquivo_oficial(&doc, tipo, true).await
+    }
+
+    async fn arquivo_oficial(
+        &self,
+        doc: &FiscalDocumento,
+        tipo: &str,
+        apenas_producao: bool,
+    ) -> AppResult<(Vec<u8>, String)> {
+        if !matches!(tipo, "pdf" | "xml") {
+            return Err(DomainError::validacao("Formato de arquivo inválido.").into());
+        }
+        let integ = self.integracao_do_doc(doc).await?;
+        if apenas_producao
+            && (integ.ambiente != AmbienteIntegracao::Producao
+                || !matches!(
+                    doc.status,
+                    StatusFiscal::Autorizada | StatusFiscal::Cancelada
+                ))
+        {
+            return Err(DomainError::nao_encontrado("Nota fiscal não encontrada.").into());
+        }
         if doc.status != StatusFiscal::Autorizada && doc.status != StatusFiscal::Cancelada {
             return Err(DomainError::regra(
                 "XML/PDF oficiais só existem após autorização da nota.",
@@ -844,10 +902,10 @@ impl FiscalService {
         }
         let remote = doc
             .remote_id
-            .clone()
+            .as_deref()
             .ok_or_else(|| DomainError::regra("Documento sem identificador remoto."))?;
-        let (_, cli) = self.cliente_do_doc(&doc).await?;
-        let bytes = cli.arquivo(&remote, tipo).await?;
+        let (_, cli) = self.cliente(integ.ambiente, false).await?;
+        let bytes = cli.arquivo(remote, tipo).await?;
         let nome = format!("nfse-{}-{}.{}", doc.id, remote, tipo);
         Ok((bytes, nome))
     }

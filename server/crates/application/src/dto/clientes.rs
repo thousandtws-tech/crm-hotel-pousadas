@@ -4,6 +4,7 @@ use serde::Deserialize;
 #[derive(Debug, Deserialize)]
 pub struct ClienteInput {
     pub nome: String,
+    #[serde(default)]
     pub cpf: String,
     pub data_nascimento: NaiveDate,
     pub email: Option<String>,
@@ -22,6 +23,14 @@ pub struct ClienteInput {
     pub pais: Option<String>,
     /// Concorrência otimista — só em PUT (ignorada no POST).
     pub version: Option<i64>,
+}
+
+/// Cadastro sem CPF com documento próprio.
+#[derive(Deserialize)]
+pub struct ClienteInternacionalInput {
+    pub cliente: ClienteInput,
+    pub pais_emissor: String,
+    pub passaporte: String,
 }
 
 /// Documento de identidade do hóspede (RG, CPF, CNH, passaporte, RNE).

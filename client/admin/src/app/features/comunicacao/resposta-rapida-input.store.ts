@@ -52,6 +52,7 @@ export abstract class RespostaRapidaInputStore {
     if (e.key === 'Escape') {
       this.fechar();
       e.preventDefault();
+      e.stopPropagation();
     } else if (e.key === 'ArrowDown' && n > 0) {
       this.indice.set((this.indice() + 1) % n);
       e.preventDefault();

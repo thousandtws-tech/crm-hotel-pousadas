@@ -14,6 +14,12 @@ pub trait EventoPublisher: Send + Sync {
     fn avisar(&self, aviso: Aviso);
 }
 
+#[derive(Debug, serde::Serialize)]
+pub struct HistoricoNotificacoes {
+    pub items: Vec<Notificacao>,
+    pub proximo_cursor: Option<i64>,
+}
+
 /// Persistência + inbox do histórico de notificações.
 ///
 /// Visibilidade: `n.ate_nivel >= nivel_do_ator` (1=admin vê tudo,
@@ -31,11 +37,26 @@ pub trait NotificacaoRepository: Send + Sync {
         page: PageParams,
     ) -> Result<Page<Notificacao>, DomainError>;
 
+    /// Histórico por cursor: somente IDs estritamente menores que o cursor.
+    async fn historico(
+        &self,
+        idfuncionario: i64,
+        nivel: i16,
+        antes_de: Option<i64>,
+        somente_nao_lidas: bool,
+        limite: i64,
+    ) -> Result<HistoricoNotificacoes, DomainError>;
+
     /// Contador do badge — COUNT sem recibo.
     async fn nao_lidas(&self, idfuncionario: i64, nivel: i16) -> Result<i64, DomainError>;
 
     /// Read receipt de uma notificação (idempotente).
-    async fn marcar_lida(&self, idnotificacao: i64, idfuncionario: i64) -> Result<(), DomainError>;
+    async fn marcar_lida(
+        &self,
+        idnotificacao: i64,
+        idfuncionario: i64,
+        nivel: i16,
+    ) -> Result<(), DomainError>;
 
     /// Marca todas as visíveis como lidas. Retorna quantas foram marcadas.
     async fn marcar_todas(&self, idfuncionario: i64, nivel: i16) -> Result<u64, DomainError>;

@@ -12,29 +12,18 @@ use chrono::NaiveDate;
 use rust_decimal::Decimal;
 
 use super::lgpd_pdf::{esc, montar_com};
+use super::marca_pdf::MarcaPdf;
 use crate::error::AppResult;
 use clarituz_domain::entities::{Orcamento, OrcamentoItem};
 
 type Cmd = String;
 
-/// Logo oficial rasterizada (JPEG) — embutida via XObject `/Im1`.
-const LOGO: &[u8] = include_bytes!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/assets/logo-pousada.jpg"
-));
-const LOGO_PX: (u32, u32) = (900, 537);
-
 const MX: f32 = 56.0; // margem esquerda
 const LARG: f32 = 483.0; // largura útil (595 - 2*56)
 const TOPO: f32 = 800.0;
 
-// Paleta da marca
-const NAVY: &str = "0.020 0.251 0.329"; // #054054
-const NAVY_DARK: &str = "0.012 0.169 0.220"; // #032B38
-const GOLD: &str = "0.867 0.647 0.329"; // #DDA554
 const INK: &str = "0.10 0.14 0.16";
 const GRAY: &str = "0.42 0.49 0.52";
-const LIGHT_BG: &str = "0.941 0.957 0.965"; // #F0F4F6
 
 fn fmt_brl(v: Decimal) -> String {
     let centavos = (v * Decimal::from(100)).round().mantissa() as i64;
@@ -62,9 +51,9 @@ fn txt(cmds: &mut Vec<Cmd>, cor: &str, fonte: &str, size: f32, x: f32, y: f32, s
     ));
 }
 
-fn linha_cinza(cmds: &mut Vec<Cmd>, y: f32) {
+fn linha_divisoria(cmds: &mut Vec<Cmd>, y: f32, cor: &str) {
     cmds.push(format!(
-        "0.875 0.895 0.910 RG 0.6 w {MX:.1} {y:.1} m {:.1} {y:.1} l S",
+        "{cor} RG 0.6 w {MX:.1} {y:.1} m {:.1} {y:.1} l S",
         MX + LARG
     ));
 }
@@ -98,12 +87,6 @@ fn rrect(cmds: &mut Vec<Cmd>, cor: &str, x: f32, y: f32, larg: f32, alt: f32, ra
         yh = y + alt,
         xrk = x + raio - kap,
     ));
-}
-
-/// Logo oficial — `/Im1` (JPEG embutido) desenhado em (x, y) com largura w.
-fn logo(cmds: &mut Vec<Cmd>, x: f32, y: f32, w: f32) {
-    let h = w * LOGO_PX.1 as f32 / LOGO_PX.0 as f32;
-    cmds.push(format!("q {w:.1} 0 0 {h:.1} {x:.1} {y:.1} cm /Im1 Do Q"));
 }
 
 /// Número por extenso em pt-BR no feminino ("cinco manhãs", "uma noite").
@@ -159,16 +142,16 @@ fn largura_texto(s: &str, size: f32) -> f32 {
 
 /// Renderiza a proposta em A4. Uma página basta para a configuração
 /// típica; itens além do espaço quebram para página seguinte.
-pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem]) -> AppResult<Vec<u8>> {
+pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem], marca: &MarcaPdf) -> AppResult<Vec<u8>> {
     let mut p: Vec<Cmd> = Vec::new();
     let mut y = TOPO;
 
     // ---------- Cabeçalho: logo à esquerda, título à direita ----------
-    logo(&mut p, MX, y - 96.0, 168.0);
+    p.push(marca.desenhar_logo(MX, y - 96.0, 168.0, 96.0));
     let tx = MX + 185.0;
     txt(
         &mut p,
-        NAVY,
+        &marca.secundaria,
         "F2",
         8.0,
         tx,
@@ -181,11 +164,11 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem]) -> AppResult<Vec<u8
     } else {
         24.0
     };
-    txt(&mut p, NAVY_DARK, "F2", tsize, tx, y - 48.0, &o.titulo);
+    txt(&mut p, &marca.primaria, "F2", tsize, tx, y - 48.0, &o.titulo);
     if let Some(dest) = &o.destinatario {
         txt(
             &mut p,
-            NAVY,
+            &marca.primaria,
             "F2",
             10.0,
             tx,
@@ -197,17 +180,17 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem]) -> AppResult<Vec<u8
         &mut p,
         GRAY,
         "F1",
-        9.0,
+        9.0_f32.min(265.0 / (marca.nome.chars().count().max(1) as f32 * 0.65)),
         tx,
         y - 84.0,
-        "Pousada Espírito do Mar",
+        &marca.nome,
     );
     // Divisor dourado
-    rect(&mut p, GOLD, MX, y - 104.0, LARG, 1.6);
+    rect(&mut p, &marca.destaque, MX, y - 104.0, LARG, 1.6);
     y -= 118.0;
 
     // ---------- Card de datas (3 colunas, cantos arredondados) ----------
-    rrect(&mut p, LIGHT_BG, MX, y - 44.0, LARG, 44.0, 9.0);
+    rrect(&mut p, &marca.superficie, MX, y - 44.0, LARG, 44.0, 9.0);
     let col_w = LARG / 3.0;
     let cols: [(&str, String); 3] = [
         ("ENTRADA", fmt_data(o.inicio)),
@@ -217,7 +200,7 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem]) -> AppResult<Vec<u8
     for (i, (rot, val)) in cols.iter().enumerate() {
         let cx = MX + i as f32 * col_w + 20.0;
         txt(&mut p, GRAY, "F2", 6.5, cx, y - 16.0, rot);
-        txt(&mut p, NAVY_DARK, "F2", 13.0, cx, y - 34.0, val);
+        txt(&mut p, &marca.primaria, "F2", 13.0, cx, y - 34.0, val);
     }
     y -= 58.0;
 
@@ -233,10 +216,10 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem]) -> AppResult<Vec<u8
     y -= 26.0;
 
     // ---------- Acomodações do grupo ----------
-    txt(&mut p, NAVY, "F2", 9.0, MX, y, "ACOMODAÇÕES DO GRUPO");
+    txt(&mut p, &marca.primaria, "F2", 9.0, MX, y, "ACOMODAÇÕES DO GRUPO");
     y -= 10.0;
     // header da tabela — barra navy de cantos arredondados
-    rrect(&mut p, NAVY, MX, y - 20.0, LARG, 20.0, 6.0);
+    rrect(&mut p, &marca.secundaria, MX, y - 20.0, LARG, 20.0, 6.0);
     txt(
         &mut p,
         "1 1 1",
@@ -293,7 +276,7 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem]) -> AppResult<Vec<u8
             y - 14.0,
             &pe,
         );
-        linha_cinza(&mut p, y - 21.0);
+        linha_divisoria(&mut p, y - 21.0, &marca.borda);
         y -= 22.0;
     }
     if itens.len() > max_linhas {
@@ -320,7 +303,7 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem]) -> AppResult<Vec<u8
 
     // ---------- Card navy de totais ----------
     let card_h = 92.0;
-    rrect(&mut p, NAVY, MX, y - card_h, LARG, card_h, 10.0);
+    rrect(&mut p, &marca.primaria, MX, y - card_h, LARG, card_h, 10.0);
     let (rot_esq, rot_dir) = if o.modo_preco == "quarto_noite" {
         ("VALOR POR QUARTO / NOITE", "TOTAL DA PROPOSTA")
     } else {
@@ -328,7 +311,7 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem]) -> AppResult<Vec<u8
     };
     txt(
         &mut p,
-        "0.70 0.82 0.86",
+        "1 1 1",
         "F2",
         7.0,
         MX + 22.0,
@@ -351,7 +334,7 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem]) -> AppResult<Vec<u8
     };
     txt(
         &mut p,
-        "0.70 0.82 0.86",
+        "1 1 1",
         "F1",
         8.0,
         MX + 22.0,
@@ -371,14 +354,15 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem]) -> AppResult<Vec<u8
 
     // Divisor vertical
     p.push(format!(
-        "0.25 0.42 0.49 RG 0.8 w {:.1} {:.1} m {:.1} {:.1} l S",
+        "{} RG 0.8 w {:.1} {:.1} m {:.1} {:.1} l S",
+        marca.borda,
         MX + LARG / 2.0,
         y - 12.0,
         MX + LARG / 2.0,
         y - card_h + 12.0
     ));
     let rx = MX + LARG / 2.0 + 22.0;
-    txt(&mut p, "0.70 0.82 0.86", "F2", 7.0, rx, y - 20.0, rot_dir);
+    txt(&mut p, "1 1 1", "F2", 7.0, rx, y - 20.0, rot_dir);
     txt(&mut p, "1 1 1", "F2", 22.0, rx, y - 46.0, &fmt_brl(o.total));
     let formula = if o.modo_preco == "quarto_noite" {
         format!("{} quartos × {} noites", o.quartos_total, o.noites)
@@ -390,10 +374,10 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem]) -> AppResult<Vec<u8
             fmt_brl(o.valor_unitario)
         )
     };
-    txt(&mut p, "0.70 0.82 0.86", "F1", 8.0, rx, y - 62.0, &formula);
+    txt(&mut p, "1 1 1", "F1", 8.0, rx, y - 62.0, &formula);
     txt(
         &mut p,
-        "0.70 0.82 0.86",
+        "1 1 1",
         "F1",
         8.0,
         rx,
@@ -404,7 +388,7 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem]) -> AppResult<Vec<u8
 
     // ---------- Café da manhã ----------
     if o.inclui_cafe {
-        txt(&mut p, NAVY, "F2", 9.0, MX, y, "CAFÉ DA MANHÃ INCLUÍDO");
+        txt(&mut p, &marca.secundaria, "F2", 9.0, MX, y, "CAFÉ DA MANHÃ INCLUÍDO");
         txt(
             &mut p,
             GRAY,
@@ -424,7 +408,7 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem]) -> AppResult<Vec<u8
     }
 
     // ---------- Condições ----------
-    txt(&mut p, NAVY, "F2", 9.0, MX, y, "CONDIÇÕES DA PROPOSTA");
+    txt(&mut p, &marca.secundaria, "F2", 9.0, MX, y, "CONDIÇÕES DA PROPOSTA");
     y -= 16.0;
     let condicoes = o.condicoes.clone().unwrap_or_else(|| {
         format!(
@@ -439,8 +423,8 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem]) -> AppResult<Vec<u8
     }
 
     // ---------- Rodapé ----------
-    linha_cinza(&mut p, 76.0);
-    txt(&mut p, NAVY, "F2", 7.5, MX, 62.0, "POUSADA ESPÍRITO DO MAR");
+    linha_divisoria(&mut p, 76.0, &marca.borda);
+    txt(&mut p, &marca.primaria,  "F2", 7.5_f32.min(330.0 / (marca.nome.chars().count().max(1) as f32 * 0.65)), MX, 62.0, &marca.nome);
     let pg = "Orçamento de hospedagem | 1/1".to_string();
     txt(
         &mut p,
@@ -452,7 +436,7 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem]) -> AppResult<Vec<u8
         &pg,
     );
 
-    Ok(montar_com(&[p], Some((LOGO, LOGO_PX.0, LOGO_PX.1))))
+    Ok(montar_com(&[p], Some(marca.jpeg())))
 }
 
 /// Quebra simples por palavras — ~N chars por linha.
@@ -535,7 +519,10 @@ mod tests {
 
     #[test]
     fn pdf_layout_grupo_valido() {
-        let pdf = orcamento_pdf(&orc_fake("pessoa_noite"), &itens_fake()).unwrap();
+        let mut marca = MarcaPdf::nova(None, "Pousada Aurora");
+        marca.primaria = "0.3294 0.1804 0.1608".into();
+        marca.secundaria = "0.5451 0.2784 0.2118".into();
+        let pdf = orcamento_pdf(&orc_fake("pessoa_noite"), &itens_fake(), &marca).unwrap();
         let s = String::from_utf8_lossy(&pdf);
         assert!(s.starts_with("%PDF-1.4"), "cabeçalho PDF");
         assert!(s.contains("trailer") && s.contains("startxref"), "xref ok");
@@ -550,12 +537,14 @@ mod tests {
             "VALOR POR PESSOA / NOITE",
             "TOTAL DO GRUPO",
             "CAF",
-            "POUSADA ESP",
+            "Pousada Aurora",
         ] {
             assert!(s.contains(trecho), "faltou bloco: {trecho}");
         }
         // Valores BRL formatados
         assert!(s.contains("R$ 300,00"), "valor unitário");
+        assert!(s.contains("0.3294 0.1804 0.1608 rg"));
+        assert!(s.contains("0.5451 0.2784 0.2118 rg"));
         assert!(s.contains("R$ 45.000,00"), "total do grupo");
         assert!(s.contains("R$ 1.500,00"), "parcial pessoa×noites");
         assert!(s.contains("30 pessoas"), "fórmula");
@@ -596,7 +585,8 @@ mod tests {
     fn pdf_modo_quarto_noite() {
         let mut o = orc_fake("quarto_noite");
         o.inclui_cafe = false;
-        let pdf = orcamento_pdf(&o, &itens_fake()).unwrap();
+        let marca = MarcaPdf::nova(None, "Pousada Espírito do Mar");
+        let pdf = orcamento_pdf(&o, &itens_fake(), &marca).unwrap();
         let s = String::from_utf8_lossy(&pdf);
         assert!(s.contains("VALOR POR QUARTO / NOITE"));
         assert!(s.contains("TOTAL DA PROPOSTA"));
@@ -612,7 +602,8 @@ mod tests {
             it.id = 10 + i;
             itens.push(it);
         }
-        let pdf = orcamento_pdf(&orc_fake("pessoa_noite"), &itens).unwrap();
+        let marca = MarcaPdf::nova(None, "Pousada Espírito do Mar");
+        let pdf = orcamento_pdf(&orc_fake("pessoa_noite"), &itens, &marca).unwrap();
         let s = String::from_utf8_lossy(&pdf);
         assert!(s.contains("configura"), "linha de resumo dos excedentes");
         assert_eq!(s.matches("/Type /Page ").count(), 1, "página única");

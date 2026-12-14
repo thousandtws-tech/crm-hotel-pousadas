@@ -5,15 +5,15 @@
 //! * lançar item debita `estoque.quantidade` e grava `movimento_estoque`
 //!   'saida' na mesma transação — estoque nunca fica negativo;
 //! * cancelar item devolve a quantidade ('entrada') — estorno auditável;
-//! * fechar gera o espelho financeiro na mesma tx (lancamento + baixa ou
-//!   lançamento em aberto p/ faturar no quarto) e provisiona a comissão;
+//! * fechar gera lançamento e baixa para venda à vista, ou transfere itens
+//!   para a conta da reserva sem duplicar estoque ou caixa;
 //! * preço vem sempre do cadastro do item, nunca da requisição.
 
 use crate::entities::{NovoLog, PdvComanda, PdvComandaItem, PdvComissao, PdvGarcom, PdvMesa};
 use crate::enums::{PdvComandaStatus, PdvComandaTipo};
 use crate::error::DomainError;
 use crate::queries::{
-    ComandaItemView, ComandaView, ComissaoResumo, ComissaoView, FilaItemView, GarcomView,
+    ComandaItemView, ComandaView, ComissaoResumo, ComissaoView, EstadiaPdvView, FilaItemView, GarcomView,
     ItemVendaView, MesaView,
 };
 use async_trait::async_trait;
@@ -27,6 +27,7 @@ pub struct NovaComanda {
     pub tipo: PdvComandaTipo,
     pub idmesa: Option<i64>,
     pub idquarto: Option<i64>,
+    pub idreserva: Option<i64>,
     pub idcliente: Option<i64>,
     pub idgarcom: Option<i64>,
     pub rotulo: Option<String>,
@@ -44,7 +45,7 @@ pub struct NovoItemComanda {
 pub enum ModoFechamento {
     /// Pago na hora — gera lancamento + baixa quitada.
     Pagar,
-    /// Faturar ao quarto — lancamento em aberto vinculado à reserva.
+    /// Faturar ao quarto — consumo na conta da reserva, sem recebimento no PDV.
     Faturar,
 }
 
@@ -90,6 +91,9 @@ pub trait PdvRepository: Send + Sync {
     ) -> Result<PdvMesa, DomainError>;
     async fn status_mesa(&self, id: i64, ativo: bool, log: NovoLog)
         -> Result<PdvMesa, DomainError>;
+
+    /// Hospedagens ativas com estado da comanda e consumo persistido na conta.
+    async fn listar_estadias(&self) -> Result<Vec<EstadiaPdvView>, DomainError>;
 
     // -- garçons --------------------------------------------------------------
     async fn listar_garcons(&self) -> Result<Vec<GarcomView>, DomainError>;

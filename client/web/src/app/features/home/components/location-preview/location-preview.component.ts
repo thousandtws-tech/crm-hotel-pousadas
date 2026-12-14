@@ -19,7 +19,7 @@ import { MotionService } from '../../../../core/services/motion.service';
               Localização em Cabo Frio
             </span>
 
-            <h2 id="location-heading" class="type-title text-[#054054] mb-4">
+            <h2 id="location-heading" class="type-title text-[var(--color-ocean-deep)] mb-4">
               Explore Cabo Frio a partir do Peró
             </h2>
 
@@ -31,7 +31,7 @@ import { MotionService } from '../../../../core/services/motion.service';
             <div class="w-full divide-y divide-[#DCE6EA] border-y border-[#DCE6EA] mb-6 sm:mb-8 text-sm">
               @for (item of hotelConfig.nearbyPoints; track item.label) {
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between py-3 gap-1">
-                  <span class="text-[#054054] font-medium">{{ item.label }}</span>
+                  <span class="text-[var(--color-ocean-deep)] font-medium">{{ item.label }}</span>
                   <span class="text-[#536B73] font-light text-xs sm:text-sm">{{ item.detail }}</span>
                 </div>
               }
@@ -72,7 +72,7 @@ import { MotionService } from '../../../../core/services/motion.service';
               <!-- Architectural Corner Location Card -->
               <div class="loc-badge absolute bottom-6 left-6 p-5 bg-[#FAF8F5] border border-[#DCE6EA] max-w-xs shadow-md">
                 <span class="type-caption block text-[#8A5A1E] font-semibold mb-1">Endereço de Referência</span>
-                <p class="text-xs text-[#054054] font-medium mb-1">{{ hotelConfig.address.fullFormatted }}</p>
+                <p class="text-xs text-[var(--color-ocean-deep)] font-medium mb-1">{{ hotelConfig.address.fullFormatted }}</p>
                 <span class="type-caption block text-[#536B73]">Bairro Peró · Cabo Frio, RJ</span>
               </div>
             </div>

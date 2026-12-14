@@ -17,6 +17,7 @@ export interface ItemEstoque {
   id: number;
   nome: string;
   idcategoria: number | null;
+  categoria_nome?: string | null;
   quantidade: number;
   valor_unitario: string;
   unidade: string;

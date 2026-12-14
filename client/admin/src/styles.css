@@ -2,12 +2,57 @@
 @import 'tailwindcss';
 @import 'driver.js/dist/driver.css';
 
+/* Material Symbols Outlined, subconjunto dos símbolos usados pelo painel. */
+@font-face {
+  font-family: 'PMS Material Symbols';
+  src: url('/material-symbols-pms.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 100 700;
+  font-display: block;
+}
+
+.material-icons {
+  font-family: 'PMS Material Symbols', 'Material Icons' !important;
+  font-variation-settings:
+    'FILL' var(--icon-fill, 0), 'wght' var(--icon-weight, 400),
+    'GRAD' var(--icon-grade, 0), 'opsz' var(--icon-optical, 24);
+  font-optical-sizing: none;
+}
+
+/* Ícones de ações críticas e de botões preenchidos herdam as cores da ação. */
+:where(.inner-card-header, .d-card-head, .d-fila h5, .fin-vazio, .btn-ghost) .mat-icon {
+  color: var(--icon-color, inherit);
+}
+
 /*
  * Design system — Espírito do Mar (prancha UX/UI Figma lKYxKQTnG0V7AJjWuOZ2wn).
  * Tipografia unificada com o site (padrão Airbnb): uma única família sans
  * (Manrope), com hierarquia feita por peso e tamanho — zero serif.
  */
 :root {
+  --brand-action: var(--identidade-primaria, #054054);
+  --brand-deep: var(--identidade-primaria, #083646);
+  --brand-dark: color-mix(in srgb, var(--identidade-primaria, #042f3d) 86%, black);
+  --brand-nav: color-mix(in srgb, var(--identidade-primaria, #183642) 82%, black);
+  --brand-secondary: var(--identidade-secundaria, #1a6f8a);
+  --brand-nav-hover: color-mix(in srgb, var(--brand-nav) 62%, var(--brand-secondary));
+  --brand-nav-active: color-mix(in srgb, var(--brand-nav) 30%, var(--brand-secondary));
+  --brand-nav-border: color-mix(in srgb, var(--brand-nav) 82%, white);
+  --brand-nav-muted: color-mix(in srgb, var(--brand-nav) 27%, white);
+  --brand-hover: color-mix(in srgb, var(--brand-secondary) 9%, white);
+  --brand-hover-strong: color-mix(in srgb, var(--brand-secondary) 16%, white);
+  --brand-focus: var(--identidade-secundaria, #17647c);
+  --brand-wave: var(--identidade-secundaria, #4b95ab);
+  --brand-panel: color-mix(in srgb, var(--identidade-primaria, #184758) 91%, white);
+  --brand-ink: color-mix(in srgb, var(--identidade-primaria, #103849) 88%, black);
+  --brand-selected: var(--identidade-secundaria, #155269);
+  --brand-highlight: var(--identidade-destaque, #efc372);
+  --brand-highlight-deep: var(--identidade-destaque, #dda554);
+  --brand-highlight-text: color-mix(in srgb, var(--identidade-destaque, #b5811f) 66%, black);
+  --brand-on-highlight: var(--identidade-sobre-destaque, #18333d);
+  --brand-surface: color-mix(in srgb, var(--identidade-primaria, #6a9cac) 7%, white);
+  --brand-tint: color-mix(in srgb, var(--identidade-primaria, #5690a2) 12%, white);
+  --pms-card-surface: color-mix(in srgb, var(--card-custom-tint, white) 13%, white);
   --header-height: 3rem;
   --nav-width: 68px;
   --nav-width-open: 230px;
@@ -17,38 +62,38 @@
     'Helvetica Neue', Arial, sans-serif;
   --font-display: var(--font-body);
   --font-heading: var(--font-body);
-  --cream: #f4f8fa;
+  --cream: var(--brand-surface);
 
   /* padrão pos2 — layout AdminLTE, cores da marca Pousada Espírito do Mar */
   --inn-first: #14303c;
   --inn-first-light: #ffffff;
   --inn-link: #a9c4cf;
-  --inn-navbar: #054054;
-  --inn-navbar-dark: #042f3d;
-  --inn-accent: #4b95ab;
-  --inn-gold: #b5811f;
-  --inn-navlink-hover: #0e2530;
-  --inn-darkblue: #054054;
+  --inn-navbar: var(--brand-action);
+  --inn-navbar-dark: var(--brand-dark);
+  --inn-accent: var(--brand-wave);
+  --inn-gold: var(--brand-highlight-text);
+  --inn-navlink-hover: var(--brand-nav-hover);
+  --inn-darkblue: var(--brand-action);
   --inn-blue: #17a2b8;
-  --inn-blue1: #4b95ab;
-  --inn-yellow: #b5811f;
+  --inn-blue1: var(--brand-wave);
+  --inn-yellow: var(--brand-highlight-text);
   --inn-orange: #f5b041;
   --inn-green: #198754;
   --inn-success: #198754;
   --inn-danger: #dc3545;
   --inn-warning: #ffc107;
-  --inn-body: #f4f8fa;
+  --inn-body: #fff;
 
-  --mat-sys-primary: #1a6f8a;
+  --mat-sys-primary: var(--brand-secondary);
   --mat-sys-on-primary: #ffffff;
   --mat-sys-primary-container: #dcecf5;
   --mat-sys-on-primary-container: #10212f;
   --mat-sys-secondary-container: #ccd1d1;
   --mat-sys-on-secondary-container: #1b2a38;
-  --mat-sys-surface: #f4f8fa;
-  --mat-sys-background: #f4f8fa;
+  --mat-sys-surface: var(--brand-surface);
+  --mat-sys-background: var(--inn-body);
   --mat-sys-surface-container: #eef2f5;
-  --mat-sys-surface-container-low: #f4f8fa;
+  --mat-sys-surface-container-low: var(--brand-surface);
   --mat-sys-surface-container-lowest: #ffffff;
   --mat-sys-surface-container-high: #e3eaef;
   --mat-sys-brand-font-family: var(--font-body);
@@ -164,7 +209,7 @@ table.mat-mdc-table .mat-mdc-row:nth-of-type(odd) {
 }
 
 table.mat-mdc-table .mat-mdc-row:hover {
-  background: #dde9ed;
+  background: var(--brand-hover-strong);
 }
 
 table.plain {
@@ -182,7 +227,7 @@ table.plain tbody tr:nth-of-type(odd) {
   background: #eef3f6;
 }
 table.plain tbody tr:hover {
-  background: #dde9ed;
+  background: var(--brand-hover-strong);
 }
 tr.clickable {
   cursor: pointer;
@@ -205,7 +250,7 @@ tr.clickable {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background-color: #054054;
+  background-color: var(--brand-action);
   color: #fff;
   border: none;
   border-radius: 0.25rem;
@@ -216,7 +261,7 @@ tr.clickable {
   transition: 0.2s ease;
 }
 .btn-dark-blue:hover {
-  background-color: #1a6f8a;
+  background-color: var(--brand-secondary);
   color: #fff;
 }
 .btn-dark-blue:disabled {
@@ -247,7 +292,7 @@ tr.clickable {
   align-items: center;
   gap: 6px;
   background: #fff;
-  color: #054054;
+  color: var(--brand-action);
   border: 1px solid #d7e0e6;
   border-radius: 6px;
   padding: 0 12px;
@@ -263,8 +308,8 @@ tr.clickable {
   height: 17px;
 }
 .btn-ghost:hover:not(:disabled) {
-  border-color: #1a6f8a;
-  color: #1a6f8a;
+  border-color: var(--brand-secondary);
+  color: var(--brand-secondary);
 }
 .btn-ghost:disabled {
   opacity: 0.45;
@@ -276,7 +321,7 @@ tr.clickable {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background-color: #1a6f8a;
+  background-color: var(--brand-secondary);
   color: #fff;
   border: none;
   border-radius: 0.375rem;
@@ -484,8 +529,8 @@ tr.clickable {
   cursor: default;
 }
 
-.bg-blue { background-color: #1a6f8a !important;}
-.bg-blue1 { background-color: #4b95ab !important;}
+.bg-blue { background-color: var(--brand-secondary) !important;}
+.bg-blue1 { background-color: var(--brand-wave) !important;}
 .bg-purple { background-color: #6f4b9e !important;}
 .bg-yellow { background-color: #8a5a1e !important;}
 .bg-orange { background-color: #f5b041 !important;}
@@ -516,10 +561,10 @@ tr.clickable {
 
 /* ===== card interno estilo bootstrap (legado .card > .card-header) ======= */
 .inner-card {
-  border: 1px solid rgba(0, 0, 0, 0.125);
+  border: 1px solid var(--card-custom-border, rgba(0, 0, 0, 0.125));
   border-radius: 0.25rem;
   box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
-  background: #fff;
+  background: var(--pms-card-surface);
   margin-top: 1rem;
 }
 .inner-card > .inner-card-header {
@@ -556,7 +601,7 @@ tr.clickable {
 }
 .input-inn:focus {
   outline: none;
-  border-color: #4b95ab;
+  border-color: var(--brand-wave);
   box-shadow: 0 0 0 0.2rem rgba(75, 149, 171, 0.18);
 }
 .input-inn[readonly] {
@@ -595,7 +640,7 @@ input[type='number'].input-inn::-webkit-inner-spin-button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background-color: #1a6f8a;
+  background-color: var(--brand-secondary);
   color: #fff;
   border: none;
   border-radius: 0.25rem;
@@ -605,7 +650,7 @@ input[type='number'].input-inn::-webkit-inner-spin-button {
   cursor: pointer;
 }
 .btn-green:hover:not(:disabled) {
-  background-color: #155a70;
+  background-color: var(--brand-secondary);
 }
 .btn-green:disabled {
   opacity: 0.6;
@@ -820,7 +865,7 @@ body {
 .badge-acao mat-icon { font-size: 0.875rem;width: 15px;height: 15px;}
 .badge-acao:hover { filter: brightness(0.9);}
 .bg-gray { background-color: #7d97a1 !important;}
-.bg-dark-blue { background-color: #054054 !important;}
+.bg-dark-blue { background-color: var(--brand-action) !important;}
 @media (max-width: 560px) {
   .f-grid { grid-template-columns: 1fr;}
 }
@@ -834,12 +879,12 @@ body {
   padding: 28px 28px 20px;
   min-width: 400px;
   max-width: 470px;
-  border-top: 4px solid #b5811f;
+  border-top: 4px solid var(--brand-highlight-text);
   box-shadow: 0 20px 55px rgba(2, 20, 27, 0.45);
   color: #44565f;
 }
 .driver-popover-title {
-  color: #054054;
+  color: var(--brand-action);
   font-size: 1.25rem;
   font-weight: 600;
   letter-spacing: 0.01em;
@@ -850,7 +895,7 @@ body {
   line-height: 1.7;
   color: #44565f;
 }
-.driver-popover-description b { color: #054054;}
+.driver-popover-description b { color: var(--brand-action);}
 .driver-popover-progress-text {
   color: #8fa3ab;
   font-size: 0.75rem;
@@ -862,7 +907,7 @@ body {
 .driver-popover-footer { margin-top: 20px;}
 .driver-popover-footer-btn {
   font-family: inherit;
-  background-color: #1a6f8a;
+  background-color: var(--brand-secondary);
   color: #fff;
   border: none;
   border-radius: 8px;
@@ -873,14 +918,14 @@ body {
   text-shadow: none;
   transition: background 0.15s ease, color 0.15s ease;
 }
-.driver-popover-footer-btn:hover { background-color: #054054;}
+.driver-popover-footer-btn:hover { background-color: var(--brand-action);}
 .driver-popover-navigation-btns .driver-popover-footer-btn:first-child {
   background-color: #e3eaec;
   color: #44565f;
 }
 .driver-popover-navigation-btns .driver-popover-footer-btn:first-child:hover {
   background-color: #cfdade;
-  color: #054054;
+  color: var(--brand-action);
 }
 .driver-popover-close-btn {
   color: #9fb0b7;
@@ -889,7 +934,7 @@ body {
   font-size: 1.25rem;
 }
 .driver-popover-close-btn:hover,
-.driver-popover-close-btn:focus-visible { color: #054054;}
+.driver-popover-close-btn:focus-visible { color: var(--brand-action);}
 @media (max-width: 480px) {
   .driver-popover {
     min-width: 0;
@@ -902,7 +947,7 @@ body {
 .driver-popover-arrow-side-top.driver-popover-arrow { border-top-color: #fff;}
 .driver-popover-arrow-side-bottom.driver-popover-arrow { border-bottom-color: #fff;}
 .driver-active-element {
-  outline: 2px solid #b5811f;
+  outline: 2px solid var(--brand-highlight-text);
   outline-offset: 3px;
   border-radius: 8px;
 }
@@ -957,13 +1002,13 @@ body {
 }
 .sino-ler-todas {
   display: inline-flex;align-items: center;gap: 4px;
-  background: none;border: none;color: #054054;
+  background: none;border: none;color: var(--brand-action);
   font-family: inherit;font-size: 0.75rem;font-weight: 600;
   cursor: pointer;padding: 4px 8px;border-radius: 8px;
   transition: background 0.15s;
 }
 .sino-ler-todas mat-icon { font-size: 15px;width: 15px;height: 15px;}
-.sino-ler-todas:hover { background: #eef4f7;}
+.sino-ler-todas:hover { background: var(--brand-hover);}
 
 .sino-tabs { display: flex;gap: 6px;}
 .sino-tab {
@@ -973,8 +1018,8 @@ body {
   font-family: inherit;font-size: 0.78rem;font-weight: 600;color: #4f636d;
   cursor: pointer;transition: all 0.15s;
 }
-.sino-tab:hover:not(.on) { border-color: #054054;color: #054054;}
-.sino-tab.on { background: #054054;border-color: #054054;color: #fff;}
+.sino-tab:hover:not(.on) { border-color: var(--brand-action);color: var(--brand-action);}
+.sino-tab.on { background: var(--brand-action);border-color: var(--brand-action);color: #fff;}
 .sino-tab-cnt {
   min-width: 18px;height: 18px;padding: 0 5px;border-radius: 999px;
   background: rgba(255, 255, 255, 0.22);font-size: 0.6875rem;font-weight: 700;
@@ -994,9 +1039,9 @@ body {
   margin: 2px 6px;border-radius: 12px;
   transition: background 0.14s;
 }
-.sino-item:hover { background: #f5f8fa;}
+.sino-item:hover { background: var(--brand-hover);}
 .sino-item.sino-nova { background: #f0f7fb;}
-.sino-item.sino-nova:hover { background: #e6f2f8;}
+.sino-item.sino-nova:hover { background: var(--brand-hover-strong);}
 
 .sino-item-btn {
   flex: 1;min-width: 0;
@@ -1009,7 +1054,7 @@ body {
 .sino-ico {
   flex: none;width: 38px;height: 38px;border-radius: 50%;
   display: grid;place-items: center;margin-top: 1px;
-  background: #eaf2f6;color: #054054;
+  background: #eaf2f6;color: var(--brand-action);
 }
 .sino-ico mat-icon { font-size: 19px;width: 19px;height: 19px;}
 .sino-ico.tom-alerta { background: #fdecee;color: #c81e45;}
@@ -1045,7 +1090,7 @@ body {
 .sino-chip {
   display: inline-flex;align-items: center;gap: 1px;
   padding: 2px 7px 2px 8px;border-radius: 6px;
-  background: rgba(5, 64, 84, 0.08);color: #054054;
+  background: rgba(5, 64, 84, 0.08);color: var(--brand-action);
   font-size: 0.71875rem;font-weight: 600;
 }
 .sino-chip mat-icon { font-size: 14px;width: 14px;height: 14px;}
@@ -1119,7 +1164,7 @@ body {
 }
 .busca-input::placeholder { color: #8fa3ab;}
 .busca-input:focus {
-  background: #fff;border-color: #4b95ab;
+  background: #fff;border-color: var(--brand-wave);
   box-shadow: 0 0 0 3px rgba(75, 149, 171, 0.18);
 }
 .busca-kbd {
@@ -1151,7 +1196,7 @@ body {
   background: none;border: none;cursor: pointer;
   font-family: inherit;font-size: 0.875rem;color: #333;
 }
-.busca-item:hover, .busca-item.busca-ativa { background: #eef6ff;}
+.busca-item:hover, .busca-item.busca-ativa { background: var(--brand-hover);}
 .busca-tit { font-weight: 600;white-space: nowrap;overflow: hidden;text-overflow: ellipsis;}
 .busca-sub {
   font-size: 0.75rem;color: #888;
@@ -1165,23 +1210,23 @@ body {
 /* ---------- mat-select nas cores da pousada ---------- */
 .mat-mdc-option .mdc-list-item__primary-text { font-size: 0.875rem;}
 .mat-mdc-option:hover:not(.mdc-list-item--disabled) {
-  background: rgba(26, 111, 138, 0.08);
+  background: var(--brand-hover);
 }
 .mat-mdc-option.mat-mdc-option-active:not(.mdc-list-item--disabled),
 .mat-mdc-option.mdc-list-item--selected:not(.mdc-list-item--disabled) {
-  background: rgba(26, 111, 138, 0.12);
+  background: var(--brand-hover-strong);
 }
 .mat-mdc-option.mdc-list-item--selected:not(.mdc-list-item--disabled)
   .mdc-list-item__primary-text {
-  color: #054054;font-weight: 600;
+  color: var(--brand-action);font-weight: 600;
 }
-.mat-mdc-select-arrow svg { fill: #1a6f8a;}
+.mat-mdc-select-arrow svg { fill: var(--brand-secondary);}
 
 /* ---------- mat-form-field + mat-select (componentes nativos Material) ---------- */
 /* Caixa igual ao .input-inn (~31px, radius 3px) para alinhar lado a lado. */
 .campo-mat {
   width: 100%;
-  --mat-sys-primary: #1a6f8a;
+  --mat-sys-primary: var(--brand-secondary);
   --mat-sys-outline: #d7e0e6;
   --mat-sys-on-surface-variant: #5d6d7e;
 }
@@ -1213,7 +1258,7 @@ body {
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 .mat-sel:focus-within {
-  border-color: #1a6f8a;
+  border-color: var(--brand-secondary);
   box-shadow: 0 0 0 3px rgba(26, 111, 138, 0.14);
 }
 .mat-sel .mat-mdc-select-trigger {
@@ -1226,20 +1271,20 @@ body {
 
 /* ============ Calendário (Angular Material) — tema da pousada ============ */
 .mat-datepicker-content {
-  --mat-sys-primary: #1a6f8a;
+  --mat-sys-primary: var(--brand-secondary);
   --mat-sys-on-primary: #fff;
   --mat-sys-primary-container: #e6f0f4;
-  --mat-sys-on-primary-container: #054054;
+  --mat-sys-on-primary-container: var(--brand-action);
   --mat-sys-surface-container-high: #fff;
   --mat-sys-on-surface: #1c3038;
   --mat-sys-on-surface-variant: #5d6d7e;
-  --mat-sys-outline: #4b95ab;
+  --mat-sys-outline: var(--brand-wave);
   --mat-datepicker-calendar-container-shape: 14px;
   --mat-datepicker-calendar-container-elevation-shadow: 0 12px 34px rgba(5, 40, 54, .22);
   font-family: var(--font-body);
 }
 .mat-calendar-body-cell-content { font-weight: 500;}
-.mat-calendar-table-header th { color: #4b95ab;font-weight: 600;}
+.mat-calendar-table-header th { color: var(--brand-wave);font-weight: 600;}
 
 /* AG Grid — classe de linha aplicável via rowClassRules (ex.: urgência). */
 .ag-row.dg-critica { background: #fdf0ef; }
@@ -1248,15 +1293,13 @@ body {
 /* ============ Drawer — detalhe da reserva embutido (recepção/lista) ============ */
 .rd-ovl {
   position: fixed;
-  top: calc(var(--header-height) + 1rem);
-  right: 0;
-  bottom: 0;
-  left: 0;
+  inset: 0;
   background: rgba(15, 30, 38, 0.45);
   opacity: 0;
   visibility: hidden;
   transition: opacity 0.18s ease, visibility 0.18s ease;
-  z-index: 70;
+  /* Sobre a navegação e a bolha de chat, abaixo dos diálogos CDK. */
+  z-index: 410;
 }
 .rd-ovl.on {
   opacity: 1;
@@ -1264,22 +1307,32 @@ body {
 }
 .rd-drawer {
   position: fixed;
-  top: calc(var(--header-height) + 1rem);
-  right: 0;
-  height: calc(100dvh - var(--header-height) - 1rem);
-  width: min(960px, 100vw);
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: min(960px, 100%);
   background: #f4f7f9;
   box-shadow: -18px 0 46px rgba(5, 40, 54, 0.28);
-  transform: translateX(102%);
+  opacity: 0;
   visibility: hidden;
-  transition: transform 0.22s ease, visibility 0.22s ease;
+  pointer-events: none;
+  /* Sem transform: os modais internos fixos continuam ancorados à janela. */
+  transition: opacity 0.18s ease, visibility 0.18s ease;
   overflow-y: auto;
   overscroll-behavior: contain;
-  z-index: 71;
+  z-index: 411;
 }
 .rd-drawer.on {
-  transform: translateX(0);
+  opacity: 1;
   visibility: visible;
+  pointer-events: auto;
+  transition: opacity 0.18s ease;
+}
+.rd-drawer app-reserva-detail .rd-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #f4f7f9;
+  padding-block: 0.5rem;
 }
 @media (prefers-reduced-motion: reduce) {
   .rd-ovl,
@@ -1333,7 +1386,7 @@ body {
 .btn-ghost.is-loading::after,
 .btn-gray.is-loading::after {
   border-color: rgb(5 64 84 / 22%);
-  border-top-color: var(--inn-darkblue, #054054);
+  border-top-color: var(--inn-darkblue, var(--brand-action));
 }
 @keyframes is-loading-girar {
   to { transform: rotate(360deg); }
@@ -1362,11 +1415,11 @@ body {
   height: 20px;
   border-radius: 50%;
   border: 2.5px solid rgb(75 149 171 / 25%);
-  border-top-color: var(--inn-blue1, #4b95ab);
+  border-top-color: var(--inn-blue1, var(--brand-wave));
   animation: is-loading-girar 0.7s linear infinite;
 }
 .app-ptr-ind.pronto {
-  border-color: var(--inn-blue1, #4b95ab);
+  border-color: var(--inn-blue1, var(--brand-wave));
   box-shadow: 0 6px 22px rgb(23 162 184 / 30%);
 }
 
@@ -1388,4 +1441,12 @@ body {
   text-align: center;
   font-size: 0.78rem;
   color: var(--inn-link, #a9c4cf);
+}
+
+/* CDK overlay, limitado às folhas do Chat IA. */
+.ia-sheet-overlay .cdk-dialog-container {
+  border-radius: 18px 18px 0 0;
+  overflow: hidden;
+  background: var(--bg-card,#fff);
+  box-shadow: 0 8px 32px rgb(16 24 40 / 20%);
 }

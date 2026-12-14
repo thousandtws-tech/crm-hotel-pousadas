@@ -126,12 +126,14 @@ export interface Reserva {
 
 export interface ReservaResumo {
   id: number;
+  consumo_lancado?: boolean;
   idacomodacao: number;
   acomodacao_nome: string;
   acomodacao_numero: number;
   acomodacao_cor: string;
   idcliente: number;
   cliente_nome: string;
+  cliente_tem_foto?: boolean;
   quantidade_hospedes: number;
   entradaprevista: string;
   saidaprevista: string;
@@ -173,6 +175,7 @@ export interface ConsumoResumo {
 }
 
 export interface ReservaDetalhe extends Omit<Reserva, 'atualizado_em'> {
+  consumo_lancado?: boolean;
   quarto_numero: string | null;
   acomodacao_nome: string;
   acomodacao_numero: number;
@@ -242,6 +245,7 @@ export interface AdicionalConsumo {
 
 export interface CheckoutRequest {
   idforma_pagamento: number;
+  recebimento?: { idconta_financeira: number; saldo_confirmado: string };
   total_desconto?: number | string | null;
   adicionais: { motivo: string; valor: number | string }[];
 }
@@ -261,7 +265,9 @@ export interface AcomodacaoDisponivel {
   id: number;
   nome: string;
   numero: number;
+  /** Média por noite para exibição; use valor_estadia no total. */
   valor: string;
+  valor_estadia?: string | null;
   capacidade: number;
 }
 

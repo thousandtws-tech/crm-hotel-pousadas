@@ -1,8 +1,7 @@
 <div class="pg">
   <header class="pg-head">
     <div>
-      <p class="eyebrow">Suprimentos</p>
-      <h1>Insumos &amp; Compras</h1>
+      <h1>Insumos</h1>
       <p class="sub">Fichas técnicas, conversões de unidade e importação de NF-e.</p>
     </div>
     <div class="head-actions">
@@ -15,31 +14,11 @@
       >
         <mat-icon>school</mat-icon>
       </button>
-      <a class="btn ghost" routerLink="/estoque"> <mat-icon>inventory_2</mat-icon> Estoque </a>
       <button class="btn primary" id="tour-nfe" type="button" (click)="abrirNfe()">
         <mat-icon>upload_file</mat-icon> Importar NF-e
       </button>
     </div>
   </header>
-
-  @if (alertas().length) {
-    <section class="alertas" aria-live="polite">
-      <div class="alertas-titulo">
-        <mat-icon>warning_amber</mat-icon>
-        <b>{{ alertas().length }} item(ns) no mínimo ou abaixo</b>
-      </div>
-      <div class="alertas-lista">
-        @for (a of alertas(); track a.id) {
-          <div class="alerta" [class.zerado]="a.quantidade === 0">
-            <span class="alerta-nome">{{ a.nome }}</span>
-            <span class="alerta-qtd"
-              >{{ a.quantidade }} {{ a.unidade }} · mín {{ a.estoque_minimo }}</span
-            >
-          </div>
-        }
-      </div>
-    </section>
-  }
 
   <div class="grid" id="tour-grid">
     <!-- coluna esquerda: itens -->
@@ -47,11 +26,12 @@
       <div class="card-head">
         <h2>Itens</h2>
         <input
+          #busca
           class="busca"
           type="search"
           placeholder="Buscar item…"
           aria-label="Buscar item"
-          [formControl]="busca"
+          (input)="termoBusca.set(busca.value)"
         />
       </div>
       <div class="lista">

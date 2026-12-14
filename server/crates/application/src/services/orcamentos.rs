@@ -18,6 +18,7 @@ use crate::dto::{
 };
 use crate::error::AppResult;
 use crate::services::orcamento_pdf;
+use super::marca_pdf::MarcaPdfService;
 use clarituz_domain::entities::{Orcamento, OrcamentoItem};
 use clarituz_domain::error::DomainError;
 use clarituz_domain::ports::{
@@ -31,6 +32,8 @@ pub struct OrcamentoService {
     repo: Arc<dyn OrcamentoRepository>,
     reservas: Arc<dyn ReservaRepository>,
     tipos: Arc<dyn TipoAcomodacaoRepository>,
+    marca_pdf: Arc<MarcaPdfService>,
+    pousada: String,
 }
 
 const STATUS_VALIDOS: &[&str] = &["rascunho", "enviado", "aceito", "expirado", "cancelado"];
@@ -41,11 +44,15 @@ impl OrcamentoService {
         repo: Arc<dyn OrcamentoRepository>,
         reservas: Arc<dyn ReservaRepository>,
         tipos: Arc<dyn TipoAcomodacaoRepository>,
+        marca_pdf: Arc<MarcaPdfService>,
+        pousada: String,
     ) -> Self {
         Self {
             repo,
             reservas,
             tipos,
+            marca_pdf,
+            pousada,
         }
     }
 
@@ -217,7 +224,8 @@ impl OrcamentoService {
     /// PDF da proposta — marca como enviado quando rascunho.
     pub async fn pdf(&self, ator: &Ator, id: i64) -> AppResult<(Vec<u8>, i64)> {
         let (o, itens) = self.buscar(id).await?;
-        let bytes = orcamento_pdf::orcamento_pdf(&o, &itens)?;
+        let marca = self.marca_pdf.carregar(&self.pousada).await;
+        let bytes = orcamento_pdf::orcamento_pdf(&o, &itens, &marca)?;
         if o.status == "rascunho" {
             let log = ator.log(
                 "envio",

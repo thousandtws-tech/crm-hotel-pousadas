@@ -6,6 +6,7 @@ pub enum NivelAcesso {
     Administrador = 1,
     Gerente = 2,
     Recepcao = 3,
+    Contador = 4,
 }
 
 impl NivelAcesso {
@@ -13,6 +14,7 @@ impl NivelAcesso {
         match v {
             1 => Self::Administrador,
             2 => Self::Gerente,
+            4 => Self::Contador,
             _ => Self::Recepcao,
         }
     }

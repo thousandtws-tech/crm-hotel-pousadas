@@ -7,6 +7,22 @@ import { ApiHttp } from './api-http';
 
 @Service()
 export class EstabelecimentoApi extends ApiHttp {
+  obterIdentidade() {
+    return this.get<M.IdentidadeVisual>('/publico/identidade');
+  }
+
+  salvarIdentidade(input: M.IdentidadeVisualInput) {
+    return this.put<M.IdentidadeVisual>('/estabelecimento/identidade', input);
+  }
+
+  urlLogoPublica(versao: number): string {
+    return `${this.base}/publico/identidade/logo?v=${versao}`;
+  }
+
+  urlIconePublico(versao: number): string {
+    return `${this.base}/publico/identidade/icone?v=${versao}`;
+  }
+
   obterEstabelecimento() {
     return this.get<M.Estabelecimento | null>('/estabelecimento');
   }
@@ -33,13 +49,4 @@ export class EstabelecimentoApi extends ApiHttp {
     return this.put<M.EnderecoEstabelecimento>('/estabelecimento/endereco', input);
   }
 
-  logoAtual() {
-    return this.http.get(`${this.base}/estabelecimento/logo`, { responseType: 'blob' });
-  }
-
-  uploadLogo(f: File) {
-    return this.http.post(`${this.base}/estabelecimento/logo`, f, {
-      headers: { 'Content-Type': f.type || 'application/octet-stream' },
-    });
-  }
 }

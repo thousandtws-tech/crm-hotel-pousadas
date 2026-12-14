@@ -12,7 +12,7 @@
 .pgb-fill {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, var(--inn-blue1, #4b95ab), var(--inn-blue, #17a2b8));
+  background: linear-gradient(90deg, var(--inn-blue1, var(--brand-wave)), var(--inn-blue, #17a2b8));
   border-radius: 0 3px 3px 0;
   transition: width 0.18s ease-out;
   box-shadow: 0 0 8px rgb(23 162 184 / 55%);

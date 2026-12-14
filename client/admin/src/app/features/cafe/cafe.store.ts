@@ -1,6 +1,7 @@
 // Lógica e estado de cafe — separada da camada de UI (cafe.component.ts).
 // O componente herda os membros; templates e comportamento não mudam.
-import { OnDestroy, OnInit, computed, effect, inject, signal, Directive } from '@angular/core';
+import { DestroyRef, OnInit, computed, effect, inject, signal, Directive, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CafeApi } from '@core/api/cafe.api';
 import { RealtimeService } from '../../core/services/realtime.service';
 import { NotifyService } from '../../core/services/notify.service';
@@ -10,18 +11,20 @@ import { CafeQuadroItem } from '@core/models/cafe.models';
 type FiltroPresenca = 'todas' | 'aguardando' | 'presentes';
 
 @Directive()
-export abstract class CafeStore implements OnInit, OnDestroy {
+export abstract class CafeStore implements OnInit {
   protected readonly rt = inject(RealtimeService);
   private readonly cafeApi = inject(CafeApi);
   private readonly notify = inject(NotifyService);
   private readonly tour = inject(TourService);
+  private readonly destroyRef = inject(DestroyRef);
+  private seqQuadro = 0;
 
   readonly quadro = signal<CafeQuadroItem[]>([]);
   readonly carregando = signal(true);
   readonly dia = signal(this.isoHoje());
-  readonly escolhendo = signal(0); // idreserva com stepper aberto
   readonly qtd = signal(1);
   readonly ocupando = signal(false);
+  readonly erroPresenca = signal<string | null>(null);
   readonly busca = signal('');
   readonly filtro = signal<FiltroPresenca>('todas');
 
@@ -59,10 +62,11 @@ export abstract class CafeStore implements OnInit, OnDestroy {
 
   constructor() {
     // realtime — qualquer presença (outra recepção/tablet) reflete aqui
+    let anterior = -1;
     effect(() => {
-      this.rt.delta('cafe_presenca');
-      this.rt.delta('reserva');
-      this.carregar(false);
+      const atual = this.rt.mudanca('cafe_presenca', 'reserva');
+      if (anterior >= 0 && atual !== anterior) untracked(() => this.carregar(false));
+      anterior = atual;
     });
   }
 
@@ -70,63 +74,60 @@ export abstract class CafeStore implements OnInit, OnDestroy {
     this.carregar(true);
   }
 
-  ngOnDestroy(): void {
-    /* nada a limpar */
-  }
-
   carregar(spinner: boolean): void {
     if (spinner) this.carregando.set(true);
-    this.cafeApi.quadroCafe(this.dia()).subscribe({
+    const seq = ++this.seqQuadro;
+    this.cafeApi.quadroCafe(this.dia()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (q) => {
+        if (seq !== this.seqQuadro) return;
         this.quadro.set(q);
         this.carregando.set(false);
       },
       error: () => {
+        if (seq !== this.seqQuadro) return;
         this.carregando.set(false);
         this.notify.erro('Não foi possível carregar o quadro do café.');
       },
     });
   }
 
-  abrir(r: CafeQuadroItem): void {
-    this.qtd.set(r.quantidade_hospedes);
-    this.escolhendo.set(r.idreserva);
-  }
-
   passo(d: number, r: CafeQuadroItem): void {
     this.qtd.update((q) => Math.min(r.quantidade_hospedes, Math.max(1, q + d)));
   }
 
-  confirmar(r: CafeQuadroItem): void {
-    if (this.ocupando()) return;
+  protected confirmar(r: CafeQuadroItem, data: string, concluir: () => void): void {
+    const quantidade = this.qtd();
+    if (this.ocupando() || !Number.isInteger(quantidade) || quantidade < 1 || quantidade > r.quantidade_hospedes) return;
+    this.erroPresenca.set(null);
     this.ocupando.set(true);
-    this.cafeApi.registrarPresenca(r.idreserva, this.qtd(), this.dia()).subscribe({
-      next: () => {
-        this.ocupando.set(false);
-        this.escolhendo.set(0);
-        this.carregar(false);
-      },
-      error: (e: { error?: { erro?: { mensagem?: string } | string } }) => {
-        this.ocupando.set(false);
-        const m = e?.error?.erro;
-        this.notify.erro(
-          typeof m === 'string' ? m : (m?.mensagem ?? 'Não foi possível registrar.'),
-        );
-      },
-    });
+    this.cafeApi.registrarPresenca(r.idreserva, quantidade, data)
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: () => {
+          this.ocupando.set(false);
+          concluir();
+          this.carregar(false);
+        },
+        error: (e: { error?: { erro?: { mensagem?: string } | string } }) => {
+          this.ocupando.set(false);
+          const m = e?.error?.erro;
+          this.erroPresenca.set(typeof m === 'string' ? m : (m?.mensagem ?? 'Não foi possível registrar a presença.'));
+        },
+      });
   }
 
-  desmarcar(r: CafeQuadroItem): void {
+  protected desmarcar(r: CafeQuadroItem, concluir: () => void): void {
     if (this.ocupando() || r.presenca_id === null) return;
+    this.erroPresenca.set(null);
     this.ocupando.set(true);
-    this.cafeApi.removerPresenca(r.presenca_id).subscribe({
+    this.cafeApi.removerPresenca(r.presenca_id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.ocupando.set(false);
+        concluir();
         this.carregar(false);
       },
       error: () => {
         this.ocupando.set(false);
-        this.notify.erro('Não foi possível desfazer.');
+        this.erroPresenca.set('Não foi possível desfazer a presença. Tente novamente.');
       },
     });
   }

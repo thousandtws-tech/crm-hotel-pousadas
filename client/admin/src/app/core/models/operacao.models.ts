@@ -58,12 +58,15 @@ export interface PrevisaoDia {
 
 export interface LavLote {
   id: number;
+  idfornecedor: number | null;
+  idlancamento?: number | null;
   fornecedor: string;
   competencia: string;
   enviado_em: string;
   devolvido_em: string | null;
   qtd_itens: number;
   qtd_devolvida: number;
+  qtd_separada: number;
   custo_centavos: number;
   status: StatusLoteLav;
   observacao: string;

@@ -23,10 +23,11 @@ export class VerificacaoApi extends ApiHttp {
     return this.post<M.SessaoVerificacao>('/verificacao/minha/sessao', {});
   }
 
-  listar(ambiente: M.AmbienteIntegracao = 'producao', pagina = 1) {
-    return this.get<{ items: M.VerificacaoListItem[]; total: number }>('/verificacao', {
+  listar(ambiente: M.AmbienteIntegracao = 'producao', pagina = 1, porPagina = 20) {
+    return this.get<M.Page<M.VerificacaoListItem>>('/verificacao', {
       ambiente,
       pagina,
+      por_pagina: porPagina,
     });
   }
 

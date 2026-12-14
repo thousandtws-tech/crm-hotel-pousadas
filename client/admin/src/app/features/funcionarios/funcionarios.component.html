@@ -1,15 +1,10 @@
 <div class="page">
-  <!-- ================= Cabeçalho ================= -->
-  <div class="fn-head">
+  <header class="fn-head">
     <div>
-      <p class="eyebrow">Configurações</p>
-      <h2 class="fn-titulo">Funcionários</h2>
-      <p class="fn-sub">
-        Equipe com acesso ao sistema — cada pessoa entra com login e senha próprios
-      </p>
+      <h1 class="fn-titulo">Funcionários</h1>
+      <p class="fn-sub">Gerencie pessoas, cargos e contas de acesso da hospedagem.</p>
     </div>
     <div class="fn-acoes">
-      <a class="btn-tour" routerLink="/auditoria"> <mat-icon>history</mat-icon> Auditoria </a>
       <button class="btn-tour" type="button" (click)="abrirCargos()" id="tour-cargos">
         <mat-icon>work</mat-icon> Cargos
       </button>
@@ -25,69 +20,49 @@
         <mat-icon>person_add</mat-icon> Novo funcionário
       </button>
     </div>
-  </div>
+  </header>
 
-  <!-- ================= Banners ================= -->
-  <div class="fn-banners">
-    <div class="fn-banner">
-      <span class="fn-banner-ic"><mat-icon>badge</mat-icon></span>
-      <div>
-        <strong>Três níveis de acesso</strong>
-        <p>
-          <b>Recepção</b> opera o dia a dia · <b>Gerente</b> acompanha relatórios ·
-          <b>Administrador</b> tem acesso total ao sistema.
-        </p>
+  <div class="fn-paineis">
+    <dl class="fn-resumo">
+      <div class="fn-est">
+        <dt class="fn-est-lbl">Contas cadastradas</dt>
+        <dd class="fn-est-num">{{ total() }}</dd>
       </div>
-    </div>
-    <div class="fn-banner">
-      <span class="fn-banner-ic"><mat-icon>key</mat-icon></span>
-      <div>
-        <strong>Conta individual e rastreável</strong>
-        <p>
-          Cada ação no sistema fica registrada com o nome de quem fez — por isso cada pessoa tem seu
-          próprio login. Nunca compartilhe senhas.
-        </p>
+      <div class="fn-est">
+        <dt class="fn-est-lbl">Contas ativas</dt>
+        <dd class="fn-est-num">{{ ativos() }}</dd>
       </div>
-    </div>
-    <div class="fn-banner">
-      <span class="fn-banner-ic"><mat-icon>shield</mat-icon></span>
+    </dl>
+    <div class="fn-contabil">
+      <span class="fn-contabil-icon"><mat-icon>receipt_long</mat-icon></span>
       <div>
-        <strong>Você está protegido</strong>
-        <p>
-          O sistema não deixa você desativar nem excluir a sua própria conta — evita bloquear o
-          acesso por engano.
-        </p>
+        <h2>Acesso contábil</h2>
+        <p>Permite consultar e baixar relatórios financeiros e notas fiscais.</p>
       </div>
+      <button type="button" class="btn-tour" (click)="abrirContador()">
+        <mat-icon>person_add</mat-icon> Novo acesso
+      </button>
     </div>
   </div>
 
-  <!-- ================= Barra de números ================= -->
-  <div class="fn-resumo">
-    <div class="fn-est">
-      <span class="fn-est-num">{{ total() }}</span>
-      <span class="fn-est-lbl"><mat-icon>groups</mat-icon> Funcionários</span>
-    </div>
-    <div class="fn-est">
-      <span class="fn-est-num">{{ ativos() }}</span>
-      <span class="fn-est-lbl"><mat-icon>check_circle</mat-icon> Ativos</span>
-    </div>
-    <div class="fn-est">
-      <span class="fn-est-num">{{ porNivel(3) }}</span>
-      <span class="fn-est-lbl"><mat-icon>room_service</mat-icon> Recepção</span>
-    </div>
-    <div class="fn-est">
-      <span class="fn-est-num">{{ porNivel(2) }}</span>
-      <span class="fn-est-lbl"><mat-icon>manage_accounts</mat-icon> Gerentes</span>
-    </div>
-    <div class="fn-est">
-      <span class="fn-est-num">{{ porNivel(1) }}</span>
-      <span class="fn-est-lbl"><mat-icon>admin_panel_settings</mat-icon> Admins</span>
-    </div>
-  </div>
-
-  <!-- ================= Lista ================= -->
   <div class="inner-card fn-card" id="tour-tabela">
     <div class="fn-toolbar">
+      <div class="fn-segmento" role="group" aria-label="Tipo de conta">
+        <button
+          type="button"
+          [attr.aria-pressed]="lista() === 'equipe'"
+          (click)="selecionarLista('equipe')"
+        >
+          Equipe
+        </button>
+        <button
+          type="button"
+          [attr.aria-pressed]="lista() === 'contabilidade'"
+          (click)="selecionarLista('contabilidade')"
+        >
+          Contadores <span>{{ totalContadores() }}</span>
+        </button>
+      </div>
       <div class="fn-busca" [class.foco]="buscaFoco()">
         <mat-icon class="fn-busca-icone">search</mat-icon>
         <input
@@ -95,8 +70,10 @@
           type="search"
           [value]="termo()"
           (input)="termo.set(valorDe($event)); pagina.set(0)"
-          placeholder="Buscar por nome, login ou CPF…"
-          aria-label="Buscar funcionário"
+          [placeholder]="
+            lista() === 'equipe' ? 'Buscar por nome, login ou CPF' : 'Buscar por nome ou login'
+          "
+          aria-label="Buscar conta"
           autocomplete="off"
           (focus)="buscaFoco.set(true)"
           (blur)="buscaFoco.set(false)"
@@ -112,22 +89,70 @@
           </button>
         }
       </div>
-      <span class="fn-contagem">{{ filtrados().length }} de {{ items().length }}</span>
+      <span class="fn-contagem">{{ filtrados().length }} de {{ contasVisiveis().length }}</span>
     </div>
 
-    <div class="fn-tabela-wrap">
-      <app-data-grid
-        [dados]="paginados()"
-        [colunas]="colunas"
-        [carregando]="carregando()"
-        vazioIcone="badge"
-        [vazioTexto]="
-          termo()
-            ? 'Nenhum funcionário encontrado para a busca.'
-            : 'Nenhum funcionário cadastrado — clique em Novo funcionário.'
-        "
-      />
-    </div>
+    @if (movel()) {
+      @if (carregando()) {
+        <p class="fn-lista-estado" role="status">Carregando contas…</p>
+      } @else {
+        <ul class="fn-lista" aria-label="Contas de acesso">
+          @for (f of paginados(); track f.id) {
+            <li>
+              <div class="fn-lista-pessoa">
+                <span class="fn-lista-avatar" aria-hidden="true">{{ iniciais(f.nome) }}</span>
+                <div>
+                  <strong>{{ f.nome }}{{ f.id === auth.user()?.id ? ' (você)' : '' }}</strong>
+                  <span>{{ cargoNome(f) }} · @{{ f.login }}</span>
+                </div>
+                <button
+                  class="fn-lista-status"
+                  type="button"
+                  [class.ativo]="f.ativo"
+                  [disabled]="f.id === auth.user()?.id"
+                  [attr.aria-label]="(f.ativo ? 'Ativo. Desativar ' : 'Inativo. Ativar ') + f.nome"
+                  (click)="status(f, !f.ativo)"
+                >
+                  {{ f.ativo ? 'Ativo' : 'Inativo' }}
+                </button>
+              </div>
+              <div class="fn-lista-rodape">
+                @let identidade = verificacaoDe(f.id, lista() === 'contabilidade');
+                @if (identidade.rotulo !== '—') {
+                  <span>{{ identidade.rotulo }}</span>
+                }
+                <div class="fn-lista-acoes">
+                  @for (acao of acoesDaConta(f); track acao.titulo) {
+                    <button
+                      type="button"
+                      class="btn-tour"
+                      [class.perigo]="acao.classe === 'perigo'"
+                      [attr.aria-label]="acao.titulo"
+                      (click)="acao.onClick(f)"
+                    >
+                      <mat-icon>{{ acao.icone }}</mat-icon>
+                    </button>
+                  }
+                </div>
+              </div>
+            </li>
+          }
+        </ul>
+        @if (!paginados().length) {
+          <p class="fn-lista-estado">{{ textoVazio() }}</p>
+        }
+      }
+    } @else {
+      <div class="fn-tabela-wrap">
+        <app-data-grid
+          [dados]="paginados()"
+          [colunas]="colunas()"
+          [carregando]="carregando()"
+          vazioIcone="badge"
+          [vazioTexto]="textoVazio()"
+        />
+      </div>
+    }
     <mat-paginator
       [length]="filtrados().length"
       [pageSize]="pageSize()"
@@ -137,6 +162,61 @@
     />
   </div>
 </div>
+
+@if (contadorAberto()) {
+  <app-bottom-sheet
+    [titulo]="editandoContador() ? 'Editar acesso contábil' : 'Novo acesso contábil'"
+    [ocupado]="salvandoContador()"
+    (fechou)="contadorAberto.set(false)"
+  >
+    <p class="fn-conta-ajuda">
+      O contador confirma a identidade pelo Didit no primeiro acesso. Após a aprovação, pode
+      consultar relatórios e baixar arquivos no Portal contábil.
+    </p>
+    <form
+      id="form-acesso-contabil"
+      class="fn-conta-form"
+      [formGroup]="contaForm"
+      (ngSubmit)="salvarContador()"
+    >
+      <label>
+        Nome completo
+        <input formControlName="nome" autocomplete="name" required />
+      </label>
+      <label>
+        Login
+        <input
+          formControlName="login"
+          autocomplete="off"
+          autocapitalize="none"
+          spellcheck="false"
+          required
+        />
+      </label>
+      <label>
+        {{ editandoContador() ? 'Nova senha (opcional)' : 'Senha' }}
+        <input
+          type="password"
+          formControlName="senha"
+          autocomplete="new-password"
+          minlength="8"
+          [required]="!editandoContador()"
+          aria-describedby="conta-senha-ajuda"
+        />
+        <small id="conta-senha-ajuda">Use pelo menos 8 caracteres.</small>
+      </label>
+    </form>
+    <button
+      sheet-actions
+      type="submit"
+      form="form-acesso-contabil"
+      class="btn-dark-blue"
+      [disabled]="salvandoContador() || contaForm.invalid"
+    >
+      {{ salvandoContador() ? 'Salvando…' : editandoContador() ? 'Salvar acesso' : 'Criar acesso' }}
+    </button>
+  </app-bottom-sheet>
+}
 
 <!-- ================= Modal: link de verificação ================= -->
 @if (linkVerificacao(); as lv) {

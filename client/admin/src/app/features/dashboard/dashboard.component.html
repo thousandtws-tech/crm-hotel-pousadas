@@ -1,394 +1,278 @@
 <div
-  class="page"
+  class="dashboard"
   appPullToRefresh
   [ptrDesativado]="carregandoOps() || carregandoFin()"
   (ptr)="carregarOps(); carregarFin()"
 >
-  <!-- ================= Cabeçalho ================= -->
-  <div class="d-head">
+  <header class="d-head">
     <div>
       <h2 class="d-titulo">Dashboard</h2>
-      <p class="d-sub">{{ hoje | date: "EEEE, d 'de' MMMM 'de' yyyy" }}</p>
+      <p class="d-data">{{ hoje | date: "EEEE, d 'de' MMMM 'de' yyyy" }}</p>
     </div>
-    <button
-      class="btn-tour"
-      type="button"
-      (click)="iniciarTour()"
-      aria-label="Ver tutorial da tela"
-    >
-      <mat-icon>school</mat-icon> Tutorial
+    <button class="d-botao" type="button" (click)="iniciarTour()">
+      <mat-icon>help_outline</mat-icon> Como usar
     </button>
-  </div>
+  </header>
 
-  <!-- ================= Slicer de período (estilo Power BI) ================= -->
-  <div class="d-slicer" id="tour-slicer">
-    <span class="d-slicer-lbl"><mat-icon>filter_alt</mat-icon> Período dos gráficos</span>
-    <div class="d-presets" role="group" aria-label="Períodos rápidos">
-      <button
-        type="button"
-        class="pre-btn"
-        [class.ativo]="preset() === 'd7'"
-        (click)="aplicar('d7')"
-      >
-        7 dias
-      </button>
-      <button
-        type="button"
-        class="pre-btn"
-        [class.ativo]="preset() === 'd30'"
-        (click)="aplicar('d30')"
-      >
-        30 dias
-      </button>
-      <button
-        type="button"
-        class="pre-btn"
-        [class.ativo]="preset() === 'mes'"
-        (click)="aplicar('mes')"
-      >
-        Este mês
-      </button>
-      <button
-        type="button"
-        class="pre-btn"
-        [class.ativo]="preset() === 'mesAnt'"
-        (click)="aplicar('mesAnt')"
-      >
-        Mês passado
-      </button>
-    </div>
-    <span class="d-slicer-per">
-      {{ ini() | date: 'dd/MM/yy' }} — {{ fim() | date: 'dd/MM/yy' }}
-    </span>
-  </div>
+  <section class="d-secao" id="tour-kpis" aria-labelledby="d-hoje">
+    <header class="d-secao-head">
+      <h3 id="d-hoje">Recepção hoje</h3>
+      <a class="d-botao d-botao-principal" routerLink="/recepcao">
+        Abrir recepção <mat-icon>arrow_forward</mat-icon>
+      </a>
+    </header>
 
-  <!-- ================= Tiles de KPI ================= -->
-  <div id="tour-kpis">
-    @if (carregandoOps()) {
-      <div class="kpi-grid">
-        @for (s of [1, 2, 3, 4, 5, 6]; track s) {
-          <div class="skel kpi-skel"></div>
-        }
+    @if (erroOps()) {
+      <div class="d-estado d-estado-erro">
+        <p role="status">
+          Não foi possível carregar os dados da recepção.
+          @if (dados()) { Mostrando a última consulta. }
+        </p>
+        <button class="d-botao" type="button" (click)="carregarOps()">Tentar novamente</button>
       </div>
-    } @else if (dados(); as d) {
-      <div class="kpi-grid">
-      <div class="kpi">
-        <div class="kpi-top">
-          <span class="kpi-lbl">Hóspedes na casa</span>
-          <mat-icon class="kpi-ic">group</mat-icon>
-        </div>
-        <span class="kpi-num">{{ d.cards.hospedes_atuais }}</span>
-        <span class="kpi-sub">em {{ d.cards.acomodacoes_ocupadas }} acomodações</span>
-      </div>
-
-      <div class="kpi">
-        <div class="kpi-top">
-          <span class="kpi-lbl">Ocupação</span>
-          <mat-icon class="kpi-ic">hotel</mat-icon>
-        </div>
-        <span class="kpi-num">{{ ocupacao() }}%</span>
-        <div class="kpi-bar" role="img" [attr.aria-label]="'Ocupação de ' + ocupacao() + '%'">
-          <i [style.width.%]="ocupacao()"></i>
-        </div>
-        <span class="kpi-sub">
-          {{ d.cards.acomodacoes_ocupadas }} de {{ d.cards.total_acomodacoes }} acomodações
-        </span>
-      </div>
-
-      <div class="kpi">
-        <div class="kpi-top">
-          <span class="kpi-lbl">Chegadas hoje</span>
-          <mat-icon class="kpi-ic">login</mat-icon>
-        </div>
-        <span class="kpi-num" [class.kpi-alerta]="d.cards.checkins_pendentes_hoje > 0">
-          {{ d.cards.checkins_pendentes_hoje }}
-        </span>
-        <span class="kpi-sub">pendentes · {{ d.cards.checkins_hoje }} já realizados</span>
-      </div>
-
-      <div class="kpi">
-        <div class="kpi-top">
-          <span class="kpi-lbl">Saídas hoje</span>
-          <mat-icon class="kpi-ic">logout</mat-icon>
-        </div>
-        <span class="kpi-num" [class.kpi-alerta]="d.cards.checkouts_pendentes_hoje > 0">
-          {{ d.cards.checkouts_pendentes_hoje }}
-        </span>
-        <span class="kpi-sub">pendentes · {{ d.cards.checkouts_hoje }} já realizadas</span>
-      </div>
-
-      <div class="kpi">
-        <div class="kpi-top">
-          <span class="kpi-lbl">Recebido</span>
-          <mat-icon class="kpi-ic">payments</mat-icon>
-        </div>
-        @if (resumo(); as res) {
-          <span class="kpi-num kpi-din">{{ fmt(num(res.recebido)) }}</span>
-          <span class="kpi-sub">
-            faturado no período
-            @if (num(res.recebido_online) > 0) {
-              ·
-              <strong class="kpi-online"
-                >{{ fmt(num(res.recebido_online)) }} já caído online</strong
-              >
-            }
-          </span>
-        } @else {
-          <span class="kpi-num kpi-din">—</span>
-          <span class="kpi-sub">falha ao carregar — tente atualizar</span>
-        }
-      </div>
-
-      <div class="kpi">
-        <div class="kpi-top">
-          <span class="kpi-lbl">Previsto</span>
-          <mat-icon class="kpi-ic">event_available</mat-icon>
-        </div>
-        @if (resumo(); as res) {
-          <span class="kpi-num kpi-din kpi-prev">{{ fmt(num(res.previsto)) }}</span>
-          <span class="kpi-sub">a receber no período</span>
-        } @else {
-          <span class="kpi-num kpi-din kpi-prev">—</span>
-          <span class="kpi-sub">falha ao carregar — tente atualizar</span>
-        }
-      </div>
-      </div>
-    } @else {
-      <p class="d-vazio"><mat-icon>cloud_off</mat-icon> Não foi possível carregar os indicadores.</p>
+    } @else if (carregandoOps()) {
+      <p class="d-estado" role="status">{{ dados() ? 'Atualizando a recepção…' : 'Carregando a recepção…' }}</p>
     }
-  </div>
-
-  <!-- ================= Linha de gráficos 1 ================= -->
-  <div class="d-grid d-grid-a">
-    <section class="d-card" id="tour-receita">
-      <header class="d-card-head">
-        <div>
-          <h3>Receita recebida</h3>
-          <small>Dinheiro que entrou no caixa por dia</small>
-        </div>
-        <strong class="d-card-total">{{ fmt(totalRecebido()) }}</strong>
-      </header>
-      @if (carregandoFin()) {
-        <div class="skel sk-chart"></div>
-      } @else if (serieRecebido().length) {
-        @defer (on viewport) {
-          <app-echart [option]="optFluxo()" rotulo="Receita recebida por dia" />
-        } @placeholder {
-          <div class="skel sk-chart"></div>
-        }
-      } @else {
-        <p class="d-vazio"><mat-icon>show_chart</mat-icon> Sem movimentação no período.</p>
-      }
-    </section>
-
-    <section class="d-card" id="tour-ocupacao">
-      <header class="d-card-head">
-        <div>
-          <h3>Taxa de ocupação</h3>
-          <small>Quartos ocupados agora</small>
-        </div>
-      </header>
-      @if (carregandoOps()) {
-        <div class="skel sk-chart"></div>
-      } @else {
-        @defer (on viewport) {
-          <app-echart [option]="optOcupacao()" rotulo="Taxa de ocupação" />
-        } @placeholder {
-          <div class="skel sk-chart"></div>
-        }
-      }
-    </section>
-  </div>
-
-  <!-- ================= Linha de gráficos 2 ================= -->
-  <div class="d-grid d-grid-b">
-    <section class="d-card">
-      <header class="d-card-head">
-        <div>
-          <h3>Novas reservas</h3>
-          <small>Criadas por dia no período</small>
-        </div>
-      </header>
-      @if (carregandoFin()) {
-        <div class="skel sk-chart"></div>
-      } @else if (serieReservas().length) {
-        @defer (on viewport) {
-          <app-echart [option]="optReservas()" rotulo="Reservas criadas por dia" />
-        } @placeholder {
-          <div class="skel sk-chart"></div>
-        }
-      } @else {
-        <p class="d-vazio"><mat-icon>calendar_month</mat-icon> Nenhuma reserva no período.</p>
-      }
-    </section>
-
-    <section class="d-card">
-      <header class="d-card-head">
-        <div>
-          <h3>Receita por acomodação</h3>
-          <small>Ranking do período</small>
-        </div>
-      </header>
-      @if (carregandoFin()) {
-        <div class="skel sk-chart"></div>
-      } @else if (serieAcomodacao().length) {
-        @defer (on viewport) {
-          <app-echart [option]="optAcomodacao()" rotulo="Receita por acomodação" />
-        } @placeholder {
-          <div class="skel sk-chart"></div>
-        }
-      } @else {
-        <p class="d-vazio"><mat-icon>bar_chart</mat-icon> Nada recebido no período.</p>
-      }
-    </section>
-
-    <section class="d-card">
-      <header class="d-card-head">
-        <div>
-          <h3>Formas de pagamento</h3>
-          <small>Participação no recebido</small>
-        </div>
-      </header>
-      @if (carregandoFin()) {
-        <div class="skel sk-chart"></div>
-      } @else if (seriePagamento().length) {
-        @defer (on viewport) {
-          <app-echart [option]="optPagamento()" rotulo="Recebido por forma de pagamento" />
-        } @placeholder {
-          <div class="skel sk-chart"></div>
-        }
-      } @else {
-        <p class="d-vazio"><mat-icon>pie_chart</mat-icon> Nada recebido no período.</p>
-      }
-    </section>
-  </div>
-
-  <!-- ================= Operação do dia + últimas reservas ================= -->
-  <div class="d-grid d-grid-c">
-    <section class="d-card" id="tour-movimento">
-      <header class="d-card-head">
-        <div>
-          <h3>Movimento de hoje</h3>
-          <small>O que a recepção precisa executar</small>
-        </div>
-      </header>
-      @if (carregandoOps()) {
-        <div class="skel sk-chart"></div>
-      } @else if (dados(); as d) {
-        <div class="mov-sec">
-          <div class="mov-tit">
-            <mat-icon>login</mat-icon> Chegadas
-            <span class="mov-n">{{ d.checkins_pendentes.length }}</span>
-          </div>
-          <ul class="mov-lista">
-            @for (p of d.checkins_pendentes; track p.idreserva) {
-              <li>
-                <a [routerLink]="['/reservas', p.idreserva]" class="mov-item">
-                  <span class="mov-cli">{{ p.cliente_nome }}</span>
-                  <span class="mov-aco">{{ p.acomodacao_nome }}</span>
-                  <mat-icon class="mov-go">chevron_right</mat-icon>
-                </a>
-              </li>
-            } @empty {
-              <li class="mov-vazio">Todos os check-ins de hoje foram realizados.</li>
+    @if (dados(); as d) {
+      <div class="d-operacao">
+        <article class="d-card" id="tour-movimento" aria-labelledby="d-movimento">
+          <header class="d-card-head">
+            <h4 id="d-movimento">Chegadas e saídas</h4>
+            @if (atrasos() > 0) {
+              <span class="d-alerta">
+                <mat-icon>schedule</mat-icon>
+                {{ atrasos() }} {{ atrasos() === 1 ? 'pendência em atraso' : 'pendências em atraso' }}
+              </span>
+            } @else if (!d.cards.checkins_pendentes_hoje && !d.cards.checkouts_pendentes_hoje) {
+              <span class="d-em-dia"><mat-icon>check_circle_outline</mat-icon> Tudo em dia</span>
             }
-          </ul>
-        </div>
-
-        <div class="mov-sec">
-          <div class="mov-tit">
-            <mat-icon>logout</mat-icon> Saídas
-            <span class="mov-n">{{ d.checkouts_pendentes.length }}</span>
-          </div>
-          <ul class="mov-lista">
-            @for (p of d.checkouts_pendentes; track p.idreserva) {
-              <li>
-                <a [routerLink]="['/reservas', p.idreserva]" class="mov-item">
-                  <span class="mov-cli">{{ p.cliente_nome }}</span>
-                  <span class="mov-aco">{{ p.acomodacao_nome }}</span>
-                  <mat-icon class="mov-go">chevron_right</mat-icon>
-                </a>
-              </li>
-            } @empty {
-              <li class="mov-vazio">Todos os check-outs de hoje foram realizados.</li>
+          </header>
+          <div class="d-filas">
+            @for (grupo of movimentos(); track grupo.id) {
+              <section class="d-fila" [attr.aria-labelledby]="'d-fila-' + grupo.id">
+                <div class="d-fila-head">
+                  <h5 [id]="'d-fila-' + grupo.id"><mat-icon>{{ grupo.icone }}</mat-icon> {{ grupo.rotulo }}</h5>
+                  <span class="d-fila-total">{{ grupo.pendentes }} {{ grupo.pendentes === 1 ? 'pendente' : 'pendentes' }}</span>
+                </div>
+                <p>{{ grupo.feitas }} {{ grupo.feitas === 1 ? 'já registrada' : 'já registradas' }}</p>
+                @if (grupo.itens.length) {
+                  <ul class="d-fila-itens" [id]="'d-fila-itens-' + grupo.id">
+                    @for (item of grupo.itens.slice(0, expandidos().has(grupo.id) ? grupo.itens.length : 3); track item.idreserva) {
+                      <li>
+                        <a class="d-linha" [routerLink]="['/reservas', item.idreserva]">
+                          <span>
+                            <strong>{{ item.cliente_nome }}</strong>
+                            <small>{{ item.acomodacao_nome }}</small>
+                            @if (item.atrasada) {
+                              <small class="d-atraso">Em atraso desde {{ item.data | date: 'dd/MM' }}</small>
+                            }
+                          </span>
+                          <mat-icon aria-hidden="true">chevron_right</mat-icon>
+                        </a>
+                      </li>
+                    }
+                  </ul>
+                }
+                @if (grupo.itens.length > 3) {
+                  <button
+                    type="button"
+                    class="d-link"
+                    [attr.aria-controls]="'d-fila-itens-' + grupo.id"
+                    [attr.aria-expanded]="expandidos().has(grupo.id)"
+                    (click)="alternarMovimento(grupo.id)"
+                  >
+                    {{ expandidos().has(grupo.id) ? 'Mostrar menos' : 'Ver mais ' + (grupo.itens.length - 3) }}
+                  </button>
+                }
+              </section>
             }
-          </ul>
-        </div>
-      } @else {
-        <p class="d-vazio"><mat-icon>cloud_off</mat-icon> Movimento indisponível no momento.</p>
-      }
-    </section>
-
-    <section class="d-card" id="tour-reservas">
-        <header class="d-card-head">
-          <div>
-            <h3>Últimas reservas</h3>
-            <small>Mais recentes do sistema</small>
           </div>
-          <a class="d-ver-tudo" [routerLink]="['/reservas']">
-            Ver todas <mat-icon>arrow_forward</mat-icon>
-          </a>
-        </header>
-        @if (carregandoOps()) {
-          <div class="skel sk-chart"></div>
-        } @else if (dados(); as d) {
-        <div class="d-tab-wrap">
-          <table class="d-tab">
-            <thead>
-              <tr>
-                <th>Nº</th>
-                <th>Hóspede</th>
-                <th>Acomodação</th>
-                <th>Período</th>
-                <th class="tc">Situação</th>
-                <th class="tc"></th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (r of d.ultimas_reservas.slice(0, 8); track r.id) {
-                <tr>
-                  <td class="td-id">Nº {{ r.id }}</td>
-                  <td>{{ r.cliente_nome }}</td>
-                  <td>
-                    <span class="aco-chip">
-                      <i [style.background]="r.acomodacao_cor || '#1a6f8a'"></i>
-                      {{ r.acomodacao_nome }}
-                    </span>
-                  </td>
-                  <td class="td-per">
-                    {{ r.entradaprevista | date: 'dd/MM' }} →
-                    {{ r.saidaprevista | date: 'dd/MM' }}
-                  </td>
-                  <td class="tc">
-                    <span
-                      class="status-chip"
-                      [style.background]="statusCor(r.status)"
-                      [style.color]="statusTexto(r.status)"
-                    >
-                      {{ statusRotulo(r.status) }}
-                    </span>
-                  </td>
-                  <td class="tc">
-                    <a
-                      class="badge-acao bg-blue1"
-                      [routerLink]="['/reservas', r.id]"
-                      title="Abrir reserva"
-                    >
-                      <mat-icon>visibility</mat-icon>
-                    </a>
-                  </td>
-                </tr>
-              } @empty {
-                <tr>
-                  <td colspan="6" class="d-vazio-tab">Nenhuma reserva recente.</td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-        } @else {
-          <p class="d-vazio"><mat-icon>cloud_off</mat-icon> Reservas indisponíveis no momento.</p>
+        </article>
+
+        <article class="d-card d-ocupacao" id="tour-ocupacao" aria-labelledby="d-ocupacao">
+          <header class="d-card-head">
+            <h4 id="d-ocupacao">Ocupação agora</h4>
+            <mat-icon aria-hidden="true">hotel</mat-icon>
+          </header>
+          @if (d.cards.total_acomodacoes > 0) {
+            <p class="d-percentual">{{ ocupacao() }}%</p>
+            <p><strong>{{ d.cards.acomodacoes_ocupadas }} de {{ d.cards.total_acomodacoes }}</strong> acomodações ocupadas</p>
+            <div class="d-medidor" aria-hidden="true"><i [style.width.%]="ocupacao()"></i></div>
+          } @else {
+            <p>Nenhuma acomodação ativa cadastrada.</p>
+          }
+          <p class="d-hospedes">
+            <mat-icon aria-hidden="true">group</mat-icon>
+            <span><strong>{{ d.cards.hospedes_atuais }}</strong> {{ d.cards.hospedes_atuais === 1 ? 'hóspede na pousada' : 'hóspedes na pousada' }}</span>
+          </p>
+        </article>
+      </div>
+    }
+  </section>
+
+  <section class="d-secao" aria-labelledby="d-resultados">
+    <header class="d-secao-head d-fin-head" id="tour-slicer">
+      <div>
+        <h3 id="d-resultados">Resultados do período</h3>
+        <p class="d-data">{{ ini() | date: 'dd/MM/yyyy' }} a {{ fim() | date: 'dd/MM/yyyy' }}</p>
+      </div>
+      <div class="d-presets" role="group" aria-label="Período dos resultados">
+        @for (periodo of periodos; track periodo.id) {
+          <button
+            type="button"
+            class="pre-btn"
+            [attr.aria-pressed]="preset() === periodo.id"
+            (click)="aplicar(periodo.id)"
+          >{{ periodo.rotulo }}</button>
         }
-      </section>
-    </div>
+      </div>
+    </header>
+
+    @if (erroFin()) {
+      <div class="d-estado d-estado-erro">
+        <p role="status">
+          Não foi possível carregar os resultados deste período.
+          @if (finPronto()) { Mostrando a última consulta. }
+        </p>
+        <button class="d-botao" type="button" (click)="carregarFin()">Tentar novamente</button>
+      </div>
+    } @else if (carregandoFin()) {
+      <p class="d-estado" role="status">{{ finPronto() ? 'Atualizando os resultados…' : 'Carregando os resultados…' }}</p>
+    }
+    @if (finPronto()) {
+      <div class="d-indicadores">
+        <article class="kpi">
+          <h4>Total recebido</h4>
+          @if (resumo(); as res) {
+            <strong>{{ fmt(num(res.recebido)) }}</strong>
+            @if (num(res.recebido_online) > 0) {
+              <p>{{ fmt(num(res.recebido_online)) }} online · inclui hospedagem e PDV</p>
+            } @else {
+              <p>Todas as formas de pagamento, incluindo PDV</p>
+            }
+          } @else {
+            <p>Valor indisponível</p>
+          }
+        </article>
+        <article class="kpi">
+          <h4>Valor previsto</h4>
+          @if (resumo(); as res) {
+            <strong>{{ fmt(num(res.previsto)) }}</strong>
+            <p>Contas em aberto de reservas com saída no período</p>
+          } @else {
+            <p>Valor indisponível</p>
+          }
+        </article>
+        <article class="kpi">
+          <h4>Novas reservas</h4>
+          <strong>{{ totalReservas() }}</strong>
+          <p>Reservas criadas no período, sem as canceladas</p>
+        </article>
+      </div>
+
+      <div class="d-graficos">
+        <article class="d-card" id="tour-receita" aria-labelledby="d-recebimentos">
+          <header class="d-card-head"><h4 id="d-recebimentos">Recebimentos por dia</h4></header>
+          @if (diasComRecebimentos().length) {
+            @defer (on viewport) {
+              <app-echart class="d-grafico" [option]="optFluxo()" [rotulo]="'Recebimentos por dia, total de ' + fmt(totalRecebido())" />
+            } @placeholder {
+              <div class="d-grafico" aria-hidden="true"></div>
+            }
+            <details class="d-detalhes-grafico">
+              <summary>Ver dias com recebimentos</summary>
+              <dl>
+                @for (dia of diasComRecebimentos(); track dia.rotulo) {
+                  <div><dt>{{ dia.rotulo }}</dt><dd>{{ fmt(num(dia.valor)) }}</dd></div>
+                }
+              </dl>
+            </details>
+          } @else {
+            <p class="d-sem-dados"><mat-icon>payments</mat-icon> Nenhum recebimento registrado neste período.</p>
+          }
+        </article>
+
+        <article class="d-card" aria-labelledby="d-reservas-dia">
+          <header class="d-card-head"><h4 id="d-reservas-dia">Reservas criadas por dia</h4></header>
+          @if (totalReservas() > 0) {
+            @defer (on viewport) {
+              <app-echart class="d-grafico" [option]="optReservas()" [rotulo]="'Reservas criadas por dia, total de ' + totalReservas()" />
+            } @placeholder {
+              <div class="d-grafico" aria-hidden="true"></div>
+            }
+            <details class="d-detalhes-grafico">
+              <summary>Ver dias com novas reservas</summary>
+              <dl>
+                @for (dia of diasComReservas(); track dia.rotulo) {
+                  <div><dt>{{ dia.rotulo }}</dt><dd>{{ dia.quantidade }}</dd></div>
+                }
+              </dl>
+            </details>
+          } @else {
+            <p class="d-sem-dados"><mat-icon>event_available</mat-icon> Nenhuma reserva criada neste período.</p>
+          }
+        </article>
+      </div>
+
+      <div class="d-comparacoes">
+        @for (grupo of [
+          { id: 'estadias', titulo: 'Valor das estadias por acomodação', descricao: 'Valor integral das estadias que passam pelo período.', vazio: 'Nenhuma estadia com valor registrado.', itens: estadias() },
+          { id: 'pagamentos', titulo: 'Recebido por forma de pagamento', descricao: '', vazio: 'Nenhum pagamento registrado no período.', itens: pagamentos() },
+        ]; track grupo.id) {
+          <article class="d-card" [attr.aria-labelledby]="'d-' + grupo.id">
+            <header class="d-card-head">
+              <div>
+                <h4 [id]="'d-' + grupo.id">{{ grupo.titulo }}</h4>
+                @if (grupo.descricao) { <p>{{ grupo.descricao }}</p> }
+              </div>
+            </header>
+            @if (grupo.itens.length) {
+              <ul class="d-rank">
+                @for (item of grupo.itens; track item.rotulo) {
+                  <li>
+                    <div><span>{{ item.rotulo }}</span><strong>{{ fmt(item.valor) }}</strong></div>
+                    <div class="d-medidor" aria-hidden="true"><i [style.width.%]="item.largura"></i></div>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="d-sem-dados"><mat-icon>bar_chart</mat-icon> {{ grupo.vazio }}</p>
+            }
+          </article>
+        }
+      </div>
+    }
+  </section>
+
+  <section class="d-card" id="tour-reservas" aria-labelledby="d-recentes">
+    <header class="d-card-head">
+      <h3 id="d-recentes">Últimas reservas</h3>
+      <a class="d-link" routerLink="/reservas">Ver todas <mat-icon>arrow_forward</mat-icon></a>
+    </header>
+    @if (dados(); as d) {
+      <ul class="d-recentes">
+        @for (r of d.ultimas_reservas.slice(0, 8); track r.id) {
+          <li>
+            <a class="d-linha d-reserva" [routerLink]="['/reservas', r.id]">
+              <span>
+                <strong>{{ r.cliente_nome }}</strong>
+                <small>{{ r.acomodacao_nome }} · Reserva nº {{ r.id }}</small>
+              </span>
+              <span class="d-estadia">{{ r.entradaprevista | date: 'dd/MM' }} a {{ r.saidaprevista | date: 'dd/MM' }}</span>
+              <span class="d-status" [style.background]="statusCor(r.status)" [style.color]="statusTexto(r.status)">
+                {{ statusRotulo(r.status) }}
+              </span>
+              <mat-icon aria-hidden="true">chevron_right</mat-icon>
+            </a>
+          </li>
+        } @empty {
+          <li class="d-sem-dados">Nenhuma reserva recente.</li>
+        }
+      </ul>
+    } @else if (carregandoOps()) {
+      <p class="d-sem-dados" role="status">Carregando as reservas…</p>
+    } @else {
+      <p class="d-sem-dados" role="status">Reservas indisponíveis no momento.</p>
+    }
+  </section>
 </div>

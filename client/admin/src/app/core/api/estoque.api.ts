@@ -38,6 +38,10 @@ export class EstoqueApi extends ApiHttp {
     });
   }
 
+  buscarItem(id: number) {
+    return this.get<M.ItemEstoque>(`/estoque/itens/${id}`);
+  }
+
   criarItem(input: M.ItemEstoqueInput) {
     return this.post<M.ItemEstoque>('/estoque/itens', input);
   }

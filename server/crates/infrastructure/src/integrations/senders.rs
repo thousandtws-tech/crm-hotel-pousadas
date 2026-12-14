@@ -27,6 +27,34 @@ async fn erro_status(ctx: &str, r: reqwest::Response) -> DomainError {
     DomainError::regra("Operação recusada pelo provedor.")
 }
 
+fn erro_rede_resend(ctx: &str) -> DomainError {
+    tracing::warn!(contexto = ctx, "resend: falha de rede");
+    DomainError::Infra
+}
+
+/// Não copiar a resposta do provedor para os logs nem para a fila: ela
+/// pode conter dados do destinatário, remetente ou da autenticação.
+async fn resposta_resend(
+    ctx: &str,
+    resposta: reqwest::Response,
+) -> Result<serde_json::Value, DomainError> {
+    let status = resposta.status();
+    if !status.is_success() {
+        tracing::warn!(contexto = ctx, %status, "resend: resposta de erro");
+        if status == reqwest::StatusCode::UNAUTHORIZED {
+            return Err(DomainError::regra(
+                "Resend recusou a chave de API (HTTP 401). Atualize a chave na integração Resend.",
+            ));
+        }
+        return Err(DomainError::regra("Operação recusada pelo provedor."));
+    }
+
+    resposta.json().await.map_err(|_| {
+        tracing::warn!(contexto = ctx, %status, "resend: resposta inválida");
+        DomainError::Infra
+    })
+}
+
 pub struct ResendEmissor {
     http: Client,
     api_key: String,
@@ -59,11 +87,8 @@ impl ResendEmissor {
             .bearer_auth(&self.api_key)
             .send()
             .await
-            .map_err(|e| erro_http("resend.domains", &e))?;
-        if !r.status().is_success() {
-            return Err(erro_status("resend.domains", r).await);
-        }
-        let resp: serde_json::Value = r.json().await.map_err(|e| erro_http("resend.parse", &e))?;
+            .map_err(|_| erro_rede_resend("resend.domains"))?;
+        let resp = resposta_resend("resend.domains", r).await?;
         Ok(resp["data"].as_array().cloned().unwrap_or_default())
     }
 
@@ -82,11 +107,8 @@ impl ResendEmissor {
             .json(&serde_json::json!({"endpoint": endpoint, "events": eventos}))
             .send()
             .await
-            .map_err(|e| erro_http("resend.webhook.create", &e))?;
-        if !r.status().is_success() {
-            return Err(erro_status("resend.webhook.create", r).await);
-        }
-        let resp: serde_json::Value = r.json().await.map_err(|e| erro_http("resend.parse", &e))?;
+            .map_err(|_| erro_rede_resend("resend.webhook.create"))?;
+        let resp = resposta_resend("resend.webhook.create", r).await?;
         let id = resp["id"]
             .as_str()
             .ok_or_else(|| DomainError::regra("resend: webhook criado sem id"))?;
@@ -147,11 +169,8 @@ impl Emissor for ResendEmissor {
             .json(&corpo)
             .send()
             .await
-            .map_err(|e| erro_http("resend.send", &e))?;
-        if !r.status().is_success() {
-            return Err(erro_status("resend.send", r).await);
-        }
-        let resp: serde_json::Value = r.json().await.map_err(|e| erro_http("resend.parse", &e))?;
+            .map_err(|_| erro_rede_resend("resend.send"))?;
+        let resp = resposta_resend("resend.send", r).await?;
         Ok(resp["id"].as_str().map(str::to_string))
     }
 }
@@ -298,4 +317,70 @@ impl Emissor for VapidPushEmissor {
 pub fn endpoint_hash(endpoint: &str) -> String {
     use sha2::{Digest, Sha256};
     URL_SAFE_NO_PAD.encode(Sha256::digest(endpoint.as_bytes()))
+}
+
+#[cfg(test)]
+mod testes_resposta_resend {
+    use super::resposta_resend;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    /// Apenas loopback: nunca chama o Resend ou envia e-mail.
+    async fn resposta_simulada(status: &str, corpo: &str) -> reqwest::Response {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let endereco = listener.local_addr().unwrap();
+        let texto = format!(
+            "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{corpo}",
+            corpo.len()
+        );
+        let servidor = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut bytes = [0; 1024];
+            socket.read(&mut bytes).await.unwrap();
+            socket.write_all(texto.as_bytes()).await.unwrap();
+            socket.shutdown().await.unwrap();
+        });
+        let resp = reqwest::Client::builder()
+            .no_proxy()
+            .timeout(std::time::Duration::from_secs(2))
+            .build()
+            .unwrap()
+            .get(format!("http://{endereco}"))
+            .send()
+            .await
+            .unwrap();
+        servidor.await.unwrap();
+        resp
+    }
+
+    #[tokio::test]
+    async fn resend_401_orienta_rotacao_sem_expor_resposta() {
+        let resp = resposta_simulada(
+            "401 Unauthorized",
+            r#"{"name":"invalid_api_key","message":"privado-qa@example.invalid CHAVE-DUMMY-QA"}"#,
+        )
+        .await;
+        let erro = resposta_resend("resend.send", resp).await.unwrap_err().to_string();
+        assert!(erro.contains("HTTP 401") && erro.contains("Atualize a chave na integração Resend"));
+        assert!(!erro.contains("privado-qa") && !erro.contains("CHAVE-DUMMY-QA"));
+    }
+
+    #[tokio::test]
+    async fn resend_preserva_id_de_resposta_bem_sucedida() {
+        let resp = resposta_simulada("200 OK", r#"{"id":"resposta-simulada-qa"}"#).await;
+        let dados = resposta_resend("resend.send", resp).await.unwrap();
+        assert_eq!(dados["id"].as_str(), Some("resposta-simulada-qa"));
+    }
+
+    #[tokio::test]
+    async fn resend_nao_confunde_rate_limit_com_chave_invalida() {
+        let resp = resposta_simulada(
+            "429 Too Many Requests",
+            r#"{"name":"rate_limit_exceeded","message":"origem privada QA"}"#,
+        )
+        .await;
+        let erro = resposta_resend("resend.send", resp).await.unwrap_err().to_string();
+        assert!(erro.contains("Operação recusada pelo provedor"));
+        assert!(!erro.contains("origem privada") && !erro.contains("Atualize a chave"));
+    }
 }

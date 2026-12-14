@@ -1,0 +1,92 @@
+:host {
+  display: block;
+  --oq-texto: #193441;
+  --oq-suave: #4c6570;
+  --oq-borda: #d5e2e8;
+  --oq-controle: #718892;
+  --oq-primario: #07516a;
+  --oq-fundo: #f6f9fa;
+  --oq-atencao: #854800;
+}
+.estoque-quarto { display: grid; gap: 1rem; color: var(--oq-texto); min-width: 0; }
+h3, h4, p { margin: 0; }
+h3 { font-size: clamp(1.35rem, 3vw, 1.75rem); font-weight: 700; letter-spacing: -.02em; }
+h4 { font-size: 1.05rem; font-weight: 700; }
+.cabecalho, .saldo-cab, .operacao-cab, .seletor-cab {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; flex-wrap: wrap;
+}
+.cabecalho { align-items: center; padding: .85rem 0; }
+.cabecalho-titulo { display: flex; align-items: center; gap: .8rem; min-width: 0; }
+.icone-titulo { display: grid; place-items: center; flex: 0 0 2.8rem; height: 2.8rem; background: #e6f0f3; border-radius: .7rem; color: var(--oq-primario); }
+.cabecalho p, .saldo-cab p, .operacao-cab p, .nota, .atualizacao small { color: var(--oq-suave); font-size: .88rem; }
+.rotulo { color: var(--oq-suave); font-size: .73rem; font-weight: 700; text-transform: uppercase; letter-spacing: .09em; }
+.atualizacao { display: grid; justify-items: end; gap: .3rem; }
+.indicadores { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .65rem; }
+.indicador { display: grid; gap: .2rem; padding: .75rem; background: #fff; border: 1px solid var(--oq-borda); border-radius: .75rem; }
+.indicador span { color: var(--oq-suave); font-size: .82rem; font-weight: 600; }
+.indicador strong { font-size: 1.65rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.indicador.atencao { background: #fffaf1; border-color: #ead7b7; }
+.indicador.atencao strong, .pendencia { color: var(--oq-atencao); }
+.estacao { display: grid; grid-template-columns: minmax(14rem, 1fr) minmax(0, 3fr); align-items: start; gap: .75rem; }
+.cartao { min-width: 0; background: #fff; border: 1px solid var(--oq-borda); border-radius: .8rem; padding: .9rem; }
+.seletor, .detalhe { display: grid; gap: .65rem; min-width: 0; }
+.contagem { font-size: .78rem; white-space: nowrap; color: var(--oq-suave); }
+.check { display: flex; align-items: center; gap: .45rem; min-height: 2rem; }
+.check input { accent-color: var(--oq-primario); }
+.quartos { display: grid; gap: .35rem; max-height: 25rem; overflow-y: auto; }
+.quarto { display: grid; grid-template-columns: auto 1fr auto; min-width: 0; align-items: center; text-align: start; gap: .55rem; padding: .45rem; background: #fff; color: var(--oq-texto); border: 1px solid var(--oq-borda); border-radius: .55rem; }
+.quarto:hover { background: var(--oq-fundo); }
+.quarto[aria-pressed="true"] { border-color: #31778c; background: #edf6f8; }
+.nome-quarto { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.numero { background: #edf2f5; border-radius: .4rem; padding: .3rem .38rem; font-weight: 700; font-size: .82rem; }
+.quarto[aria-pressed="true"] .numero { background: var(--oq-primario); color: #fff; }
+.saldo { display: grid; gap: .9rem; }
+#saldo-quarto { scroll-margin-top: 5rem; }
+.saldo-cab p, .operacao-cab p { margin-top: .25rem; }
+.acoes { display: flex; gap: .4rem; flex-wrap: wrap; }
+.botao { display: inline-flex; align-items: center; gap: .35rem; justify-content: center; min-height: 2.5rem; padding: .45rem .65rem; border: 1px solid var(--oq-controle); border-radius: .48rem; background: #fff; color: var(--oq-primario); font: inherit; font-size: .83rem; font-weight: 700; }
+.botao:hover { background: #edf5f8; }
+.botao.primario { background: var(--oq-primario); border-color: var(--oq-primario); color: #fff; }
+.botao.primario:hover { background: #073b4f; }
+.botao.compacto { min-height: 2rem; padding: .25rem .5rem; }
+button:disabled { opacity: .58; cursor: not-allowed; }
+mat-icon { width: 1.15rem; height: 1.15rem; font-size: 1.15rem; }
+.tabela { max-width: 100%; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: .86rem; }
+thead { background: var(--oq-fundo); }
+td, th { text-align: start; padding: .6rem .5rem; border-bottom: 1px solid #dce7eb; }
+td:nth-child(2), td:nth-child(3) { font-variant-numeric: tabular-nums; }
+.selo { display: inline-block; padding: .2rem .45rem; border-radius: .4rem; font-size: .76rem; font-weight: 700; white-space: nowrap; }
+.selo-repor { background: #fff1d6; color: var(--oq-atencao); }
+.selo-ok { background: #e8f3eb; color: #205536; }
+.vazio { color: var(--oq-suave); padding: .65rem 0; font-size: .87rem; }
+.vazio.grande { display: grid; justify-items: center; text-align: center; gap: .45rem; padding: 1.15rem; border-radius: .65rem; background: var(--oq-fundo); }
+.vazio.grande > strong { color: var(--oq-texto); }
+.operacao { display: grid; gap: .65rem; }
+fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: .6rem; padding: .2rem 0; border: 0; min-width: 0; }
+label, .campo { display: grid; gap: .22rem; font-size: .82rem; font-weight: 600; }
+input:not([type="checkbox"]), select { width: 100%; min-width: 0; min-height: 2.5rem; padding: .42rem; border: 1px solid var(--oq-controle); border-radius: .45rem; background: #fff; color: var(--oq-texto); font: inherit; }
+.linha, .formulario-acao { grid-column: 1 / -1; }
+.formulario-acao { justify-self: start; }
+.feedback { padding: .65rem .8rem; border-radius: .45rem; background: #eaf3f6; color: #244b5a; }
+.feedback.erro { background: #fff0ef; color: #8b2d2a; }
+.feedback.sucesso { background: #e8f4ec; color: #205536; }
+.historico summary { cursor: pointer; font-weight: 700; }
+.historico summary .contagem { margin-inline-start: .35rem; }
+.historico[open] summary { margin-bottom: .65rem; }
+.nota { padding: 0 .2rem; }
+.leitor { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:focus-visible { outline: 2px solid #17647c; outline-offset: 2px; }
+@media (max-width: 795px) {
+  .estacao { grid-template-columns: minmax(0, 1fr); }
+  .quartos { max-height: 11rem; }
+}
+@media (max-width: 480px) {
+  .indicadores { gap: .35rem; }
+  .indicador, .cartao { padding: .62rem; }
+  .indicador span { font-size: .74rem; overflow-wrap: anywhere; }
+  .indicador strong { font-size: 1.32rem; }
+  td, th { padding: .5rem .28rem; }
+  .saldo table { min-width: 17rem; }
+  fieldset { grid-template-columns: minmax(0, 1fr); }
+}

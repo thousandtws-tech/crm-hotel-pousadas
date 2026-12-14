@@ -1,6 +1,7 @@
 // Lógica e estado de comunicacao — separada da camada de UI (comunicacao.component.ts).
 // O componente herda os membros; templates e comportamento não mudam.
-import { OnInit, inject, signal, computed, effect, Directive } from '@angular/core';
+import { OnInit, inject, signal, computed, effect, Directive, untracked } from '@angular/core';
+import { finalize, Observable } from 'rxjs';
 import { ComunicacaoApi } from '@core/api/comunicacao.api';
 import { ReservasApi } from '@core/api/reservas.api';
 import { AuthStore } from '@core/services/auth.store';
@@ -31,10 +32,32 @@ import {
   TextoSubCell,
 } from '@shared/data-grid/grid-cells';
 
-type Aba = 'avaliacoes' | 'fila' | 'matriz' | 'lgpd' | 'atend' | 'respostas' | 'fnrh';
+type Aba = 'avaliacoes' | 'fila' | 'matriz' | 'lgpd' | 'atend' | 'respostas' | 'fnrh' | 'relatorio';
 const CANAIS: CanalEnvio[] = ['inbox', 'push', 'email', 'whatsapp'];
 const PAPEIS = [1, 2, 3];
 const PAPEL_ROTULO: Record<number, string> = { 1: 'Admin', 2: 'Gerente', 3: 'Todos' };
+const ROTULOS: Record<string, string> = {
+  recepcao: 'Recepção',
+  governanca: 'Governança',
+  manutencao: 'Manutenção',
+  gerencia: 'Gerência',
+  whatsapp: 'WhatsApp',
+  email: 'E-mail',
+  inbox: 'Central',
+  push: 'Navegador',
+  aberto: 'Aberto',
+  em_atendimento: 'Em atendimento',
+  escalado: 'Escalado',
+  resolvido: 'Resolvido',
+  encerrado: 'Encerrado',
+  urgente: 'Urgente',
+  normal: 'Normal',
+  reclamacao: 'Reclamação',
+  elogio: 'Elogio',
+  upsell: 'Oferta adicional',
+  vip: 'VIP',
+  reembolso: 'Reembolso',
+};
 
 /** Central de comunicação — reputação, fila de envio e matriz de alertas. */
 @Directive()
@@ -47,16 +70,22 @@ export abstract class ComunicacaoStore implements OnInit {
   private readonly confirm = inject(ConfirmService);
   private readonly rt = inject(RealtimeService);
 
-  protected readonly aba = signal<Aba>('avaliacoes');
-  protected readonly abas: { id: Aba; rotulo: string }[] = [
-    { id: 'avaliacoes', rotulo: 'Avaliações' },
-    { id: 'fila', rotulo: 'Fila de envio' },
-    { id: 'matriz', rotulo: 'Matriz de alertas' },
-    { id: 'lgpd', rotulo: 'Privacidade (LGPD)' },
-    { id: 'atend', rotulo: 'Atendimentos' },
-    { id: 'fnrh', rotulo: 'FNRH / SERPRO' },
-    { id: 'respostas', rotulo: 'Respostas rápidas' },
+  protected readonly aba = signal<Aba>('atend');
+  protected readonly abas: { id: Aba; rotulo: string; icone: string }[] = [
+    { id: 'atend', rotulo: 'Atendimento', icone: 'support_agent' },
+    { id: 'avaliacoes', rotulo: 'Avaliações', icone: 'star_outline' },
+    { id: 'fila', rotulo: 'Envios', icone: 'outbox' },
+    { id: 'relatorio', rotulo: 'Relatório', icone: 'bar_chart' },
   ];
+  protected readonly outrasAbas: { id: Aba; rotulo: string; icone: string }[] = [
+    { id: 'respostas', rotulo: 'Respostas rápidas', icone: 'quickreply' },
+    { id: 'matriz', rotulo: 'Regras de alertas', icone: 'notifications_none' },
+    { id: 'lgpd', rotulo: 'Privacidade (LGPD)', icone: 'privacy_tip' },
+    { id: 'fnrh', rotulo: 'FNRH / SERPRO', icone: 'description' },
+  ];
+  protected readonly outraAbaAtual = computed(() =>
+    this.outrasAbas.find((a) => a.id === this.aba()),
+  );
 
   protected readonly dash = signal<AvaliacoesDash | null>(null);
   protected readonly avaliacoes = signal<Avaliacao[]>([]);
@@ -65,6 +94,41 @@ export abstract class ComunicacaoStore implements OnInit {
   protected readonly lgpd = signal<LgpdSolicitacao[]>([]);
   protected readonly atends = signal<Atendimento[]>([]);
   protected readonly atendFiltro = signal<string>('aberto');
+  protected readonly buscaAtend = signal('');
+  protected readonly filtroSetor = signal('');
+  protected readonly estadoFila = signal<'carregando' | 'pronto' | 'erro'>('carregando');
+  protected readonly estadoNotas = signal<'carregando' | 'pronto' | 'erro'>('carregando');
+  protected readonly acaoEmCurso = signal(false);
+  protected readonly editorAtend = signal<'nota' | 'agendamento'>('nota');
+  private consultaFila = 0;
+  private consultaNotas = 0;
+
+  protected readonly filaVisivel = computed(() => {
+    const q = this.normalizar(this.buscaAtend());
+    const setor = this.filtroSetor();
+    return this.atends()
+      .filter(
+        (a) =>
+          (!setor || a.setor === setor) &&
+          (!q ||
+            this.normalizar(
+              [a.protocolo, a.assunto, a.ultima_msg, a.telefone, a.idreserva].join(' '),
+            ).includes(q)),
+      )
+      .sort(
+        (a, b) =>
+          Number(b.prioridade === 'urgente') - Number(a.prioridade === 'urgente') ||
+          (this.atendFiltro() === 'aberto' || this.atendFiltro() === 'escalado'
+            ? a.prazo_aceite.localeCompare(b.prazo_aceite)
+            : b.criado_em.localeCompare(a.criado_em)),
+      );
+  });
+  protected readonly urgentesNaFila = computed(
+    () => this.filaVisivel().filter((a) => a.prioridade === 'urgente').length,
+  );
+  protected readonly filaAtiva = computed(
+    () => this.atendFiltro() !== 'resolvido' && this.atendFiltro() !== 'encerrado',
+  );
 
   // -- detalhe do protocolo: notas internas, transferência, tags, agendado ------
   protected readonly atendSel = signal<Atendimento | null>(null);
@@ -74,10 +138,19 @@ export abstract class ComunicacaoStore implements OnInit {
   /** `datetime-local` — convertido pra ISO no envio. */
   protected agendarQuando = '';
   protected readonly setores = ['recepcao', 'governanca', 'manutencao', 'gerencia'];
-  protected readonly tagsSugeridas = ['reclamacao', 'elogio', 'upsell', 'urgente', 'vip', 'reembolso'];
+  protected readonly tagsSugeridas = [
+    'reclamacao',
+    'elogio',
+    'upsell',
+    'urgente',
+    'vip',
+    'reembolso',
+  ];
 
   // -- relatório do atendimento (últimos 30 dias por padrão) ---------------------
   protected readonly relatorio = signal<AtendimentoRelatorio | null>(null);
+  protected readonly estadoRelatorio = signal<'carregando' | 'pronto' | 'erro'>('carregando');
+  private consultaRelatorio = 0;
   protected relInicio = '';
   protected relFim = '';
 
@@ -99,6 +172,7 @@ export abstract class ComunicacaoStore implements OnInit {
   // -- respostas rápidas ('/atalho') ------------------------------------------
   protected readonly respostas = signal<RespostaRapida[]>([]);
   protected readonly modalRr = signal<RespostaRapida | null>(null);
+  protected readonly salvandoFormulario = signal(false);
   /** Form da resposta em edição/criação — `id` 0 = novo. */
   protected rrForm = { id: 0, atalho: '', titulo: '', texto: '', ordem: 0, ativo: true };
   /** Gerência edita o catálogo; atendentes só usam no autocomplete. */
@@ -270,80 +344,6 @@ export abstract class ComunicacaoStore implements OnInit {
     },
   ];
 
-  protected readonly colAtend: ColDef<Atendimento>[] = [
-    {
-      headerName: 'Protocolo',
-      field: 'protocolo',
-      width: 130,
-      cellStyle: { fontWeight: '700' },
-    },
-    { headerName: 'Setor', field: 'setor', width: 115 },
-    {
-      headerName: 'Prioridade',
-      field: 'prioridade',
-      width: 110,
-      cellRenderer: StatusChipCell,
-      cellRendererParams: {
-        rotulo: (a: Atendimento) => a.prioridade,
-        tom: (a: Atendimento) => (a.prioridade === 'urgente' ? 'erro' : 'ok'),
-      },
-    },
-    { headerName: 'Origem', field: 'origem', width: 105 },
-    {
-      headerName: 'Reserva',
-      field: 'idreserva',
-      width: 95,
-      valueFormatter: (p) => (p.value ? `#${p.value}` : '—'),
-    },
-    {
-      headerName: 'Assunto',
-      flex: 2,
-      minWidth: 180,
-      valueGetter: (p) => p.data?.ultima_msg ?? p.data?.assunto,
-    },
-    {
-      headerName: 'Aberto em',
-      field: 'criado_em',
-      width: 135,
-      valueFormatter: (p) => fmtDataHoraGrid(p.value, true),
-    },
-    {
-      headerName: 'SLA aceite',
-      field: 'prazo_aceite',
-      width: 105,
-      valueFormatter: (p) =>
-        p.value
-          ? new Date(p.value).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-          : '—',
-    },
-    {
-      headerName: 'Ações',
-      width: 200,
-      sortable: false,
-      filter: false,
-      resizable: false,
-      cellRenderer: AcoesCell,
-      cellRendererParams: {
-        acoes: (a: Atendimento): AcaoDef<Atendimento>[] => [
-          ...(a.status === 'aberto' || a.status === 'escalado'
-            ? [
-                {
-                  icone: 'person_raised_hand',
-                  titulo: 'Assumir',
-                  classe: 'ok',
-                  onClick: (x: Atendimento) => this.aceitarAtend(x),
-                },
-              ]
-            : []),
-          ...(a.status !== 'resolvido'
-            ? [{ icone: 'check', titulo: 'Resolver', onClick: (x: Atendimento) => this.resolverAtend(x) }]
-            : []),
-          { icone: 'visibility', titulo: 'Detalhe', onClick: (x) => this.abrirAtend(x) },
-        ],
-      },
-    },
-  ];
-
   protected readonly colFnrh: ColDef<FnrhTransmissao>[] = [
     {
       headerName: 'Ficha',
@@ -471,21 +471,40 @@ export abstract class ComunicacaoStore implements OnInit {
       }
       if (v === ultimo) return;
       ultimo = v;
-      this.carregar();
-      this.carregarRespostas();
-      if (this.aba() === 'fnrh') this.carregarTransmissoes();
-      const sel = this.atendSel();
-      if (sel) {
-        this.comunicacaoApi.atendNotas(sel.id).subscribe({
-          next: (n) => this.notas.set(n),
-          error: () => undefined,
-        });
-      }
+      untracked(() => {
+        this.carregar();
+        this.carregarRespostas();
+        if (this.aba() === 'fnrh') this.carregarTransmissoes();
+        if (this.aba() === 'relatorio') this.carregarRelatorio();
+        const sel = this.atendSel();
+        if (sel) this.carregarNotas(sel.id);
+      });
     });
     // painel FNRH carrega sob demanda na primeira abertura da aba
     effect(() => {
       if (this.aba() === 'fnrh') this.carregarTransmissoes();
+      if (this.aba() === 'relatorio') untracked(() => this.carregarRelatorio());
     });
+  }
+
+  protected rotulo(valor: string): string {
+    return ROTULOS[valor] ?? valor.replaceAll('_', ' ');
+  }
+
+  private normalizar(texto: string): string {
+    return texto
+      .trim()
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/\p{Diacritic}/gu, '');
+  }
+
+  protected podeAssumir(a: Atendimento): boolean {
+    return a.status === 'aberto' || a.status === 'escalado';
+  }
+
+  protected protocoloAtivo(a: Atendimento): boolean {
+    return a.status !== 'resolvido' && a.status !== 'encerrado';
   }
 
   ngOnInit(): void {
@@ -527,7 +546,9 @@ export abstract class ComunicacaoStore implements OnInit {
 
   salvarResposta(): void {
     const f = this.rrForm;
-    if (!f.atalho.trim() || !f.titulo.trim() || !f.texto.trim()) return;
+    if (this.salvandoFormulario() || !f.atalho.trim() || !f.titulo.trim() || !f.texto.trim())
+      return;
+    this.salvandoFormulario.set(true);
     this.comunicacaoApi
       .gravarRespostaRapida({
         atalho: f.atalho.trim(),
@@ -536,14 +557,14 @@ export abstract class ComunicacaoStore implements OnInit {
         ordem: f.ordem,
         ativo: f.ativo,
       })
+      .pipe(finalize(() => this.salvandoFormulario.set(false)))
       .subscribe({
         next: () => {
           this.notify.ok('Resposta rápida salva.');
           this.modalRr.set(null);
           this.carregarRespostas();
         },
-        error: (e) =>
-          this.notify.erroMsg(e?.error?.erro?.mensagem ?? 'Não foi possível salvar.'),
+        error: (e) => this.notify.erroMsg(e?.error?.erro?.mensagem ?? 'Não foi possível salvar.'),
       });
   }
 
@@ -565,6 +586,7 @@ export abstract class ComunicacaoStore implements OnInit {
   carregar(): void {
     // 1 request consolidada — campos gerenciais vêm null sem acesso,
     // mantendo o comportamento anterior (erros silenciosos → listas vazias).
+    const consulta = this.consultaFila;
     this.comunicacaoApi.painelComunicacao().subscribe({
       next: (p) => {
         this.dash.set(p.avaliacoes_dash);
@@ -573,121 +595,195 @@ export abstract class ComunicacaoStore implements OnInit {
         this.matriz.set(p.matriz ?? []);
         this.lgpd.set(p.lgpd);
         // O painel traz só 'aberto' — com outro filtro ativo, recarrega filtrado.
-        if (this.atendFiltro() === 'aberto') this.atends.set(p.atendimentos);
+        if (consulta !== this.consultaFila) return;
+        if (this.atendFiltro() === 'aberto') this.atualizarFila(p.atendimentos);
         else this.carregarAtend();
       },
-      error: () => undefined,
+      error: () => {
+        if (consulta === this.consultaFila && this.estadoFila() === 'carregando') {
+          this.estadoFila.set('erro');
+        }
+      },
     });
   }
 
   carregarAtend(): void {
-    this.carregarRelatorio();
+    const consulta = ++this.consultaFila;
+    this.estadoFila.set('carregando');
     this.comunicacaoApi.atendimentos(this.atendFiltro()).subscribe({
-      next: (a) => this.atends.set(a),
-      error: () => undefined,
+      next: (a) => {
+        if (consulta === this.consultaFila) this.atualizarFila(a);
+      },
+      error: () => {
+        if (consulta === this.consultaFila) this.estadoFila.set('erro');
+      },
     });
+  }
+
+  private atualizarFila(atendimentos: Atendimento[]): void {
+    this.atends.set(atendimentos);
+    this.estadoFila.set('pronto');
+    const sel = atendimentos.find((a) => a.id === this.atendSel()?.id);
+    if (sel) this.atendSel.set(sel);
   }
 
   aceitarAtend(a: Atendimento): void {
-    this.comunicacaoApi.atendAceitar(a.id).subscribe({
-      next: () => this.carregarAtend(),
-      error: () => this.notify.erroMsg('Não foi possível assumir o protocolo.'),
-    });
+    this.alterarAtendimento(
+      this.comunicacaoApi.atendAceitar(a.id),
+      'Não foi possível assumir o protocolo.',
+      (novo) => {
+        this.atualizarAtendSel(novo);
+        this.carregarAtend();
+      },
+    );
   }
 
   resolverAtend(a: Atendimento): void {
-    this.comunicacaoApi.atendResolver(a.id).subscribe({
-      next: () => {
+    this.alterarAtendimento(
+      this.comunicacaoApi.atendResolver(a.id),
+      'Não foi possível resolver o protocolo.',
+      (novo) => {
+        this.atualizarAtendSel(novo);
         this.notify.ok(`Protocolo ${a.protocolo} resolvido.`);
         this.carregarAtend();
       },
-      error: () => this.notify.erroMsg('Não foi possível resolver o protocolo.'),
-    });
+    );
   }
 
   abrirAtend(a: Atendimento): void {
+    if (this.atendSel()?.id === a.id) return;
     this.atendSel.set(a);
+    this.notas.set([]);
     this.notaTexto = '';
     this.agendarTexto = '';
     this.agendarQuando = '';
-    this.comunicacaoApi.atendNotas(a.id).subscribe({
-      next: (n) => this.notas.set(n),
-      error: () => this.notas.set([]),
+    this.editorAtend.set('nota');
+    this.carregarNotas(a.id);
+  }
+
+  protected carregarNotas(id: number): void {
+    const consulta = ++this.consultaNotas;
+    this.estadoNotas.set('carregando');
+    this.comunicacaoApi.atendNotas(id).subscribe({
+      next: (n) => {
+        if (consulta !== this.consultaNotas) return;
+        this.notas.set(n);
+        this.estadoNotas.set('pronto');
+      },
+      error: () => {
+        if (consulta === this.consultaNotas) this.estadoNotas.set('erro');
+      },
     });
   }
 
   fecharAtend(): void {
+    this.consultaNotas++;
     this.atendSel.set(null);
     this.notas.set([]);
   }
 
   private atualizarAtendSel(a: Atendimento): void {
-    this.atendSel.set(a);
+    if (this.atendSel()?.id === a.id) this.atendSel.set(a);
     this.atends.update((l) => l.map((x) => (x.id === a.id ? a : x)));
+  }
+
+  private alterarAtendimento<T>(
+    operacao: Observable<T>,
+    erro: string,
+    sucesso: (valor: T) => void,
+  ): void {
+    if (this.acaoEmCurso()) return;
+    this.acaoEmCurso.set(true);
+    operacao.pipe(finalize(() => this.acaoEmCurso.set(false))).subscribe({
+      next: sucesso,
+      error: () => this.notify.erroMsg(erro),
+    });
   }
 
   anotarAtend(): void {
     const a = this.atendSel();
     const texto = this.notaTexto.trim();
     if (!a || !texto) return;
-    this.comunicacaoApi.atendAnotar(a.id, texto).subscribe({
-      next: (n) => {
-        this.notas.update((l) => [...l, n]);
-        this.notaTexto = '';
+    this.alterarAtendimento(
+      this.comunicacaoApi.atendAnotar(a.id, texto),
+      'Não foi possível salvar a nota.',
+      () => {
+        if (this.atendSel()?.id !== a.id) return;
+        if (this.notaTexto.trim() === texto) this.notaTexto = '';
+        this.carregarNotas(a.id);
+        this.notify.ok('Nota interna registrada.');
       },
-      error: () => this.notify.erroMsg('Não foi possível salvar a nota.'),
-    });
+    );
   }
 
   transferirAtend(setor: string): void {
     const a = this.atendSel();
     if (!a || setor === a.setor) return;
-    this.comunicacaoApi.atendTransferir(a.id, setor).subscribe({
-      next: (novo) => {
-        this.notify.ok(`Protocolo ${a.protocolo} → ${setor}.`);
+    this.alterarAtendimento(
+      this.comunicacaoApi.atendTransferir(a.id, setor),
+      'Não foi possível transferir.',
+      (novo) => {
+        this.notify.ok(`Protocolo transferido para ${this.rotulo(setor)}.`);
         this.atualizarAtendSel(novo);
       },
-      error: () => this.notify.erroMsg('Não foi possível transferir.'),
-    });
+    );
   }
 
   toggleTag(tag: string): void {
     const a = this.atendSel();
     if (!a) return;
-    const tags = a.tags.includes(tag)
-      ? a.tags.filter((t) => t !== tag)
-      : [...a.tags, tag];
-    this.comunicacaoApi.atendTags(a.id, tags).subscribe({
-      next: (novo) => this.atualizarAtendSel(novo),
-      error: () => this.notify.erroMsg('Não foi possível salvar as etiquetas.'),
-    });
+    const atuais = a.tags ?? [];
+    const tags = atuais.includes(tag) ? atuais.filter((t) => t !== tag) : [...atuais, tag];
+    this.alterarAtendimento(
+      this.comunicacaoApi.atendTags(a.id, tags),
+      'Não foi possível salvar as etiquetas.',
+      (novo) => this.atualizarAtendSel(novo),
+    );
   }
 
   agendarMsg(): void {
     const a = this.atendSel();
     const texto = this.agendarTexto.trim();
-    if (!a || !texto || !this.agendarQuando) return;
-    const quando = new Date(this.agendarQuando);
+    if (!a?.telefone || !this.protocoloAtivo(a) || !texto || !this.agendarQuando) return;
+    const horario = this.agendarQuando;
+    const quando = new Date(horario);
     if (Number.isNaN(quando.getTime()) || quando.getTime() <= Date.now()) {
       this.notify.erroMsg('Escolha um horário futuro.');
       return;
     }
-    this.comunicacaoApi.atendAgendarMsg(a.id, texto, quando.toISOString()).subscribe({
-      next: () => {
+    this.alterarAtendimento(
+      this.comunicacaoApi.atendAgendarMsg(a.id, texto, quando.toISOString()),
+      'Não foi possível agendar a mensagem.',
+      () => {
         this.notify.ok('Mensagem agendada — sai na fila de envio no horário.');
-        this.agendarTexto = '';
-        this.agendarQuando = '';
+        if (
+          this.atendSel()?.id === a.id &&
+          this.agendarTexto.trim() === texto &&
+          this.agendarQuando === horario
+        ) {
+          this.agendarTexto = '';
+          this.agendarQuando = '';
+        }
+        this.carregar();
       },
-      error: () => this.notify.erroMsg('Não foi possível agendar a mensagem.'),
-    });
+    );
   }
 
   carregarRelatorio(): void {
+    const consulta = ++this.consultaRelatorio;
+    this.estadoRelatorio.set('carregando');
     const p = (d: string) => (d ? new Date(`${d}T00:00:00`).toISOString() : undefined);
     const pf = (d: string) => (d ? new Date(`${d}T23:59:59`).toISOString() : undefined);
-    this.comunicacaoApi
-      .atendRelatorio(p(this.relInicio), pf(this.relFim))
-      .subscribe({ next: (r) => this.relatorio.set(r), error: () => undefined });
+    this.comunicacaoApi.atendRelatorio(p(this.relInicio), pf(this.relFim)).subscribe({
+      next: (r) => {
+        if (consulta !== this.consultaRelatorio) return;
+        this.relatorio.set(r);
+        this.estadoRelatorio.set('pronto');
+      },
+      error: () => {
+        if (consulta === this.consultaRelatorio) this.estadoRelatorio.set('erro');
+      },
+    });
   }
 
   pctSla(): string {
@@ -704,7 +800,11 @@ export abstract class ComunicacaoStore implements OnInit {
 
   carregarTransmissoes(): void {
     this.reservasApi
-      .fnrhTransmissoes(this.txInicio || undefined, this.txFim || undefined, this.txFiltro() || undefined)
+      .fnrhTransmissoes(
+        this.txInicio || undefined,
+        this.txFim || undefined,
+        this.txFiltro() || undefined,
+      )
       .subscribe({ next: (t) => this.transmissoes.set(t), error: () => undefined });
   }
 
@@ -755,27 +855,23 @@ export abstract class ComunicacaoStore implements OnInit {
 
   enviarRespostaLgpd(): void {
     const s = this.modalLgpd();
-    if (!s || !this.textoLgpd.trim()) return;
-    this.comunicacaoApi.lgpdResponder(s.id, this.textoLgpd.trim()).subscribe({
-      next: () => {
-        this.notify.ok('Resposta registrada — solicitação respondida.');
-        this.modalLgpd.set(null);
-        this.carregarLgpd();
-      },
-      error: () => this.notify.erroMsg('Não foi possível registrar a resposta.'),
-    });
+    if (!s || !this.textoLgpd.trim() || this.salvandoFormulario()) return;
+    this.salvandoFormulario.set(true);
+    this.comunicacaoApi
+      .lgpdResponder(s.id, this.textoLgpd.trim())
+      .pipe(finalize(() => this.salvandoFormulario.set(false)))
+      .subscribe({
+        next: () => {
+          this.notify.ok('Resposta registrada — solicitação respondida.');
+          this.modalLgpd.set(null);
+          this.carregarLgpd();
+        },
+        error: () => this.notify.erroMsg('Não foi possível registrar a resposta.'),
+      });
   }
 
   nota(v: number | null): string {
     return v !== null ? v.toFixed(1) : '—';
-  }
-
-  stClass(s: string): string {
-    return `st st-${s}`;
-  }
-
-  stFila(s: string): string {
-    return `st st-${s}`;
   }
 
   regra(evento: string, canal: CanalEnvio, papel: number): RegraMatriz | undefined {
@@ -812,7 +908,8 @@ export abstract class ComunicacaoStore implements OnInit {
   async sugerirIa(): Promise<void> {
     const av = this.modalAv();
     const token = this.auth.accessToken();
-    if (!av || !token) return;
+    if (!av || !token || this.gerandoIa()) return;
+    const anterior = this.textoResposta;
     this.gerandoIa.set(true);
     try {
       const base =
@@ -836,7 +933,9 @@ export abstract class ComunicacaoStore implements OnInit {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.detail ?? 'IA indisponível');
-      this.textoResposta = String(data.resposta ?? '');
+      if (this.modalAv() === av && this.textoResposta === anterior) {
+        this.textoResposta = String(data.resposta ?? '');
+      }
     } catch (e) {
       this.notify.erroMsg(`Maria não respondeu: ${e instanceof Error ? e.message : e}`);
     } finally {
@@ -846,15 +945,19 @@ export abstract class ComunicacaoStore implements OnInit {
 
   enviarResposta(): void {
     const av = this.modalAv();
-    if (!av) return;
-    this.comunicacaoApi.responderAvaliacao(av.id, this.textoResposta.trim()).subscribe({
-      next: () => {
-        this.modalAv.set(null);
-        this.notify.ok('Resposta publicada.');
-        this.carregar();
-      },
-      error: () => this.notify.erroMsg('Falha ao publicar a resposta.'),
-    });
+    if (!av || !this.textoResposta.trim() || this.salvandoFormulario()) return;
+    this.salvandoFormulario.set(true);
+    this.comunicacaoApi
+      .responderAvaliacao(av.id, this.textoResposta.trim())
+      .pipe(finalize(() => this.salvandoFormulario.set(false)))
+      .subscribe({
+        next: () => {
+          this.modalAv.set(null);
+          this.notify.ok('Resposta publicada.');
+          this.carregar();
+        },
+        error: () => this.notify.erroMsg('Falha ao publicar a resposta.'),
+      });
   }
 
   async ativarPush(): Promise<void> {
@@ -906,8 +1009,7 @@ export abstract class ComunicacaoStore implements OnInit {
         popover: {
           title: 'Central de Comunicação',
           description:
-            'Aqui mora a voz do hóspede: <b>avaliações</b>, <b>mensagens</b>, ' +
-            'protocolos de atendimento e a matriz de notificações automáticas.',
+            'Acompanhe os pedidos dos hóspedes, os envios agendados e as avaliações da hospedagem.',
         },
       },
       {
@@ -915,9 +1017,7 @@ export abstract class ComunicacaoStore implements OnInit {
         popover: {
           title: 'Notificações no navegador',
           description:
-            'Ative uma vez e receba <b>aviso de mensagem nova</b> mesmo com ' +
-            'a aba em segundo plano — essencial para não deixar o hóspede ' +
-            'esperando.',
+            'Ative neste navegador para receber avisos mesmo com a aba em segundo plano.',
           side: 'bottom',
         },
       },
@@ -926,21 +1026,20 @@ export abstract class ComunicacaoStore implements OnInit {
         popover: {
           title: 'Seções',
           description:
-            '<b>Avaliações</b> com NPS e reputação · <b>Fila</b> do que está ' +
-            'saindo · <b>Atendimentos</b> com protocolo e notas internas · ' +
-            '<b>Matriz</b> para escolher quais alertas automáticos cada papel ' +
-            'recebe · <b>LGPD</b> e <b>FNRH</b>.',
+            '<b>Atendimento</b> reúne os protocolos. Use <b>Mais opções</b> para acessar ' +
+            'as respostas rápidas, as regras de alerta, a privacidade e a FNRH.',
           side: 'bottom',
         },
       },
       {
-        element: '#tour-nps',
+        element: this.aba() === 'avaliacoes' ? '#tour-nps' : '#fila-titulo',
+        skipMissingElement: true,
         popover: {
-          title: 'Reputação em números',
+          title: this.aba() === 'avaliacoes' ? 'Avaliações recebidas' : 'Fila de atendimento',
           description:
-            'NPS e médias por quesito (limpeza, atendimento, localização). ' +
-            'Responda avaliações direto na grade — a taxa de resposta conta ' +
-            'para a reputação.',
+            this.aba() === 'avaliacoes'
+              ? 'Confira as notas e responda às avaliações pela tabela.'
+              : 'Filtre por setor ou situação e abra um protocolo para assumir, transferir ou resolver.',
           side: 'top',
         },
       },

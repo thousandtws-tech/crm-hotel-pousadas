@@ -48,6 +48,7 @@ impl From<&clarituz_domain::entities::Funcionario> for FuncionarioView {
                 NivelAcesso::Administrador => "Administrador",
                 NivelAcesso::Gerente => "Gerente",
                 NivelAcesso::Recepcao => "Recepção",
+                NivelAcesso::Contador => "Contador",
             },
             ativo: f.ativo,
             financeiro: f.financeiro,

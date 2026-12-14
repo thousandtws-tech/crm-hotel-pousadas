@@ -6,10 +6,7 @@ import { computed, effect, inject, signal, Directive } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
 import { IntegracoesApi } from '@core/api/integracoes.api';
 import { NotifyService } from '@core/services/notify.service';
-import { marked } from 'marked';
 import * as M from '@core/models';
-
-marked.setOptions({ breaks: true, gfm: true });
 
 type Aba = 'chat' | 'agentes' | 'aprovacoes' | 'automacoes' | 'conhecimento';
 
@@ -40,14 +37,31 @@ export abstract class IaStore {
   protected readonly progresso = signal<string | null>(null);
   protected readonly carregandoMsgs = signal(false);
   protected readonly fMsg = this.fb.nonNullable.control('');
+  protected readonly buscaConversas = signal('');
+  protected readonly carregandoAgentes = signal(true);
+  protected readonly erroAgentes = signal(false);
+  protected readonly carregandoConversas = signal(true);
+  protected readonly erroConversas = signal(false);
+  protected readonly erroMsgs = signal(false);
+  private mensagemReq = 0;
 
-  // Sugestões exibidas no estado vazio — estilo assistant-ui.
-  protected readonly sugestoes = [
-    'Quais são as chegadas e saídas de hoje?',
-    'Tem quarto livre para amanhã?',
-    'Mostre as tarefas de governança pendentes',
-    'Qual é a nossa política de cancelamento?',
-  ];
+  protected readonly conversasVisiveis = computed(() => {
+    const busca = this.normalizar(this.buscaConversas().trim());
+    return this.conversas().filter((c) =>
+      !busca || this.normalizar(c.titulo || 'Conversa sem título').includes(busca),
+    );
+  });
+  protected readonly conversaAtual = computed(() =>
+    this.conversas().find((c) => c.id === this.conversaId()) ?? null,
+  );
+
+  private normalizar(texto: string): string {
+    return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
+  }
+
+  selecionarAgente(id: number) {
+    if (this.agentesAtivos().some((agente) => agente.id === id)) this.agenteId.set(id);
+  }
 
   // Mantém a thread colada no fim a cada mensagem/execução/estado de envio.
   // Prompt-kit ScrollButton: auto-scroll só quando o usuário está perto
@@ -79,7 +93,10 @@ export abstract class IaStore {
   }
 
   copiar(texto: string) {
-    void navigator.clipboard.writeText(texto).then(() => this.notify.ok('Resposta copiada.'));
+    void navigator.clipboard.writeText(texto).then(
+      () => this.notify.ok('Texto copiado.'),
+      () => this.notify.erro('Não foi possível copiar o texto.'),
+    );
   }
 
   // ---- Aprovações ----------------------------------------------------------
@@ -159,17 +176,8 @@ export abstract class IaStore {
   }
 
   carregar() {
-    this.api.iaAgentes().subscribe({
-      next: (a) => {
-        this.agentes.set(a);
-        if (!this.agenteId() && a.length) this.agenteId.set(a.find((x) => x.ativo)?.id ?? a[0].id);
-      },
-      error: (e: HttpErrorResponse) => this.notify.erro(e),
-    });
-    this.api.iaConversas().subscribe({
-      next: (c) => this.conversas.set(c),
-      error: () => {},
-    });
+    this.recarregarAgentes();
+    this.recarregarConversas();
     this.api.iaTools().subscribe({ next: (t) => this.tools.set(t), error: () => {} });
     this.api.iaAutomacoes().subscribe({ next: (a) => this.automacoes.set(a), error: () => {} });
     this.recarregarDocumentos();
@@ -178,45 +186,89 @@ export abstract class IaStore {
 
   // ---- Chat --------------------------------------------------------------
 
-  selecionarConversa(id: number | null) {
+  recarregarAgentes() {
+    this.carregandoAgentes.set(true);
+    this.erroAgentes.set(false);
+    this.api.iaAgentes().subscribe({
+      next: (agentes) => {
+        this.agentes.set(agentes);
+        if (!this.agentesAtivos().some((agente) => agente.id === this.agenteId())) {
+          this.agenteId.set(this.agentesAtivos()[0]?.id ?? null);
+        }
+        this.carregandoAgentes.set(false);
+      },
+      error: () => {
+        this.carregandoAgentes.set(false);
+        this.erroAgentes.set(true);
+      },
+    });
+  }
+
+  recarregarConversas() {
+    this.erroConversas.set(false);
+    this.carregandoConversas.set(true);
+    this.api.iaConversas().subscribe({
+      next: (conversas) => {
+        this.conversas.set(conversas);
+        this.carregandoConversas.set(false);
+      },
+      error: () => {
+        this.carregandoConversas.set(false);
+        this.erroConversas.set(true);
+      },
+    });
+  }
+
+  selecionarConversa(id: number | null, preservarExecucao = false) {
+    if (this.enviando()) return;
+    const req = ++this.mensagemReq;
     this.pertoDoFim.set(true);
+    this.erroMsgs.set(false);
+    const mudou = id !== this.conversaId();
     this.conversaId.set(id);
-    this.execucao.set(null);
+    if (!preservarExecucao) this.execucao.set(null);
+    if (mudou || id == null) this.mensagens.set([]);
     if (id == null) {
-      this.mensagens.set([]);
+      this.carregandoMsgs.set(false);
       return;
     }
     this.carregandoMsgs.set(true);
     this.api.iaMensagens(id).subscribe({
       next: (m) => {
+        if (req !== this.mensagemReq) return;
         this.mensagens.set(m);
         this.carregandoMsgs.set(false);
       },
-      error: (e: HttpErrorResponse) => {
+      error: () => {
+        if (req !== this.mensagemReq) return;
         this.carregandoMsgs.set(false);
-        this.notify.erro(e);
+        this.erroMsgs.set(true);
       },
     });
   }
 
   enterNoTexto(e: Event) {
-    if (!(e instanceof KeyboardEvent) || e.shiftKey) return;
+    if (!(e instanceof KeyboardEvent) || e.shiftKey || e.isComposing) return;
     e.preventDefault();
     this.enviar();
   }
 
-  // Respostas do assistente renderizadas como markdown (sanitizado pelo Angular).
-  protected readonly md = (texto: string) => marked.parse(texto, { async: false }) as string;
-
   usarSugestao(texto: string) {
     this.fMsg.setValue(texto);
+  }
+
+  enviarPeloFormulario(evento: Event) {
+    evento.preventDefault();
     this.enviar();
   }
 
   enviar() {
     const texto = this.fMsg.value.trim();
     const id = this.agenteId();
-    if (!texto || !id || this.enviando()) return;
+    if (
+      !texto || !id || !this.agenteSel()?.ativo || this.erroAgentes() || this.enviando() ||
+      this.carregandoMsgs() || this.erroMsgs() || this.execucao()?.execucao.status === 'aguardando_aprovacao'
+    ) return;
     this.enviando.set(true);
     this.pertoDoFim.set(true);
     this.fMsg.reset();
@@ -234,6 +286,15 @@ export abstract class IaStore {
       },
     ]);
     this.progresso.set('Conectando…');
+    let finalizado = false;
+    let erroStream: string | null = null;
+    const recuperarRascunho = (mensagem: unknown) => {
+      this.enviando.set(false);
+      this.progresso.set(null);
+      this.mensagens.update((ms) => ms.filter((m) => m.id > 0));
+      if (!this.fMsg.value.trim()) this.fMsg.setValue(texto);
+      this.notify.erro(mensagem);
+    };
     this.api.iaExecutarStream(id, texto, this.conversaId() ?? undefined).subscribe({
       next: (ev) => {
         switch (ev.tipo) {
@@ -247,34 +308,31 @@ export abstract class IaStore {
             this.progresso.set('Pensando…');
             break;
           case 'final': {
+            finalizado = true;
             const v = ev.view;
             this.enviando.set(false);
             this.progresso.set(null);
             this.execucao.set(v);
             const cv = v.execucao.idconversa;
-            if (cv && cv !== this.conversaId()) {
-              this.conversaId.set(cv);
-              this.api.iaConversas().subscribe({ next: (c) => this.conversas.set(c) });
+            if (cv) {
+              this.selecionarConversa(cv, true);
+              this.recarregarConversas();
             }
-            if (cv) this.selecionarConversa(cv);
             if (v.execucao.status === 'falhou') {
               this.notify.erro(v.execucao.erro ?? 'Execução falhou.');
             }
             break;
           }
           case 'erro':
+            erroStream = ev.erro;
             break;
         }
       },
       error: (e: unknown) => {
-        this.enviando.set(false);
-        this.progresso.set(null);
-        this.mensagens.update((ms) => ms.filter((m) => m.id > 0));
-        this.notify.erro(e);
+        if (!finalizado) recuperarRascunho(e);
       },
       complete: () => {
-        this.enviando.set(false);
-        this.progresso.set(null);
+        if (!finalizado) recuperarRascunho(erroStream ?? 'A resposta foi interrompida. Seu rascunho foi mantido.');
       },
     });
   }
@@ -298,7 +356,7 @@ export abstract class IaStore {
         this.execucao.set(v);
         this.recarregarAprovacoes();
         const cv = v.execucao.idconversa;
-        if (cv) this.selecionarConversa(cv);
+        if (cv) this.selecionarConversa(cv, true);
         this.notify.ok(aprovar ? 'Ação aprovada e executada.' : 'Ação recusada.');
       },
       error: (e: HttpErrorResponse) => {

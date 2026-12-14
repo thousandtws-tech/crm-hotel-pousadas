@@ -8,10 +8,31 @@ import { RouterLink } from '@angular/router';
 import { estadoDe, rotuloAmbiente, rotuloProvedor } from './integracoes.const';
 import { IntegracaoDetalheStore } from './integracao-detalhe.store';
 
+import { IntegracaoNavegacaoComponent } from './integracao-navegacao.component';
+
 @Component({
   selector: 'app-integracao-detalhe',
-  imports: [ReactiveFormsModule, RouterLink, MatIconModule, DatePipe, DataGridComponent],
+  imports: [
+    IntegracaoNavegacaoComponent,
+    ReactiveFormsModule,
+    RouterLink,
+    MatIconModule,
+    DatePipe,
+    DataGridComponent,
+  ],
   templateUrl: './integracao-detalhe.component.html',
-  styleUrl: './integracao-detalhe.component.css',
+  styleUrls: ['./integracao-detalhe.component.css', './integracao-workspace.css'],
 })
-export class IntegracaoDetalheComponent extends IntegracaoDetalheStore {}
+export class IntegracaoDetalheComponent extends IntegracaoDetalheStore {
+  protected readonly secoesSerpro = [
+    { id: 'credenciais', rotulo: 'Credenciais', icone: 'key' },
+    { id: 'webhook', rotulo: 'Teste de conexão', icone: 'network_check' },
+    { id: 'operacao', rotulo: 'Operação', icone: 'tune' },
+  ];
+  protected readonly secoes = [
+    { id: 'credenciais', rotulo: 'Credenciais', icone: 'key' },
+    { id: 'webhook', rotulo: 'Webhook e teste', icone: 'webhook' },
+    { id: 'operacao', rotulo: 'Operação', icone: 'tune' },
+    { id: 'eventos', rotulo: 'Eventos de webhook', icone: 'history' },
+  ];
+}

@@ -44,3 +44,5 @@ wa-docs.json
 rstatus.json
 test-results/
 client/e2e/capturas-crm/
+
+.fake

@@ -40,6 +40,7 @@ export abstract class FinPagamentosOnlineStore implements OnInit {
   protected readonly porAcomodacao = signal<ReceitaAcomodacao[]>([]);
   protected readonly lista = signal<PagOnlineResumo[]>([]);
   protected readonly carregando = signal(true);
+  protected readonly erroLista = signal(false);
   protected readonly modal = signal<PagOnlineResumo | null>(null);
   protected readonly reembolsando = signal(false);
   protected readonly sincronizando = signal(false);
@@ -197,6 +198,7 @@ export abstract class FinPagamentosOnlineStore implements OnInit {
   protected carregar(): void {
     if (!this.periodoCustom) this.aplicarPadrao();
     this.carregando.set(true);
+    this.erroLista.set(false);
     const seq = ++this.seq;
     // o skeleton cobre resumo + lista — cada um desconta ao terminar.
     let pendentes = 2;
@@ -211,6 +213,7 @@ export abstract class FinPagamentosOnlineStore implements OnInit {
       },
       error: () => {
         if (seq !== this.seq) return;
+        this.resumo.set(null);
         this.notify.erro('Não foi possível carregar o resumo financeiro.');
         concluiu();
       },
@@ -220,8 +223,10 @@ export abstract class FinPagamentosOnlineStore implements OnInit {
         if (seq === this.seq) this.porAcomodacao.set(r);
       },
       error: () => {
-        if (seq === this.seq)
+        if (seq === this.seq) {
+          this.porAcomodacao.set([]);
           this.notify.erro('Não foi possível carregar a receita por acomodação.');
+        }
       },
     });
     this.pagamentosApi
@@ -239,6 +244,8 @@ export abstract class FinPagamentosOnlineStore implements OnInit {
         },
         error: () => {
           if (seq !== this.seq) return;
+          this.lista.set([]);
+          this.erroLista.set(true);
           this.notify.erro('Não foi possível listar os pagamentos.');
           concluiu();
         },

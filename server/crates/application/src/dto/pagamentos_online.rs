@@ -28,9 +28,13 @@ pub struct PagamentoResumoPublico {
 #[derive(Debug, Serialize)]
 pub struct StatusPublicoOutput {
     pub status_reserva: clarituz_domain::enums::StatusReserva,
-    /// True quando ao menos um pagamento está confirmado — leitura apenas;
-    /// a confirmação de fato depende do webhook.
+    pub pagamento: Option<clarituz_domain::enums::PagamentoReservaSite>,
+    /// Prazo já venceu, mesmo que o job de liberação ainda não tenha rodado.
+    pub prazo_expirado: bool,
+    /// Garantia comercial da reserva (paga ou opção sem pré-pagamento).
     pub confirmada: bool,
+    /// Recebimento efetivo; uma reserva garantida na recepção pode estar em aberto.
+    pub pagamento_confirmado: bool,
     /// Resumo da estadia para a página de pagamento por link — o token
     /// opaco já é o segredo; expõe só o necessário para o hóspede conferir.
     pub hospede: String,

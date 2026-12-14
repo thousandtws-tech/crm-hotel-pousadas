@@ -19,7 +19,7 @@ import { MotionService } from '../../../../core/services/motion.service';
             <span class="type-eyebrow text-[#8A5A1E] block mb-2 sm:mb-3">
               Ambientes & Região
             </span>
-            <h2 id="gallery-preview-heading" class="type-title text-[#054054]">
+            <h2 id="gallery-preview-heading" class="type-title text-[var(--color-ocean-deep)]">
               Conheça o clima da nossa hospedagem no Peró.
             </h2>
           </div>

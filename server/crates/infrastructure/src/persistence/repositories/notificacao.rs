@@ -4,7 +4,7 @@ use crate::persistence::db::map_db_err;
 use async_trait::async_trait;
 use clarituz_domain::entities::Notificacao;
 use clarituz_domain::events::Aviso;
-use clarituz_domain::ports::NotificacaoRepository;
+use clarituz_domain::ports::{eventos::HistoricoNotificacoes, NotificacaoRepository};
 use clarituz_domain::DomainError;
 use clarituz_shared::{Page, PageParams};
 use sqlx::PgPool;
@@ -73,6 +73,45 @@ impl NotificacaoRepository for PgNotificacaoRepository {
         Ok(Page::new(items, page, total))
     }
 
+    async fn historico(
+        &self,
+        idfuncionario: i64,
+        nivel: i16,
+        antes_de: Option<i64>,
+        somente_nao_lidas: bool,
+        limite: i64,
+    ) -> Result<HistoricoNotificacoes, DomainError> {
+        // A linha extra determina se existe outra página, sem contar todo o inbox.
+        let mut items = sqlx::query_as::<_, Notificacao>(
+            "SELECT n.id, n.tipo, n.titulo, n.mensagem, n.autor_nome, n.dados,
+                    n.criado_em,
+                    (nl.idfuncionario IS NOT NULL) AS lida
+             FROM notificacao n
+             LEFT JOIN notificacao_lida nl
+                    ON nl.idnotificacao = n.id AND nl.idfuncionario = $1
+             WHERE n.ate_nivel >= $2
+               AND ($3::bigint IS NULL OR n.id < $3)
+               AND (NOT $4 OR nl.idfuncionario IS NULL)
+             ORDER BY n.id DESC
+             LIMIT $5",
+        )
+        .bind(idfuncionario)
+        .bind(nivel)
+        .bind(antes_de)
+        .bind(somente_nao_lidas)
+        .bind(limite + 1)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(map_db_err)?;
+        let proximo_cursor = if items.len() > limite as usize {
+            items.pop();
+            items.last().map(|item| item.id)
+        } else {
+            None
+        };
+        Ok(HistoricoNotificacoes { items, proximo_cursor })
+    }
+
     async fn nao_lidas(&self, idfuncionario: i64, nivel: i16) -> Result<i64, DomainError> {
         sqlx::query_scalar(
             "SELECT COUNT(*) FROM notificacao n
@@ -88,13 +127,20 @@ impl NotificacaoRepository for PgNotificacaoRepository {
         .map_err(map_db_err)
     }
 
-    async fn marcar_lida(&self, idnotificacao: i64, idfuncionario: i64) -> Result<(), DomainError> {
+    async fn marcar_lida(
+        &self,
+        idnotificacao: i64,
+        idfuncionario: i64,
+        nivel: i16,
+    ) -> Result<(), DomainError> {
         sqlx::query(
             "INSERT INTO notificacao_lida (idnotificacao, idfuncionario)
-             VALUES ($1, $2) ON CONFLICT DO NOTHING",
+             SELECT id, $2 FROM notificacao WHERE id = $1 AND ate_nivel >= $3
+             ON CONFLICT DO NOTHING",
         )
         .bind(idnotificacao)
         .bind(idfuncionario)
+        .bind(nivel)
         .execute(&self.pool)
         .await
         .map_err(map_db_err)?;

@@ -1,4 +1,6 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
+import { IdentidadePousadaStore } from './identidade-pousada.store';
+import { CORES_PADRAO } from '@core/utils/identidade-visual.utils';
 
 export interface LinhaResumo {
   rotulo: string;
@@ -24,18 +26,56 @@ const NAVY = '#054054';
 const TEAL = '#1a6f8a';
 const GOLD = '#b5811f';
 
+function tomDeImpressao(cor: string): string {
+  return '#' + [1, 3, 5].map((posicao) =>
+    Math.round(255 * 0.87 + Number.parseInt(cor.slice(posicao, posicao + 2), 16) * 0.13)
+      .toString(16).padStart(2, '0'),
+  ).join('');
+}
+
+async function logoParaPdf(url: string): Promise<{ dados: string; proporcao: number } | null> {
+  const imagem = new Image();
+  imagem.crossOrigin = 'anonymous';
+  imagem.src = url;
+  let temporizador: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const carregou = await Promise.race([
+      imagem.decode().then(() => true),
+      new Promise<false>((resolve) => { temporizador = setTimeout(() => resolve(false), 1800); }),
+    ]);
+    if (!carregou) return null;
+    const proporcao = imagem.naturalWidth / imagem.naturalHeight;
+    const escala = Math.min(1, 320 / Math.max(imagem.naturalWidth, imagem.naturalHeight));
+    const tela = document.createElement('canvas');
+    tela.width = Math.max(1, Math.round(imagem.naturalWidth * escala));
+    tela.height = Math.max(1, Math.round(imagem.naturalHeight * escala));
+    const contexto = tela.getContext('2d');
+    if (!contexto || !Number.isFinite(proporcao) || proporcao <= 0) return null;
+    contexto.drawImage(imagem, 0, 0, tela.width, tela.height);
+    return { dados: tela.toDataURL('image/png'), proporcao };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(temporizador);
+  }
+}
+
 const agora = (): string =>
   new Intl.DateTimeFormat('pt-BR', {
     dateStyle: 'short',
     timeStyle: 'short',
   }).format(new Date());
 
-function baixar(nome: string, blob: Blob): void {
+export function baixar(nome: string, blob: Blob): void {
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
+  a.href = url;
   a.download = nome;
+  a.hidden = true;
+  document.body.append(a);
   a.click();
-  URL.revokeObjectURL(a.href);
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
 /** Texto puro do relatório — usado por e-mail e WhatsApp. */
@@ -123,34 +163,59 @@ function htmlRelatorio(cfg: RelatorioCfg): string {
 
 @Injectable({ providedIn: 'root' })
 export class ExportacaoService {
+  private readonly identidade = inject(IdentidadePousadaStore);
+
   /** PDF real com cabeçalho na identidade visual + tabela formatada. */
   async pdf(cfg: RelatorioCfg): Promise<void> {
-    const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+    const marca = this.identidade.configuracao();
+    const nome = this.identidade.nome();
+    const urlLogo = this.identidade.logoMenu();
+    const primario = marca?.primaria ?? CORES_PADRAO.primaria;
+    const secundario = marca?.secundaria ?? CORES_PADRAO.secundaria;
+    const destaque = marca?.destaque ?? CORES_PADRAO.destaque;
+    const superficie = marca?.aparencia?.fundo_cartoes
+      ? tomDeImpressao(marca.aparencia.fundo_cartoes) : '#f4f8fa';
+    const borda = marca?.aparencia?.borda_cartoes ?? '#d7e0e6';
+    const [{ jsPDF }, { default: autoTable }, logo] = await Promise.all([
       import('jspdf'),
       import('jspdf-autotable'),
+      logoParaPdf(urlLogo).then((imagem) =>
+        imagem ?? (urlLogo === 'icons/icon-192-v2.png' ? null : logoParaPdf('icons/icon-192-v2.png')),
+      ),
     ]);
     const doc = new jsPDF({ orientation: cfg.colunas.length > 6 ? 'landscape' : 'portrait' });
     const largura = doc.internal.pageSize.getWidth();
     const altura = doc.internal.pageSize.getHeight();
 
-    // Cabeçalho navy + filete dourado
-    doc.setFillColor(NAVY);
-    doc.rect(0, 0, largura, 26, 'F');
-    doc.setFillColor(GOLD);
-    doc.rect(0, 26, largura, 1.4, 'F');
-    doc.setTextColor('#ffffff');
-    doc.setFontSize(15);
-    doc.setFont('helvetica', 'bold');
-    doc.text(cfg.titulo, 12, 12);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9);
-    doc.setTextColor('#9fc3d0');
-    doc.text(`${cfg.subtitulo ?? ''} · Gerado em ${agora()}`, 12, 19);
-    doc.setTextColor('#ffffff');
-    doc.setFontSize(8);
-    doc.text('Pousada — Sistema de gestão', largura - 12, 12, { align: 'right' });
+    const emitido = agora();
+    const cabecalho = () => {
+      doc.setFillColor(primario);
+      doc.rect(0, 0, largura, 32, 'F');
+      doc.setFillColor(destaque);
+      doc.rect(0, 32, largura, 1.2, 'F');
+      if (logo) {
+        const w = Math.min(18, 14 * logo.proporcao);
+        const h = w / logo.proporcao;
+        doc.setFillColor('#ffffff');
+        doc.roundedRect(12, 6, 22, 20, 2, 2, 'F');
+        doc.addImage(logo.dados, 'PNG', 23 - w / 2, 16 - h / 2, w, h, 'marca');
+      }
+      const x = logo ? 39 : 12;
+      const espaco = largura - x - 12;
+      doc.setTextColor('#ffffff');
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.text(nome, x, 9, { maxWidth: espaco });
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(14);
+      doc.text(doc.splitTextToSize(cfg.titulo, espaco).slice(0, 2), x, 16);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      const metadados = [cfg.subtitulo, `Gerado em ${emitido}`].filter(Boolean).join(' | ');
+      doc.text(doc.splitTextToSize(metadados, espaco).slice(0, 2), x, 27);
+    };
 
-    let y = 34;
+    let y = 39;
 
     // Faixa de resumo (KPIs)
     if (cfg.resumo?.length) {
@@ -158,15 +223,15 @@ export class ExportacaoService {
       const w = (largura - 24 - (n - 1) * 4) / n;
       cfg.resumo.forEach((r, i) => {
         const x = 12 + i * (w + 4);
-        doc.setFillColor('#f4f8fa');
-        doc.setDrawColor('#d7e0e6');
+        doc.setFillColor(superficie);
+        doc.setDrawColor(borda);
         doc.roundedRect(x, y, w, 16, 1.5, 1.5, 'FD');
         doc.setFontSize(6.5);
-        doc.setTextColor('#7d97a1');
+        doc.setTextColor('#526973');
         doc.text(r.rotulo.toUpperCase(), x + 4, y + 5.5);
         doc.setFontSize(11);
         doc.setFont('helvetica', 'bold');
-        doc.setTextColor(NAVY);
+        doc.setTextColor(primario);
         doc.text(r.valor, x + 4, y + 12.5);
         doc.setFont('helvetica', 'normal');
       });
@@ -175,6 +240,7 @@ export class ExportacaoService {
 
     autoTable(doc, {
       startY: y,
+      margin: { top: 39, bottom: 14, left: 12, right: 12 },
       head: [cfg.colunas],
       body: cfg.linhas.map((l) => l.map((c) => c ?? '—')),
       theme: 'grid',
@@ -186,25 +252,23 @@ export class ExportacaoService {
         lineWidth: 0.15,
       },
       headStyles: {
-        fillColor: NAVY,
+        fillColor: secundario,
         textColor: '#ffffff',
         fontSize: 7.5,
         fontStyle: 'bold',
       },
-      alternateRowStyles: { fillColor: '#f4f8fa' },
-      didDrawPage: (data) => {
-        const pagina = doc.getNumberOfPages();
-        doc.setFontSize(7);
-        doc.setTextColor('#8a99a4');
-        doc.text(
-          `Página ${data.pageNumber} de ${pagina} — ${cfg.titulo}`,
-          largura / 2,
-          altura - 6,
-          { align: 'center' },
-        );
-      },
+      alternateRowStyles: { fillColor: superficie },
+      willDrawPage: cabecalho,
     });
 
+    const paginas = doc.getNumberOfPages();
+    for (let pagina = 1; pagina <= paginas; pagina++) {
+      doc.setPage(pagina);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor('#526973');
+      doc.text(`Página ${pagina} de ${paginas}`, largura - 12, altura - 6, { align: 'right' });
+    }
     doc.save(`${cfg.nomeArquivo}.pdf`);
   }
 

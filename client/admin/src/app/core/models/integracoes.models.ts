@@ -18,7 +18,7 @@ export type ProvedorIntegracao =
   | 'google'
   | 'openai'
   | 'anthropic'
-  | 'xai';
+  | 'xai' | 'muse';
 
 /** @deprecated Alias legado — prefira `ProvedorIntegracao`. */
 export type ProvedorPagamento = ProvedorIntegracao;
@@ -294,13 +294,14 @@ export interface MinhaVerificacao {
   status: StatusVerificacao;
   rotulo: string;
   url: string | null;
-  /** Integração de produção habilitada + exigir_verificacao. */
+  /** Obrigatório para contadores e conforme a configuração de produção para a equipe. */
   exigido: boolean;
   /** exigido && !aprovada — o guard bloqueia a navegação. */
   bloqueado: boolean;
   /** Nível 1 — pode seguir mesmo bloqueado (bypass de emergência). */
   admin: boolean;
   aprovada: boolean;
+  sessao_disponivel?: boolean;
 }
 
 /** POST .../sessao — sessão hospedada criada ou reutilizada. */
@@ -509,7 +510,7 @@ export interface IaCustoInput {
 
 /** POST /ia/gerar — geração universal, com telemetria gravada no backend. */
 export interface IaGerarInput {
-  provedor: 'openai' | 'anthropic' | 'xai';
+  provedor: 'openai' | 'anthropic' | 'xai' | 'muse';
   modelo?: string;
   instrucoes?: string;
   mensagens: { papel: string; conteudo: string }[];

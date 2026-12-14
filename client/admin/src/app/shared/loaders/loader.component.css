@@ -3,7 +3,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  color: var(--inn-blue1, #4b95ab);
+  color: var(--inn-blue1, var(--brand-wave));
   vertical-align: middle;
 }
 .ldr-block {
@@ -21,7 +21,7 @@
   display: inline-block;
   border-radius: 50%;
   border: 2.5px solid rgb(75 149 171 / 22%);
-  border-top-color: var(--inn-blue1, #4b95ab);
+  border-top-color: var(--inn-blue1, var(--brand-wave));
   animation: ldr-girar 0.7s linear infinite;
 }
 .ldr-sm .ldr-anel { width: 14px; height: 14px; border-width: 2px; }
@@ -32,7 +32,7 @@
 .ldr-pulso {
   display: inline-block;
   border-radius: 50%;
-  background: var(--inn-blue1, #4b95ab);
+  background: var(--inn-blue1, var(--brand-wave));
   animation: ldr-pulsar 1.15s ease-in-out infinite;
 }
 .ldr-sm .ldr-pulso { width: 10px; height: 10px; }

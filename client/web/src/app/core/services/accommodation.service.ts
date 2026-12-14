@@ -70,6 +70,7 @@ function mapItem(a: AcomodacaoPublica, origem: string): Accommodation {
   return {
     id: String(a.id),
     slug: a.slug,
+    numero: a.numero > 0 ? a.numero : undefined,
     name: a.nome,
     subtitle: a.subtitulo ?? a.descricao_curta ?? '',
     shortDescription: a.descricao_curta ?? a.subtitulo ?? '',
@@ -84,6 +85,7 @@ function mapItem(a: AcomodacaoPublica, origem: string): Accommodation {
     view: a.vista ?? '',
     floor: a.andar ?? '',
     coverImage: capaUrl,
+    midiaIlustrativa: !capa,
     images: fotos.length > 0 ? fotos.map((m) => absolutize(m.url, origem)) : [capaUrl],
     videos: a.midias.filter((m) => m.tipo === 'video').map((m) => absolutize(m.url, origem)),
     amenities: (a.comodidades ?? [])
@@ -109,6 +111,7 @@ function mapItem(a: AcomodacaoPublica, origem: string): Accommodation {
 export const FALLBACK_ACCOMMODATIONS: Accommodation[] = [
   {
     id: 'acc-1',
+    midiaIlustrativa: true,
     slug: 'quarto-duplo-standard',
     name: 'Quarto Duplo Standard',
     subtitle: 'Conforto e praticidade para casais ou duas pessoas no Peró',
@@ -145,6 +148,7 @@ export const FALLBACK_ACCOMMODATIONS: Accommodation[] = [
   },
   {
     id: 'acc-2',
+    midiaIlustrativa: true,
     slug: 'quarto-triplo-com-varanda',
     name: 'Quarto Triplo com Varanda',
     subtitle: 'Acomodação arejada com varanda para até 3 hóspedes',
@@ -181,6 +185,7 @@ export const FALLBACK_ACCOMMODATIONS: Accommodation[] = [
   },
   {
     id: 'acc-3',
+    midiaIlustrativa: true,
     slug: 'quarto-triplo-standard',
     name: 'Quarto Triplo Standard',
     subtitle: 'Hospedagem prática em Cabo Frio para até 3 pessoas',
@@ -216,6 +221,7 @@ export const FALLBACK_ACCOMMODATIONS: Accommodation[] = [
   },
   {
     id: 'acc-4',
+    midiaIlustrativa: true,
     slug: 'quarto-quadruplo-standard',
     name: 'Quarto Quádruplo Standard',
     subtitle: 'Espaço funcional para famílias ou grupos de até 4 hóspedes',

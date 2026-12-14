@@ -31,6 +31,9 @@ export interface PagamentoResumo {
 }
 
 export interface StatusReserva {
+  pagamento?: 'recepcao' | 'pix' | null;
+  prazo_expirado?: boolean;
+  pagamento_confirmado?: boolean;
   status_reserva: 'p' | 'i' | 'c' | 'f';
   confirmada: boolean;
   hospede: string;
@@ -58,6 +61,10 @@ export class PaymentService {
    */
   private readonly onlineState = signal<boolean | null>(null);
   public readonly online = this.onlineState.asReadonly();
+  private readonly pixState = signal<boolean | null>(null);
+  public readonly pixDisponivel = this.pixState.asReadonly();
+  private readonly recepcaoGaranteState = signal(false);
+  public readonly recepcaoGaranteReserva = this.recepcaoGaranteState.asReadonly();
 
   /** Aviso de "pagamento na recepção" — editável/desativável nas
    *  configurações da pousada. Chega no mesmo response do config. */
@@ -68,18 +75,26 @@ export class PaymentService {
     this.http
       .get<{
         pagamento_online: boolean;
+        pix_disponivel?: boolean;
+        recepcao_garante_reserva?: boolean;
         pagamento_recepcao_ativo?: boolean;
         pagamento_recepcao_msg?: string | null;
       }>(`${this.api}/config`)
       .subscribe({
         next: (c) => {
           this.onlineState.set(Boolean(c?.pagamento_online));
+          this.pixState.set(c?.pix_disponivel === true);
+          this.recepcaoGaranteState.set(c?.recepcao_garante_reserva === true);
           this.recepcaoState.set({
             ativo: c?.pagamento_recepcao_ativo !== false,
             msg: c?.pagamento_recepcao_msg ?? null,
           });
         },
-        error: () => this.onlineState.set(false),
+        error: () => {
+          this.onlineState.set(false);
+          this.pixState.set(false);
+          this.recepcaoState.set({ ativo: false, msg: null });
+        },
       });
   }
 

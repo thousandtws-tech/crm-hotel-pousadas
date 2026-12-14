@@ -353,6 +353,7 @@ impl OperadoraService {
             late_checkout: false,
             // Faturado ao parceiro — não expira aguardando pagamento online.
             expira_em: None,
+            pagamento_site: None,
             idoperadora: Some(op.id),
             idcontrato: None,
         };

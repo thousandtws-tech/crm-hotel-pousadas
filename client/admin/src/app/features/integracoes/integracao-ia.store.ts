@@ -11,7 +11,7 @@ import { NotifyService } from '@core/services/notify.service';
 import * as M from '@core/models';
 import { CAMPOS_POR_PROVEDOR, CampoCredencial, estadoDe, rotuloProvedor } from './integracoes.const';
 
-const PROVEDORES_IA = ['openai', 'anthropic', 'xai'] as const;
+const PROVEDORES_IA = ['openai', 'anthropic', 'xai', 'muse'] as const;
 type ProvedorIa = (typeof PROVEDORES_IA)[number];
 
 /**
@@ -121,7 +121,7 @@ export abstract class IntegracaoIaStore {
       next: (i) => {
         this.i.set(i);
         this.fNomeConta.setValue(i.nome_conta ?? '');
-        this.fModeloPadrao.setValue((i.config?.['modelo_padrao'] as string) ?? '');
+        this.fModeloPadrao.setValue((i.config?.['modelo_padrao'] as string) ?? (this.provedor() === 'muse' ? 'muse-spark-1.3' : ''));
         this.fBaseUrl.setValue((i.config?.['base_url'] as string) ?? '');
         for (const k of Object.keys(this.controles)) this.controle(k).setValue('');
         this.limpar.set({});
@@ -171,7 +171,7 @@ export abstract class IntegracaoIaStore {
     const mp = this.fModeloPadrao.value.trim();
     const bu = this.fBaseUrl.value.trim();
     config['modelo_padrao'] = mp || null;
-    config['base_url'] = bu || null;
+    if (this.provedor() !== 'muse') config['base_url'] = bu || null;
 
     const input: M.IntegracaoInput = {
       versao: i.versao,

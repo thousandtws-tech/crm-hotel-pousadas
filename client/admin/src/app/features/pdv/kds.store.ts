@@ -1,6 +1,7 @@
 // Lógica e estado de kds — separada da camada de UI (kds.component.ts).
 // O componente herda os membros; templates e comportamento não mudam.
-import { OnDestroy, OnInit, computed, effect, inject, signal, Directive } from '@angular/core';
+import { OnDestroy, OnInit, computed, effect, inject, signal, Directive, untracked, DestroyRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { PdvApi } from '@core/api/pdv.api';
 import { RealtimeService } from '../../core/services/realtime.service';
 import { NotifyService } from '../../core/services/notify.service';
@@ -30,6 +31,8 @@ type FiltroStatus = 'todos' | PdvItemStatus;
 
 @Directive()
 export abstract class KdsStore implements OnInit, OnDestroy {
+  private readonly destroyRef = inject(DestroyRef);
+  private seqFila = 0;
   protected readonly rt = inject(RealtimeService);
   private readonly pdvApi = inject(PdvApi);
   private readonly notify = inject(NotifyService);
@@ -140,10 +143,11 @@ export abstract class KdsStore implements OnInit, OnDestroy {
 
   constructor() {
     // 100% realtime — deltas das triggers recarregam a fila (debounce no service)
+    let anterior = -1;
     effect(() => {
-      this.rt.delta('pdv_comanda_item');
-      this.rt.delta('pdv_comanda');
-      this.carregar(false);
+      const atual = this.rt.mudanca('pdv_comanda_item', 'pdv_comanda');
+      if (anterior >= 0 && atual !== anterior) untracked(() => this.carregar(false));
+      anterior = atual;
     });
   }
 
@@ -159,8 +163,10 @@ export abstract class KdsStore implements OnInit, OnDestroy {
 
   carregar(mostrarSpinner: boolean): void {
     if (mostrarSpinner) this.carregando.set(true);
-    this.pdvApi.filaCozinha().subscribe({
+    const seq = ++this.seqFila;
+    this.pdvApi.filaCozinha().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (f) => {
+        if (seq !== this.seqFila) return;
         const pendentes = f.filter((i) => i.status === 'pendente').length;
         if (this.somAtivo() && pendentes > this.pendentesAntes) this.bip();
         this.pendentesAntes = pendentes;
@@ -168,6 +174,7 @@ export abstract class KdsStore implements OnInit, OnDestroy {
         this.carregando.set(false);
       },
       error: () => {
+        if (seq !== this.seqFila) return;
         this.carregando.set(false);
         this.notify.erro('Não foi possível carregar a fila da cozinha.');
       },

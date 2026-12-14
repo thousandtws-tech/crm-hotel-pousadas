@@ -3,6 +3,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { GuestService, AvaliacaoInfo } from '../../core/services/guest.service';
 import { Meta } from '@angular/platform-browser';
 import { SeoService } from '../../core/services/seo.service';
+import { tokenDoLink } from '../../core/utils/token-link';
 
 type Estado = 'carregando' | 'form' | 'enviando' | 'enviado' | 'respondida' | 'erro';
 
@@ -26,7 +27,7 @@ const NPS_FAIXA = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
   selector: 'app-avaliacao-form',
   imports: [RouterLink],
   template: `
-    <header class="pt-32 pb-12 bg-[#032B38] text-white">
+    <header class="pt-32 pb-12 bg-[var(--color-ocean-dark)] text-white">
       <div class="max-w-2xl mx-auto px-6">
         <p class="text-sm text-[#8FBECB] mb-2">Sua opinião importa</p>
         <h1 class="text-3xl sm:text-4xl font-semibold">Como foi sua estadia?</h1>
@@ -42,7 +43,7 @@ const NPS_FAIXA = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
           <div class="rounded-xl border border-red-200 bg-red-50 p-8 text-center">
             <h2 class="text-xl font-semibold text-red-800">Pesquisa indisponível</h2>
             <p class="mt-2 text-red-700">Este link de avaliação expirou ou não existe mais.</p>
-            <a routerLink="/" class="inline-block mt-6 text-[#032B38] underline">Voltar ao site</a>
+            <a routerLink="/" class="inline-block mt-6 text-[var(--color-ocean-dark)] underline">Voltar ao site</a>
           </div>
         }
         @case ('respondida') {
@@ -64,7 +65,7 @@ const NPS_FAIXA = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
                 Sentimos muito que a experiência não foi como deveria. Nossa equipe já foi
                 avisada e vai entrar em contato com você para resolver.
               </p>
-              <a routerLink="/" class="inline-block mt-6 text-[#032B38] underline">Voltar ao site</a>
+              <a routerLink="/" class="inline-block mt-6 text-[var(--color-ocean-dark)] underline">Voltar ao site</a>
             </div>
           } @else {
             <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-8 text-center">
@@ -72,19 +73,19 @@ const NPS_FAIXA = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
               <p class="mt-2 text-emerald-700">Seu retorno nos ajuda a melhorar a cada hospedagem.</p>
               @if (googleUrl(); as url) {
                 <a [href]="url" target="_blank" rel="noopener noreferrer"
-                  class="inline-block mt-6 rounded-lg bg-[#032B38] px-6 py-3 text-white font-semibold">
+                  class="inline-block mt-6 rounded-lg bg-[var(--color-ocean-dark)] px-6 py-3 text-white font-semibold">
                   Avaliar também no Google
                 </a>
                 <p class="mt-2 text-sm text-emerald-700">Sua avaliação pública ajuda outros viajantes.</p>
               }
-              <a routerLink="/" class="block mt-6 text-[#032B38] underline">Voltar ao site</a>
+              <a routerLink="/" class="block mt-6 text-[var(--color-ocean-dark)] underline">Voltar ao site</a>
             </div>
           }
         }
         @default {
           <form (ngSubmit)="enviar(com.value)" class="space-y-8">
             <section class="rounded-xl border border-gray-200 p-6 text-center">
-              <h2 class="text-lg font-semibold text-[#032B38]">Nota geral *</h2>
+              <h2 class="text-lg font-semibold text-[var(--color-ocean-dark)]">Nota geral *</h2>
               <div class="flex justify-center gap-2 mt-4" role="radiogroup" aria-label="Nota geral de 1 a 5">
                 @for (n of estrelas; track n) {
                   <button type="button" (click)="notaGeral.set(n)" role="radio"
@@ -98,7 +99,7 @@ const NPS_FAIXA = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
             </section>
 
             <section class="rounded-xl border border-gray-200 p-6">
-              <h2 class="text-lg font-semibold text-[#032B38] mb-4">Por categoria <span class="text-sm font-normal text-gray-500">(opcional)</span></h2>
+              <h2 class="text-lg font-semibold text-[var(--color-ocean-dark)] mb-4">Por categoria <span class="text-sm font-normal text-gray-500">(opcional)</span></h2>
               @for (c of categorias; track c.campo) {
                 <div class="flex items-center justify-between py-2">
                   <span class="text-sm font-medium">{{ c.rotulo }}</span>
@@ -117,7 +118,7 @@ const NPS_FAIXA = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
             </section>
 
             <section class="rounded-xl border border-gray-200 p-6">
-              <h2 class="text-lg font-semibold text-[#032B38]">
+              <h2 class="text-lg font-semibold text-[var(--color-ocean-dark)]">
                 De 0 a 10, qual a chance de nos recomendar? <span class="text-sm font-normal text-gray-500">(opcional)</span>
               </h2>
               <div class="grid grid-cols-11 gap-1 mt-4" role="radiogroup" aria-label="Nota de recomendação de 0 a 10">
@@ -125,7 +126,7 @@ const NPS_FAIXA = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
                   <button type="button" (click)="nps.set(n)" role="radio"
                     [attr.aria-checked]="nps() === n" [attr.aria-label]="'Nota ' + n"
                     class="rounded-lg border py-2 text-sm font-semibold transition-colors"
-                    [class.bg-[#032B38]]="nps() === n" [class.text-white]="nps() === n"
+                    [class.bg-[var(--color-ocean-dark)]]="nps() === n" [class.text-white]="nps() === n"
                     [class.border-gray-300]="nps() !== n">
                     {{ n }}
                   </button>
@@ -138,7 +139,7 @@ const NPS_FAIXA = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
             <section class="rounded-xl border border-gray-200 p-6">
               <label class="block">
-                <span class="text-lg font-semibold text-[#032B38]">Conte como foi <span class="text-sm font-normal text-gray-500">(opcional)</span></span>
+                <span class="text-lg font-semibold text-[var(--color-ocean-dark)]">Conte como foi <span class="text-sm font-normal text-gray-500">(opcional)</span></span>
                 <textarea #com rows="4" class="mt-3 w-full"
                   placeholder="O que mais gostou? O que podemos melhorar?"></textarea>
               </label>
@@ -148,7 +149,7 @@ const NPS_FAIXA = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
               <p class="text-red-700 text-sm" role="alert">{{ erroEnvio() }}</p>
             }
             <button type="submit" [disabled]="notaGeral() === 0 || estado() === 'enviando'"
-              class="w-full rounded-lg bg-[#032B38] px-6 py-4 text-white font-semibold disabled:opacity-50">
+              class="w-full rounded-lg bg-[var(--color-ocean-dark)] px-6 py-4 text-white font-semibold disabled:opacity-50">
               {{ estado() === 'enviando' ? 'Enviando…' : 'Enviar avaliação' }}
             </button>
           </form>
@@ -180,7 +181,7 @@ export class AvaliacaoFormComponent implements OnInit {
   ngOnInit(): void {
     this.seo.updateSeo({ title: 'Avalie sua estadia', description: 'Pesquisa de satisfação pós-estadia' });
     this.meta.updateTag({ name: 'robots', content: 'noindex' });
-    const token = this.route.snapshot.paramMap.get('token') ?? '';
+    const token = tokenDoLink(this.route);
     this.guest.avaliacao(token).subscribe({
       next: (av) => {
         this.info.set(av);
@@ -198,7 +199,7 @@ export class AvaliacaoFormComponent implements OnInit {
     const comentario = comentarioRaw.trim() || undefined;
     this.estado.set('enviando');
     this.erroEnvio.set(null);
-    const token = this.route.snapshot.paramMap.get('token') ?? '';
+    const token = tokenDoLink(this.route);
     this.guest
       .responderAvaliacao(token, {
         nota_geral: this.notaGeral(),

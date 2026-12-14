@@ -16,6 +16,7 @@ import { TapeChartComponent } from '../../shared/components/tape-chart/tape-char
 import { ReservaDetailComponent } from './reserva-detail.component';
 import { ButtonLoadingDirective, PullToRefreshDirective } from '@shared/loaders';
 import { ReservasStore } from './reservas.store';
+import { ReservaDrawerDirective } from '@shared/components/reserva-drawer.directive';
 
 @Component({
   selector: 'app-reservas',
@@ -33,6 +34,7 @@ import { ReservasStore } from './reservas.store';
     TapeChartComponent,
     DataGridComponent,
     ReservaDetailComponent,
+    ReservaDrawerDirective,
     ButtonLoadingDirective,
     PullToRefreshDirective,
   ],

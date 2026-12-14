@@ -14,7 +14,7 @@ use clarituz_domain::entities::{PdvComanda, PdvComandaItem, PdvComissao, PdvGarc
 use clarituz_domain::enums::{PdvComandaStatus, PdvComandaTipo};
 use clarituz_domain::ports::{FiltroComanda, FiltroComissao};
 use clarituz_domain::queries::{
-    ComandaItemView, ComandaView, ComissaoResumo, ComissaoView, FilaItemView, GarcomView,
+    ComandaItemView, ComandaView, ComissaoResumo, ComissaoView, EstadiaPdvView, FilaItemView, GarcomView,
     ItemVendaView, MesaView,
 };
 use clarituz_shared::{Page, PageParams};
@@ -93,6 +93,14 @@ pub async fn listar_comandas(
     Ok(Json(s.services.pdv.listar_comandas(filtro, q.page).await?))
 }
 
+/// GET /pdv/estadias — cartões atualizados de quartos em estadia.
+pub async fn listar_estadias(
+    State(s): State<AppState>,
+    _ator: Ator,
+) -> Result<Json<Vec<EstadiaPdvView>>, AppError> {
+    Ok(Json(s.services.pdv.listar_estadias().await?))
+}
+
 /// GET /pdv/painel — boot do PDV em uma única chamada: mesas, comandas
 /// da aba (com filtro), comandas abertas, garçons e os cadastros
 /// auxiliares (itens, contas, formas, funcionários, hóspedes na casa),
@@ -130,18 +138,7 @@ pub async fn painel_pdv(
         s.services.tesouraria.listar_contas(true),
         s.services.pagamentos.listar(true),
         s.services.funcionarios.listar(true, pag(100)),
-        s.services.reservas.listar(
-            clarituz_domain::ports::FiltroReserva {
-                periodo: None,
-                status: Some(clarituz_domain::enums::StatusReserva::Iniciada),
-                idacomodacao: None,
-                idcliente: None,
-                busca: None,
-                saida_em: None,
-                saida_ate: None,
-            },
-            pag(100),
-        ),
+        s.services.pdv.listar_estadias(),
     );
     Ok(Json(serde_json::json!({
         "mesas": mesas?,
@@ -152,7 +149,7 @@ pub async fn painel_pdv(
         "contas": contas?,
         "formas": formas?,
         "funcionarios": funcionarios?.items,
-        "reservas_estadia": estadia?.items,
+        "reservas_estadia": estadia?,
     })))
 }
 

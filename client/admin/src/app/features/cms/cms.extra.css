@@ -240,7 +240,7 @@ textarea.cms-input {
 }
 .check-row input,
 .como-check input {
-  accent-color: #054054;
+  accent-color: var(--brand-action);
   margin-top: 2px;
 }
 .check-row span {
@@ -274,8 +274,8 @@ textarea.cms-input {
   color: var(--c-ink);
 }
 .preset-chip.ativo {
-  background: #054054;
-  border-color: #054054;
+  background: var(--brand-action);
+  border-color: var(--brand-action);
   color: #fff;
 }
 .como-row {

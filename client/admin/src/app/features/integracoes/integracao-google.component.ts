@@ -7,10 +7,19 @@ import { MatIconModule } from '@angular/material/icon';
 import { DatePipe } from '@angular/common';
 import { IntegracaoGoogleStore } from './integracao-google.store';
 
+import { IntegracaoNavegacaoComponent } from './integracao-navegacao.component';
+
 @Component({
   selector: 'app-integracao-google',
-  imports: [ReactiveFormsModule, RouterLink, MatIconModule, DatePipe],
+  imports: [IntegracaoNavegacaoComponent, ReactiveFormsModule, RouterLink, MatIconModule, DatePipe],
   templateUrl: './integracao-google.component.html',
-  styleUrl: './integracao-google.component.css',
+  styleUrls: ['./integracao-google.component.css', './integracao-workspace.css'],
 })
-export class IntegracaoGoogleComponent extends IntegracaoGoogleStore {}
+export class IntegracaoGoogleComponent extends IntegracaoGoogleStore {
+  protected readonly secoes = [
+    { id: 'conta', rotulo: 'Conta Google', icone: 'account_circle' },
+    { id: 'credenciais', rotulo: 'Credenciais OAuth e Maps', icone: 'key' },
+    { id: 'conectores', rotulo: 'Conectores', icone: 'grid_view' },
+    { id: 'operacao', rotulo: 'Operação', icone: 'tune' },
+  ];
+}

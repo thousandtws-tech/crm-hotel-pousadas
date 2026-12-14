@@ -12,6 +12,10 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { forkJoin, fromEvent, of } from 'rxjs';
+import { DOCUMENT } from '@angular/common';
+import { CheckoutsConfirmadosService } from '@core/services/checkouts-confirmados.service';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { AcomodacoesApi } from '@core/api/acomodacoes.api';
 import { ReservasApi } from '@core/api/reservas.api';
@@ -26,7 +30,7 @@ const DIA_MS = 86_400_000;
 const JANELA_PADRAO = 14;
 export const JANELA_OPCOES = [7, 14, 30] as const;
 const COL_W = 92;
-const ROW_H = 46;
+
 /** Check-in ~14h / check-out ~11h: a barra ocupa metade da célula nas pontas,
     permitindo mostrar saída e chegada do mesmo quarto no mesmo dia. */
 const MEIA_CEL = COL_W / 2;
@@ -41,6 +45,8 @@ export abstract class TapeChartStore implements OnInit {
   private readonly router = inject(Router);
   protected readonly rt = inject(RealtimeService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly checkoutsConfirmados = inject(CheckoutsConfirmadosService);
+  private readonly documento = inject(DOCUMENT);
 
   /** Emitido ao clicar numa célula vazia (walk-in). */
   abstract readonly novaReserva: ReturnType<typeof output<{
@@ -52,6 +58,27 @@ export abstract class TapeChartStore implements OnInit {
   /** Estado operacional por quarto (mapa da recepção) — opcional; sem ele o chart
       mostra apenas reservas/bloqueios. */
   readonly mapa: InputSignal<MapaQuarto[]> = input<MapaQuarto[]>([]);
+
+  readonly hospedados = input<ReservaResumo[]>([]);
+  /** A recepção também atualiza a situação dos quartos ao fechar um detalhe. */
+  readonly turnoAtualizando = input(false);
+  readonly periodo = signal<{ quarto: Acomodacao; entrada: string } | null>(null);
+  readonly editandoDestino = signal(false);
+  readonly salvandoDestino = signal(false);
+  readonly erroGrade = signal(false);
+  protected readonly erroAcomodacoes = signal(false);
+  protected readonly carregandoAcomodacoes = signal(true);
+  protected readonly atualizandoEventos = signal(true);
+  private readonly acomodacoesConsultadas = signal(false);
+  private readonly janelaConsultada = signal<string | null>(null);
+  protected readonly gradePronta = computed(() => {
+    const { ini, fim } = this.intervaloGrade();
+    return this.acomodacoesConsultadas() && this.janelaConsultada() === `${ini}/${fim}`;
+  });
+  protected readonly hojeNaGrade = computed(() => {
+    const { ini, fim } = this.intervaloGrade();
+    return ini <= this.hojeIso && this.hojeIso < fim;
+  });
 
   /** Ação operacional no quarto — o hospedeiro decide o que executar. */
   readonly quartoAcao: OutputEmitterRef<{ q: MapaQuarto; acao: 'bloquear' | 'desbloquear' | 'limpar' | 'manut' }> =
@@ -67,8 +94,19 @@ export abstract class TapeChartStore implements OnInit {
   protected readonly colunasCss = computed(
     () => `180px repeat(${this.janelaDias()}, ${COL_W}px)`,
   );
-  protected readonly eventos = signal<ReservaResumo[]>([]);
-  protected readonly bloqueios = signal<Bloqueio[]>([]);
+  private readonly eventosRecebidos = signal<ReservaResumo[]>([]);
+  protected readonly eventos = computed(() => {
+    const hospedados = new Set(this.hospedados().map(r => r.id));
+    const finalizados = this.checkoutsConfirmados.ids();
+    return this.eventosRecebidos().map(r => {
+      if ((r.status === 'i' || r.status === 'p') && finalizados.has(r.id)) return { ...r, status: 'f' as const };
+      return r.status === 'p' && hospedados.has(r.id) ? { ...r, status: 'i' as const } : r;
+    });
+  });
+  readonly bloqueiosCompartilhados = input<Bloqueio[] | null>(null);
+  readonly bloqueiosAlterados = output<void>();
+  private readonly bloqueiosProprios = signal<Bloqueio[]>([]);
+  protected readonly bloqueios = computed(() => this.bloqueiosCompartilhados() ?? this.bloqueiosProprios());
   protected readonly acomodacoes = signal<Acomodacao[]>([]);
   /** Tarifa do dia por acomodação — `${idacomodacao}|${iso}` → valor. */
   protected readonly precos = signal<Map<string, number>>(new Map());
@@ -83,8 +121,8 @@ export abstract class TapeChartStore implements OnInit {
 
   /** Busca livre — casa nome do hóspede, nº da reserva, nome ou nº da acomodação. */
   readonly busca = signal('');
-  /** Status de reserva visíveis nas barras (todos ligados por padrão). */
-  readonly filtroStatus = signal<Set<StatusReserva>>(new Set(['p', 'i', 'f', 'c']));
+  /** Status de reserva visíveis nas barras (histórico sob demanda). */
+  readonly filtroStatus = signal<Set<StatusReserva>>(new Set(['p', 'i']));
   /** Grupos de acomodação recolhidos (por nome do tipo). */
   readonly gruposFechados = signal<Set<string>>(new Set());
   /** Reserva selecionada no painel lateral — clique abre, não navega. */
@@ -195,51 +233,55 @@ export abstract class TapeChartStore implements OnInit {
     this.acomodacoes().filter((a) => !a.abrange_todas),
   );
 
-  /** Quartos físicos ocupados no dia — união reservas ∪ bloqueios, com
-      unidade `abrange_todas` ocupando todos os quartos físicos de uma vez. */
-  private ocupadosIds(iso: string): Set<number> {
-    const s = new Set<number>();
-    const abrange = new Set(
-      this.acomodacoes()
-        .filter((a) => a.abrange_todas)
-        .map((a) => a.id),
-    );
-    const marca = (idacom: number) => {
-      if (abrange.has(idacom)) this.fisicos().forEach((a) => s.add(a.id));
-      else s.add(idacom);
-    };
-    for (const e of this.eventos()) {
-      if (e.status === 'c' || e.status === 'f') continue;
-      if (e.entradaprevista <= iso && iso < e.saidaprevista) marca(e.idacomodacao);
+  protected readonly inventario = computed(() => {
+    const dias = this.modo() === 'mes' ? this.mesSemanas().flat() : this.dias();
+    const hoje = this.hojeIso;
+    const datas = new Set([hoje, ...dias.map((dia) => this.isoLocal(dia))]);
+    const resultado = new Map<string, { reservados: number; bloqueados: number; livres: number }>();
+    const quartos = this.fisicos();
+    for (const iso of datas) {
+      let reservados = 0;
+      let bloqueados = 0;
+      let livres = 0;
+      for (const q of quartos) {
+        const reservado = this.eventosDe(q.id).some(e => e.status !== 'c' &&
+          (e.status !== 'f' || iso < hoje) &&
+          e.entradaprevista <= iso && iso < e.saidaprevista);
+        const bloqueado = this.bloqueiosDe(q.id).some(b => b.inicio <= iso && iso <= b.fim);
+        if (reservado) reservados++;
+        if (bloqueado) bloqueados++;
+        if (!reservado && !bloqueado) livres++;
+      }
+      resultado.set(iso, { reservados, bloqueados, livres });
     }
-    for (const b of this.bloqueios()) {
-      if (b.inicio <= iso && iso < b.fim) marca(b.idacomodacao);
-    }
-    return s;
-  }
+    return resultado;
+  });
 
-  /** Indicadores do dia corrente — dados reais da grade já carregada. */
   protected readonly kpis = computed(() => {
     const hoje = this.hojeIso;
-    let chegadas = 0;
-    let saidas = 0;
-    for (const e of this.eventos()) {
-      if (e.status === 'c' || e.status === 'f') continue;
-      // <= hoje: pendente atrasada segue precisando de check-in — mesmo
-      // critério do podeCheckin e da coluna Chegadas do painel.
-      if (e.entradaprevista <= hoje && e.status === 'p' && hoje < e.saidaprevista) chegadas++;
-      if (e.saidaprevista === hoje && e.status === 'i') saidas++;
-    }
     const total = this.fisicos().length;
-    const ocupReal = this.ocupadosIds(hoje).size;
+    const livres = this.inventario().get(hoje)?.livres ?? total;
+    const ocupadas = total - livres;
+    const eventos = this.eventos();
+
     return {
-      ocupadas: ocupReal,
-      livres: Math.max(0, total - ocupReal),
-      chegadas,
-      saidas,
-      bloqueios: this.bloqueios().filter((b) => b.fim > hoje).length,
-      ocupPct: total > 0 ? Math.round((ocupReal / total) * 100) : 0,
+      ocupadas,
+      livres,
+      chegadas: eventos.filter((r) => this.podeCheckin(r)).length,
+      saidas: eventos.filter((r) => r.status === 'i' && r.saidaprevista === hoje).length,
+      bloqueios: this.bloqueios().filter((b) => b.fim >= hoje).length,
+      ocupPct: total > 0 ? Math.round((ocupadas / total) * 100) : 0,
     };
+  });
+
+  protected readonly prontos = computed(() => {
+    const ocupados = new Set(this.hospedados().map(r => r.idacomodacao));
+    if (this.acomodacoes().some(a => a.abrange_todas && ocupados.has(a.id))) return 0;
+    return this.fisicos().filter(a => {
+      const q = this.quartoDe(a.id);
+      return q && !ocupados.has(a.id) && q.status_hoje !== 'i' && !q.bloqueado &&
+        q.limpeza_pendente === 0 && q.manut_aberta === 0;
+    }).length;
   });
 
   private readonly STATUS: Record<StatusReserva, { rotulo: string }> = {
@@ -272,18 +314,22 @@ export abstract class TapeChartStore implements OnInit {
     return m;
   });
 
-  protected readonly arrastando = signal<{ r: ReservaResumo; dx: number; dy: number } | null>(
+  protected readonly arrastando = signal<{ r: ReservaResumo; dx: number; dy: number; alvoId: number | null } | null>(
     null,
   );
+  protected readonly ajusteEstadia = signal<{
+    id: number;
+    entrada: string;
+    saida: string;
+    geo: { l: number; w: number } | null;
+    aviso: string;
+  } | null>(null);
   /** Destino do arraste: quarto/datas alvo + se há conflito (preview live). */
   protected readonly arrasteInfo = computed(() => {
     const a = this.arrastando();
     if (!a) return null;
     const d = Math.round(a.dx / COL_W);
-    const rows = Math.round(a.dy / ROW_H);
-    const lista = this.acomodacoes();
-    const idx = lista.findIndex((x) => x.id === a.r.idacomodacao);
-    const alvo = lista[idx + rows] ?? null;
+    const alvo = this.acomodacoes().find(q => q.id === a.alvoId) ?? null;
     const entrada = this.addDias(this.parseDia(a.r.entradaprevista), d);
     const saida = this.addDias(this.parseDia(a.r.saidaprevista), d);
     const entIso = this.isoLocal(entrada);
@@ -309,7 +355,7 @@ export abstract class TapeChartStore implements OnInit {
     }
     for (const b of this.bloqueios()) {
       if (b.idacomodacao !== idacom && !abrangeIds.has(b.idacomodacao) && !alvoAbrange) continue;
-      if (b.inicio < sai && ent < b.fim) return true;
+      if (b.inicio < sai && ent <= b.fim) return true;
     }
     return false;
   }
@@ -322,11 +368,19 @@ export abstract class TapeChartStore implements OnInit {
   /** Timer do debounce realtime — cancelado no destroy com o drag. */
   private rtTimer: ReturnType<typeof setTimeout> | null = null;
 
-  private agendarRecarga(): void {
+  private pendencias = { eventos: false, tarifas: false, acomodacoes: false };
+  private agendarRecarga(eventos: boolean, tarifas: boolean, acomodacoes: boolean): void {
+    this.pendencias.eventos ||= eventos;
+    this.pendencias.tarifas ||= tarifas;
+    this.pendencias.acomodacoes ||= acomodacoes;
     if (this.rtTimer) clearTimeout(this.rtTimer);
     this.rtTimer = setTimeout(() => {
       this.rtTimer = null;
-      this.carregarEventos();
+      const p = this.pendencias;
+      this.pendencias = { eventos: false, tarifas: false, acomodacoes: false };
+      if (p.acomodacoes) this.carregarAcomodacoes();
+      if (p.eventos) this.carregarEventos(false, true);
+      if (p.tarifas) this.carregarPrecos();
     }, 400);
   }
 
@@ -335,28 +389,62 @@ export abstract class TapeChartStore implements OnInit {
       this.dragCleanup?.();
       if (this.rtTimer) clearTimeout(this.rtTimer);
     });
-    let ultimo = -1;
+    this.checkoutsConfirmados.confirmado$.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.carregarEventos(false, this.gradePronta()));
+    fromEvent(this.documento, 'visibilitychange').pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (this.documento.visibilityState === 'visible') this.carregarEventos(false, this.gradePronta());
+    });
+    let anteriores: number[] | null = null;
     effect(() => {
-      const v = this.rt.mudanca('reserva', 'acomodacao', 'bloqueio');
-      if (ultimo < 0) {
-        ultimo = v;
-        return;
-      }
-      if (v !== ultimo) {
-        ultimo = v;
-        // debounce — rajada de deltas (sync do channel manager, vários
-        // check-ins) vira 1 reload em vez de 3 requests por delta.
-        this.agendarRecarga();
+      const compartilhados = this.bloqueiosCompartilhados() !== null;
+      const atuais = [
+        this.rt.mudanca('reserva'),
+        this.rt.mudanca('bloqueio'),
+        this.rt.mudanca('tarifa_periodo', 'tarifa_ocupacao'),
+        this.rt.mudanca('acomodacao'),
+      ];
+      const prev = anteriores;
+      anteriores = atuais;
+      if (!prev) return;
+      const mudou = atuais.map((v, i) => v !== prev[i]);
+      if (mudou.some(Boolean)) {
+        this.agendarRecarga(mudou[0] || (!compartilhados && mudou[1]) || mudou[3], mudou[2] || mudou[3], mudou[3]);
       }
     });
   }
 
   ngOnInit(): void {
-    this.acomodacoesApi.listarAcomodacoes(1, 200, true).subscribe({
-      next: (p) => this.acomodacoes.set(p.items),
-      error: (e) => this.notify.erro(e),
-    });
+    this.carregarAcomodacoes();
     this.carregarEventos();
+  }
+
+  recarregarGrade(): void {
+    this.carregarAcomodacoes();
+    this.carregarEventos(true, this.gradePronta());
+  }
+
+  private seqAcomodacoes = 0;
+  private carregarAcomodacoes(): void {
+    const seq = ++this.seqAcomodacoes;
+    this.carregandoAcomodacoes.set(true);
+    this.erroAcomodacoes.set(false);
+    this.acomodacoesApi.listarAcomodacoes(1, 200, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (p) => {
+        if (seq !== this.seqAcomodacoes) return;
+        this.carregandoAcomodacoes.set(false);
+        if (!Array.isArray(p?.items)) {
+          this.erroAcomodacoes.set(true);
+          return;
+        }
+        this.acomodacoes.set(p.items);
+        this.acomodacoesConsultadas.set(true);
+      },
+      error: () => {
+        if (seq !== this.seqAcomodacoes) return;
+        this.carregandoAcomodacoes.set(false);
+        this.erroAcomodacoes.set(true);
+      },
+    });
   }
 
   nav(d: number): void {
@@ -373,28 +461,7 @@ export abstract class TapeChartStore implements OnInit {
   /** Muda o modo de exibição; agenda/mês reaproveitam a janela carregada. */
   ver(m: 'tape' | 'mes' | 'agenda'): void {
     this.modo.set(m);
-    if (m === 'mes') this.carregarMes();
-  }
-
-  /** O mês inteiro precisa estar carregado — busca a grade do período. */
-  private carregarMes(): void {
-    this.carregando.set(true);
-    const seq = ++this.seqEv;
-    const ref = this.janelaInicio();
-    const ini = this.isoLocal(new Date(ref.getFullYear(), ref.getMonth(), 1));
-    const fim = this.isoLocal(new Date(ref.getFullYear(), ref.getMonth() + 1, 1));
-    this.reservasApi.eventosReserva(ini, fim).subscribe({
-      next: (ev) => {
-        if (seq !== this.seqEv) return;
-        this.eventos.set(ev);
-        this.carregando.set(false);
-      },
-      error: (e) => {
-        if (seq !== this.seqEv) return;
-        this.carregando.set(false);
-        this.notify.erro(e);
-      },
-    });
+    this.carregarEventos();
   }
 
   /** Visão mês → clique num dia abre o tape naquela data. */
@@ -420,34 +487,55 @@ export abstract class TapeChartStore implements OnInit {
   // janela antiga não sobrescreve nem mistura com a leitura mais nova.
   private seqEv = 0;
 
-  carregarEventos(): void {
-    this.carregando.set(true);
+  carregarEventos(atualizarPrecos = true, emFundo = false): void {
+    if (!emFundo) {
+      this.carregando.set(true);
+      this.periodo.set(null);
+    }
+    this.erroGrade.set(false);
+    this.atualizandoEventos.set(true);
     const seq = ++this.seqEv;
-    const ini = this.isoLocal(this.dias()[0]);
-    const fim = this.isoLocal(this.addDias(this.dias()[0], this.janelaDias()));
-    this.reservasApi.eventosReserva(ini, fim).subscribe({
-      next: (ev) => {
+    const { ini, fim } = this.intervaloGrade();
+    forkJoin({
+      eventos: this.reservasApi.eventosReserva(ini, fim),
+      bloqueios: this.bloqueiosCompartilhados() === null ? this.reservasApi.bloqueios() : of(null),
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: ({ eventos, bloqueios }) => {
         if (seq !== this.seqEv) return;
-        this.eventos.set(ev);
+        this.atualizandoEventos.set(false);
         this.carregando.set(false);
-      },
-      error: (e) => {
-        if (seq !== this.seqEv) return;
-        this.carregando.set(false);
-        this.notify.erro(e);
-      },
-    });
-    this.reservasApi.bloqueios().subscribe({
-      next: (b) => {
-        if (seq === this.seqEv) this.bloqueios.set(b);
+        if (!Array.isArray(eventos) || (bloqueios !== null && !Array.isArray(bloqueios))) {
+          this.erroGrade.set(true);
+          return;
+        }
+        this.janelaConsultada.set(`${ini}/${fim}`);
+        this.eventosRecebidos.set(eventos);
+        if (bloqueios !== null) this.bloqueiosProprios.set(bloqueios);
+        const atual = this.selecionada();
+        if (atual) this.selecionada.set(eventos.find(r => r.id === atual.id) ?? null);
       },
       error: () => {
-        if (seq === this.seqEv) this.bloqueios.set([]);
+        if (seq !== this.seqEv) return;
+        this.erroGrade.set(true);
+        this.atualizandoEventos.set(false);
+        this.carregando.set(false);
       },
     });
-    this.reservasApi.precosGrade(ini, fim).subscribe({
+    if (atualizarPrecos) this.carregarPrecos();
+  }
+
+  private intervaloGrade(): { ini: string; fim: string } {
+    const dias = this.modo() === 'mes' ? this.mesSemanas().flat() : this.dias();
+    return { ini: this.isoLocal(dias[0]), fim: this.isoLocal(this.addDias(dias[dias.length - 1], 1)) };
+  }
+
+  private seqPrecos = 0;
+  private carregarPrecos(): void {
+    const { ini, fim } = this.intervaloGrade();
+    const seq = ++this.seqPrecos;
+    this.reservasApi.precosGrade(ini, fim).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (ps) => {
-        if (seq === this.seqEv)
+        if (seq === this.seqPrecos)
           this.precos.set(
             new Map(
               ps.map((p) => [`${p.idacomodacao}|${p.dia.slice(0, 10)}`, Number(p.valor)] as const),
@@ -455,7 +543,7 @@ export abstract class TapeChartStore implements OnInit {
           );
       },
       error: () => {
-        if (seq === this.seqEv) this.precos.set(new Map());
+        if (seq === this.seqPrecos) this.precos.set(new Map());
       },
     });
   }
@@ -467,20 +555,21 @@ export abstract class TapeChartStore implements OnInit {
     return v.toLocaleString('pt-BR', {
       style: 'currency',
       currency: 'BRL',
-      maximumFractionDigits: 0,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
     });
   }
 
   /** Quantas acomodações seguem livres no dia (sem reserva nem bloqueio). */
   livresEm(d: Date): number {
-    return Math.max(0, this.fisicos().length - this.ocupadosIds(this.isoLocal(d)).size);
+    return this.inventario().get(this.isoLocal(d))?.livres ?? 0;
   }
 
   /** Ocupação % do dia — rodapé estilo PMS (100 = lotado). */
   ocupacaoPct(d: Date): number {
     const total = this.fisicos().length;
     if (total === 0) return 0;
-    return Math.round((this.ocupadosIds(this.isoLocal(d)).size / total) * 100);
+    return Math.round(((this.inventario().get(this.isoLocal(d))?.reservados ?? 0) / total) * 100);
   }
 
   /** Posição X da linha "agora" — só quando hoje está dentro da janela. */
@@ -500,10 +589,11 @@ export abstract class TapeChartStore implements OnInit {
   }
 
   /** Mesma semântica do mapa: bloqueado > hospedado > chega hoje > livre. */
-  statusQuarto(idacomodacao: number): 'bloq' | 'ocup' | 'pend' | 'livre' {
+  statusQuarto(idacomodacao: number): 'bloq' | 'ocup' | 'pend' | 'livre' | 'conferir' {
     const q = this.quartoDe(idacomodacao);
     if (!q) return 'livre';
     if (q.bloqueado) return 'bloq';
+    if (q.status_hoje === 'i' && q.idreserva_hoje != null && this.checkoutsConfirmados.ids().has(q.idreserva_hoje)) return 'conferir';
     if (q.status_hoje === 'i') return 'ocup';
     if (q.status_hoje === 'p') return 'pend';
     return 'livre';
@@ -517,18 +607,21 @@ export abstract class TapeChartStore implements OnInit {
         return 'Ocupado';
       case 'pend':
         return 'Chega hoje';
+      case 'conferir':
+        return 'A confirmar';
       default:
         return 'Livre';
     }
   }
 
   bloqueiosDe(idacomodacao: number): Bloqueio[] {
-    return this.bloqueios().filter((b) => b.idacomodacao === idacomodacao);
+    return this.bloqueios().filter(b => b.idacomodacao === idacomodacao ||
+      this.acomodacoes().some(a => a.abrange_todas && a.id === b.idacomodacao));
   }
 
   /** Geometria do overlay de bloqueio — célula inteira (bloqueio é diária cheia). */
   bloqGeo(b: Bloqueio): { l: number; w: number } | null {
-    return this.geoIntervalo(b.inicio, b.fim, false);
+    return this.geoIntervalo(b.inicio, this.isoLocal(this.addDias(this.parseDia(b.fim), 1)), false);
   }
 
   acaoNoQuarto(q: MapaQuarto, acao: 'bloquear' | 'desbloquear' | 'limpar' | 'manut'): void {
@@ -546,7 +639,8 @@ export abstract class TapeChartStore implements OnInit {
     this.reservasApi.desbloquear(b.id).subscribe({
       next: () => {
         this.notify.ok('Bloqueio removido.');
-        this.carregarEventos();
+        if (this.bloqueiosCompartilhados() !== null) this.bloqueiosAlterados.emit();
+        else this.carregarEventos(false);
       },
       error: (e) => this.notify.erro(e),
     });
@@ -574,24 +668,29 @@ export abstract class TapeChartStore implements OnInit {
     const jIni = this.dias()[0];
     const jFim = this.addDias(jIni, this.janelaDias());
     const clipIni = ini < jIni;
-    const clipFim = fim > jFim;
+    const clipFim = fim >= jFim;
     const s = clipIni ? jIni : ini;
     const e = clipFim ? jFim : fim;
-    if (e <= s) return null;
+    if (fim < jIni || ini >= jFim || (fim <= jIni && !meiaCel)) return null;
     const recuo = meiaCel ? MEIA_CEL : 0;
     const l = ((s.getTime() - jIni.getTime()) / DIA_MS) * COL_W + (clipIni ? 0 : recuo);
-    const dir = ((e.getTime() - jIni.getTime()) / DIA_MS) * COL_W - (clipFim ? 0 : recuo);
+    const dir = ((e.getTime() - jIni.getTime()) / DIA_MS) * COL_W + (clipFim ? 0 : recuo);
     const w = dir - l - 3;
     return { l, w: Math.max(w, 18) };
   }
 
   iniciarArraste(r: ReservaResumo, ev: MouseEvent): void {
-    if (r.status !== 'p' || ev.button !== 0) return;
+    if (r.status !== 'p' || ev.button !== 0 || this.dragCleanup || this.salvandoDestino()) return;
     ev.preventDefault();
     this.drag = { r, x0: ev.clientX, y0: ev.clientY };
+    const alvoEm = (e: MouseEvent) => {
+      const linha = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-quarto]');
+      return linha ? Number(linha.dataset['quarto']) : null;
+    };
     const mover = (e: MouseEvent) =>
       this.arrastando.set({
         r,
+        alvoId: alvoEm(e),
         dx: e.clientX - this.drag!.x0,
         dy: e.clientY - this.drag!.y0,
       });
@@ -601,6 +700,7 @@ export abstract class TapeChartStore implements OnInit {
       this.dragCleanup = null;
       const dx = e.clientX - this.drag!.x0;
       const dy = e.clientY - this.drag!.y0;
+      this.arrastando.set({ r, dx, dy, alvoId: alvoEm(e) });
       const info = this.arrasteInfo();
       this.drag = null;
       this.arrastando.set(null);
@@ -616,22 +716,7 @@ export abstract class TapeChartStore implements OnInit {
         );
         return;
       }
-      this.reservasApi
-        .remanejar(r.id, {
-          idacomodacao: alvo.id,
-          entradaprevista: info.entIso,
-          saidaprevista: info.saiIso,
-        })
-        .subscribe({
-        next: () => {
-          this.notify.ok(`Reserva de ${r.cliente_nome} remanejada para ${alvo.nome}.`);
-          this.carregarEventos();
-        },
-        error: (err) => {
-          this.notify.erro(err);
-          this.carregarEventos();
-        },
-      });
+      void this.confirmarDestino(r, alvo.id, info.entIso, info.saiIso);
     };
     window.addEventListener('mousemove', mover);
     window.addEventListener('mouseup', soltar);
@@ -645,6 +730,8 @@ export abstract class TapeChartStore implements OnInit {
 
   cliqueReserva(r: ReservaResumo): void {
     if (this.suprimirClique) return;
+    this.periodo.set(null);
+    this.editandoDestino.set(false);
     this.selecionada.set(r);
   }
 
@@ -652,8 +739,9 @@ export abstract class TapeChartStore implements OnInit {
     this.selecionada.set(null);
   }
 
-  abrirReserva(r: ReservaResumo): void {
-    void this.router.navigate(['/reservas', r.id]);
+  abrirReserva(r: ReservaResumo, checkout = false): void {
+    const rota = this.router.url.startsWith('/recepcao') ? '/recepcao/reserva' : '/reservas';
+    void this.router.navigate([rota, r.id], { queryParams: checkout ? { acao: 'checkout' } : {} });
   }
 
   /** Check-in rápido direto do painel — mesma ação da tela de reservas. */
@@ -665,7 +753,8 @@ export abstract class TapeChartStore implements OnInit {
         this.checkinEmAndamento.set(false);
         this.notify.ok(`Check-in de ${r.cliente_nome} registrado.`);
         this.selecionada.set(null);
-        this.carregarEventos();
+        this.eventosRecebidos.update(xs => xs.map(x => x.id === r.id ? { ...x, status: 'i' } : x));
+        this.carregarEventos(false, true);
       },
       error: (e) => {
         this.checkinEmAndamento.set(false);
@@ -729,66 +818,122 @@ export abstract class TapeChartStore implements OnInit {
   // ---- redimensionar estadia (handles nas pontas da barra) -------------------
 
   /** Arraste da ponta esquerda ajusta o check-in; da direita, o check-out. */
-  iniciarResize(r: ReservaResumo, ev: MouseEvent, borda: 'inicio' | 'fim'): void {
-    if (r.status !== 'p' || ev.button !== 0) return;
+  iniciarResize(r: ReservaResumo, ev: PointerEvent, borda: 'inicio' | 'fim'): void {
+    if (r.status !== 'p' || ev.button !== 0 || this.dragCleanup || this.salvandoDestino()) return;
     ev.preventDefault();
     ev.stopPropagation();
+    const alca = ev.currentTarget as HTMLElement;
+    const trilho = alca.closest('.tape-scroll');
+    const scroll0 = trilho?.scrollLeft ?? 0;
     const x0 = ev.clientX;
-    const soltar = (e: MouseEvent) => {
-      window.removeEventListener('mouseup', soltar);
+    const ponteiro = ev.pointerId;
+    const entradaOriginal = this.parseDia(r.entradaprevista);
+    const saidaOriginal = this.parseDia(r.saidaprevista);
+
+    const calcular = (x: number) => {
+      const dx = x - x0 + (trilho?.scrollLeft ?? 0) - scroll0;
+      const d = Math.sign(dx) * Math.round(Math.abs(dx) / COL_W);
+      const inicio = this.addDias(entradaOriginal, borda === 'inicio' ? d : 0);
+      const fim = this.addDias(saidaOriginal, borda === 'fim' ? d : 0);
+      const entrada = this.isoLocal(inicio);
+      const saida = this.isoLocal(fim);
+      const valida = this.duracaoValida(inicio, fim);
+      const conflito = valida && this.conflita(r.idacomodacao, entrada, saida, r.id);
+      const aviso = !valida ? 'Estadia de 1 a 30 noites' : conflito ? 'Período indisponível' : '';
+      return { id: r.id, entrada, saida, geo: valida ? this.geoIntervalo(entrada, saida) : null, aviso };
+    };
+    const mover = (e: PointerEvent) => {
+      if (e.pointerId === ponteiro) this.ajusteEstadia.set(calcular(e.clientX));
+    };
+    const limpar = () => {
+      window.removeEventListener('pointermove', mover);
+      window.removeEventListener('pointerup', soltar);
+      alca.removeEventListener('lostpointercapture', limpar);
+      window.removeEventListener('blur', limpar);
+      if (alca.hasPointerCapture(ponteiro)) alca.releasePointerCapture(ponteiro);
+      this.ajusteEstadia.set(null);
       this.dragCleanup = null;
-      const d = Math.round((e.clientX - x0) / COL_W);
+    };
+    const soltar = (e: PointerEvent) => {
+      if (e.pointerId !== ponteiro) return;
+      const { entrada, saida } = calcular(e.clientX);
+      limpar();
       this.suprimirClique = true;
       setTimeout(() => (this.suprimirClique = false), 0);
-      if (d === 0) return;
-      const entrada = this.addDias(this.parseDia(r.entradaprevista), borda === 'inicio' ? d : 0);
-      const saida = this.addDias(this.parseDia(r.saidaprevista), borda === 'fim' ? d : 0);
-      if (saida <= entrada || saida.getTime() - entrada.getTime() > 30 * DIA_MS) {
-        this.notify.aviso('A estadia precisa ter entre 1 e 30 noites.');
-        return;
+      if (entrada !== r.entradaprevista || saida !== r.saidaprevista) {
+        void this.confirmarDestino(r, r.idacomodacao, entrada, saida);
       }
-      const entIso = this.isoLocal(entrada);
-      const saiIso = this.isoLocal(saida);
-      if (this.conflita(r.idacomodacao, entIso, saiIso, r.id)) {
-        this.notify.aviso('O novo período conflita com outra reserva ou bloqueio.');
-        return;
-      }
-      this.reservasApi
-        .remanejar(r.id, { idacomodacao: r.idacomodacao, entradaprevista: entIso, saidaprevista: saiIso })
-        .subscribe({
-          next: () => {
-            this.notify.ok(`Estadia de ${r.cliente_nome} ajustada (${entIso} → ${saiIso}).`);
-            this.carregarEventos();
-          },
-          error: (err) => {
-            this.notify.erro(err);
-            this.carregarEventos();
-          },
-        });
     };
-    window.addEventListener('mouseup', soltar);
-    this.dragCleanup = () => window.removeEventListener('mouseup', soltar);
+    alca.setPointerCapture(ponteiro);
+    alca.addEventListener('lostpointercapture', limpar);
+    window.addEventListener('blur', limpar);
+    window.addEventListener('pointermove', mover);
+    window.addEventListener('pointerup', soltar);
+    this.dragCleanup = limpar;
+  }
+
+  private duracaoValida(entrada: Date, saida: Date): boolean {
+    const noites = Math.round((saida.getTime() - entrada.getTime()) / DIA_MS);
+    return noites >= 1 && noites <= 30;
+  }
+
+  async confirmarDestino(r: ReservaResumo, quarto: number, entrada: string, saida: string): Promise<void> {
+    if (this.salvandoDestino() || r.status !== 'p') return;
+    const alvo = this.acomodacoes().find(a => a.id === quarto);
+    if (!alvo || !this.duracaoValida(this.parseDia(entrada), this.parseDia(saida))) {
+      this.notify.aviso('Escolha o quarto e uma estadia de 1 a 30 noites.');
+      return;
+    }
+    if (this.conflita(quarto, entrada, saida, r.id)) {
+      this.notify.aviso('Há uma reserva ou bloqueio no período escolhido.');
+      return;
+    }
+    const data = (iso: string) => this.parseDia(iso).toLocaleDateString('pt-BR');
+    this.salvandoDestino.set(true);
+    const ok = await this.confirm.perguntar(
+      `De ${r.acomodacao_nome} nº ${r.acomodacao_numero} (${data(r.entradaprevista)} a ${data(r.saidaprevista)}) para ${alvo.nome} nº ${alvo.numero} (${data(entrada)} a ${data(saida)}).`,
+      { titulo: `Remanejar ${r.cliente_nome}?`, confirmar: 'Confirmar alteração' });
+    if (!ok) { this.salvandoDestino.set(false); return; }
+    this.reservasApi.remanejar(r.id, { idacomodacao: quarto, entradaprevista: entrada, saidaprevista: saida }).subscribe({
+      next: () => {
+        this.salvandoDestino.set(false);
+        this.editandoDestino.set(false);
+        this.notify.ok('Reserva remanejada.');
+        this.carregarEventos();
+      },
+      error: e => { this.salvandoDestino.set(false); this.notify.erro(e); this.carregarEventos(); },
+    });
+  }
+
+  indisponivel(a: Acomodacao, d: Date): boolean {
+    const iso = this.isoLocal(d);
+    return this.conflita(a.id, iso, this.isoLocal(this.addDias(d, 1)), -1);
   }
 
   novaReservaEm(a: Acomodacao, d: Date): void {
-    this.novaReserva.emit({
-      idacomodacao: a.id,
-      entrada: this.isoLocal(d),
-      saida: this.isoLocal(this.addDias(d, 1)),
-    });
+    const iso = this.isoLocal(d);
+    const p = this.periodo();
+    if (p && a.id === p.quarto.id && iso > p.entrada) {
+      this.reservarAte(iso);
+    } else if (!this.indisponivel(a, d)) {
+      this.fecharSel();
+      this.periodo.set({ quarto: a, entrada: iso });
+    }
+  }
+
+  reservarAte(saida: string): void {
+    const p = this.periodo();
+    if (!p) return;
+    if (!saida || saida <= p.entrada || this.conflita(p.quarto.id, p.entrada, saida, -1)) {
+      this.notify.aviso('Escolha uma saída após a entrada, com todas as noites disponíveis.');
+      return;
+    }
+    this.periodo.set(null);
+    this.novaReserva.emit({ idacomodacao: p.quarto.id, entrada: p.entrada, saida });
   }
 
   stRotulo(s: StatusReserva): string {
     return this.STATUS[s]?.rotulo ?? s;
-  }
-
-  nomeCompleto(nome: string): string {
-    return nome
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean)
-      .map((p) => p[0].toUpperCase() + p.slice(1).toLowerCase())
-      .join(' ');
   }
 
   parseDia(s: string): Date {

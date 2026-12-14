@@ -7,6 +7,7 @@ pub struct Cliente {
     pub id: i64,
     pub nome: String,
     pub cpf: String,
+    pub internacional: bool,
     pub data_nascimento: NaiveDate,
     pub email: Option<String>,
     pub telefone: Option<String>,

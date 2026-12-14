@@ -3,6 +3,52 @@ use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 
+#[derive(Debug, FromRow, Serialize)]
+pub struct IdentidadeVisual {
+    pub nome: Option<String>,
+    pub primaria: Option<String>,
+    pub secundaria: Option<String>,
+    pub destaque: Option<String>,
+    pub version: i64,
+    pub logo_versao: Option<i64>,
+    pub icone_versao: Option<i64>,
+    #[serde(skip)]
+    pub icone_caminho: Option<String>,
+    #[sqlx(json)]
+    pub aparencia: AparenciaInterface,
+}
+
+#[derive(Debug, Default, Deserialize, Serialize)]
+pub struct AparenciaInterface {
+    pub cor_icones: Option<String>,
+    pub cor_icones_menu: Option<String>,
+    pub preenchimento_icones: Option<u8>,
+    pub peso_icones: Option<u16>,
+    pub grau_icones: Option<i16>,
+    pub tamanho_optico_icones: Option<u8>,
+    pub grafico_primaria: Option<String>,
+    pub grafico_secundaria: Option<String>,
+    pub grafico_terciaria: Option<String>,
+    pub fundo_cartoes: Option<String>,
+    pub borda_cartoes: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct DadosIdentidadeVisual {
+    pub nome: Option<String>,
+    pub primaria: Option<String>,
+    pub secundaria: Option<String>,
+    pub destaque: Option<String>,
+    pub version: i64,
+    pub aparencia: Option<AparenciaInterface>,
+}
+
+pub enum AlteracaoLogo {
+    Manter,
+    Restaurar,
+    Substituir { nome: String, caminho: String },
+}
+
 #[derive(Debug, Clone, FromRow, Serialize)]
 pub struct Estabelecimento {
     pub id: i64,

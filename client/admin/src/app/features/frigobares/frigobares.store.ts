@@ -1,6 +1,6 @@
 // Lógica e estado de frigobares — separada da camada de UI (frigobares.component.ts).
 // O componente herda os membros; templates e comportamento não mudam.
-import { computed, inject, signal, OnInit, effect, Directive } from '@angular/core';
+import { computed, inject, signal, OnInit, effect, Directive, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, Validators } from '@angular/forms';
 import { EstoqueApi } from '@core/api/estoque.api';
@@ -10,21 +10,27 @@ import { Acomodacao } from '@core/models/catalogo.models';
 import { CategoriaEstoque, ItemEstoque } from '@core/models/estoque.models';
 import { Frigobar, ItemFrigobarView } from '@core/models/frigobares.models';
 import type { ColDef } from 'ag-grid-community';
-import {
-  AcaoDef,
-  AcoesCell,
-  StatusChipCell,
-  TextoSubCell,
-} from '@shared/data-grid/grid-cells';
+import { AcaoDef, AcoesCell, StatusChipCell, TextoSubCell } from '@shared/data-grid/grid-cells';
 import { ConfirmService } from '@core/services/confirm.service';
 import { NotifyService } from '@core/services/notify.service';
 import { RealtimeService } from '@core/services/realtime.service';
 import { AuthStore } from '@core/services/auth.store';
 import { TourService } from '@core/services/tour.service';
+import { finalize, Observable } from 'rxjs';
 
 @Directive()
 export abstract class FrigobaresStore implements OnInit {
   private readonly rt = inject(RealtimeService);
+  private readonly destroyRef = inject(DestroyRef);
+  private pedidoItens = 0;
+
+  private normalizarBusca(texto: string): string {
+    return texto
+      .trim()
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/\p{Diacritic}/gu, '');
+  }
 
   constructor() {
     let ultimo = -1;
@@ -43,7 +49,7 @@ export abstract class FrigobaresStore implements OnInit {
     });
     this.busca.valueChanges
       .pipe(takeUntilDestroyed())
-      .subscribe((v) => this.termo.set(v.trim().toLowerCase()));
+      .subscribe((v) => this.termo.set(this.normalizarBusca(v)));
   }
 
   private readonly estoqueApi = inject(EstoqueApi);
@@ -61,13 +67,15 @@ export abstract class FrigobaresStore implements OnInit {
   protected readonly itens = signal<ItemFrigobarView[]>([]);
   protected readonly detalhe = signal<Frigobar | null>(null);
   protected readonly carregando = signal(true);
+  protected readonly erroLista = signal(false);
+  protected readonly carregandoItens = signal(false);
+  protected readonly erroItens = signal(false);
+  protected readonly repondo = signal(false);
+  protected readonly editandoItens = signal<ReadonlySet<number>>(new Set());
   protected readonly busca = new FormControl('', { nonNullable: true });
   /** Termo da busca já normalizado — alimenta o filtro instantâneo. */
   protected readonly termo = signal('');
-  protected readonly buscaFoco = signal(false);
   protected readonly apenasAtivos = signal(false);
-  /** Linhas fantasma exibidas enquanto a lista carrega. */
-  protected readonly skel = [1, 2, 3, 4, 5];
   protected readonly num = num;
 
   // drawer criar/editar
@@ -86,6 +94,13 @@ export abstract class FrigobaresStore implements OnInit {
   protected readonly categoriaSel = signal<number | ''>('');
   protected readonly itemSel = signal<number | null>(null);
   protected readonly qtdSel = signal(1);
+  protected readonly saldoProduto = computed(
+    () => this.itensEstoque().find((i) => i.id === this.itemSel())?.quantidade ?? null,
+  );
+  protected readonly podeRepor = computed(
+    () =>
+      !!this.itemSel() && Number.isInteger(this.qtdSel()) && this.qtdSel() > 0 && !this.repondo(),
+  );
 
   protected readonly itensDaCategoria = computed(() =>
     this.itensEstoque().filter(
@@ -99,31 +114,28 @@ export abstract class FrigobaresStore implements OnInit {
     return this.acomodacoes().filter((a) => a.ativo || a.id === atual);
   });
 
-  /** Frigobares ativos — selo dourado do cabeçalho. */
   protected readonly ativos = computed(() => this.frigobares().filter((f) => f.ativo).length);
 
-  /** Filtro instantâneo: modelo, patrimônio ou acomodação (nome/número). */
-  // -- AG Grid -----------------------------------------------------------------
   protected readonly colunas: ColDef<Frigobar>[] = [
     {
-      headerName: 'Frigobar',
-      field: 'modelo',
-      flex: 1.4,
-      minWidth: 180,
+      headerName: 'Acomodação',
+      minWidth: 175,
+      flex: 1.3,
+      valueGetter: ({ data }) => (data ? this.rotuloAcomodacao(data.idacomodacao) : ''),
       cellRenderer: TextoSubCell,
       cellRendererParams: {
-        titulo: (f: Frigobar) => f.modelo || `Frigobar #${f.id}`,
-        sub: (f: Frigobar) => (f.patrimonio ? `Patrimônio ${f.patrimonio} · ` : '') + `#${f.id}`,
+        titulo: (f: Frigobar) => this.rotuloAcomodacao(f.idacomodacao),
       },
     },
     {
-      headerName: 'Acomodação',
-      flex: 1.2,
-      minWidth: 160,
+      headerName: 'Frigobar',
+      minWidth: 180,
+      flex: 1,
+      valueGetter: ({ data }) => (data ? this.identificacao(data) : ''),
       cellRenderer: TextoSubCell,
       cellRendererParams: {
-        titulo: (f: Frigobar) => this.nomeAcomodacao(f.idacomodacao),
-        sub: (f: Frigobar) => `Nº ${this.numAcomodacao(f.idacomodacao)}`,
+        titulo: (f: Frigobar) => f.modelo || `Frigobar #${f.id}`,
+        sub: (f: Frigobar) => (f.patrimonio ? `Patrimônio ${f.patrimonio}` : ''),
       },
     },
     {
@@ -134,6 +146,8 @@ export abstract class FrigobaresStore implements OnInit {
       cellRendererParams: {
         rotulo: (f: Frigobar) => (f.ativo ? 'Ativo' : 'Inativo'),
         tom: (f: Frigobar) => (f.ativo ? 'ok' : 'neutro'),
+        title: (f: Frigobar) =>
+          this.auth.isAdmin() ? (f.ativo ? 'Desativar frigobar' : 'Ativar frigobar') : '',
         onClick: (f: Frigobar) => {
           if (this.auth.isAdmin()) this.statusFrigobar(f, !f.ativo);
         },
@@ -141,15 +155,21 @@ export abstract class FrigobaresStore implements OnInit {
     },
     {
       headerName: 'Ações',
-      width: 135,
+      width: 244,
+      minWidth: 244,
       sortable: false,
       filter: false,
       resizable: false,
       cellRenderer: AcoesCell,
       cellRendererParams: {
         acoes: (f: Frigobar): AcaoDef<Frigobar>[] => [
+          {
+            icone: 'inventory_2',
+            titulo: 'Itens e reposição',
+            rotulo: 'Itens e reposição',
+            onClick: (x) => this.ver(x),
+          },
           { icone: 'edit', titulo: 'Editar frigobar', onClick: (x) => this.abrirForm(x) },
-          { icone: 'visibility', titulo: 'Ver itens e repor', onClick: (x) => this.ver(x) },
           ...(this.auth.isAdmin()
             ? [
                 {
@@ -170,34 +190,40 @@ export abstract class FrigobaresStore implements OnInit {
     return this.frigobares().filter((f) => {
       if (this.apenasAtivos() && !f.ativo) return false;
       if (!q) return true;
-      return (
-        (f.modelo ?? '').toLowerCase().includes(q) ||
-        (f.patrimonio ?? '').toLowerCase().includes(q) ||
-        String(f.id).includes(q) ||
-        this.nomeAcomodacao(f.idacomodacao).toLowerCase().includes(q) ||
-        this.numAcomodacao(f.idacomodacao).includes(q)
+      return [this.identificacao(f), String(f.id), this.rotuloAcomodacao(f.idacomodacao)].some(
+        (valor) => this.normalizarBusca(valor).includes(q),
       );
     });
   });
 
   ngOnInit(): void {
-    // Boot consolidado — 4 leituras em 1 request.
-    this.frigobaresApi.painelFrigobares().subscribe({
-      next: (p) => {
-        this.frigobares.set(p.frigobares);
-        this.acomodacoes.set(p.acomodacoes);
-        this.itensEstoque.set(p.itens);
-        this.categorias.set(p.categorias.filter((x) => x.ativo));
-        this.carregando.set(false);
-      },
-      error: (e) => {
-        this.carregando.set(false);
-        this.notify.erro(e);
-      },
-    });
+    this.carregarPainel();
+  }
+
+  carregarPainel(): void {
+    this.erroLista.set(false);
+    this.carregando.set(true);
+    this.frigobaresApi
+      .painelFrigobares()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (p) => {
+          this.frigobares.set(p.frigobares);
+          this.acomodacoes.set(p.acomodacoes);
+          this.itensEstoque.set(p.itens);
+          this.categorias.set(p.categorias.filter((x) => x.ativo));
+          this.carregando.set(false);
+        },
+        error: (e) => {
+          this.erroLista.set(true);
+          this.carregando.set(false);
+          this.notify.erro(e);
+        },
+      });
   }
 
   carregar(): void {
+    if (this.carregando() || this.erroLista()) return;
     this.frigobaresApi.listarFrigobares().subscribe({
       next: (f) => {
         this.frigobares.set(f);
@@ -210,18 +236,19 @@ export abstract class FrigobaresStore implements OnInit {
     });
   }
 
-  nomeAcomodacao(id: number): string {
-    return this.acomodacoes().find((a) => a.id === id)?.nome ?? `#${id}`;
+  rotuloAcomodacao(id: number): string {
+    const a = this.acomodacoes().find((acomodacao) => acomodacao.id === id);
+    return a ? `${a.nome} · Nº ${a.numero}` : `Acomodação #${id}`;
   }
 
-  numAcomodacao(id: number): string {
-    const a = this.acomodacoes().find((x) => x.id === id);
-    return a ? String(a.numero) : '';
+  identificacao(f: Frigobar): string {
+    const modelo = f.modelo || `Frigobar #${f.id}`;
+    return f.patrimonio ? `${modelo} · Patrimônio ${f.patrimonio}` : modelo;
   }
 
-  categoriaDeItem(iditem: number): string {
+  categoriaDeItem(iditem: number): string | undefined {
     const item = this.itensEstoque().find((i) => i.id === iditem);
-    return this.categorias().find((c) => c.id === item?.idcategoria)?.nome ?? '—';
+    return this.categorias().find((c) => c.id === item?.idcategoria)?.nome;
   }
 
   totalItens(): number {
@@ -233,7 +260,7 @@ export abstract class FrigobaresStore implements OnInit {
   }
 
   onEsc(): void {
-    if (this.tour.ativo()) return;
+    if (this.tour.ativo() || this.confirm.atual()) return;
     if (this.detalhe()) this.fecharDetalhe();
     else if (this.drawerAberto()) this.fecharDrawer();
   }
@@ -254,7 +281,6 @@ export abstract class FrigobaresStore implements OnInit {
     }
     this.drawerAberto.set(true);
     document.body.style.overflow = 'hidden';
-    setTimeout(() => document.getElementById('fr-modelo')?.focus(), 260);
   }
 
   fecharDrawer(): void {
@@ -328,7 +354,8 @@ export abstract class FrigobaresStore implements OnInit {
   // ---- detalhe (modal) --------------------------------------------------------
 
   ver(f: Frigobar): void {
-    this.detalhe.set(f);
+    this.itens.set([]);
+    this.detalhe.set({ ...f });
     this.carregarItens(f.id);
     this.categoriaSel.set('');
     this.itemSel.set(null);
@@ -336,49 +363,69 @@ export abstract class FrigobaresStore implements OnInit {
   }
 
   fecharDetalhe(): void {
+    this.pedidoItens++;
     this.detalhe.set(null);
   }
 
   carregarItens(idfrigobar: number): void {
-    this.frigobaresApi.itensFrigobar(idfrigobar).subscribe({
-      next: (i) => this.itens.set(i),
-      error: () => undefined,
-    });
+    if (this.detalhe()?.id !== idfrigobar) return;
+    const pedido = ++this.pedidoItens;
+    this.carregandoItens.set(true);
+    this.erroItens.set(false);
+    this.frigobaresApi
+      .itensFrigobar(idfrigobar)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (i) => {
+          if (pedido !== this.pedidoItens) return;
+          this.itens.set(i);
+          this.carregandoItens.set(false);
+        },
+        error: () => {
+          if (pedido !== this.pedidoItens) return;
+          this.erroItens.set(true);
+          this.carregandoItens.set(false);
+        },
+      });
   }
 
   repor(idfrigobar: number): void {
     const iditem = this.itemSel();
     const quantidade = this.qtdSel();
-    if (!iditem || quantidade < 1) return;
-    this.frigobaresApi.reporItemFrigobar(idfrigobar, iditem, quantidade).subscribe({
-      next: () => {
-        this.notify.ok('Item adicionado.');
-        this.itemSel.set(null);
-        this.qtdSel.set(1);
-        this.carregarItens(idfrigobar);
-        this.estoqueApi.listarItens(1, 200, true).subscribe({
-          next: (p) => this.itensEstoque.set(p.items),
-          error: () => undefined,
-        });
-      },
-      error: (e) => this.notify.erro(e),
-    });
+    if (!iditem || !this.podeRepor()) return;
+    const detalhe = this.detalhe();
+    this.repondo.set(true);
+    this.frigobaresApi
+      .reporItemFrigobar(idfrigobar, iditem, quantidade)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.repondo.set(false)),
+      )
+      .subscribe({
+        next: () => {
+          this.notify.ok('Reposição registrada.');
+          if (this.detalhe() === detalhe) {
+            this.itemSel.set(null);
+            this.qtdSel.set(1);
+          }
+          this.carregarItens(idfrigobar);
+          this.estoqueApi.listarItens(1, 200, true).subscribe({
+            next: (p) => this.itensEstoque.set(p.items),
+            error: () => undefined,
+          });
+        },
+        error: (e) => this.notify.erro(e),
+      });
   }
 
   ajustar(i: ItemFrigobarView, delta: number): void {
     const qtd = i.quantidade + delta;
     if (qtd < 0) return;
-    this.frigobaresApi.atualizarItemFrigobar(i.id, qtd, i.version).subscribe({
-      next: () => this.carregarItens(i.idfrigobar),
-      error: (e) => this.notify.erro(e),
-    });
+    this.alterarItem(i, this.frigobaresApi.atualizarItemFrigobar(i.id, qtd, i.version));
   }
 
   statusItem(i: ItemFrigobarView, ativo: boolean): void {
-    this.frigobaresApi.statusItemFrigobar(i.id, ativo).subscribe({
-      next: () => this.carregarItens(i.idfrigobar),
-      error: (e) => this.notify.erro(e),
-    });
+    this.alterarItem(i, this.frigobaresApi.statusItemFrigobar(i.id, ativo));
   }
 
   async removerItem(i: ItemFrigobarView): Promise<void> {
@@ -387,10 +434,23 @@ export abstract class FrigobaresStore implements OnInit {
       confirmar: 'Remover',
     });
     if (!ok) return;
-    this.frigobaresApi.removerItemFrigobar(i.id).subscribe({
-      next: () => this.carregarItens(i.idfrigobar),
-      error: (e) => this.notify.erro(e),
-    });
+    this.alterarItem(i, this.frigobaresApi.removerItemFrigobar(i.id));
+  }
+
+  private alterarItem(i: ItemFrigobarView, operacao: Observable<unknown>): void {
+    if (this.carregandoItens() || this.editandoItens().has(i.id)) return;
+    this.editandoItens.update((ids) => new Set([...ids, i.id]));
+    operacao
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() =>
+          this.editandoItens.update((ids) => new Set([...ids].filter((id) => id !== i.id))),
+        ),
+      )
+      .subscribe({
+        next: () => this.carregarItens(i.idfrigobar),
+        error: (e) => this.notify.erro(e),
+      });
   }
 
   /** Tour guiado da tela (driver.js) — abre até o drawer de cadastro. */
@@ -399,7 +459,7 @@ export abstract class FrigobaresStore implements OnInit {
       [
         {
           popover: {
-            title: 'Bem-vindo à tela de Frigobares!',
+            title: 'Como usar os frigobares',
             description:
               'Este tour rápido mostra cada parte da tela. Avance com <b>Próximo</b> ' +
               'e feche a qualquer momento no ✕ ou pela tecla Esc.',
@@ -461,53 +521,11 @@ export abstract class FrigobaresStore implements OnInit {
         {
           element: '#tour-tabela',
           popover: {
-            title: 'Lista de frigobares',
-            description:
-              'Cada linha mostra o modelo, o patrimônio e a acomodação onde o ' +
-              'frigobar está instalado.',
-            side: 'top',
-          },
-        },
-        {
-          element: '.ag-row .dg-acao[title="Ver itens e repor"]',
-          skipMissingElement: true,
-          popover: {
             title: 'Itens e reposição',
             description:
-              'O <b>ícone de olho</b> abre o frigobar: veja os itens, ajuste ' +
-              'quantidades com <b>−</b>/<b>+</b> e reponha produtos — a baixa ' +
-              'sai do estoque na hora.',
-            side: 'left',
-          },
-        },
-        {
-          element: '.ag-row .dg-st',
-          skipMissingElement: true,
-          popover: {
-            title: 'Ativar / desativar',
-            description:
-              'Clique no selo para mudar o status entre <b>Ativo</b> e ' +
-              '<b>Inativo</b>. Frigobares inativos ficam fora de uso.',
+              'Encontre a acomodação e selecione <b>Itens e reposição</b> para conferir ' +
+              'as quantidades ou repor produtos do estoque. O consumo é lançado pela tela da reserva.',
             side: 'top',
-          },
-        },
-        {
-          element: '.ag-row .dg-acao',
-          skipMissingElement: true,
-          popover: {
-            title: 'Ações do frigobar',
-            description:
-              '<b>Lápis</b> edita os dados · <b>olho</b> abre os itens · ' +
-              '<b>lixeira</b> exclui (remove também os itens, sempre com confirmação).',
-            side: 'left',
-          },
-        },
-        {
-          popover: {
-            title: 'Pronto!',
-            description:
-              'Você já conhece a tela de Frigobares. Para rever, clique em ' +
-              '<b>Tutorial</b> no topo a qualquer momento.',
           },
         },
       ],

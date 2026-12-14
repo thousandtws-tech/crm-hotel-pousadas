@@ -6,7 +6,7 @@ use axum::response::{IntoResponse, Response};
 use axum::Json;
 use clarituz_application::actor::{Ator, AtorBasico, RequestCtx};
 use clarituz_domain::enums::NivelAcesso;
-use clarituz_domain::DomainError;
+use clarituz_domain::{DomainError, TokenClaims};
 use serde_json::json;
 
 fn unauthorized(msg: &str) -> Response {
@@ -18,7 +18,7 @@ fn unauthorized(msg: &str) -> Response {
 }
 
 #[allow(clippy::result_large_err)] // `Response` é o `Rejection` fixado pelo trait
-fn extrair_ator(parts: &Parts, state: &AppState) -> Result<Ator, Response> {
+fn claims_autenticadas(parts: &Parts, state: &AppState) -> Result<TokenClaims, Response> {
     let token = parts
         .headers
         .get(header::AUTHORIZATION)
@@ -26,11 +26,24 @@ fn extrair_ator(parts: &Parts, state: &AppState) -> Result<Ator, Response> {
         .and_then(|v| v.strip_prefix("Bearer "))
         .ok_or_else(|| unauthorized("Token ausente."))?;
 
-    let claims = state
+    state
         .issuer
         .validar(token)
-        .map_err(|_| unauthorized("Token inválido ou expirado."))?;
+        .map_err(|_| unauthorized("Token inválido ou expirado."))
+}
 
+#[allow(clippy::result_large_err)]
+fn ator_do_crm(claims: TokenClaims) -> Result<Ator, Response> {
+    if claims.iss != TokenClaims::EMISSOR_CRM || claims.nivel == NivelAcesso::Contador.as_i16() {
+        return Err(domain_response(DomainError::proibido(
+            "Esta conta acessa apenas o Portal contábil.",
+        )));
+    }
+    ator_das_claims(claims)
+}
+
+#[allow(clippy::result_large_err)]
+fn ator_das_claims(claims: TokenClaims) -> Result<Ator, Response> {
     let id = claims
         .sub
         .parse::<i64>()
@@ -43,6 +56,58 @@ fn extrair_ator(parts: &Parts, state: &AppState) -> Result<Ator, Response> {
         nivel: NivelAcesso::from_i16(claims.nivel),
         financeiro: claims.financeiro,
     })
+}
+
+async fn contador_ativo(claims: TokenClaims, state: &AppState) -> Result<Ator, Response> {
+    let nivel = NivelAcesso::Contador.as_i16();
+    if claims.iss != TokenClaims::EMISSOR_CONTABIL || claims.nivel != nivel {
+        return Err(domain_response(DomainError::proibido(
+            "Acesso reservado a contas contábeis.",
+        )));
+    }
+    let ator = ator_das_claims(claims)?;
+    let conta = state
+        .services
+        .auth
+        .me(ator.id)
+        .await
+        .map_err(resposta_app)?;
+    if !conta.ativo || conta.nivel != nivel {
+        return Err(domain_response(DomainError::proibido(
+            "Acesso contábil inativo.",
+        )));
+    }
+    Ok(ator)
+}
+
+fn resposta_app(e: clarituz_application::AppError) -> Response {
+    crate::http::error::ApiError::from(e).into_response()
+}
+
+/// Acesso aos relatórios de uma conta contábil ativa com identidade aprovada.
+pub struct AcessoContabil;
+
+impl FromRequestParts<AppState> for AcessoContabil {
+    type Rejection = Response;
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        let ator = contador_ativo(claims_autenticadas(parts, state)?, state).await?;
+        let verificacao = state
+            .services
+            .verificacao
+            .as_ref()
+            .ok_or_else(verificacao_pendente)?
+            .minha(&ator)
+            .await
+            .map_err(resposta_app)?;
+        if !verificacao.aprovada {
+            return Err(verificacao_pendente());
+        }
+        Ok(Self)
+    }
 }
 
 fn verificacao_pendente() -> Response {
@@ -66,7 +131,7 @@ impl FromRequestParts<AppState> for Ator {
         parts: &mut Parts,
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
-        let ator = extrair_ator(parts, state)?;
+        let ator = ator_do_crm(claims_autenticadas(parts, state)?)?;
         if let Some(v) = &state.services.verificacao {
             if !v.acesso_permitido(ator.id, ator.is_admin()).await {
                 return Err(verificacao_pendente());
@@ -80,11 +145,17 @@ impl FromRequestParts<AppState> for Ator {
 impl FromRequestParts<AppState> for AtorBasico {
     type Rejection = Response;
 
-    fn from_request_parts(
+    async fn from_request_parts(
         parts: &mut Parts,
         state: &AppState,
-    ) -> impl std::future::Future<Output = Result<Self, Self::Rejection>> {
-        std::future::ready(extrair_ator(parts, state).map(AtorBasico))
+    ) -> Result<Self, Self::Rejection> {
+        let claims = claims_autenticadas(parts, state)?;
+        let ator = if claims.iss == TokenClaims::EMISSOR_CONTABIL {
+            contador_ativo(claims, state).await?
+        } else {
+            ator_do_crm(claims)?
+        };
+        Ok(Self(ator))
     }
 }
 

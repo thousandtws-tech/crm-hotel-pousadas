@@ -78,8 +78,8 @@ const PRESETS: Record<StayPreset, { quando: string; curto: string }> = {
           aria-haspopup="dialog"
           (click)="alternarPainel('quando')"
         >
-          <span class="block text-xs font-semibold text-[#054054]">Quando</span>
-          <span class="block text-base truncate" [class]="temQuando() ? 'text-[#054054] font-medium' : 'text-[#536B73]'">
+          <span class="block text-xs font-semibold text-[var(--color-ocean-deep)]">Quando</span>
+          <span class="block text-base truncate" [class]="temQuando() ? 'text-[var(--color-ocean-deep)] font-medium' : 'text-[#536B73]'">
             {{ resumoQuando() }}
           </span>
         </button>
@@ -105,8 +105,8 @@ const PRESETS: Record<StayPreset, { quando: string; curto: string }> = {
           aria-haspopup="dialog"
           (click)="alternarPainel('quem')"
         >
-          <span class="block text-xs font-semibold text-[#054054]">Quem</span>
-          <span class="block text-base truncate" [class]="temQuem() ? 'text-[#054054] font-medium' : 'text-[#536B73]'">
+          <span class="block text-xs font-semibold text-[var(--color-ocean-deep)]">Quem</span>
+          <span class="block text-base truncate" [class]="temQuem() ? 'text-[var(--color-ocean-deep)] font-medium' : 'text-[#536B73]'">
             {{ resumoQuem() }}
           </span>
         </button>
@@ -115,7 +115,7 @@ const PRESETS: Record<StayPreset, { quando: string; curto: string }> = {
         <div class="relative p-2 sm:p-2.5">
           <button
             type="button"
-            class="flex items-center justify-center gap-2 rounded-full bg-[#054054] text-white font-semibold hover:bg-[#032B38] transition disabled:opacity-40 disabled:cursor-not-allowed"
+            class="flex items-center justify-center gap-2 rounded-full bg-[var(--color-ocean-deep)] text-white font-semibold hover:bg-[var(--color-ocean-dark)] transition disabled:opacity-40 disabled:cursor-not-allowed"
             [class]="painel() !== null
               ? 'w-12 h-12 sm:w-auto sm:h-auto sm:px-7 sm:py-3.5 sm:text-[15px]'
               : 'w-12 h-12 sm:w-[52px] sm:h-[52px]'"
@@ -162,7 +162,7 @@ const PRESETS: Record<StayPreset, { quando: string; curto: string }> = {
                   role="tab"
                   [attr.aria-selected]="state.mode() === aba.valor"
                   class="px-6 py-2 rounded-lg text-sm font-medium transition-colors"
-                  [class]="state.mode() === aba.valor ? 'bg-white text-[#054054] shadow-sm' : 'text-[#536B73] hover:text-[#054054]'"
+                  [class]="state.mode() === aba.valor ? 'bg-white text-[var(--color-ocean-deep)] shadow-sm' : 'text-[#536B73] hover:text-[var(--color-ocean-deep)]'"
                   (click)="state.mode.set(aba.valor)"
                 >{{ aba.rotulo }}</button>
               }
@@ -175,6 +175,8 @@ const PRESETS: Record<StayPreset, { quando: string; curto: string }> = {
               [(checkOut)]="state.checkOut"
               [hoje]="state.hoje()"
               [horizonte]="state.horizonte()"
+              [hospedes]="state.guests()"
+              [acomodacaoSlug]="state.acomodacaoSlug()"
             />
             <div class="mt-5">
               <app-tolerance-selector [(tolerance)]="state.tolerance" [noites]="noitesRascunho()" />
@@ -191,12 +193,12 @@ const PRESETS: Record<StayPreset, { quando: string; curto: string }> = {
           <div class="flex justify-between items-center mt-5 pt-4 border-t border-[#F0F5F6] pb-[env(safe-area-inset-bottom)]">
             <button
               type="button"
-              class="text-xs font-medium text-[#536B73] underline underline-offset-2 hover:text-[#054054]"
+              class="text-xs font-medium text-[#536B73] underline underline-offset-2 hover:text-[var(--color-ocean-deep)]"
               (click)="limpar()"
             >Limpar</button>
             <button
               type="button"
-              class="px-5 py-2 rounded-lg bg-[#054054] text-white text-xs font-semibold hover:bg-[#032B38]"
+              class="px-5 py-2 rounded-lg bg-[var(--color-ocean-deep)] text-white text-xs font-semibold hover:bg-[var(--color-ocean-dark)]"
               (click)="fecharPainel(true)"
             >Concluir</button>
           </div>
@@ -218,12 +220,12 @@ const PRESETS: Record<StayPreset, { quando: string; curto: string }> = {
           <div class="flex justify-between items-center mt-3 pt-3 border-t border-[#F0F5F6] pb-[env(safe-area-inset-bottom)]">
             <button
               type="button"
-              class="text-xs font-medium text-[#536B73] underline underline-offset-2 hover:text-[#054054]"
+              class="text-xs font-medium text-[#536B73] underline underline-offset-2 hover:text-[var(--color-ocean-deep)]"
               (click)="limpar()"
             >Limpar</button>
             <button
               type="button"
-              class="px-5 py-2 rounded-lg bg-[#054054] text-white text-xs font-semibold hover:bg-[#032B38]"
+              class="px-5 py-2 rounded-lg bg-[var(--color-ocean-deep)] text-white text-xs font-semibold hover:bg-[var(--color-ocean-dark)]"
               (click)="fecharPainel(true)"
             >Concluir</button>
           </div>

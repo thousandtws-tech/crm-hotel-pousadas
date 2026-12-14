@@ -10,13 +10,16 @@ import {
   DestroyRef,
   Directive,
 } from '@angular/core';
+import type { TemplateRef } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Dialog, type DialogRef } from '@angular/cdk/dialog';
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, Validators } from '@angular/forms';
-import { Observable } from 'rxjs';
-import { debounceTime, distinctUntilChanged } from 'rxjs';
+import { Observable, type Subscription, debounceTime, distinctUntilChanged, finalize, map, timeout } from 'rxjs';
 import { ClientesApi } from '@core/api/clientes.api';
 import { GeoApi } from '@core/api/geo.api';
-import { Cliente, ClienteInput } from '@core/models/clientes.models';
+import { Cliente, ClienteInput, DocumentoInput } from '@core/models/clientes.models';
 import { NACIONALIDADES, PROFISSOES, PaisGeo, UfGeo } from '@core/models/geo.models';
 import { ConfirmService } from '@core/services/confirm.service';
 import { ExportacaoService, RelatorioCfg } from '@core/services/exportacao.service';
@@ -30,10 +33,15 @@ import {
   AvatarNomeCell,
   StatusChipCell,
   TagOuTextoCell,
+  fmtDataGrid,
 } from '@shared/data-grid/grid-cells';
+import { textoComparavel } from './identidade-parser';
+import { marcarCpfJaCadastrado } from '@core/utils/cpf-cadastro-erro';
 
 /** Recorte quadrado máximo usado também para normalizar uploads de arquivo. */
 const LADO_FOTO = 640;
+const TAMANHO_PAGINA = 20;
+const CELULA_NUMERICA = { display: 'flex', alignItems: 'center', fontVariantNumeric: 'tabular-nums' };
 
 /** Normalização para busca de país — minúsculo e sem acentos. */
 function normPais(s: string | null | undefined): string {
@@ -56,11 +64,23 @@ export abstract class ClientesStore implements OnInit, OnDestroy {
       }
       if (v !== ultimo) {
         ultimo = v;
-        this.carregar();
+        if (!this.somenteCadastro()) this.carregar();
       }
     });
   }
   private readonly clientesApi = inject(ClientesApi);
+  private readonly dialog = inject(Dialog);
+  private cameraRef?: DialogRef;
+  private leituraIdentidade?: AbortController;
+  private leituraEmVideo = false;
+  protected readonly statusCameraIdentidade = signal('');
+  protected readonly lendoIdentidade = signal(false);
+  protected readonly mensagemIdentidade = signal('');
+  protected readonly rgLido = signal<DocumentoInput | null>(null);
+  protected readonly clienteEmAcoes = signal<Cliente | null>(null);
+  protected readonly origemAcoes = signal<HTMLButtonElement | true>(true);
+  protected readonly processandoAcao = signal(false);
+  protected readonly exclusaoBloqueada = signal(false);
   private readonly exp = inject(ExportacaoService);
   private readonly notify = inject(NotifyService);
   private readonly tour = inject(TourService);
@@ -70,14 +90,18 @@ export abstract class ClientesStore implements OnInit, OnDestroy {
 
   protected readonly items = signal<Cliente[]>([]);
   protected readonly total = signal(0);
-  protected readonly pagina = signal(1);
+  private pagina = 1;
+  private termoLista: string | null = null;
+  private consultaLista?: Subscription;
+  protected readonly listaCompacta = toSignal(
+    inject(BreakpointObserver).observe('(max-width: 760px)').pipe(map((layout) => layout.matches)),
+    { initialValue: false },
+  );
   protected readonly apenasAtivos = signal(false);
   protected readonly carregando = signal(false);
   protected readonly carregandoMais = signal(false);
-  /** Lista esgotada — tudo que o servidor tem já está na tela. */
-  protected readonly fimLista = computed(
-    () => this.items().length >= this.total() && this.total() > 0,
-  );
+  protected readonly erroLista = signal(false);
+  protected readonly temMais = computed(() => this.items().length < this.total());
   protected readonly exportando = signal(false);
   protected readonly busca = this.fb.nonNullable.control('');
   protected readonly buscaFoco = signal(false);
@@ -85,17 +109,43 @@ export abstract class ClientesStore implements OnInit, OnDestroy {
   protected readonly editando = signal<Cliente | null>(null);
   /** Marca a 1ª tentativa de salvar — exibe os erros inline daí em diante. */
   protected readonly tentouSalvar = signal(false);
-  /** Miniaturas da listagem: id → objectURL do blob autenticado. */
-  protected readonly fotos = signal<ReadonlyMap<number, string>>(new Map());
+  protected readonly preparandoFoto = signal(false);
+  protected readonly salvandoCadastro = signal(false);
+  protected readonly clienteParaReserva = signal<Cliente | null>(null);
+
+  fecharReserva(): void {
+    this.clienteParaReserva.set(null);
+  }
+
+  reservaCriada(): void {
+    this.fecharReserva();
+    this.notify.ok('Reserva criada.');
+  }
+  private revisaoFoto = 0;
   /** Prévia exibida no modal (foto existente ou recém-capturada). */
   protected readonly fotoPreview = signal<string | null>(null);
   /** Foto nova aguardando o Salvar (webcam ou arquivo normalizado). */
   private readonly fotoPendente = signal<Blob | null>(null);
   /** Marca remoção da foto existente ao salvar. */
   private readonly fotoRemover = signal(false);
-  protected readonly capturando = signal(false);
   /** Cliente com modal de documentos/FNRH aberto. */
   protected readonly docsCliente = signal<Cliente | null>(null);
+  protected readonly formatarData = fmtDataGrid;
+  protected readonly acoesCliente: AcaoDef<Cliente>[] = [
+    { icone: 'edit', titulo: 'Editar', rotulo: 'Editar', onClick: (c) => this.abrirForm(c) },
+    {
+      icone: 'badge', titulo: 'Documentos e fichas FNRH', rotulo: 'FNRH',
+      onClick: (c) => this.docsCliente.set(c),
+    },
+    {
+      icone: 'privacy_tip', titulo: 'Anonimizar dados (LGPD)', noMenu: true,
+      onClick: (c) => void this.anonimizar(c),
+    },
+    {
+      icone: 'archive', titulo: 'Arquivar ou excluir', noMenu: true,
+      onClick: (c, origem) => void this.abrirAcoesCliente(c, origem),
+    },
+  ];
 
   // -- AG Grid -----------------------------------------------------------------
   protected readonly colunas: ColDef<Cliente>[] = [
@@ -104,9 +154,10 @@ export abstract class ClientesStore implements OnInit, OnDestroy {
       field: 'nome',
       flex: 2,
       minWidth: 240,
+      equals: () => false,
       cellRenderer: AvatarNomeCell<Cliente>,
       cellRendererParams: {
-        foto: (c: Cliente) => this.fotos().get(c.id),
+        fotoClienteId: (c: Cliente) => c.tem_foto ? c.id : null,
         iniciais: (c: Cliente) => this.iniciais(c.nome),
         titulo: (c: Cliente) => c.nome,
         subtitulo: (c: Cliente) => c.email ?? '—',
@@ -121,21 +172,22 @@ export abstract class ClientesStore implements OnInit, OnDestroy {
         tag: (c: Cliente) => this.cpfSite(c.cpf),
         icone: 'public',
         textoTag: 'Via site',
-        texto: (c: Cliente) => c.cpf,
+        texto: (c: Cliente) => c.internacional && !c.cpf ? 'Internacional · sem CPF' : this.formatarCpf(c.cpf),
       },
     },
     {
       headerName: 'Nascimento',
       field: 'data_nascimento',
       width: 130,
-      valueFormatter: (p) =>
-        p.value ? new Date(`${p.value}T00:00:00`).toLocaleDateString('pt-BR') : '—',
+      cellStyle: CELULA_NUMERICA,
+      valueFormatter: (p) => fmtDataGrid(p.value),
     },
     {
       headerName: 'Telefone',
       field: 'telefone',
       width: 150,
-      valueFormatter: (p) => p.value || '—',
+      cellStyle: CELULA_NUMERICA,
+      valueFormatter: (p) => p.data ? this.formatarTelefone(p.data) : '—',
     },
     {
       headerName: 'Status',
@@ -143,39 +195,22 @@ export abstract class ClientesStore implements OnInit, OnDestroy {
       width: 115,
       cellRenderer: StatusChipCell<Cliente>,
       cellRendererParams: {
-        rotulo: (c: Cliente) => (c.ativo ? 'Ativo' : 'Inativo'),
+        rotulo: (c: Cliente) => (c.ativo ? 'Ativo' : 'Arquivado'),
         tom: (c: Cliente) => (c.ativo ? 'ok' : 'neutro'),
         onClick: (c: Cliente) => this.toggleStatus(c, !c.ativo),
-        title: (c: Cliente) => (c.ativo ? 'Clique para desativar' : 'Clique para ativar'),
+        title: (c: Cliente) => (c.ativo ? 'Clique para arquivar' : 'Clique para reativar'),
       },
     },
     {
       headerName: 'Ações',
-      width: 172,
+      width: 230,
+      minWidth: 215,
       sortable: false,
       filter: false,
       resizable: false,
       cellRenderer: AcoesCell<Cliente>,
       cellRendererParams: {
-        acoes: (): AcaoDef<Cliente>[] => [
-          { icone: 'edit', titulo: 'Editar', onClick: (x) => this.abrirForm(x) },
-          {
-            icone: 'badge',
-            titulo: 'Documentos e fichas FNRH',
-            onClick: (x) => this.docsCliente.set(x),
-          },
-          {
-            icone: 'privacy_tip',
-            titulo: 'Anonimizar dados (LGPD — direito de eliminação)',
-            onClick: (x) => void this.anonimizar(x),
-          },
-          {
-            icone: 'delete',
-            titulo: 'Excluir',
-            classe: 'perigo',
-            onClick: (x) => void this.excluir(x),
-          },
-        ],
+        acoes: () => this.acoesCliente,
       },
     },
   ];
@@ -266,12 +301,17 @@ export abstract class ClientesStore implements OnInit, OnDestroy {
     return t ? all.filter((m) => normPais(m).includes(t)) : all;
   });
 
+  protected somenteCadastro(): boolean { return false; }
+
+  protected encaminharCadastro(_cliente: Cliente): void {}
+
   ngOnInit(): void {
-    this.carregar();
+    if (!this.somenteCadastro()) this.carregar();
     // UF escolhida -> municípios do IBGE alimentam o datalist de cidade.
     this.form.controls.estado.valueChanges
       .pipe(distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
       .subscribe((uf) => this.carregarMunicipios(uf));
+    if (this.somenteCadastro()) return;
     // busca em tempo real — digita e a lista filtra sozinha (300 ms)
     this.busca.valueChanges
       .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
@@ -284,9 +324,9 @@ export abstract class ClientesStore implements OnInit, OnDestroy {
 
   limparBusca(): void {
     if (this.busca.value) this.busca.setValue('');
-    this.sugestaoAberta.set(false);
+    this.fecharSugestoes();
     this.sugestoes.set([]);
-    this.sugestaoIdx.set(-1);
+    this.buscandoSug.set(false);
   }
 
   // -- smart search (sugestões instantâneas) ---------------------------------
@@ -299,27 +339,31 @@ export abstract class ClientesStore implements OnInit, OnDestroy {
   private sugestaoReq = 0;
 
   private buscarSugestoes(v: string): void {
-    const termo = (v ?? '').trim();
+    const termo = this.termoBusca(v);
     const req = ++this.sugestaoReq;
-    if (termo.length < 2) {
-      this.sugestaoAberta.set(false);
+    this.sugestaoIdx.set(-1);
+    if (!termo || termo.length < 2 || !this.buscaFoco()) {
+      this.fecharSugestoes();
       this.sugestoes.set([]);
       this.buscandoSug.set(false);
       return;
     }
     this.sugestaoAberta.set(true);
     this.buscandoSug.set(true);
-    this.clientesApi.listarClientes(termo, 1, 6, this.apenasAtivos()).subscribe({
+    this.sugestoes.set([]);
+    this.clientesApi.listarClientes(termo, 1, 6, this.apenasAtivos())
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (p) => {
-        if (req !== this.sugestaoReq) return;
+        if (req !== this.sugestaoReq || termo !== this.termoBusca()) return;
         this.sugestoes.set(p.items);
         this.totalSug.set(p.total);
         this.sugestaoIdx.set(-1);
         this.buscandoSug.set(false);
-        this.carregarFotos(p.items);
       },
       error: () => {
-        if (req === this.sugestaoReq) this.buscandoSug.set(false);
+        if (req !== this.sugestaoReq) return;
+        this.buscandoSug.set(false);
+        this.fecharSugestoes();
       },
     });
   }
@@ -333,6 +377,7 @@ export abstract class ClientesStore implements OnInit, OnDestroy {
       this.sugestaoIdx.update((i) => (i + 1) % n);
     } else if (e.key === 'ArrowUp' && n > 0) {
       e.preventDefault();
+      this.sugestaoAberta.set(true);
       this.sugestaoIdx.update((i) => (i <= 0 ? n - 1 : i - 1));
     } else if (e.key === 'Enter' && this.sugestaoIdx() >= 0) {
       const s = this.sugestoes()[this.sugestaoIdx()];
@@ -340,9 +385,8 @@ export abstract class ClientesStore implements OnInit, OnDestroy {
         e.preventDefault();
         this.selecionarSugestao(s);
       }
-    } else if (e.key === 'Escape') {
-      this.sugestaoAberta.set(false);
-      this.sugestaoIdx.set(-1);
+    } else if (e.key === 'Escape' || e.key === 'Enter') {
+      this.fecharSugestoes();
     }
   }
 
@@ -353,9 +397,9 @@ export abstract class ClientesStore implements OnInit, OnDestroy {
     }
   }
 
-  /** Fecha ao perder o foco — o delay deixa o clique na sugestão acontecer. */
   fecharSugestoes(): void {
-    setTimeout(() => this.sugestaoAberta.set(false), 140);
+    this.sugestaoAberta.set(false);
+    this.sugestaoIdx.set(-1);
   }
 
   /** Enter/click numa sugestão abre direto a ficha do cliente (caminho curto). */
@@ -392,52 +436,83 @@ export abstract class ClientesStore implements OnInit, OnDestroy {
     return !!cpf && cpf.startsWith('SITE-');
   }
 
+  private termoBusca(valor = this.busca.value): string | null {
+    const termo = valor.trim();
+    return /^[\d.-]+$/.test(termo) ? termo.replace(/\D/g, '') || null : termo || null;
+  }
+
+  formatarCpf(cpf: string): string {
+    return cpf.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
+  }
+
+  formatarTelefone(cliente: Cliente): string {
+    const telefone = cliente.telefone;
+    if (!telefone) return '—';
+    if (cliente.pais && cliente.pais !== 'Brasil') return telefone;
+    return telefone
+      .replace(/^\+?55(\d{2})(\d{4,5})(\d{4})$/, '+55 ($1) $2-$3')
+      .replace(/^(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3');
+  }
+
   ngOnDestroy(): void {
-    for (const url of this.fotos().values()) URL.revokeObjectURL(url);
+    this.limparLeituraIdentidade();
+    this.cameraRef?.close();
+    this.revisaoFoto++;
     this.liberarPreview();
   }
 
   carregar(): void {
+    this.consultaLista?.unsubscribe();
+    this.carregandoMais.set(false);
     this.carregando.set(true);
-    this.clientesApi
-      .listarClientes(this.busca.value || null, this.pagina(), 20, this.apenasAtivos())
+    this.erroLista.set(false);
+    const termo = this.termoBusca();
+    this.consultaLista = this.clientesApi
+      .listarClientes(termo, 1, TAMANHO_PAGINA, this.apenasAtivos())
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (p) => {
+          this.pagina = 1;
+          this.termoLista = termo;
           this.items.set(p.items);
           this.total.set(p.total);
           this.carregando.set(false);
-          this.carregarFotos(p.items);
         },
-        error: (e) => {
+        error: () => {
+          this.erroLista.set(true);
           this.carregando.set(false);
-          this.notify.erro(e);
         },
       });
   }
 
   recarregar(): void {
-    this.pagina.set(1);
     this.carregar();
   }
 
   toggleAtivos(v: boolean): void {
+    if (v === this.apenasAtivos()) return;
     this.apenasAtivos.set(v);
+    this.sugestaoReq++;
+    this.fecharSugestoes();
+    this.sugestoes.set([]);
+    this.buscandoSug.set(false);
     this.recarregar();
   }
 
-  /** Scroll infinito — acrescenta a próxima página ao fim da lista. */
   carregarMais(): void {
-    if (this.carregando() || this.carregandoMais() || this.fimLista()) return;
-    this.pagina.update((p) => p + 1);
+    if (this.carregando() || this.carregandoMais() || !this.temMais() || this.erroLista()) return;
+    if (this.termoBusca() !== this.termoLista) return;
+    const proxima = this.pagina + 1;
     this.carregandoMais.set(true);
-    this.clientesApi
-      .listarClientes(this.busca.value || null, this.pagina(), 20, this.apenasAtivos())
+    this.consultaLista = this.clientesApi
+      .listarClientes(this.termoLista, proxima, TAMANHO_PAGINA, this.apenasAtivos())
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (p) => {
+          this.pagina = proxima;
           this.items.update((atual) => [...atual, ...p.items]);
           this.total.set(p.total);
           this.carregandoMais.set(false);
-          this.carregarFotos(p.items);
         },
         error: (e) => {
           this.carregandoMais.set(false);
@@ -450,7 +525,8 @@ export abstract class ClientesStore implements OnInit, OnDestroy {
     this.clientesApi.statusCliente(c.id, ativo).subscribe({
       next: (novo) => {
         this.items.update((xs) => xs.map((x) => (x.id === novo.id ? novo : x)));
-        this.notify.ok(ativo ? 'Cliente ativado.' : 'Cliente desativado.');
+        if (this.apenasAtivos()) this.carregar();
+        this.notify.ok(ativo ? 'Cliente reativado.' : 'Cliente arquivado.');
       },
       error: (e) => this.notify.erro(e),
     });
@@ -475,19 +551,56 @@ Use para pedidos de eliminação do titular.`,
     });
   }
 
-  async excluir(c: Cliente): Promise<void> {
-    const ok = await this.confirm.perguntar(
-      `Excluir o cliente ${c.nome}? Documentos e foto serão apagados.`,
-      { titulo: 'Excluir cliente', confirmar: 'Excluir' },
+  protected async abrirAcoesCliente(c: Cliente, origem?: HTMLButtonElement): Promise<void> {
+    // Abra após o menu da linha disparar o fechamento.
+    await Promise.resolve();
+    if (this.destroyRef.destroyed || this.clienteEmAcoes()) return;
+    this.origemAcoes.set(origem ?? true);
+    this.exclusaoBloqueada.set(false);
+    this.clienteEmAcoes.set(c);
+  }
+
+  protected fecharAcoesCliente(): void {
+    if (!this.processandoAcao()) this.clienteEmAcoes.set(null);
+  }
+
+  protected arquivarOuReativarCliente(): void {
+    const cliente = this.clienteEmAcoes();
+    if (!cliente || this.processandoAcao()) return;
+    const ativo = !cliente.ativo;
+    this.executarAcaoCliente(
+      this.clientesApi.statusCliente(cliente.id, ativo),
+      ativo ? 'Cliente reativado.' : 'Cliente arquivado. O histórico foi preservado.',
     );
-    if (!ok) return;
-    this.clientesApi.excluirCliente(c.id).subscribe({
-      next: () => {
-        this.notify.ok('Cliente excluído.');
-        this.carregar();
-      },
-      error: (e) => this.notify.erro(e),
-    });
+  }
+
+  protected excluirClienteSelecionado(): void {
+    const cliente = this.clienteEmAcoes();
+    if (!cliente || this.processandoAcao() || this.exclusaoBloqueada()) return;
+    this.executarAcaoCliente(this.clientesApi.excluirCliente(cliente.id), 'Cliente excluído.', true);
+  }
+
+  private executarAcaoCliente(operacao: Observable<unknown>, sucesso: string, exclusao = false): void {
+    this.processandoAcao.set(true);
+    operacao
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.processandoAcao.set(false)),
+      )
+      .subscribe({
+        next: () => {
+          this.clienteEmAcoes.set(null);
+          this.notify.ok(sucesso);
+          this.carregar();
+        },
+        error: (e: unknown) => {
+          if (exclusao && e instanceof HttpErrorResponse && e.status === 409) {
+            this.exclusaoBloqueada.set(true);
+            return;
+          }
+          this.notify.erro(e);
+        },
+      });
   }
 
   /** Monta o relatório respeitando a busca e o filtro atuais e exporta. */
@@ -496,7 +609,7 @@ Use para pedidos de eliminação do titular.`,
     try {
       const p = await new Promise<{ items: Cliente[]; total: number }>((resolve, reject) =>
         this.clientesApi
-          .listarClientes(this.busca.value || null, 1, 500, this.apenasAtivos())
+          .listarClientes(this.termoBusca(), 1, 500, this.apenasAtivos())
           .subscribe({ next: resolve, error: reject }),
       );
 
@@ -553,32 +666,34 @@ Use para pedidos de eliminação do titular.`,
   }
 
   fecharModal(): void {
+    if (this.salvandoCadastro()) return;
+    this.limparLeituraIdentidade();
+    this.revisaoFoto++;
+    this.preparandoFoto.set(false);
     this.modalAberto.set(false);
     this.paisAberto.set(false);
+    this.nacAberto.set(false);
     this.editando.set(null);
     this.fotoPendente.set(null);
     this.fotoRemover.set(false);
     this.tentouSalvar.set(false);
     this.liberarPreview();
-    document.body.style.overflow = '';
   }
 
-  /** Esc fecha o seletor de país antes do drawer (e nunca durante o tour). */
-  onEsc(): void {
-    if (this.tour.ativo()) return;
-    if (this.paisAberto()) {
-      this.paisAberto.set(false);
-      return;
-    }
-    if (this.nacAberto()) {
-      this.nacAberto.set(false);
-      return;
-    }
-    if (!this.modalAberto() || this.capturando() || this.docsCliente()) return;
-    this.fecharModal();
+  fecharSeletorPais(evento: Event): void {
+    if (!this.paisAberto()) return;
+    evento.stopPropagation();
+    this.paisAberto.set(false);
+    (evento.currentTarget as HTMLElement).querySelector('button')?.focus();
   }
 
-  /** Tour guiado da tela (driver.js) — abre até o drawer de cadastro. */
+  saiuDoSeletor(evento: FocusEvent, seletor: 'pais' | 'nacionalidade'): void {
+    const origem = evento.currentTarget as HTMLElement;
+    if (origem.contains(evento.relatedTarget as Node | null)) return;
+    (seletor === 'pais' ? this.paisAberto : this.nacAberto).set(false);
+  }
+
+  /** Tour guiado da tela (driver.js). */
   iniciarTour(): void {
     this.tour.iniciar(
       [
@@ -603,10 +718,9 @@ Use para pedidos de eliminação do titular.`,
         {
           element: '#tour-ativos',
           popover: {
-            title: 'Somente ativos',
+            title: 'Filtro por status',
             description:
-              'Ligado, a lista mostra apenas hóspedes ativos. Desligado, aparecem todos — ' +
-              'inclusive os inativos.',
+              'Use <b>Ativos</b> para consultar os hóspedes ativos ou <b>Todos</b> para incluir os inativos.',
             side: 'bottom',
           },
         },
@@ -615,8 +729,7 @@ Use para pedidos de eliminação do titular.`,
           popover: {
             title: 'Cadastrar novo hóspede',
             description:
-              'Clique aqui para cadastrar um cliente. Um painel abre à direita com o ' +
-              'formulário — vou abrir para você ver!',
+              'Clique aqui para cadastrar um cliente. O formulário abre na parte inferior da tela.',
             side: 'bottom',
             onNextClick: () => {
               this.abrirForm();
@@ -625,14 +738,14 @@ Use para pedidos de eliminação do titular.`,
           },
         },
         {
-          element: '.drawer',
+          element: '.cdk-dialog-container:has(#cliente-form)',
           popover: {
             title: 'Painel de cadastro',
             description:
               'Preencha os dados do hóspede neste painel. Campos com <b>*</b> são obrigatórios ' +
               'e CPF, telefone e CEP ganham formatação automática ao digitar. ' +
-              'Conclua em <b>Salvar</b> no rodapé.',
-            side: 'left',
+              'Clique em <b>Cadastrar cliente</b> no rodapé para concluir.',
+            side: 'top',
             onNextClick: () => {
               this.fecharModal();
               setTimeout(() => this.tour.avancar(), 120);
@@ -665,22 +778,14 @@ Use para pedidos de eliminação do titular.`,
           },
         },
         {
-          element: '.ag-row .dg-acao[title="Editar"]',
+          element: '#tour-tabela .dg-acao[title="Editar"]',
           skipMissingElement: true,
           popover: {
             title: 'Ações do cliente',
             description:
-              'Os ícones permitem <b>editar</b> os dados, abrir os <b>documentos e a ficha ' +
-              'FNRH</b>, <b>anonimizar</b> (LGPD) e <b>excluir</b> o cadastro (sempre com confirmação).',
+              'Use <b>Editar</b> para atualizar os dados e <b>FNRH</b> para abrir os documentos. ' +
+              'As opções de anonimizar, arquivar e excluir ficam em <b>Mais ações</b>.',
             side: 'left',
-          },
-        },
-        {
-          element: '#tour-pag',
-          popover: {
-            title: 'Paginação',
-            description: 'Escolha quantos clientes aparecem por página e navegue com as setas.',
-            side: 'top',
           },
         },
         {
@@ -699,7 +804,12 @@ Use para pedidos de eliminação do titular.`,
   }
 
   abrirForm(cliente?: Cliente): void {
+    this.limparLeituraIdentidade();
+    const revisao = ++this.revisaoFoto;
+    this.preparandoFoto.set(false);
     this.editando.set(cliente ?? null);
+    this.form.controls.cpf.setValidators(cliente?.internacional ? null : Validators.required);
+    this.form.controls.cpf.updateValueAndValidity({ emitEvent: false });
     this.fotoPendente.set(null);
     this.fotoRemover.set(false);
     this.tentouSalvar.set(false);
@@ -723,11 +833,11 @@ Use para pedidos de eliminação do titular.`,
       });
     }
     this.liberarPreview();
-    document.body.style.overflow = 'hidden';
-    setTimeout(() => document.getElementById('cli-nome')?.focus(), 260);
     if (cliente?.tem_foto) {
-      this.clientesApi.fotoCliente(cliente.id).subscribe({
-        next: (b) => this.definirPreview(URL.createObjectURL(b)),
+      this.clientesApi.fotoCliente(cliente.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: (b) => {
+          if (revisao === this.revisaoFoto) this.definirPreview(URL.createObjectURL(b));
+        },
         error: () => {},
       });
     }
@@ -752,13 +862,21 @@ Use para pedidos de eliminação do titular.`,
     this.modalAberto.set(true);
   }
 
-  salvar(): void {
+  salvar(abrirReserva = false): void {
+    if (this.preparandoFoto() || this.salvandoCadastro() || this.lendoIdentidade()) return;
+    const rg = this.rgLido();
+    if (rg && (!/^(?=(?:.*\d){5})[\d.\s-]{5,17}[\dX]$/i.test(rg.numero.trim()))) {
+      this.mensagemIdentidade.set('Corrija o número do RG ou remova o documento antes de salvar.');
+      document.getElementById('cli-rg-lido')?.focus();
+      return;
+    }
     if (this.form.invalid) {
       this.tentouSalvar.set(true);
       this.form.markAllAsTouched();
-      const el = document.querySelector('.drawer-body .inval, .drawer-body .ng-invalid input');
-      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      this.notify.erroMsg('Preencha os campos obrigatórios destacados.');
+      const campo = document.querySelector<HTMLElement>(
+        '#cliente-form input.ng-invalid, #cliente-form app-date.ng-invalid input',
+      );
+      campo?.focus();
       return;
     }
     const v = this.form.getRawValue();
@@ -785,9 +903,29 @@ Use para pedidos de eliminação do titular.`,
     const op = cliente
       ? this.clientesApi.atualizarCliente(cliente.id, input)
       : this.clientesApi.criarCliente(input);
+    this.salvandoCadastro.set(true);
     op.subscribe({
-      next: (salvo) => this.persistirFoto(salvo, cliente),
-      error: (e) => this.notify.erro(e),
+      next: (salvo) => {
+        const continuar = () => this.persistirFoto(salvo, cliente, abrirReserva && !cliente);
+        if (!cliente && rg) {
+          this.clientesApi.criarDocumento(salvo.id, { ...rg, numero: rg.numero.trim() })
+            .pipe(timeout({ first: 12000 }), takeUntilDestroyed(this.destroyRef)).subscribe({
+              next: continuar,
+              error: () => {
+                this.notify.aviso('Cliente cadastrado, mas o RG não foi confirmado. Confira em Documentos.');
+                continuar();
+              },
+            });
+        } else continuar();
+      },
+      error: (e) => {
+        this.salvandoCadastro.set(false);
+        if (marcarCpfJaCadastrado(e, this.form.controls.cpf, input.cpf)) {
+          document.getElementById('cli-cpf')?.focus();
+        } else {
+          this.notify.erro(e);
+        }
+      },
     });
   }
 
@@ -915,7 +1053,8 @@ Use para pedidos de eliminação do titular.`,
 
   teclaNac(e: KeyboardEvent): void {
     const lista = this.nacFiltradas();
-    if (e.key === 'Escape') {
+    if (e.key === 'Escape' && this.nacAberto() && lista.length) {
+      e.stopPropagation();
       this.nacAberto.set(false);
       return;
     }
@@ -937,8 +1076,91 @@ Use para pedidos de eliminação do titular.`,
 
   // -- foto ---------------------------------------------------------------
 
+  abrirCamera(template: TemplateRef<unknown>, identidade = false): void {
+    if (this.cameraRef || this.lendoIdentidade() || this.salvandoCadastro()) return;
+    if (identidade) this.statusCameraIdentidade.set('');
+    const ref = this.dialog.open(template, {
+      ariaLabel: identidade ? 'Ler RG ou CIN' : 'Tirar foto do hóspede',
+      ariaModal: true,
+      width: 'min(560px, calc(100vw - 24px))',
+      maxHeight: 'calc(100dvh - 24px)',
+    });
+    this.cameraRef = ref;
+    ref.closed.subscribe(() => {
+      if (this.cameraRef !== ref) return;
+      this.cameraRef = undefined;
+      if (identidade && this.leituraEmVideo) this.pararLeituraIdentidade();
+    });
+  }
+
+  protected async preencherPelaIdentidade(imagem: Blob | HTMLVideoElement): Promise<void> {
+    if (this.editando() || this.lendoIdentidade() || !this.modalAberto()) return;
+    const controle = new AbortController();
+    this.leituraIdentidade = controle;
+    this.lendoIdentidade.set(true);
+    const automatica = imagem instanceof HTMLVideoElement;
+    this.leituraEmVideo = automatica;
+    if (automatica) this.statusCameraIdentidade.set('Procurando os dados na moldura…');
+    else this.mensagemIdentidade.set('Lendo o documento neste navegador…');
+    const avisar = (texto: string) => (automatica ? this.statusCameraIdentidade : this.mensagemIdentidade).set(texto);
+    try {
+      const { lerIdentidade } = await import('./identidade-ocr');
+      const dados = await lerIdentidade(imagem, controle.signal);
+      if (controle.signal.aborted) return;
+      if (!Object.keys(dados).length) {
+        avisar('Não encontrei dados legíveis. Enquadre o lado com os dados ou preencha à mão.');
+        return;
+      }
+      const c = this.form.controls;
+      const cpfAtual = c.cpf.value.replace(/\D/g, '');
+      if ((dados.cpf && cpfAtual && cpfAtual !== dados.cpf) ||
+          (dados.nome && c.nome.value.trim() && textoComparavel(c.nome.value) !== textoComparavel(dados.nome))) {
+        avisar('O nome ou CPF lido difere do formulário. Confira o documento e corrija os dados à mão.');
+        return;
+      }
+      if (dados.nome && !c.nome.value.trim()) c.nome.setValue(dados.nome);
+      if (dados.cpf && !cpfAtual) c.cpf.setValue(this.formatarCpf(dados.cpf));
+      if (dados.data_nascimento && !c.data_nascimento.value) c.data_nascimento.setValue(dados.data_nascimento);
+      if (dados.naturalidade && !c.naturalidade.value.trim()) c.naturalidade.setValue(dados.naturalidade);
+      if (dados.nacionalidade && !c.nacionalidade.value.trim()) c.nacionalidade.setValue(dados.nacionalidade);
+      if (dados.documento && !this.rgLido()) this.rgLido.set(dados.documento);
+      this.mensagemIdentidade.set('Confira os dados preenchidos. Você pode ler o outro lado ou completar à mão.');
+      if (automatica) {
+        this.leituraEmVideo = false;
+        this.cameraRef?.close();
+      }
+    } catch {
+      if (!controle.signal.aborted) avisar('Não foi possível ler. Evite reflexos, enquadre de novo ou use a captura manual.');
+    } finally {
+      if (this.leituraIdentidade === controle) {
+        this.leituraEmVideo = false;
+        this.leituraIdentidade = undefined;
+        this.lendoIdentidade.set(false);
+      }
+    }
+  }
+
+  protected ajustarRg(numero: string): void {
+    this.rgLido.update((rg) => rg ? { ...rg, numero } : null);
+  }
+
+  protected pararLeituraIdentidade(): void {
+    this.leituraEmVideo = false;
+    this.leituraIdentidade?.abort();
+    this.leituraIdentidade = undefined;
+    this.lendoIdentidade.set(false);
+    this.statusCameraIdentidade.set('');
+  }
+
+  private limparLeituraIdentidade(): void {
+    this.pararLeituraIdentidade();
+    this.mensagemIdentidade.set('');
+    this.rgLido.set(null);
+  }
+
   fotoCapturada(blob: Blob): void {
-    this.capturando.set(false);
+    this.revisaoFoto++;
+    this.preparandoFoto.set(false);
     this.definirPendente(blob);
   }
 
@@ -948,6 +1170,8 @@ Use para pedidos de eliminação do titular.`,
     const file = input.files?.[0];
     input.value = '';
     if (!file) return;
+    const revisao = ++this.revisaoFoto;
+    this.preparandoFoto.set(true);
     createImageBitmap(file)
       .then((bmp) => {
         const lado = Math.min(bmp.width, bmp.height);
@@ -956,19 +1180,30 @@ Use para pedidos de eliminação do titular.`,
         const canvas = document.createElement('canvas');
         canvas.width = canvas.height = LADO_FOTO;
         const ctx = canvas.getContext('2d');
-        if (!ctx) return null;
+        if (!ctx) {
+          bmp.close();
+          return null;
+        }
         ctx.drawImage(bmp, sx, sy, lado, lado, 0, 0, LADO_FOTO, LADO_FOTO);
         bmp.close();
         return new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/jpeg', 0.85));
       })
       .then((blob) => {
+        if (revisao !== this.revisaoFoto) return;
         if (blob) this.definirPendente(blob);
         else this.notify.aviso('Não foi possível processar a imagem escolhida.');
       })
-      .catch(() => this.notify.aviso('Não foi possível ler a imagem escolhida.'));
+      .catch(() => {
+        if (revisao === this.revisaoFoto) this.notify.aviso('Não foi possível ler a imagem escolhida.');
+      })
+      .finally(() => {
+        if (revisao === this.revisaoFoto) this.preparandoFoto.set(false);
+      });
   }
 
   removerFoto(): void {
+    this.revisaoFoto++;
+    this.preparandoFoto.set(false);
     this.fotoPendente.set(null);
     this.liberarPreview();
     if (this.editando()?.tem_foto) this.fotoRemover.set(true);
@@ -981,7 +1216,7 @@ Use para pedidos de eliminação do titular.`,
   }
 
   /** Envia/remove a foto depois do cadastro salvo (precisa do id). */
-  private persistirFoto(salvo: Cliente, anterior: Cliente | null): void {
+  private persistirFoto(salvo: Cliente, anterior: Cliente | null, abrirReserva: boolean): void {
     const pendente = this.fotoPendente();
     const removida = this.fotoRemover();
     const foto$: Observable<unknown> | null = pendente
@@ -990,56 +1225,41 @@ Use para pedidos de eliminação do titular.`,
         ? this.clientesApi.removerFotoCliente(salvo.id)
         : null;
     if (!foto$) {
-      this.finalizarSalvar(salvo, anterior);
+      this.finalizarSalvar(salvo, anterior, abrirReserva);
       return;
     }
     foto$.subscribe({
       next: () => {
-        this.invalidarFoto(salvo.id);
-        this.finalizarSalvar(salvo, anterior);
+        this.finalizarSalvar({ ...salvo, tem_foto: !!pendente }, anterior, abrirReserva);
       },
       error: () => {
+        if (abrirReserva) {
+          this.finalizarSalvar(salvo, anterior, true);
+          this.notify.aviso('A foto não foi salva. Você pode adicioná-la depois na ficha do cliente.');
+          return;
+        }
+        this.salvandoCadastro.set(false);
+        this.editando.set(salvo);
         this.notify.ok(anterior ? 'Cliente atualizado.' : 'Cliente cadastrado.');
-        this.notify.aviso('A foto não pôde ser salva — ajuste pelo cadastro.');
-        this.fecharModal();
+        this.notify.aviso('Não foi possível salvar a foto. Tente salvar novamente.');
         this.carregar();
       },
     });
   }
 
-  private finalizarSalvar(salvo: Cliente, anterior: Cliente | null): void {
+  private finalizarSalvar(salvo: Cliente, anterior: Cliente | null, abrirReserva: boolean): void {
+    this.salvandoCadastro.set(false);
     this.notify.ok(anterior ? 'Cliente atualizado.' : 'Cliente cadastrado.');
     this.fecharModal();
+    if (this.somenteCadastro()) {
+      this.encaminharCadastro(salvo);
+      return;
+    }
     // Edição: aplica a entidade retornada direto na página — evita 1 RTT de
     // refetch. Cadastro novo muda o total paginado: refetch ainda é necessário.
     if (anterior) this.items.update((xs) => xs.map((x) => (x.id === salvo.id ? salvo : x)));
     else this.carregar();
-  }
-
-  private carregarFotos(lista: Cliente[]): void {
-    for (const c of lista) {
-      if (c.tem_foto && !this.fotos().has(c.id)) {
-        this.clientesApi.fotoCliente(c.id).subscribe({
-          next: (b) =>
-            this.fotos.update((m) => {
-              const n = new Map(m);
-              n.set(c.id, URL.createObjectURL(b));
-              return n;
-            }),
-          error: () => {},
-        });
-      }
-    }
-  }
-
-  private invalidarFoto(id: number): void {
-    const url = this.fotos().get(id);
-    if (url) URL.revokeObjectURL(url);
-    this.fotos.update((m) => {
-      const n = new Map(m);
-      n.delete(id);
-      return n;
-    });
+    if (abrirReserva) this.clienteParaReserva.set(salvo);
   }
 
   private definirPreview(url: string | null): void {

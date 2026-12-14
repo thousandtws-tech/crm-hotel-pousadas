@@ -1,5 +1,15 @@
 use serde::{Deserialize, Serialize};
 
+/// Modalidade escolhida no formulário público. Nulo é o fluxo legado,
+/// incluindo reservas que não vieram do formulário do site.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
+#[sqlx(type_name = "reserva_pagamento_site", rename_all = "lowercase")]
+#[serde(rename_all = "lowercase")]
+pub enum PagamentoReservaSite {
+    Recepcao,
+    Pix,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
 #[sqlx(type_name = "reserva_status", rename_all = "lowercase")]
 #[serde(rename_all = "lowercase")]

@@ -10,14 +10,14 @@ import { HOTEL_CONFIG } from '../../core/config/hotel-config';
   imports: [RouterLink, IconComponent],
   template: `
     <!-- Header Hero -->
-    <header class="about-page-header relative pt-28 pb-12 sm:pt-32 sm:pb-14 lg:pt-36 lg:pb-16 bg-[#032B38] text-white overflow-hidden">
+    <header class="about-page-header relative pt-28 pb-12 sm:pt-32 sm:pb-14 lg:pt-36 lg:pb-16 bg-[var(--color-ocean-dark)] text-white overflow-hidden">
       <div class="absolute inset-0 z-0">
         <img
           src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=2200&q=85"
           alt="Apresentação da Pousada Espírito do Mar no Peró, Cabo Frio"
           class="w-full h-full object-cover object-center filter brightness-[0.5]"
         />
-        <div class="absolute inset-0 bg-gradient-to-t from-[#032B38] via-[#032B38]/50 to-transparent"></div>
+        <div class="absolute inset-0 bg-gradient-to-t from-[var(--color-ocean-dark)] via-[var(--color-ocean-dark)]/50 to-transparent"></div>
       </div>
 
       <div class="relative z-10 container-editorial text-center flex flex-col items-center">
@@ -57,8 +57,8 @@ import { HOTEL_CONFIG } from '../../core/config/hotel-config';
             </div>
 
             <!-- Floating location chip -->
-            <div class="absolute top-6 -left-1 sm:left-6 bg-[#032B38] text-white rounded-xl px-4 py-3 shadow-raised">
-              <span class="font-serif text-2xl sm:text-3xl text-[#8A5A1E] leading-none block">Peró</span>
+            <div class="absolute top-6 -left-1 sm:left-6 bg-[var(--color-ocean-dark)] text-white rounded-xl px-4 py-3 shadow-raised">
+              <span class="font-serif text-2xl sm:text-3xl text-white leading-none block">Peró</span>
               <span class="text-xs text-white/75">Bairro · Cabo Frio, RJ</span>
             </div>
           </div>
@@ -66,7 +66,7 @@ import { HOTEL_CONFIG } from '../../core/config/hotel-config';
           <!-- Editorial column -->
           <div class="lg:col-span-6">
             <span class="type-eyebrow text-[#8A5A1E] block mb-3">Nossa história</span>
-            <h2 class="type-title text-[#054054] mb-6">
+            <h2 class="type-title text-[var(--color-ocean-deep)] mb-6">
               Sua estadia pertinho da Praia do Peró.
             </h2>
 
@@ -85,15 +85,15 @@ import { HOTEL_CONFIG } from '../../core/config/hotel-config';
             <!-- Verifiable facts row -->
             <div class="grid grid-cols-3 gap-4 sm:gap-6 py-5 border-y border-[#DCE6EA] mb-8">
               <div>
-                <span class="font-serif text-3xl sm:text-4xl text-[#054054] leading-none block">13h</span>
+                <span class="font-serif text-3xl sm:text-4xl text-[var(--color-ocean-deep)] leading-none block">{{ hotelConfig.checkInLabel }}</span>
                 <span class="text-xs text-[#536B73] mt-1 block">Check-in de referência</span>
               </div>
               <div>
-                <span class="font-serif text-3xl sm:text-4xl text-[#054054] leading-none block">11h</span>
+                <span class="font-serif text-3xl sm:text-4xl text-[var(--color-ocean-deep)] leading-none block">{{ hotelConfig.checkOutLabel }}</span>
                 <span class="text-xs text-[#536B73] mt-1 block">Check-out de referência</span>
               </div>
               <div>
-                <span class="font-serif text-3xl sm:text-4xl text-[#054054] leading-none block">2–4</span>
+                <span class="font-serif text-3xl sm:text-4xl text-[var(--color-ocean-deep)] leading-none block">2–4</span>
                 <span class="text-xs text-[#536B73] mt-1 block">Hóspedes por quarto</span>
               </div>
             </div>
@@ -115,7 +115,7 @@ import { HOTEL_CONFIG } from '../../core/config/hotel-config';
           
           <div class="about-pillar flex flex-col items-start">
             <span class="font-serif text-2xl text-[#8A5A1E] mb-2 sm:mb-3">01</span>
-            <h3 class="font-serif text-2xl text-[#054054] mb-2 sm:mb-3">Proximidade da Praia</h3>
+            <h3 class="font-serif text-2xl text-[var(--color-ocean-deep)] mb-2 sm:mb-3">Proximidade da Praia</h3>
             <p class="type-body text-sm">
               Localizada na Rua Anequim, no bairro Peró, a pousada permite fácil acesso à Praia do Peró e a serviços, quiosques e restaurantes da região.
             </p>
@@ -123,7 +123,7 @@ import { HOTEL_CONFIG } from '../../core/config/hotel-config';
 
           <div class="about-pillar flex flex-col items-start">
             <span class="font-serif text-2xl text-[#8A5A1E] mb-2 sm:mb-3">02</span>
-            <h3 class="font-serif text-2xl text-[#054054] mb-2 sm:mb-3">Estrutura de Apoio</h3>
+            <h3 class="font-serif text-2xl text-[var(--color-ocean-deep)] mb-2 sm:mb-3">Estrutura de Apoio</h3>
             <p class="type-body text-sm">
               Piscina externa ao ar livre, café da manhã, Wi-Fi e estacionamento na propriedade (confirme horários e condições aplicáveis na sua reserva).
             </p>
@@ -131,7 +131,7 @@ import { HOTEL_CONFIG } from '../../core/config/hotel-config';
 
           <div class="about-pillar flex flex-col items-start">
             <span class="font-serif text-2xl text-[#8A5A1E] mb-2 sm:mb-3">03</span>
-            <h3 class="font-serif text-2xl text-[#054054] mb-2 sm:mb-3">Quartos Climatizados</h3>
+            <h3 class="font-serif text-2xl text-[var(--color-ocean-deep)] mb-2 sm:mb-3">Quartos Climatizados</h3>
             <p class="type-body text-sm">
               Unidades para 2, 3 ou até 4 hóspedes, todas com ar-condicionado, TV e banheiro privativo, além de categorias específicas com varanda.
             </p>
@@ -144,7 +144,7 @@ import { HOTEL_CONFIG } from '../../core/config/hotel-config';
     <!-- Bottom Action -->
     <section class="about-bottom-action py-14 sm:py-18 bg-white text-center">
       <div class="container-editorial max-w-xl mx-auto flex flex-col items-center">
-        <h2 class="type-title text-[#054054] mb-3 sm:mb-4">Consulte a disponibilidade</h2>
+        <h2 class="type-title text-[var(--color-ocean-deep)] mb-3 sm:mb-4">Consulte a disponibilidade</h2>
         <p class="type-body mb-6">Entre em contato com nossa recepção ou envie sua consulta para verificar datas, acomodações e tarifas para sua viagem a Cabo Frio.</p>
         <div class="flex flex-wrap items-center justify-center gap-4">
           <a routerLink="/reservar" class="btn-primary">

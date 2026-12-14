@@ -1,12 +1,13 @@
 import { Component, inject, PLATFORM_ID, signal, viewChild, ElementRef, effect } from '@angular/core';
-import { isPlatformBrowser } from '@angular/common';
+import { isPlatformBrowser, NgOptimizedImage } from '@angular/common';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { IconComponent } from '../icons/icon.component';
 import { HOTEL_CONFIG } from '../../../core/config/hotel-config';
+import { IdentidadeVisualService } from '../../../core/services/identidade-visual.service';
 
 @Component({
   selector: 'app-header',
-  imports: [RouterLink, RouterLinkActive, IconComponent],
+  imports: [RouterLink, RouterLinkActive, IconComponent, NgOptimizedImage],
   templateUrl: './header.component.html',
   host: {
     '(window:scroll)': 'onWindowScroll()',
@@ -17,6 +18,7 @@ import { HOTEL_CONFIG } from '../../../core/config/hotel-config';
 export class HeaderComponent {
   private readonly platformId = inject(PLATFORM_ID);
   public readonly hotelConfig = HOTEL_CONFIG;
+  protected readonly identidade = inject(IdentidadeVisualService);
 
   public readonly isScrolled = signal<boolean>(false);
   public readonly isMobileMenuOpen = signal<boolean>(false);

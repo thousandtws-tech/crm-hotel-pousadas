@@ -92,6 +92,27 @@ async function preencherReserva(page: Page): Promise<void> {
 }
 
 test.describe('web — jornada de reserva', () => {
+  test('mostra diárias por data no calendário do motor', async ({ page }) => {
+    await mockWebApi(page);
+    const janelas: string[] = [];
+    await page.route(`${API}/publico/disponibilidade/diarias?**`, (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      const inicio = params.get('inicio')!;
+      expect(params.get('hospedes')).toBe('2');
+      janelas.push(inicio);
+      return route.fulfill({ json: { [inicio]: '420.50' } });
+    });
+    await page.goto('/');
+    await page.locator('#search-gatilho-quando').first().click();
+    const calendario = page.locator('app-date-range-picker');
+    await expect(calendario.getByRole('gridcell', { name: /diária a partir de R\$ 420,50/ })).toBeVisible();
+    await expect(calendario.getByText('Menor diária disponível (R$)')).toBeVisible();
+    await calendario.getByRole('button', { name: 'Próximo mês' }).click();
+    await expect.poll(() => janelas.length).toBe(2);
+    await expect(calendario.locator(`[data-dia="${janelas[1]}"]`)).toContainText('420,50');
+    expect(janelas[1] > janelas[0]).toBe(true);
+  });
+
   test('formulário completo envia a solicitação e mostra sucesso', async ({ page }) => {
     await mockWebApi(page);
 

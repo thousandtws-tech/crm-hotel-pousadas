@@ -49,13 +49,13 @@ export abstract class OrcamentosStore implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
-  /** Embutido na recepção (rota-filha recepcao/orcamento no drawer). */
+  /** Embutido na recepção (rota-filha recepcao/orcamento). */
   readonly emPainel = input(false);
   protected readonly emPainelEfetivo = computed(
     () => this.emPainel() || !!this.route.snapshot.data['emPainel'],
   );
-  /** Rótulo usado pelo drawer da recepção (aria-label). */
-  readonly painelTitulo = 'Orçamento de hospedagem';
+  /** Expõe ao outlet que o componente usa seu próprio painel modal. */
+  readonly painelProprio = true;
 
   // ---------- Catálogo ----------
   readonly tipos = signal<TipoAcomodacao[]>([]);

@@ -47,6 +47,7 @@ pub trait FuncionarioRepository: Send + Sync {
         &self,
         page: PageParams,
         apenas_ativos: bool,
+        incluir_contadores: bool,
     ) -> Result<Page<Funcionario>, DomainError>;
     async fn login_em_uso(&self, login: &str, exceto_id: i64) -> Result<bool, DomainError>;
     async fn criar(&self, novo: &NovoFuncionario, log: NovoLog)
@@ -153,7 +154,7 @@ pub trait SessaoRepository: Send + Sync {
 #[derive(Debug, Clone)]
 pub struct NovoCliente {
     pub nome: String,
-    pub cpf: String,
+    pub cpf: Option<String>,
     pub data_nascimento: NaiveDate,
     pub email: Option<String>,
     pub telefone: Option<String>,
@@ -177,6 +178,7 @@ pub struct NovoCliente {
 pub struct FiltroCliente {
     pub busca: Option<String>,
     pub apenas_ativos: bool,
+    pub apenas_internacionais: bool,
 }
 
 /// Cadastro mínimo enviado pelo formulário de reserva do site — campos
@@ -204,6 +206,7 @@ pub trait ClienteRepository: Send + Sync {
     async fn cpf_em_uso(&self, cpf: &str, exceto_id: i64) -> Result<bool, DomainError>;
     async fn email_em_uso(&self, email: &str, exceto_id: i64) -> Result<bool, DomainError>;
     async fn criar(&self, novo: &NovoCliente, log: NovoLog) -> Result<Cliente, DomainError>;
+    async fn criar_internacional(&self, novo: &NovoCliente, pais: &str, passaporte: &str, log: NovoLog) -> Result<Cliente, DomainError>;
     async fn atualizar(
         &self,
         id: i64,

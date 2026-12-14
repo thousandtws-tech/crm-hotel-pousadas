@@ -1,0 +1,284 @@
+:host {
+  display: block;
+  --petroleo: #06465a;
+  --texto: #163744;
+  --suave: #4d6570;
+  --borda: #d9e6ea;
+  color: var(--texto);
+}
+
+.portal {
+  min-height: 100dvh;
+  background: #f3f7f8;
+}
+
+h1,
+h2,
+p,
+dl,
+dd {
+  margin: 0;
+}
+
+.topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px max(16px, calc((100vw - 1160px) / 2));
+  border-bottom: 1px solid var(--borda);
+  background: #fff;
+}
+
+.topo div,
+.marca,
+.acoes {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.marca {
+  color: var(--petroleo);
+  font-weight: 720;
+}
+
+.usuario {
+  color: var(--suave);
+  max-width: 24ch;
+  overflow-wrap: anywhere;
+}
+
+.conteudo {
+  width: min(100% - 32px, 1160px);
+  margin-inline: auto;
+  display: grid;
+  gap: 20px;
+  padding-block: clamp(20px, 4vw, 40px);
+}
+
+.cabecalho h1 {
+  color: var(--petroleo);
+  font-size: clamp(1.8rem, 3vw, 2.4rem);
+  letter-spacing: -0.04em;
+  font-weight: 730;
+}
+
+.cabecalho p {
+  margin-top: 4px;
+  color: var(--suave);
+  line-height: 1.45;
+}
+
+.controles,
+.painel-cab {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.segmento {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: #e6eff2;
+}
+
+.segmento button,
+.botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 6px 11px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--petroleo);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.segmento button {
+  background: transparent;
+  border-color: transparent;
+}
+.segmento button[aria-pressed='true'] {
+  background: #fff;
+  border-color: #bdd5dd;
+}
+.botao:hover,
+.segmento button:hover {
+  border-color: #81a8b5;
+}
+.botao.principal {
+  background: var(--petroleo);
+  color: #fff;
+  border-color: var(--petroleo);
+}
+.botao.compacto {
+  min-height: 36px;
+}
+.botao:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.botao mat-icon {
+  width: 17px;
+  height: 17px;
+  font-size: 17px;
+}
+
+.botao:focus-visible,
+.segmento button:focus-visible,
+input:focus-visible,
+.tabela-scroll:focus-visible {
+  outline: 2px solid #086b81;
+  outline-offset: 2px;
+}
+
+.periodo {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.periodo label {
+  display: grid;
+  gap: 4px;
+  color: var(--suave);
+  font-size: 0.82rem;
+}
+.periodo input {
+  box-sizing: border-box;
+  height: 40px;
+  min-width: 0;
+  padding: 0 8px;
+  border: 1px solid #cddde3;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--texto);
+  font: inherit;
+}
+
+.aviso {
+  color: #854b20;
+  font-size: 0.875rem;
+}
+
+.painel {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding: clamp(12px, 2.4vw, 24px);
+  border: 1px solid var(--borda);
+  border-radius: 15px;
+  background: #fff;
+}
+
+.painel-cab h2 {
+  color: var(--petroleo);
+  font-size: 1.25rem;
+  font-weight: 710;
+}
+.painel-cab p {
+  margin-top: 4px;
+  color: var(--suave);
+  font-size: 0.875rem;
+}
+
+.totais {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 186px), 1fr));
+  gap: 8px;
+}
+
+.totais div {
+  padding: 12px;
+  border-radius: 9px;
+  background: #eaf4f6;
+}
+.totais dt {
+  color: var(--suave);
+  font-size: 0.82rem;
+}
+.totais dd {
+  margin-top: 4px;
+  color: var(--petroleo);
+  font-size: 1.2rem;
+  font-weight: 710;
+  overflow-wrap: anywhere;
+}
+
+.tabela-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--borda);
+  border-radius: 9px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+thead {
+  background: #f0f5f7;
+}
+th,
+td {
+  text-align: left;
+  padding: 11px 12px;
+}
+th {
+  font-weight: 660;
+}
+tbody tr + tr {
+  border-top: 1px solid #e9eff1;
+}
+.valor {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.estado {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 28px 8px;
+  text-align: center;
+  color: var(--suave);
+}
+.paginacao {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 480px) {
+  .topo .usuario {
+    display: none;
+  }
+  .periodo {
+    width: 100%;
+  }
+  .periodo label {
+    flex: 1 1 110px;
+    min-width: 0;
+  }
+  .painel-cab {
+    align-items: flex-start;
+  }
+  .totais {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

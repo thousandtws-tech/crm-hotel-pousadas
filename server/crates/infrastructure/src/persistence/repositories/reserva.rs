@@ -8,8 +8,8 @@ use clarituz_domain::entities::{
 };
 use clarituz_domain::enums::StatusConsumo;
 use clarituz_domain::ports::{
-    AcompanhanteRepository, ComandoCheckout, FiltroReserva, FnrhRepository, FnrhTransmissao,
-    FnrhTransmissaoView, NovaFnrh, NovaReserva, NovoAcompanhante, NovoAdicional, NovoItemConsumido,
+    AcompanhanteRepository, AntecipacaoCheckin, ComandoCheckout, FiltroReserva, FnrhRepository,
+    FnrhTransmissao, FnrhTransmissaoView, NovaFnrh, NovaReserva, NovoAcompanhante, NovoAdicional, NovoItemConsumido,
     PrecoDia, ReservaRepository, ResultadoCancelamento,
 };
 use clarituz_domain::queries::{
@@ -33,6 +33,88 @@ impl PgReservaRepository {
     }
 }
 
+/// Liquida apenas o saldo presencial confirmado, na mesma transação do check-out.
+/// Gateway ativo/reembolsos exigem conciliação no fluxo financeiro já existente.
+async fn receber_saldo_no_checkout(
+    tx: &mut sqlx::PgConnection,
+    reserva: &Reserva,
+    idconta: i64,
+    idforma: i64,
+    total: Decimal,
+    saldo_confirmado: Decimal,
+    dia: NaiveDate,
+    idfuncionario: Option<i64>,
+) -> Result<(), DomainError> {
+    let conta: Option<i64> = sqlx::query_scalar(
+        "SELECT id FROM conta_financeira WHERE id = $1 AND ativo FOR SHARE",
+    ).bind(idconta).fetch_optional(&mut *tx).await.map_err(map_db_err)?;
+    if conta.is_none() {
+        return Err(DomainError::validacao("Selecione uma conta financeira ativa."));
+    }
+    let online: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM pagamento WHERE idreserva = $1 AND
+             status NOT IN ('expirado', 'falhou', 'cancelado'))",
+    ).bind(reserva.id).fetch_one(&mut *tx).await.map_err(map_db_err)?;
+    if online {
+        return Err(DomainError::conflito(
+            "Há pagamento online nesta reserva. Confira o saldo na aba Recebimentos antes de fechar.",
+        ));
+    }
+    let documento = format!("reserva-{}-estadia", reserva.id);
+    let titulos: Vec<(i64, Option<String>, String, Decimal)> = sqlx::query_as(
+        "SELECT id, documento, status::text, valor_liquidado FROM lancamento
+         WHERE idreserva = $1 AND tipo = 'receber' AND status <> 'cancelado'
+         ORDER BY id FOR UPDATE",
+    ).bind(reserva.id).fetch_all(&mut *tx).await.map_err(map_db_err)?;
+    if titulos.iter().any(|(_, doc, _, _)| doc.as_deref() != Some(documento.as_str())) {
+        return Err(DomainError::conflito(
+            "Há outros lançamentos para esta reserva. Confira os recebimentos antes de cobrar novamente.",
+        ));
+    }
+    let ja_recebido: Decimal = titulos.iter().map(|t| t.3).sum();
+    let saldo = total - ja_recebido;
+    if saldo <= Decimal::ZERO || saldo != saldo_confirmado {
+        return Err(DomainError::conflito(
+            "O saldo mudou. Recarregue a reserva e confira o valor antes de cobrar.",
+        ));
+    }
+    let mut abertos = titulos.iter().filter(|t| t.2 == "aberto" || t.2 == "parcial");
+    let aberto = abertos.next();
+    if abertos.next().is_some() {
+        return Err(DomainError::conflito("Há mais de um título da estadia em aberto."));
+    }
+    let idtitulo = if let Some(t) = aberto {
+        sqlx::query(
+            "UPDATE lancamento SET valor = valor_liquidado + $2, idconta_financeira = $3
+              WHERE id = $1",
+        ).bind(t.0).bind(saldo).bind(idconta).execute(&mut *tx).await.map_err(map_db_err)?;
+        t.0
+    } else {
+        sqlx::query_scalar(
+            "INSERT INTO lancamento
+             (tipo, descricao, idplano_conta, idconta_financeira, favorecido, documento,
+              idcliente, idreserva, valor, emissao, vencimento, competencia, idfuncionario)
+             SELECT 'receber', 'Check-out da reserva Nº'||$1::bigint,
+                    (SELECT id FROM plano_conta WHERE codigo = '1.01' AND ativo),
+                    $2, c.nome, $3, $4, $1, $5, $6, $6, $6, $7 FROM cliente c
+             WHERE c.id = $4 RETURNING id",
+        ).bind(reserva.id).bind(idconta).bind(&documento).bind(reserva.idcliente)
+            .bind(saldo).bind(dia).bind(idfuncionario)
+            .fetch_one(&mut *tx).await.map_err(map_db_err)?
+    };
+    sqlx::query(
+        "INSERT INTO baixa_lancamento (idlancamento,idconta_financeira,valor,data,
+                                     idforma_pagamento,observacao,idfuncionario)
+             VALUES ($1,$2,$3,$4,$5,'Recebimento no check-out',$6)",
+    ).bind(idtitulo).bind(idconta).bind(saldo).bind(dia).bind(idforma)
+        .bind(idfuncionario).execute(&mut *tx).await.map_err(map_db_err)?;
+    sqlx::query(
+        "UPDATE lancamento SET valor_liquidado=valor,status='liquidado',atualizado_em=now() WHERE id=$1",
+    ).bind(idtitulo).execute(&mut *tx).await.map_err(map_db_err)?;
+    // O split do consumo concluído cobre esta baixa, como nos demais check-outs.
+    Ok(())
+}
+
 const RESERVA_COLS: &str = "id, idacomodacao, idcliente, idquarto, quantidade_hospedes,
     entradaprevista, saidaprevista, checkin_em, checkout_em, obs, status,
     valordiaria, expira_em, token_publico, early_checkin, late_checkout,
@@ -42,9 +124,17 @@ const CONSUMO_COLS: &str = "id, idreserva, valor_estadia, valor_itens, valor_adi
     total_desconto, valor_final, idforma_pagamento, comprovante, status, fechado_em,
     criado_em, atualizado_em";
 
+// Convenção compartilhada com o PDV: reserva r e conta de consumo con.
+// Não considera diárias, pedidos não lançados, cancelamento ou reembolso.
+pub(super) const VALOR_CONSUMO_LANCADO_SQL: &str = "CASE
+    WHEN r.status <> 'c' AND con.status IN ('pendente', 'concluido')
+    THEN con.valor_itens + con.valor_adicional
+    ELSE 0 END";
+
 const RESUMO_SEL: &str = "
     r.id, r.idacomodacao, a.nome AS acomodacao_nome, a.numero AS acomodacao_numero,
     a.cor AS acomodacao_cor, r.idcliente, c.nome AS cliente_nome,
+    c.foto IS NOT NULL AS cliente_tem_foto,
     r.quantidade_hospedes, r.entradaprevista, r.saidaprevista, r.status,
     r.valordiaria, r.idquarto, q.numero AS quarto_numero, con.valor_estadia,
     r.fnrh_preenchida_em";
@@ -55,6 +145,34 @@ const RESUMO_FROM: &str = "
     JOIN cliente c ON c.id = r.idcliente
     LEFT JOIN quarto q ON q.id = r.idquarto
     LEFT JOIN consumo con ON con.idreserva = r.id";
+
+const VALOR_DIARIA: &str = "COALESCE(
+    (SELECT tp.valor FROM tarifa_periodo tp
+      WHERE tp.idacomodacao = a.id AND noites.dia BETWEEN tp.inicio AND tp.fim
+      ORDER BY tp.prioridade DESC, tp.id DESC LIMIT 1),
+    (SELECT t.valor FROM tarifa_ocupacao t
+      WHERE t.idtipo_acomodacao = a.idtipo_acomodacao AND t.hospedes <= $4
+        AND (t.inicio IS NULL OR noites.dia >= t.inicio)
+        AND (t.fim IS NULL OR noites.dia <= t.fim)
+      ORDER BY (t.inicio IS NOT NULL) DESC,
+               (t.fim_semana = (extract(isodow from noites.dia) IN (5, 6))) DESC,
+               t.hospedes DESC LIMIT 1),
+    a.valor)";
+
+// parâmetros opcionais posicionais: NULL desativa o filtro
+const FILTRO_RESERVA_WHERE: &str = "
+            WHERE ($1::bigint IS NULL OR r.idacomodacao = $1)
+              AND ($2::bigint IS NULL OR r.idcliente = $2)
+              AND ($3::reserva_status IS NULL OR r.status = $3)
+              AND ($4::date IS NULL OR r.saidaprevista >= $4)
+              AND ($5::date IS NULL OR r.entradaprevista <= $5)
+              AND ($6::text IS NULL OR c.nome ILIKE '%' || $6 || '%'
+                   OR c.cpf ILIKE '%' || $6 || '%'
+                   OR a.nome ILIKE '%' || $6 || '%'
+                   OR a.numero::text ILIKE '%' || $6 || '%'
+                   OR r.id::text = $6)
+              AND ($7::date IS NULL OR r.saidaprevista = $7)
+              AND ($8::date IS NULL OR r.saidaprevista <= $8)";
 
 #[async_trait]
 impl ReservaRepository for PgReservaRepository {
@@ -67,21 +185,23 @@ impl ReservaRepository for PgReservaRepository {
     }
 
     async fn buscar_detalhe(&self, id: i64) -> Result<Option<ReservaDetalhe>, DomainError> {
-        let mut det = sqlx::query_as::<_, ReservaDetalhe>(
+        let mut det = sqlx::query_as::<_, ReservaDetalhe>(&format!(
             "SELECT r.id, r.idacomodacao, r.idcliente, r.idquarto, q.numero AS quarto_numero,
                     r.quantidade_hospedes, r.entradaprevista, r.saidaprevista,
                     r.checkin_em, r.checkout_em, r.obs, r.status, r.valordiaria, r.criado_em,
                     a.nome AS acomodacao_nome, a.numero AS acomodacao_numero, a.valor AS acomodacao_valor,
-                    c.nome AS cliente_nome, c.cpf AS cliente_cpf,
+                    c.nome AS cliente_nome, COALESCE(c.cpf, '') AS cliente_cpf,
                     c.email AS cliente_email, c.telefone AS cliente_telefone,
-                    r.expira_em, r.token_publico, r.fnrh_hospede, r.fnrh_preenchida_em,
-                    r.fnrh_documento_key
+                    r.expira_em, r.pagamento_site, r.token_publico, r.fnrh_hospede, r.fnrh_preenchida_em,
+                    r.fnrh_documento_key,
+                    ({VALOR_CONSUMO_LANCADO_SQL}) > 0 AS consumo_lancado
              FROM reserva r
              JOIN acomodacao a ON a.id = r.idacomodacao
              JOIN cliente c ON c.id = r.idcliente
              LEFT JOIN quarto q ON q.id = r.idquarto
+             LEFT JOIN consumo con ON con.idreserva = r.id
              WHERE r.id = $1",
-        )
+        ))
         .bind(id)
         .fetch_optional(&self.pool)
         .await
@@ -108,27 +228,12 @@ impl ReservaRepository for PgReservaRepository {
         filtro: &FiltroReserva,
         page: PageParams,
     ) -> Result<Page<ReservaResumo>, DomainError> {
-        // parâmetros opcionais posicionais: NULL desativa o filtro
-        const WHERE: &str = "
-            WHERE ($1::bigint IS NULL OR r.idacomodacao = $1)
-              AND ($2::bigint IS NULL OR r.idcliente = $2)
-              AND ($3::reserva_status IS NULL OR r.status = $3)
-              AND ($4::date IS NULL OR r.saidaprevista >= $4)
-              AND ($5::date IS NULL OR r.entradaprevista <= $5)
-              AND ($6::text IS NULL OR c.nome ILIKE '%' || $6 || '%'
-                   OR c.cpf ILIKE '%' || $6 || '%'
-                   OR a.nome ILIKE '%' || $6 || '%'
-                   OR a.numero::text ILIKE '%' || $6 || '%'
-                   OR r.id::text = $6)
-              AND ($7::date IS NULL OR r.saidaprevista = $7)
-              AND ($8::date IS NULL OR r.saidaprevista <= $8)";
-
         let status = filtro.status;
         let ini = filtro.periodo.map(|p| p.entrada);
         let fim = filtro.periodo.map(|p| p.saida);
         let busca = filtro.busca.as_deref().map(str::trim);
 
-        let total = sqlx::query_scalar::<_, i64>(&format!("SELECT COUNT(*) {RESUMO_FROM} {WHERE}"))
+        let total = sqlx::query_scalar::<_, i64>(&format!("SELECT COUNT(*) {RESUMO_FROM} {FILTRO_RESERVA_WHERE}"))
             .bind(filtro.idacomodacao)
             .bind(filtro.idcliente)
             .bind(status)
@@ -141,8 +246,22 @@ impl ReservaRepository for PgReservaRepository {
             .await
             .map_err(map_db_err)?;
 
-        let items = sqlx::query_as::<_, ReservaResumo>(&format!(
-            "SELECT {RESUMO_SEL} {RESUMO_FROM} {WHERE}
+        let items = self.listar_itens(filtro, page).await?;
+        Ok(Page::new(items, page, total))
+    }
+
+    async fn listar_itens(
+        &self,
+        filtro: &FiltroReserva,
+        page: PageParams,
+    ) -> Result<Vec<ReservaResumo>, DomainError> {
+        let status = filtro.status;
+        let ini = filtro.periodo.map(|p| p.entrada);
+        let fim = filtro.periodo.map(|p| p.saida);
+        let busca = filtro.busca.as_deref().map(str::trim);
+
+        sqlx::query_as::<_, ReservaResumo>(&format!(
+            "SELECT {RESUMO_SEL}, ({VALOR_CONSUMO_LANCADO_SQL}) > 0 AS consumo_lancado {RESUMO_FROM} {FILTRO_RESERVA_WHERE}
              ORDER BY r.entradaprevista DESC, r.id DESC LIMIT $9 OFFSET $10"
         ))
         .bind(filtro.idacomodacao)
@@ -157,9 +276,7 @@ impl ReservaRepository for PgReservaRepository {
         .bind(page.offset())
         .fetch_all(&self.pool)
         .await
-        .map_err(map_db_err)?;
-
-        Ok(Page::new(items, page, total))
+        .map_err(map_db_err)
     }
 
     async fn listar_eventos(
@@ -167,7 +284,7 @@ impl ReservaRepository for PgReservaRepository {
         periodo: Option<PeriodoEstadia>,
     ) -> Result<Vec<ReservaResumo>, DomainError> {
         sqlx::query_as::<_, ReservaResumo>(&format!(
-            "SELECT {RESUMO_SEL} {RESUMO_FROM}
+            "SELECT {RESUMO_SEL}, ({VALOR_CONSUMO_LANCADO_SQL}) > 0 AS consumo_lancado {RESUMO_FROM}
              WHERE ($1::date IS NULL OR $2::date IS NULL OR
                     NOT (r.saidaprevista < $1 OR r.entradaprevista > $2))
                AND r.status != 'c'
@@ -242,32 +359,16 @@ impl ReservaRepository for PgReservaRepository {
         if idacomodacoes.is_empty() {
             return Ok(std::collections::HashMap::new());
         }
-        sqlx::query_as::<_, (i64, Decimal)>(
+        sqlx::query_as::<_, (i64, Decimal)>(&format!(
             "WITH noites AS (
                  SELECT generate_series($2::date, $3::date - 1, '1 day'::interval)::date AS dia
              )
-             SELECT a.id,
-                    SUM(COALESCE(
-                        (SELECT tp.valor FROM tarifa_periodo tp
-                          WHERE tp.idacomodacao = a.id
-                            AND noites.dia BETWEEN tp.inicio AND tp.fim
-                          ORDER BY tp.prioridade DESC, tp.id DESC LIMIT 1),
-                        (SELECT t.valor FROM tarifa_ocupacao t
-                          WHERE t.idtipo_acomodacao = a.idtipo_acomodacao
-                            AND t.hospedes <= $4
-                            AND (t.inicio IS NULL OR noites.dia >= t.inicio)
-                            AND (t.fim    IS NULL OR noites.dia <= t.fim)
-                          ORDER BY (t.inicio IS NOT NULL) DESC,
-                                   (t.fim_semana =
-                                      (extract(isodow from noites.dia) IN (5, 6))
-                                   ) DESC,
-                                   t.hospedes DESC LIMIT 1),
-                        a.valor)) AS total
+             SELECT a.id, SUM({VALOR_DIARIA}) AS total
              FROM acomodacao a
              CROSS JOIN noites
              WHERE a.id = ANY($1)
              GROUP BY a.id",
-        )
+        ))
         .bind(idacomodacoes)
         .bind(periodo.entrada)
         .bind(periodo.saida)
@@ -289,33 +390,56 @@ impl ReservaRepository for PgReservaRepository {
         if idacomodacoes.is_empty() {
             return Ok(vec![]);
         }
-        sqlx::query_as::<_, PrecoDia>(
+        sqlx::query_as::<_, PrecoDia>(&format!(
             "WITH noites AS (
                  SELECT generate_series($2::date, $3::date - 1, '1 day'::interval)::date AS dia
              )
-             SELECT a.id AS idacomodacao, noites.dia,
-                    COALESCE(
-                        (SELECT tp.valor FROM tarifa_periodo tp
-                          WHERE tp.idacomodacao = a.id
-                            AND noites.dia BETWEEN tp.inicio AND tp.fim
-                          ORDER BY tp.prioridade DESC, tp.id DESC LIMIT 1),
-                        (SELECT t.valor FROM tarifa_ocupacao t
-                          WHERE t.idtipo_acomodacao = a.idtipo_acomodacao
-                            AND t.hospedes <= $4
-                            AND (t.inicio IS NULL OR noites.dia >= t.inicio)
-                            AND (t.fim    IS NULL OR noites.dia <= t.fim)
-                          ORDER BY (t.inicio IS NOT NULL) DESC,
-                                   (t.fim_semana =
-                                      (extract(isodow from noites.dia) IN (5, 6))
-                                   ) DESC,
-                                   t.hospedes DESC LIMIT 1),
-                        a.valor) AS valor
+             SELECT a.id AS idacomodacao, noites.dia, {VALOR_DIARIA} AS valor
              FROM acomodacao a
              CROSS JOIN noites
              WHERE a.id = ANY($1)
              ORDER BY a.id, noites.dia",
-        )
+        ))
         .bind(idacomodacoes)
+        .bind(periodo.entrada)
+        .bind(periodo.saida)
+        .bind(hospedes)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(map_db_err)
+    }
+
+    async fn menores_diarias_publicadas(
+        &self,
+        periodo: PeriodoEstadia,
+        hospedes: i32,
+        acomodacao_slug: Option<&str>,
+    ) -> Result<Vec<(NaiveDate, Decimal)>, DomainError> {
+        sqlx::query_as(&format!(
+            "WITH noites AS (
+                SELECT generate_series($2::date, $3::date - 1, '1 day'::interval)::date AS dia
+             )
+             SELECT noites.dia, MIN({VALOR_DIARIA})
+             FROM noites
+             CROSS JOIN acomodacao a
+             JOIN acomodacao_cms c
+               ON c.idacomodacao = a.id AND c.status = 'publicado'
+             WHERE a.ativo AND a.capacidade >= $4
+               AND ($1::text IS NULL OR c.slug = $1)
+               AND NOT EXISTS (
+                   SELECT 1 FROM reserva r JOIN acomodacao ra ON ra.id = r.idacomodacao
+                   WHERE (r.idacomodacao = a.id OR ra.abrange_todas OR a.abrange_todas)
+                     AND r.status IN ('p', 'i')
+                     AND r.periodo && daterange(noites.dia, noites.dia + 1, '[]')
+               )
+               AND NOT EXISTS (
+                   SELECT 1 FROM bloqueio b JOIN acomodacao ba ON ba.id = b.idacomodacao
+                   WHERE (b.idacomodacao = a.id OR ba.abrange_todas OR a.abrange_todas)
+                     AND daterange(b.inicio, b.fim, '[]') && daterange(noites.dia, noites.dia + 1, '[]')
+               )
+             GROUP BY noites.dia",
+        ))
+        .bind(acomodacao_slug)
         .bind(periodo.entrada)
         .bind(periodo.saida)
         .bind(hospedes)
@@ -425,7 +549,7 @@ impl ReservaRepository for PgReservaRepository {
         periodo: &PeriodoEstadia,
     ) -> Result<Vec<ReservaResumo>, DomainError> {
         sqlx::query_as::<_, ReservaResumo>(&format!(
-            "SELECT {RESUMO_SEL} {RESUMO_FROM}
+            "SELECT {RESUMO_SEL}, ({VALOR_CONSUMO_LANCADO_SQL}) > 0 AS consumo_lancado {RESUMO_FROM}
              WHERE r.status IN ('p','i')
                AND r.periodo && daterange($2::date, $3::date, '[]')
                AND ($4::bool OR r.idacomodacao = $1 OR a.abrange_todas)
@@ -597,8 +721,8 @@ impl ReservaRepository for PgReservaRepository {
             "INSERT INTO reserva
                 (idacomodacao, idcliente, quantidade_hospedes, entradaprevista,
                  saidaprevista, obs, status, valordiaria, expira_em, early_checkin,
-                 late_checkout, idoperadora, idcontrato)
-             VALUES ($1, $2, $3, $4, $5, $6, 'p', $7, $8, $9, $10, $11, $12)
+                 late_checkout, idoperadora, idcontrato, pagamento_site)
+             VALUES ($1, $2, $3, $4, $5, $6, 'p', $7, $8, $9, $10, $11, $12, $13)
              RETURNING {RESERVA_COLS}"
         ))
         .bind(nova.idacomodacao)
@@ -613,6 +737,7 @@ impl ReservaRepository for PgReservaRepository {
         .bind(nova.late_checkout)
         .bind(nova.idoperadora)
         .bind(nova.idcontrato)
+        .bind(nova.pagamento_site)
         .fetch_one(&mut *tx)
         .await
         .map_err(map_db_err)?; // 23P01 → Conflito (overbooking impossível)
@@ -761,6 +886,7 @@ impl ReservaRepository for PgReservaRepository {
         &self,
         id: i64,
         em: DateTime<Utc>,
+        antecipacao: Option<&AntecipacaoCheckin>,
         log: NovoLog,
     ) -> Result<Reserva, DomainError> {
         let mut tx = self.pool.begin().await.map_err(map_db_err)?;
@@ -774,6 +900,87 @@ impl ReservaRepository for PgReservaRepository {
         .await
         .map_err(map_db_err)?
         .ok_or_else(|| DomainError::nao_encontrado("Reserva não encontrada."))?;
+
+        let dia_negocio = em.with_timezone(&chrono_tz::America::Sao_Paulo).date_naive();
+        if let Some(a) = antecipacao {
+            if a.idacomodacao != reserva.idacomodacao
+                || a.entrada_prevista != reserva.entradaprevista
+                || a.saida_prevista != reserva.saidaprevista
+                || a.entrada != dia_negocio
+                || a.entrada >= reserva.entradaprevista
+            {
+                return Err(DomainError::conflito(
+                    "A reserva mudou ou a data não pode ser antecipada. Atualize antes de confirmar.",
+                ));
+            }
+
+            // Confirma somente as noites novas, mantendo preço, diárias e taxas
+            // já contratadas. O valor é comparado com o aceite mostrado na tela.
+            let noites_adicionais = (reserva.entradaprevista - a.entrada).num_days();
+            let acrescimo = clarituz_shared::money::round2(
+                reserva.valordiaria * Decimal::from(noites_adicionais),
+            );
+            if acrescimo != a.acrescimo {
+                return Err(DomainError::conflito(
+                    "O valor da antecipação mudou. Atualize a reserva para conferir o acréscimo.",
+                ));
+            }
+
+            // Só as noites adicionadas precisam de nova confirmação. O
+            // período já reservado não muda no restante da estadia.
+            let disponivel = sqlx::query_scalar::<_, bool>(
+                "SELECT EXISTS (
+                    SELECT 1 FROM acomodacao a WHERE a.id = $1 AND a.ativo
+                    AND NOT EXISTS (
+                        SELECT 1 FROM reserva r
+                        JOIN acomodacao ra ON ra.id = r.idacomodacao
+                        WHERE r.id != $2
+                          AND (r.idacomodacao = a.id OR ra.abrange_todas OR a.abrange_todas)
+                          AND (
+                              (r.status IN ('p','i') AND r.periodo && daterange($3, $4, '[)'))
+                              OR (r.status = 'i' AND r.entradaprevista <= $3 AND r.saidaprevista <= $3)
+                          )
+                    )
+                    AND NOT EXISTS (
+                        SELECT 1 FROM bloqueio b JOIN acomodacao ba ON ba.id = b.idacomodacao
+                        WHERE (b.idacomodacao = a.id OR ba.abrange_todas OR a.abrange_todas)
+                          AND daterange(b.inicio, b.fim, '[]') && daterange($3, $4, '[)')
+                    )
+                )",
+            )
+            .bind(reserva.idacomodacao)
+            .bind(id)
+            .bind(a.entrada)
+            .bind(a.entrada_prevista)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(map_db_err)?;
+            if !disponivel {
+                return Err(DomainError::conflito(
+                    "A acomodação não está disponível para o período antecipado.",
+                ));
+            }
+
+            let conta = sqlx::query(
+                "UPDATE consumo SET valor_estadia = valor_estadia + $2
+                 WHERE idreserva = $1 AND status = 'pendente'",
+            )
+            .bind(id)
+            .bind(acrescimo)
+            .execute(&mut *tx)
+            .await
+            .map_err(map_db_err)?;
+            if conta.rows_affected() != 1 {
+                return Err(DomainError::conflito(
+                    "A conta da reserva não pode ser ajustada. Atualize e confira a situação.",
+                ));
+            }
+            reserva.entradaprevista = a.entrada;
+        } else if dia_negocio < reserva.entradaprevista {
+            return Err(DomainError::regra(
+                "Não é possível realizar check-in antes da entrada prevista sem antecipação autorizada.",
+            ));
+        }
 
         // Atribui quarto físico livre do tipo — mesmo critério do legado.
         let idquarto = sqlx::query_scalar::<_, i64>(
@@ -798,12 +1005,14 @@ impl ReservaRepository for PgReservaRepository {
         reserva.checkin(idquarto, em)?;
 
         sqlx::query(
-            "UPDATE reserva SET status = 'i', checkin_em = $2, idquarto = $3, atualizado_em = now()
+            "UPDATE reserva SET status = 'i', checkin_em = $2, idquarto = $3,
+                entradaprevista = $4, atualizado_em = now()
              WHERE id = $1",
         )
         .bind(id)
         .bind(em)
         .bind(idquarto)
+        .bind(reserva.entradaprevista)
         .execute(&mut *tx)
         .await
         .map_err(map_db_err)?;
@@ -820,6 +1029,11 @@ impl ReservaRepository for PgReservaRepository {
         log: NovoLog,
     ) -> Result<(Reserva, Consumo), DomainError> {
         let mut tx = self.pool.begin().await.map_err(map_db_err)?;
+        if cmd.recebimento.is_some() {
+            // Mesma trava por reserva usada pela Tesouraria para criar títulos.
+            sqlx::query("SELECT pg_advisory_xact_lock($1)")
+                .bind(cmd.idreserva).execute(&mut *tx).await.map_err(map_db_err)?;
+        }
 
         let mut reserva = sqlx::query_as::<_, Reserva>(&format!(
             "SELECT {RESERVA_COLS} FROM reserva WHERE id = $1 FOR UPDATE"
@@ -844,6 +1058,39 @@ impl ReservaRepository for PgReservaRepository {
             return Err(DomainError::conflito(
                 "Consumo da reserva já foi concluído ou cancelado.",
             ));
+        }
+
+        // O PDV trava a reserva antes de lançar itens ou transferi-los.
+        // Não ler/travar a comanda FOR UPDATE aqui: evitar inversão de locks.
+        let pendencia_pdv: bool = sqlx::query_scalar(
+            "SELECT EXISTS(
+                 SELECT 1 FROM pdv_comanda c JOIN pdv_comanda_item i ON i.idcomanda = c.id
+                 WHERE c.idreserva = $1 AND c.tipo = 'quarto' AND c.status = 'aberta'
+                   AND i.status != 'cancelado'
+             )",
+        )
+        .bind(cmd.idreserva)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(map_db_err)?;
+        if pendencia_pdv {
+            return Err(DomainError::conflito(
+                "Há consumo pendente no PDV. Lance a comanda na conta do quarto antes do check-out.",
+            ));
+        }
+
+        let novos_adicionais: Decimal = cmd.adicionais.iter().map(|x| x.valor).sum();
+        let total_atual = clarituz_shared::money::round2(consumo.valor_estadia + consumo.valor_itens
+            + consumo.valor_adicional + novos_adicionais - cmd.total_desconto);
+        if cmd.valor_estadia != consumo.valor_estadia || cmd.valor_final != total_atual {
+            return Err(DomainError::conflito(
+                "A conta foi atualizada. Recarregue a reserva e confira o valor antes de fechar.",
+            ));
+        }
+
+        if let Some((idconta, saldo_confirmado)) = cmd.recebimento {
+            receber_saldo_no_checkout(&mut tx, &reserva, idconta, cmd.idforma_pagamento,
+                total_atual, saldo_confirmado, clarituz_shared::time::data_local(em), log.idfuncionario).await?;
         }
 
         // lançamentos avulsos

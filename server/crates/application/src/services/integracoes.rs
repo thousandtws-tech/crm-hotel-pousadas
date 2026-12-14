@@ -50,9 +50,10 @@ fn campos_permitidos(provedor: ProvedorIntegracao) -> &'static [&'static str] {
         ProvedorIntegracao::Serpro => &["usuario", "senha", "cpf_solicitante"],
         // AI Hub: uma API key por provedor — sk-... (OpenAI),
         // sk-ant-... (Anthropic) ou xai-... (xAI). Sempre no cofre.
-        ProvedorIntegracao::Openai | ProvedorIntegracao::Anthropic | ProvedorIntegracao::Xai => {
-            &["api_key"]
-        }
+        ProvedorIntegracao::Openai
+        | ProvedorIntegracao::Anthropic
+        | ProvedorIntegracao::Xai
+        | ProvedorIntegracao::Muse => &["api_key"],
     }
 }
 
@@ -145,6 +146,7 @@ fn config_permitida(provedor: ProvedorIntegracao) -> &'static [&'static str] {
         ],
         // AI Hub: modelo preferido e override de endpoint (proxy
         // corporativo). Credencial nunca em config.
+        ProvedorIntegracao::Muse => &["modelo_padrao"],
         ProvedorIntegracao::Openai | ProvedorIntegracao::Anthropic | ProvedorIntegracao::Xai => {
             &["modelo_padrao", "base_url"]
         }
@@ -188,9 +190,10 @@ fn escopo_padrao(provedor: ProvedorIntegracao) -> &'static str {
         ProvedorIntegracao::Serpro => "fnrh",
         ProvedorIntegracao::Resend => "email",
         ProvedorIntegracao::Google => "google",
-        ProvedorIntegracao::Openai | ProvedorIntegracao::Anthropic | ProvedorIntegracao::Xai => {
-            "ia"
-        }
+        ProvedorIntegracao::Openai
+        | ProvedorIntegracao::Anthropic
+        | ProvedorIntegracao::Xai
+        | ProvedorIntegracao::Muse => "ia",
         _ => ESCOPO_PAGAMENTOS_SITE,
     }
 }
@@ -266,7 +269,7 @@ fn capabilities_padrao(provedor: ProvedorIntegracao) -> serde_json::Value {
             "api": "Messages", "geracao": true, "modelos_endpoint": true,
             "registry": true, "telemetria": true,
         }),
-        ProvedorIntegracao::Xai => serde_json::json!({
+        ProvedorIntegracao::Xai | ProvedorIntegracao::Muse => serde_json::json!({
             "api": "Chat Completions (OpenAI-compatible)", "geracao": true,
             "modelos_endpoint": true, "registry": true, "telemetria": true,
         }),
@@ -356,6 +359,7 @@ impl IntegracoesService {
             ProvedorIntegracao::Openai,
             ProvedorIntegracao::Anthropic,
             ProvedorIntegracao::Xai,
+            ProvedorIntegracao::Muse,
         ] {
             let padrao = self.repo.padrao(escopo_padrao(provedor)).await?;
             for ambiente in provedor.ambientes() {
@@ -995,7 +999,10 @@ impl IntegracoesService {
         // Model Registry quando a chamada passa.
         if matches!(
             provedor,
-            ProvedorIntegracao::Openai | ProvedorIntegracao::Anthropic | ProvedorIntegracao::Xai
+            ProvedorIntegracao::Openai
+                | ProvedorIntegracao::Anthropic
+                | ProvedorIntegracao::Xai
+                | ProvedorIntegracao::Muse
         ) {
             let resultado = match self.ia.as_ref() {
                 Some(gw) => match gw.testar(provedor).await {

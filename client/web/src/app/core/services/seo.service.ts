@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { Title, Meta } from '@angular/platform-browser';
 import { DOCUMENT } from '@angular/common';
 import { HOTEL_CONFIG } from '../config/hotel-config';
+import { IdentidadeVisualService } from './identidade-visual.service';
 
 export interface SeoConfig {
   title: string;
@@ -20,11 +21,12 @@ export class SeoService {
   private readonly titleService = inject(Title);
   private readonly metaService = inject(Meta);
   private readonly document = inject(DOCUMENT);
+  private readonly identidade = inject(IdentidadeVisualService);
 
   public updateSeo(config: SeoConfig): void {
-    const fullTitle = config.exactTitle || config.title.includes(HOTEL_CONFIG.name)
-      ? config.title
-      : `${config.title} | ${HOTEL_CONFIG.name}`;
+    const nome = this.identidade.nome();
+    const titulo = config.title.replaceAll(HOTEL_CONFIG.name, nome);
+    const fullTitle = config.exactTitle || titulo.includes(nome) ? titulo : `${titulo} | ${nome}`;
 
     this.titleService.setTitle(fullTitle);
 
@@ -52,12 +54,12 @@ export class SeoService {
     const schema = {
       '@context': 'https://schema.org',
       '@type': 'LodgingBusiness',
-      name: HOTEL_CONFIG.businessName,
+      name: this.identidade.nome(),
       description: HOTEL_CONFIG.description,
       url: `${HOTEL_CONFIG.siteUrl}/`,
       telephone: HOTEL_CONFIG.phoneFormatted,
-      checkinTime: '13:00',
-      checkoutTime: '11:00',
+      checkinTime: HOTEL_CONFIG.checkInTime,
+      checkoutTime: HOTEL_CONFIG.checkOutTime,
       address: {
         '@type': 'PostalAddress',
         streetAddress: HOTEL_CONFIG.address.street,
@@ -89,7 +91,7 @@ export class SeoService {
       script.type = 'application/ld+json';
       this.document.head.appendChild(script);
     }
-    script.text = JSON.stringify(schema);
+    script.text = JSON.stringify(schema).replace(/</g, '\\u003c');
   }
 
   private updateCanonicalUrl(url: string): void {

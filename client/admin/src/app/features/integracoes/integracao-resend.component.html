@@ -1,24 +1,20 @@
-<div class="pag">
-  <a class="volta" routerLink="/integracoes"> <mat-icon>arrow_back</mat-icon> Integrações </a>
-  <button
-    class="btn-ghost volta-tour"
-    type="button"
-    (click)="iniciarTour()"
-    title="Ver tutorial da tela"
-    aria-label="Ver tutorial da tela"
-  >
-    <mat-icon>school</mat-icon>
-  </button>
+<div class="pag workspace">
+  <div class="ix-top">
+    <a class="volta" routerLink="/integracoes" aria-label="Voltar para Integrações"
+      ><mat-icon aria-hidden="true">arrow_back</mat-icon> Integrações</a
+    >
+    <button class="btn-ghost volta-tour" type="button" (click)="iniciarTour()">
+      <mat-icon aria-hidden="true">help_outline</mat-icon> Guia da tela
+    </button>
+  </div>
 
   @if (carregando()) {
-    <div class="inner-card" aria-hidden="true">
-      <span class="skel sk-t"></span>
-      <span class="skel sk-p"></span>
-      <span class="skel sk-m"></span>
-      <span class="skel sk-m"></span>
+    <div class="ix-vazio" role="status">
+      <mat-icon aria-hidden="true">hourglass_empty</mat-icon>
+      <p>Carregando integração…</p>
     </div>
   } @else if (falhou() || !i()) {
-    <div class="inner-card vazio-card">
+    <div class="ix-vazio" role="alert">
       <mat-icon>cloud_off</mat-icon>
       <p>Não foi possível carregar esta integração.</p>
       <button type="button" class="btn-sec" (click)="carregar()">Tentar novamente</button>
@@ -26,16 +22,16 @@
   } @else {
     @if (i(); as int) {
       <div class="cab" id="tour-cab">
-        <div>
-          <p class="eyebrow">Configurações · Integrações · Comunicação</p>
-          <h2 class="titulo">
-            Resend · E-mail
-            <span class="env">Produção</span>
-          </h2>
-          <p class="sub">
-            E-mail transacional via Resend — API key cifrada no servidor, confirmação de entrega por
-            webhook assinado (svix).
-          </p>
+        <div class="ix-identidade">
+          <span class="ix-simbolo"><mat-icon aria-hidden="true">mail</mat-icon></span>
+          <div>
+            <p class="eyebrow">Comunicação · E-mail</p>
+            <h1 class="titulo">Resend <span class="env">Produção</span></h1>
+            <p class="sub">
+              Configure o envio de e-mails operacionais, verifique seus domínios e acompanhe as
+              entregas.
+            </p>
+          </div>
         </div>
         <div class="cab-pills">
           <span [class]="'pill ' + estadoDe(int.estado).pill">
@@ -58,390 +54,443 @@
         </div>
       }
 
-      <!-- ================= Credenciais ================= -->
-      <div class="inner-card">
-        <h3 class="card-h">Credenciais</h3>
-        <p class="card-sub">
-          API key da conta Resend (resend.com → API Keys). Campo em branco mantém o valor atual;
-          “Limpar” remove ao salvar.
+      <div class="ix-dica">
+        <mat-icon aria-hidden="true">info_outline</mat-icon>
+        <p>
+          <strong>Fluxo recomendado.</strong> Preencha as credenciais e configure o remetente.
+          Valide a conexão e o domínio antes de enviar um e-mail de teste.
         </p>
-
-        <label class="dl">
-          <span class="dl-rotulo">Nome da conexão</span>
-          <input
-            class="input-inn"
-            [formControl]="fNomeConta"
-            placeholder="Ex.: E-mail da pousada"
-          />
-        </label>
-
-        @for (c of campos; track c.nome) {
-          @if (c.nome !== 'webhook_secret') {
-            <div class="dl">
-              <span class="dl-rotulo">
-                {{ c.rotulo }}{{ c.obrigatorio ? ' *' : '' }}
-                @if (configurado(c)) {
-                  <span class="conf">•••••• configurado</span>
-                }
-              </span>
-              <span class="segredo-linha">
+      </div>
+      <div class="ix-layout">
+        <app-integracao-navegacao [secoes]="secoes" />
+        <div class="ix-conteudo">
+          <section class="inner-card ix-secao" aria-labelledby="integracao-secao-credenciais">
+            <h2 class="card-h" id="integracao-secao-credenciais" tabindex="-1">
+              <mat-icon aria-hidden="true">key</mat-icon> Credenciais
+            </h2>
+            <p class="card-sub">
+              API key da conta Resend (resend.com → API Keys). Campo em branco mantém o valor atual;
+              “Limpar” remove ao salvar.
+            </p>
+            <div class="ix-fields">
+              <label class="dl">
+                <span class="dl-rotulo">Nome da conexão</span>
                 <input
                   class="input-inn"
-                  [type]="c.segredo ? 'password' : 'text'"
-                  [formControl]="controle(c.nome)"
-                  [placeholder]="
-                    limpar()[c.nome]
-                      ? 'Será removido ao salvar'
-                      : configurado(c)
-                        ? 'Deixe em branco para manter'
-                        : (c.placeholder ?? '')
-                  "
-                  [disabled]="!!limpar()[c.nome]"
-                  [attr.autocomplete]="c.segredo ? 'new-password' : null"
-                  [attr.aria-label]="c.rotulo"
+                  [formControl]="fNomeConta"
+                  placeholder="Ex.: E-mail da pousada"
                 />
-                @if (configurado(c)) {
-                  <button
-                    type="button"
-                    class="mini-btn"
-                    [class.perigo]="limpar()[c.nome]"
-                    [attr.aria-label]="
-                      (limpar()[c.nome] ? 'Desfazer remoção de ' : 'Remover ') + c.rotulo
-                    "
-                    (click)="alternarLimpar(c.nome)"
-                  >
-                    {{ limpar()[c.nome] ? 'Desfazer' : 'Limpar' }}
-                  </button>
+              </label>
+
+              @for (c of campos; track c.nome) {
+                @if (c.nome !== 'webhook_secret') {
+                  <div class="dl">
+                    <span class="dl-rotulo">
+                      <label [attr.for]="'integracao-campo-' + c.nome">{{ c.rotulo }}</label>{{
+                        c.obrigatorio ? ' *' : ''
+                      }}
+                      @if (configurado(c)) {
+                        <span class="conf">Credencial configurada</span>
+                      }
+                    </span>
+                    <span class="segredo-linha">
+                      <input
+                        [id]="'integracao-campo-' + c.nome"
+                        class="input-inn"
+                        [type]="c.segredo ? 'password' : 'text'"
+                        [formControl]="controle(c.nome)"
+                        [placeholder]="
+                          limpar()[c.nome]
+                            ? 'Será removido ao salvar'
+                            : configurado(c)
+                              ? 'Deixe em branco para manter'
+                              : (c.placeholder ?? '')
+                        "
+                        [readonly]="!!limpar()[c.nome]"
+                        [attr.autocomplete]="c.segredo ? 'new-password' : null"
+                        [attr.aria-label]="c.rotulo"
+                      />
+                      @if (configurado(c)) {
+                        <button
+                          type="button"
+                          class="mini-btn"
+                          [class.perigo]="limpar()[c.nome]"
+                          [attr.aria-label]="
+                            (limpar()[c.nome] ? 'Desfazer remoção de ' : 'Remover ') + c.rotulo
+                          "
+                          (click)="alternarLimpar(c.nome)"
+                        >
+                          {{ limpar()[c.nome] ? 'Desfazer' : 'Limpar' }}
+                        </button>
+                      }
+                    </span>
+                    @if (c.dica) {
+                      <span class="mini">{{ c.dica }}</span>
+                    }
+                  </div>
                 }
-              </span>
-              @if (c.dica) {
-                <span class="mini">{{ c.dica }}</span>
               }
-            </div>
-          }
-        }
 
-        <div class="dl">
-          <span class="dl-rotulo">
-            Segredo do webhook
-            @if (i()?.segredos.campos['webhook_secret']) {
-              <span class="conf">•••••• configurado</span>
-            }
-          </span>
-          <input
-            class="input-inn"
-            readonly
-            [value]="
-              i()?.segredos.campos['webhook_secret']
-                ? 'Capturado ao registrar o webhook'
-                : 'Será capturado por “Configurar webhook”'
-            "
-            aria-label="Segredo do webhook — capturado automaticamente"
-          />
-          <span class="mini">
-            Assinatura svix dos eventos — a Resend só a devolve na criação do webhook, por isso o
-            cadastro é feito pelo botão abaixo.
-          </span>
-        </div>
-      </div>
-
-      <!-- ================= Configuração do canal ================= -->
-      <div class="inner-card">
-        <h3 class="card-h">Configuração do canal</h3>
-        <p class="card-sub">
-          Remetente verificado e reply-to — o domínio do remetente precisa estar verificado na conta
-          Resend (veja a lista de domínios abaixo).
-        </p>
-
-        <label class="dl">
-          <span class="dl-rotulo">Remetente (From) *</span>
-          <input
-            class="input-inn mono"
-            [formControl]="fRemetente"
-            placeholder="Pousada Espírito do Mar <reservas@seudominio.com.br>"
-            autocomplete="off"
-          />
-          <span class="mini">
-            Formato livre ou com nome — o domínio precisa estar verificado na Resend.
-          </span>
-        </label>
-
-        <div class="msg-linha">
-          <label class="dl msg-tel">
-            <span class="dl-rotulo">Responder para <span class="mut">(opcional)</span></span>
-            <input
-              class="input-inn"
-              [formControl]="fReplyTo"
-              placeholder="contato@seudominio.com.br"
-              inputmode="email"
-              autocomplete="off"
-            />
-            <span class="mini">Respostas dos hóspedes vão para este endereço.</span>
-          </label>
-          <label class="dl msg-tel">
-            <span class="dl-rotulo">Destinatários de teste <span class="mut">(opcional)</span></span>
-            <input
-              class="input-inn"
-              [formControl]="fDestinatarios"
-              placeholder="voce@exemplo.com, gerente@exemplo.com"
-            />
-            <span class="mini">
-              Separados por vírgula — quando preenchida, o e-mail de teste só sai para estes.
-            </span>
-          </label>
-        </div>
-
-        <div class="acoes">
-          <button type="button" class="btn-pri" (click)="salvar()" [disabled]="salvando()">
-            {{ salvando() ? 'Salvando…' : 'Salvar configuração' }}
-          </button>
-        </div>
-
-        <div class="verif">
-          @if (int.ultima_verificacao_em) {
-            <span class="mini">
-              Última verificação:
-              {{ int.ultima_verificacao_em | date: 'dd/MM/yyyy HH:mm' }}
-              — {{ int.verificacao_status === 'ok' ? 'ok' : 'falhou' }}
-            </span>
-            @if (int.verificacao_status === 'falha' && int.verificacao_erro) {
-              <span class="mini erro">{{ int.verificacao_erro }}</span>
-            }
-          } @else {
-            <span class="mini">Nunca verificada.</span>
-          }
-
-          <button type="button" class="btn-sec" (click)="testar()" [disabled]="testando()">
-            <mat-icon>network_check</mat-icon>
-            {{ testando() ? 'Testando…' : 'Testar conexão' }}
-          </button>
-        </div>
-
-        @if (teste(); as t) {
-          <div
-            class="res"
-            [class.res-ok]="t.verificacao_status === 'ok'"
-            [class.res-erro]="t.verificacao_status !== 'ok'"
-            role="status"
-          >
-            <mat-icon>
-              {{ t.verificacao_status === 'ok' ? 'check_circle' : 'error' }}
-            </mat-icon>
-            <span>
-              @if (t.verificacao_status === 'ok') {
-                Conexão verificada{{ t.nome_conta ? ' — ' + t.nome_conta : '' }}.
-              } @else {
-                Falha na verificação{{ t.mensagem ? ' — ' + t.mensagem : '' }}.
-              }
-            </span>
-          </div>
-        }
-      </div>
-
-      <!-- ================= Webhook ================= -->
-      <div class="inner-card" id="tour-webhook">
-        <h3 class="card-h">Webhook de eventos</h3>
-        <p class="card-sub">
-          Registre o endpoint na conta Resend — entregas, bounces e reclamações atualizam a fila de
-          envio automaticamente. O segredo de assinatura vai direto para o cofre.
-        </p>
-
-        @if (int.webhook_url) {
-          <span class="segredo-linha">
-            <input
-              class="input-inn mono"
-              readonly
-              [value]="int.webhook_url"
-              aria-label="URL do webhook registrado"
-            />
-            <button type="button" class="mini-btn" (click)="copiar(int.webhook_url!)">
-              <mat-icon>content_copy</mat-icon> Copiar
-            </button>
-          </span>
-          @if (webhookRegistrado()) {
-            <div class="res res-ok" role="status">
-              <mat-icon>check_circle</mat-icon>
-              <span>Webhook registrado na conta — eventos assinados estão chegando.</span>
-            </div>
-          }
-        } @else {
-          <p class="vazio">
-            Nenhum webhook registrado — depois de salvar a API key, registre com um clique.
-          </p>
-        }
-
-        <div class="acoes">
-          <button
-            type="button"
-            class="btn-sec"
-            (click)="configurarWebhook()"
-            [disabled]="configurandoWebhook() || !int.segredos.campos['api_key']"
-            [title]="
-              !int.segredos.campos['api_key']
-                ? 'Salve a API key antes de registrar o webhook'
-                : webhookRegistrado()
-                  ? 'Registrar novamente troca o segredo de assinatura'
-                  : 'Registrar o endpoint na conta Resend'
-            "
-          >
-            <mat-icon>webhook</mat-icon>
-            {{
-              configurandoWebhook()
-                ? 'Registrando…'
-                : webhookRegistrado()
-                  ? 'Re-registrar webhook'
-                  : 'Configurar webhook'
-            }}
-          </button>
-        </div>
-      </div>
-
-      <!-- ================= Domínios ================= -->
-      <div class="inner-card">
-        <h3 class="card-h">Domínios de envio</h3>
-        <p class="card-sub">
-          Domínios cadastrados na conta — o remetente só é aceito com DNS verificado.
-        </p>
-
-        @if (carregandoDominios()) {
-          <p class="vazio">Consultando a conta…</p>
-        } @else if (dominios().length === 0) {
-          <p class="vazio">
-            Nenhum domínio listado — salve a API key e teste a conexão, ou cadastre o domínio no
-            painel Resend (Domains → Add).
-          </p>
-        } @else {
-          <div class="op-lista">
-            @for (d of dominios(); track d.id) {
-              <div class="op-linha op-mini">
-                <div>
-                  <strong class="mono">{{ d.nome }}</strong>
-                  @if (d.regiao) {
-                    <p class="mini">Região {{ d.regiao }}</p>
+              <div class="dl">
+                <span class="dl-rotulo">
+                  Segredo do webhook
+                  @if (i()?.segredos.campos['webhook_secret']) {
+                    <span class="conf">Credencial configurada</span>
                   }
-                </div>
-                <span [class]="'pill ' + pillDominio(d.status)">{{ rotuloDominio(d.status) }}</span>
+                </span>
+                <input
+                  class="input-inn"
+                  readonly
+                  [value]="
+                    i()?.segredos.campos['webhook_secret']
+                      ? 'Capturado ao registrar o webhook'
+                      : 'Será capturado por “Configurar webhook”'
+                  "
+                  aria-label="Segredo do webhook — capturado automaticamente"
+                />
+                <span class="mini">
+                  Assinatura svix dos eventos — a Resend só a devolve na criação do webhook, por
+                  isso o cadastro é feito pelo botão abaixo.
+                </span>
+              </div>
+            </div>
+            <p class="ix-salvar-canal">
+              Para salvar a chave, use <strong>Salvar configuração</strong> na seção Configuração do
+              canal.
+            </p>
+          </section>
+
+          <!-- ================= Configuração do canal ================= -->
+          <section class="inner-card ix-secao" aria-labelledby="integracao-secao-canal">
+            <h2 class="card-h" id="integracao-secao-canal" tabindex="-1">
+              <mat-icon aria-hidden="true">tune</mat-icon> Configuração do canal
+            </h2>
+            <p class="ix-secao-description">
+              Defina o remetente e os endereços de resposta. O botão de salvar nesta seção também
+              salva as credenciais preenchidas acima.
+            </p>
+            <p class="card-sub">
+              Remetente verificado e reply-to — o domínio do remetente precisa estar verificado na
+              conta Resend (veja a lista de domínios abaixo).
+            </p>
+
+            <label class="dl">
+              <span class="dl-rotulo">Remetente (From) *</span>
+              <input
+                class="input-inn mono"
+                [formControl]="fRemetente"
+                placeholder="Pousada Espírito do Mar <reservas@seudominio.com.br>"
+                autocomplete="off"
+              />
+              <span class="mini">
+                Formato livre ou com nome — o domínio precisa estar verificado na Resend.
+              </span>
+            </label>
+
+            <div class="msg-linha">
+              <label class="dl msg-tel">
+                <span class="dl-rotulo">Responder para <span class="mut">(opcional)</span></span>
+                <input
+                  class="input-inn"
+                  [formControl]="fReplyTo"
+                  placeholder="contato@seudominio.com.br"
+                  inputmode="email"
+                  autocomplete="off"
+                />
+                <span class="mini">Respostas dos hóspedes vão para este endereço.</span>
+              </label>
+              <label class="dl msg-tel">
+                <span class="dl-rotulo"
+                  >Destinatários de teste <span class="mut">(opcional)</span></span
+                >
+                <input
+                  class="input-inn"
+                  [formControl]="fDestinatarios"
+                  placeholder="voce@exemplo.com, gerente@exemplo.com"
+                />
+                <span class="mini">
+                  Separados por vírgula — quando preenchida, o e-mail de teste só sai para estes.
+                </span>
+              </label>
+            </div>
+
+            <div class="acoes">
+              <button type="button" class="btn-pri" (click)="salvar()" [disabled]="salvando()">
+                {{ salvando() ? 'Salvando…' : 'Salvar configuração' }}
+              </button>
+            </div>
+
+            <div class="verif">
+              @if (int.ultima_verificacao_em) {
+                <span class="mini">
+                  Última verificação:
+                  {{ int.ultima_verificacao_em | date: 'dd/MM/yyyy HH:mm' }}
+                  — {{ int.verificacao_status === 'ok' ? 'ok' : 'falhou' }}
+                </span>
+                @if (int.verificacao_status === 'falha' && int.verificacao_erro) {
+                  <span class="mini erro">{{ int.verificacao_erro }}</span>
+                }
+              } @else {
+                <span class="mini">Nunca verificada.</span>
+              }
+
+              <button type="button" class="btn-sec" (click)="testar()" [disabled]="testando()">
+                <mat-icon>network_check</mat-icon>
+                {{ testando() ? 'Testando…' : 'Testar conexão' }}
+              </button>
+            </div>
+
+            @if (teste(); as t) {
+              <div
+                class="res"
+                [class.res-ok]="t.verificacao_status === 'ok'"
+                [class.res-erro]="t.verificacao_status !== 'ok'"
+                role="status"
+              >
+                <mat-icon>
+                  {{ t.verificacao_status === 'ok' ? 'check_circle' : 'error' }}
+                </mat-icon>
+                <span>
+                  @if (t.verificacao_status === 'ok') {
+                    Conexão verificada{{ t.nome_conta ? ' — ' + t.nome_conta : '' }}.
+                  } @else {
+                    Falha na verificação{{ t.mensagem ? ' — ' + t.mensagem : '' }}.
+                  }
+                </span>
               </div>
             }
-          </div>
-        }
-      </div>
+          </section>
 
-      <!-- ================= E-mail de teste ================= -->
-      <div class="inner-card">
-        <h3 class="card-h">E-mail de teste</h3>
-        <p class="card-sub">
-          Envio único, fora da fila — restrito aos destinatários da allowlist quando ela está
-          preenchida.
-        </p>
-
-        <div class="msg-linha">
-          <label class="dl msg-txt">
-            <span class="dl-rotulo">E-mail</span>
-            <input
-              class="input-inn"
-              [formControl]="fEmail"
-              placeholder="voce@exemplo.com"
-              inputmode="email"
-              autocomplete="email"
-            />
-            <span class="mini">Mensagem padrão de verificação da integração.</span>
-          </label>
-          <div class="msg-acao">
-            <button
-              type="button"
-              class="btn-pri"
-              (click)="enviarTeste()"
-              [disabled]="enviandoMsg() || fEmail.value.trim().length === 0"
-            >
-              <mat-icon>send</mat-icon>
-              {{ enviandoMsg() ? 'Enviando…' : 'Enviar e-mail' }}
-            </button>
-          </div>
-        </div>
-
-        @if (msgErro()) {
-          <p class="mini erro" role="alert">{{ msgErro() }}</p>
-        }
-        @if (msgResultado(); as r) {
-          <div class="res res-ok" role="status">
-            <mat-icon>check_circle</mat-icon>
-            <span> E-mail aceito{{ r.id_provedor ? ' — id ' + r.id_provedor : '' }}. </span>
-          </div>
-        }
-      </div>
-
-      <div class="inner-card">
-        <h3 class="card-h">Operação</h3>
-
-        <div class="op-linha">
-          <div>
-            <strong>Integração habilitada</strong>
-            <p class="mini">
-              Quando desabilitada, a fila volta a usar a credencial do ambiente (RESEND_API_KEY) —
-              configuração e credenciais são mantidas.
+          <!-- ================= Webhook ================= -->
+          <section
+            class="inner-card ix-secao"
+            id="tour-webhook"
+            aria-labelledby="integracao-secao-webhook"
+          >
+            <h2 class="card-h" id="integracao-secao-webhook" tabindex="-1">
+              <mat-icon aria-hidden="true">webhook</mat-icon> Webhook de eventos
+            </h2>
+            <p class="card-sub">
+              Registre o endpoint na conta Resend — entregas, bounces e reclamações atualizam a fila
+              de envio automaticamente. O segredo de assinatura vai direto para o cofre.
             </p>
-          </div>
-          <button
-            type="button"
-            class="sw"
-            [class.on]="int.habilitado"
-            role="switch"
-            [attr.aria-checked]="int.habilitado"
-            aria-label="Integração habilitada"
-            (click)="alternarHabilitado(int)"
-            [disabled]="alternando()"
-          >
-            <span class="sw-dot"></span>
-          </button>
+
+            @if (int.webhook_url) {
+              <span class="segredo-linha">
+                <input
+                  class="input-inn mono"
+                  readonly
+                  [value]="int.webhook_url"
+                  aria-label="URL do webhook registrado"
+                />
+                <button type="button" class="mini-btn" (click)="copiar(int.webhook_url!)">
+                  <mat-icon>content_copy</mat-icon> Copiar
+                </button>
+              </span>
+              @if (webhookRegistrado()) {
+                <div class="res res-ok" role="status">
+                  <mat-icon>check_circle</mat-icon>
+                  <span>Webhook registrado na conta — eventos assinados estão chegando.</span>
+                </div>
+              }
+            } @else {
+              <p class="vazio">
+                Nenhum webhook registrado — depois de salvar a API key, registre com um clique.
+              </p>
+            }
+
+            <div class="acoes">
+              <button
+                type="button"
+                class="btn-sec"
+                (click)="configurarWebhook()"
+                [disabled]="configurandoWebhook() || !int.segredos.campos['api_key']"
+                [title]="
+                  !int.segredos.campos['api_key']
+                    ? 'Salve a API key antes de registrar o webhook'
+                    : webhookRegistrado()
+                      ? 'Registrar novamente troca o segredo de assinatura'
+                      : 'Registrar o endpoint na conta Resend'
+                "
+              >
+                <mat-icon>webhook</mat-icon>
+                {{
+                  configurandoWebhook()
+                    ? 'Registrando…'
+                    : webhookRegistrado()
+                      ? 'Re-registrar webhook'
+                      : 'Configurar webhook'
+                }}
+              </button>
+            </div>
+          </section>
+
+          <!-- ================= Domínios ================= -->
+          <section class="inner-card ix-secao" aria-labelledby="integracao-secao-dominios">
+            <h2 class="card-h" id="integracao-secao-dominios" tabindex="-1">
+              <mat-icon aria-hidden="true">language</mat-icon> Domínios de envio
+            </h2>
+            <p class="card-sub">
+              Domínios cadastrados na conta — o remetente só é aceito com DNS verificado.
+            </p>
+
+            @if (carregandoDominios()) {
+              <p class="vazio">Consultando a conta…</p>
+            } @else if (dominios().length === 0) {
+              <p class="vazio">
+                Nenhum domínio listado — salve a API key e teste a conexão, ou cadastre o domínio no
+                painel Resend (Domains → Add).
+              </p>
+            } @else {
+              <div class="op-lista">
+                @for (d of dominios(); track d.id) {
+                  <div class="op-linha op-mini">
+                    <div>
+                      <strong class="mono">{{ d.nome }}</strong>
+                      @if (d.regiao) {
+                        <p class="mini">Região {{ d.regiao }}</p>
+                      }
+                    </div>
+                    <span [class]="'pill ' + pillDominio(d.status)">{{
+                      rotuloDominio(d.status)
+                    }}</span>
+                  </div>
+                }
+              </div>
+            }
+          </section>
+
+          <!-- ================= E-mail de teste ================= -->
+          <section class="inner-card ix-secao" aria-labelledby="integracao-secao-teste">
+            <h2 class="card-h" id="integracao-secao-teste" tabindex="-1">
+              <mat-icon aria-hidden="true">send</mat-icon> E-mail de teste
+            </h2>
+            <p class="ix-secao-description">
+              O teste envia um e-mail ao endereço informado. Use um endereço autorizado.
+            </p>
+            <p class="card-sub">
+              Envio único, fora da fila — restrito aos destinatários da allowlist quando ela está
+              preenchida.
+            </p>
+
+            <div class="msg-linha">
+              <label class="dl msg-txt">
+                <span class="dl-rotulo">E-mail</span>
+                <input
+                  class="input-inn"
+                  [formControl]="fEmail"
+                  placeholder="voce@exemplo.com"
+                  inputmode="email"
+                  autocomplete="email"
+                />
+                <span class="mini">Mensagem padrão de verificação da integração.</span>
+              </label>
+              <div class="msg-acao">
+                <button
+                  type="button"
+                  class="btn-pri"
+                  (click)="enviarTeste()"
+                  [disabled]="enviandoMsg() || fEmail.value.trim().length === 0"
+                >
+                  <mat-icon>send</mat-icon>
+                  {{ enviandoMsg() ? 'Enviando…' : 'Enviar e-mail' }}
+                </button>
+              </div>
+            </div>
+
+            @if (msgErro()) {
+              <p class="mini erro" role="alert">{{ msgErro() }}</p>
+            }
+            @if (msgResultado(); as r) {
+              <div class="res res-ok" role="status">
+                <mat-icon>check_circle</mat-icon>
+                <span> E-mail aceito{{ r.id_provedor ? ' — id ' + r.id_provedor : '' }}. </span>
+              </div>
+            }
+          </section>
+
+          <section class="inner-card ix-secao" aria-labelledby="integracao-secao-operacao">
+            <h2 class="card-h" id="integracao-secao-operacao" tabindex="-1">
+              <mat-icon aria-hidden="true">settings</mat-icon> Operação
+            </h2>
+
+            <div class="op-linha">
+              <div>
+                <strong>Integração habilitada</strong>
+                <p class="mini">
+                  Quando desabilitada, a fila volta a usar a credencial do ambiente (RESEND_API_KEY)
+                  — configuração e credenciais são mantidas.
+                </p>
+              </div>
+              <button
+                type="button"
+                class="sw"
+                [class.on]="int.habilitado"
+                role="switch"
+                [attr.aria-checked]="int.habilitado"
+                aria-label="Integração habilitada"
+                (click)="alternarHabilitado(int)"
+                [disabled]="alternando()"
+              >
+                <span class="sw-dot"></span>
+              </button>
+            </div>
+
+            <div class="op-linha">
+              <div>
+                <strong>Padrão do canal e-mail</strong>
+                <p class="mini">Novos e-mails usam esta conta em vez da credencial do ambiente.</p>
+              </div>
+              <button
+                type="button"
+                class="btn-sec"
+                (click)="definirPadrao()"
+                [disabled]="definindo() || int.padrao_site || int.estado !== 'ativa'"
+                [title]="
+                  int.padrao_site
+                    ? 'Já é o padrão do canal e-mail'
+                    : int.estado !== 'ativa'
+                      ? 'Só é possível quando a integração está ativa'
+                      : 'Definir como padrão'
+                "
+              >
+                <mat-icon>star</mat-icon>
+                {{
+                  int.padrao_site
+                    ? 'Já é o padrão'
+                    : definindo()
+                      ? 'Definindo…'
+                      : 'Definir como padrão'
+                }}
+              </button>
+            </div>
+          </section>
+
+          <section class="inner-card ix-secao" aria-labelledby="integracao-secao-eventos">
+            <h2 class="card-h" id="integracao-secao-eventos" tabindex="-1">
+              <mat-icon aria-hidden="true">history</mat-icon> Eventos de webhook
+            </h2>
+            <p class="ix-secao-description">Acompanhe as notificações de entrega recebidas.</p>
+            <p class="card-sub">Últimos eventos do ciclo de vida do e-mail recebidos.</p>
+
+            @if (carregandoEventos()) {
+              <p class="vazio">Carregando…</p>
+            } @else if (eventos().length === 0) {
+              <p class="vazio">
+                Nenhum evento recebido ainda — depois de registrar o webhook, entregas e bounces
+                aparecem aqui.
+              </p>
+            } @else {
+              <app-data-grid
+                [dados]="eventos()"
+                [colunas]="colsEventos"
+                campoId="event_id"
+                vazioIcone="webhook"
+                vazioTexto="Nenhum evento recebido ainda."
+              />
+            }
+          </section>
         </div>
-
-        <div class="op-linha">
-          <div>
-            <strong>Padrão do canal e-mail</strong>
-            <p class="mini">Novos e-mails usam esta conta em vez da credencial do ambiente.</p>
-          </div>
-          <button
-            type="button"
-            class="btn-sec"
-            (click)="definirPadrao()"
-            [disabled]="definindo() || int.padrao_site || int.estado !== 'ativa'"
-            [title]="
-              int.padrao_site
-                ? 'Já é o padrão do canal e-mail'
-                : int.estado !== 'ativa'
-                  ? 'Só é possível quando a integração está ativa'
-                  : 'Definir como padrão'
-            "
-          >
-            <mat-icon>star</mat-icon>
-            {{
-              int.padrao_site ? 'Já é o padrão' : definindo() ? 'Definindo…' : 'Definir como padrão'
-            }}
-          </button>
-        </div>
-      </div>
-
-      <div class="inner-card">
-        <h3 class="card-h">Eventos de webhook</h3>
-        <p class="card-sub">Últimos eventos do ciclo de vida do e-mail recebidos.</p>
-
-        @if (carregandoEventos()) {
-          <p class="vazio">Carregando…</p>
-        } @else if (eventos().length === 0) {
-          <p class="vazio">
-            Nenhum evento recebido ainda — depois de registrar o webhook, entregas e bounces
-            aparecem aqui.
-          </p>
-        } @else {
-          <app-data-grid
-            [dados]="eventos()"
-            [colunas]="colsEventos"
-            campoId="event_id"
-            vazioIcone="webhook"
-            vazioTexto="Nenhum evento recebido ainda."
-          />
-        }
       </div>
     }
   }

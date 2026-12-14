@@ -1,10 +1,13 @@
+import { IdentidadeVisualService } from '../../core/services/identidade-visual.service';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Meta } from '@angular/platform-browser';
 import { MAT_BOTTOM_SHEET_DATA, MatBottomSheetRef } from '@angular/material/bottom-sheet';
 import { GuestService, VoucherInfo } from '../../core/services/guest.service';
+import { HOTEL_CONFIG } from '../../core/config/hotel-config';
 import { SeoService } from '../../core/services/seo.service';
+import { tokenDoLink } from '../../core/utils/token-link';
 import { IconComponent } from '../../shared/components/icons/icon.component';
 
 type Estado = 'carregando' | 'ok' | 'erro';
@@ -27,7 +30,7 @@ type Estado = 'carregando' | 'ok' | 'erro';
         <div class="flex items-center justify-between gap-4">
           <div class="min-w-0">
             <span class="type-eyebrow text-[#8A5A1E] block text-[10px]">Comprovante Oficial</span>
-            <h2 class="font-serif text-lg sm:text-xl text-[#054054] leading-tight truncate">
+            <h2 class="font-serif text-lg sm:text-xl text-[var(--color-ocean-deep)] leading-tight truncate">
               Voucher da Reserva
               @if (v(); as vx) { · #{{ vx.reserva.id }} }
             </h2>
@@ -37,14 +40,14 @@ type Estado = 'carregando' | 'ok' | 'erro';
               <button
                 type="button"
                 (click)="imprimir()"
-                class="px-3.5 py-2 rounded-full bg-[#032B38] text-white text-xs font-semibold hover:bg-[#054054] transition cursor-pointer"
+                class="px-3.5 py-2 rounded-full bg-[var(--color-ocean-dark)] text-white text-xs font-semibold hover:bg-[var(--color-ocean-deep)] transition cursor-pointer"
               >
                 Imprimir / PDF
               </button>
             }
             <button
               type="button"
-              class="w-9 h-9 p-0 leading-none rounded-full bg-[#EEF3F5] text-[#054054] inline-flex items-center justify-center hover:bg-[#DCE6EA] cursor-pointer"
+              class="w-9 h-9 p-0 leading-none rounded-full bg-[#EEF3F5] text-[var(--color-ocean-deep)] inline-flex items-center justify-center hover:bg-[#DCE6EA] cursor-pointer"
               aria-label="Fechar voucher"
               (click)="fechar()"
             >
@@ -58,7 +61,7 @@ type Estado = 'carregando' | 'ok' | 'erro';
     <div
       [class]="emSheet
         ? 'qt-corpo flex-1 min-h-0 overflow-y-auto overscroll-contain bg-[#eef3f5] py-5 sm:py-6 print:bg-white print:py-0'
-        : 'relative min-h-screen overflow-hidden bg-[#032B38] pt-28 pb-10 sm:pt-32 print:bg-white print:pt-0 print:pb-0'"
+        : 'relative min-h-screen overflow-hidden bg-[var(--color-ocean-dark)] pt-28 pb-10 sm:pt-32 print:bg-white print:pt-0 print:pb-0'"
       data-lenis-prevent
     >
       @if (!emSheet) {
@@ -72,7 +75,7 @@ type Estado = 'carregando' | 'ok' | 'erro';
             alt=""
             class="h-full w-full object-cover object-center brightness-[0.8]"
           />
-          <div class="absolute inset-0 bg-gradient-to-b from-[#032B38]/70 via-[#032B38]/45 to-[#032B38]/80"></div>
+          <div class="absolute inset-0 bg-gradient-to-b from-[var(--color-ocean-dark)]/70 via-[var(--color-ocean-dark)]/45 to-[var(--color-ocean-dark)]/80"></div>
         </div>
       }
       <main class="relative z-10 mx-auto max-w-5xl px-4 sm:px-6">
@@ -87,7 +90,7 @@ type Estado = 'carregando' | 'ok' | 'erro';
                 Este link é inválido ou expirou. Fale com a recepção da pousada.
               </p>
               <a routerLink="/"
-                 class="mt-6 inline-block rounded-lg bg-[#032B38] px-6 py-2.5 text-sm font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#032B38] focus-visible:ring-offset-2">
+                 class="mt-6 inline-block rounded-lg bg-[var(--color-ocean-dark)] px-6 py-2.5 text-sm font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ocean-dark)] focus-visible:ring-offset-2">
                 Voltar ao site
               </a>
             </div>
@@ -100,8 +103,8 @@ type Estado = 'carregando' | 'ok' | 'erro';
                 <header class="flex flex-col sm:flex-row sm:items-center gap-6 sm:gap-10 pb-6 border-b-2 border-[#F4B55B]">
                   <div class="shrink-0 flex items-center justify-start">
                     <img
-                      src="/logo.svg"
-                      alt="Pousada Espírito do Mar"
+                      [src]="identidade.logo()" (error)="identidade.usarLogoPadrao()"
+                      [alt]="identidade.nome()"
                       class="h-24 sm:h-28 w-auto object-contain logo-original"
                     />
                   </div>
@@ -306,21 +309,17 @@ type Estado = 'carregando' | 'ok' | 'erro';
                 </section>
 
                 <!-- Café da manhã e horários -->
-                @if (v.condicoes.cafe || v.condicoes.checkin || v.condicoes.checkout) {
-                  <section class="mt-6">
-                    <h2 class="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#075167]">
-                      Café da manhã e horários
-                    </h2>
-                    <p class="mt-1.5 text-sm text-[#577079] leading-relaxed">
-                      @if (v.condicoes.checkin || v.condicoes.checkout) {
-                        Check-in a partir das {{ v.condicoes.checkin ?? '14h' }} · Check-out até as {{ v.condicoes.checkout ?? '12h' }}.
-                      }
-                      @if (v.condicoes.cafe) {
-                        Café da manhã: {{ v.condicoes.cafe }}.
-                      }
-                    </p>
-                  </section>
-                }
+                <section class="mt-6">
+                  <h2 class="text-xs sm:text-sm font-bold uppercase tracking-wider text-[#075167]">
+                    Café da manhã e horários
+                  </h2>
+                  <p class="mt-1.5 text-sm text-[#577079] leading-relaxed">
+                    Check-in a partir das {{ hotelConfig.checkInLabel }} · Check-out até as {{ hotelConfig.checkOutLabel }}.
+                    @if (v.condicoes.cafe) {
+                      Café da manhã: {{ v.condicoes.cafe }}.
+                    }
+                  </p>
+                </section>
 
                 <!-- Condições da reserva -->
                 <section class="mt-5">
@@ -356,12 +355,12 @@ type Estado = 'carregando' | 'ok' | 'erro';
               @if (!emSheet) {
                 <div class="mt-6 flex justify-center gap-3 print:hidden">
                   <button type="button"
-                          class="rounded-lg bg-[#032B38] px-6 py-2.5 text-sm font-medium text-white hover:bg-[#043d4f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#032B38] focus-visible:ring-offset-2"
+                          class="rounded-lg bg-[var(--color-ocean-dark)] px-6 py-2.5 text-sm font-medium text-white hover:bg-[#043d4f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ocean-dark)] focus-visible:ring-offset-2"
                           (click)="imprimir()">
                     Imprimir voucher
                   </button>
                   <a routerLink="/"
-                     class="rounded-lg border border-[#032B38]/20 bg-white px-6 py-2.5 text-sm font-medium text-[#032B38] hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#032B38] focus-visible:ring-offset-2">
+                     class="rounded-lg border border-[var(--color-ocean-dark)]/20 bg-white px-6 py-2.5 text-sm font-medium text-[var(--color-ocean-dark)] hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-ocean-dark)] focus-visible:ring-offset-2">
                     Voltar ao site
                   </a>
                 </div>
@@ -387,6 +386,8 @@ type Estado = 'carregando' | 'ok' | 'erro';
   `,
 })
 export class VoucherComponent implements OnInit {
+  protected readonly hotelConfig = HOTEL_CONFIG;
+  protected readonly identidade = inject(IdentidadeVisualService);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly sheetRef = inject(MatBottomSheetRef<VoucherComponent>, { optional: true });
   private readonly sheetToken = inject<string>(MAT_BOTTOM_SHEET_DATA, { optional: true });
@@ -413,7 +414,11 @@ export class VoucherComponent implements OnInit {
       this.seo.updateSeo({ title: 'Voucher da reserva', description: 'Documento da sua reserva' });
       this.meta.updateTag({ name: 'robots', content: 'noindex' });
     }
-    const token = this.sheetToken || this.route?.snapshot.paramMap.get('token') || '';
+    const token = this.sheetToken || tokenDoLink(this.route);
+    if (!token) {
+      this.estado.set('erro');
+      return;
+    }
     this.guest.voucher(token).subscribe({
       next: (v) => {
         this.v.set(v);
@@ -427,11 +432,22 @@ export class VoucherComponent implements OnInit {
     this.sheetRef?.dismiss();
   }
 
-  imprimir(): void {
+  async imprimir(): Promise<void> {
     const dados = this.v();
     if (!dados || typeof window === 'undefined') {
       return;
     }
+    const leitor = window.open('', '_blank');
+    if (leitor) leitor.opener = null;
+    const marca = this.identidade.configuracao();
+    const logo = this.identidade.logoPersonalizada()
+      ? await carregarLogoPdf(this.identidade.logo())
+      : null;
+    const primaria = corPdf(marca?.primaria, '#054054');
+    const secundaria = corPdf(marca?.secundaria, '#1a6f8a');
+    const destaque = corPdf(marca?.destaque, '#efc372');
+    const superficie = corPdf(marca?.aparencia?.fundo_cartoes, '#eef5f6', 0.13);
+    const borda = corPdf(marca?.aparencia?.borda_cartoes, '#d9e4e7');
 
     const escPdf = (s: unknown): string => {
       const txt = String(s ?? '');
@@ -486,8 +502,8 @@ export class VoucherComponent implements OnInit {
       return m ? `${m[3]}/${m[2]}/${m[1]}` : String(iso ?? '');
     };
 
-    const pousada = dados.estabelecimento.nome ?? 'Pousada Espírito do Mar';
-    const cnpj = dados.estabelecimento.cnpj ? ` · CNPJ ${dados.estabelecimento.cnpj}` : '';
+    const pousada = marca?.nome || dados.estabelecimento.nome || this.identidade.nome();
+    const cnpj = dados.estabelecimento.cnpj ? `CNPJ ${dados.estabelecimento.cnpj}` : '';
     const acomNome = dados.acomodacao.nome ?? 'Acomodação';
     const quartoNum = dados.acomodacao.quarto ?? '1';
     const noitesTxt = `${dados.reserva.noites} noite${dados.reserva.noites > 1 ? 's' : ''}`;
@@ -513,9 +529,7 @@ export class VoucherComponent implements OnInit {
         : 'Reserva 100% quitada · Sem saldo pendente.';
 
     const cafeTxt = [
-      dados.condicoes.checkin || dados.condicoes.checkout
-        ? `Check-in a partir das ${dados.condicoes.checkin ?? '14h'} · Check-out até as ${dados.condicoes.checkout ?? '12h'}.`
-        : '',
+      `Check-in a partir das ${HOTEL_CONFIG.checkInLabel} · Check-out até as ${HOTEL_CONFIG.checkOutLabel}.`,
       dados.condicoes.cafe ? `Café da manhã: ${dados.condicoes.cafe}.` : 'Café da manhã incluído na diária.',
     ]
       .filter(Boolean)
@@ -546,32 +560,33 @@ export class VoucherComponent implements OnInit {
     const stream = [
       '1 0 0 1 0 0 cm',
       'q',
-      '155 0 0 155 33 689 cm',
+      logo ? logo.posicao : '155 0 0 155 33 689 cm',
       '/Logo Do',
       'Q',
-      '.027451 .317647 .403922 rg',
+      `${secundaria} rg`,
       `BT 1 0 0 1 222 793 Tm /F2 9 Tf (${escPdf(`VOUCHER DE HOSPEDAGEM · ${dados.reserva.status.toUpperCase()}`)}) Tj ET`,
       `BT 1 0 0 1 222 760 Tm /F2 ${tituloSize} Tf (${escPdf(tituloDoc)}) Tj ET`,
       '.094118 .239216 .278431 rg',
       `BT 1 0 0 1 222 732 Tm /F2 12 Tf (${escPdf(`Para: ${dados.hospede.nome}`)}) Tj ET`,
       '.341176 .439216 .47451 rg',
-      `BT 1 0 0 1 222 712 Tm /F1 10 Tf (${escPdf(`${pousada}${cnpj}`)}) Tj ET`,
-      '.960784 .709804 .356863 RG',
+      `BT 1 0 0 1 222 715 Tm /F1 ${Math.min(10, 321 / (pousada.length * 0.65)).toFixed(1)} Tf (${escPdf(pousada)}) Tj ET`,
+      cnpj ? `BT 1 0 0 1 222 704 Tm /F1 8 Tf (${escPdf(cnpj)}) Tj ET` : '',
+      `${destaque} RG`,
       '2 w',
       'n 42 694 m 553.2756 694 l S',
-      '.933333 .960784 .964706 rg',
+      `${superficie} rg`,
       'n 51 615 m 544.2756 615 l 549.2508 615 553.2756 619.0248 553.2756 624 c 553.2756 665 l 553.2756 669.9752 549.2508 674 544.2756 674 c 51 674 l 46.0248 674 42 669.9752 42 665 c 42 624 l 42 619.0248 46.0248 615 51 615 c h f*',
       '.341176 .439216 .47451 rg',
       `BT 1 0 0 1 58 653 Tm /F2 8.5 Tf (${escPdf('ENTRADA')}) Tj ET`,
       `BT 1 0 0 1 228.4252 653 Tm /F2 8.5 Tf (${escPdf('SAÍDA')}) Tj ET`,
       `BT 1 0 0 1 398.8504 653 Tm /F2 8.5 Tf (${escPdf('DURAÇÃO')}) Tj ET`,
-      '.027451 .317647 .403922 rg',
+      `${primaria} rg`,
       `BT 1 0 0 1 58 631 Tm /F2 15 Tf (${escPdf(fmtData(dados.reserva.entrada))}) Tj ET`,
       `BT 1 0 0 1 228.4252 631 Tm /F2 15 Tf (${escPdf(fmtData(dados.reserva.saida))}) Tj ET`,
       `BT 1 0 0 1 398.8504 631 Tm /F2 15 Tf (${escPdf(noitesTxt)}) Tj ET`,
       '.094118 .239216 .278431 rg',
       `BT 1 0 0 1 42 591 Tm /F2 11 Tf (${escPdf(resumoLinha)}) Tj ET`,
-      '.027451 .317647 .403922 rg',
+      `${secundaria} rg`,
       `BT 1 0 0 1 42 555 Tm /F2 10 Tf (${escPdf('ACOMODAÇÃO E OCUPAÇÃO')}) Tj ET`,
       'n 47 514 m 548.2756 514 l 551.0396 514 553.2756 516.236 553.2756 519 c 553.2756 535 l 553.2756 537.764 551.0396 540 548.2756 540 c 47 540 l 44.236 540 42 537.764 42 535 c 42 519 l 42 516.236 44.236 514 47 514 c h f*',
       '1 1 1 rg',
@@ -582,42 +597,42 @@ export class VoucherComponent implements OnInit {
       `BT 1 0 0 1 55 486 Tm /F1 11 Tf (${escPdf(acomNome)}) Tj ET`,
       `BT 1 0 0 1 430 486 Tm /F2 11 Tf (${escPdf(String(quartoNum))}) Tj ET`,
       `BT 1 0 0 1 531 486 Tm /F2 11 Tf (${escPdf(String(dados.reserva.hospedes))}) Tj ET`,
-      '.85098 .894118 .905882 RG',
+      `${borda} RG`,
       '.5 w',
       'n 42 476 m 553.2756 476 l S',
       '.341176 .439216 .47451 rg',
       `BT 1 0 0 1 42 454 Tm /F1 9.5 Tf (${escPdf(notaTitular)}) Tj ET`,
-      '.027451 .317647 .403922 rg',
+      `${primaria} rg`,
       'n 51 284 m 544.2756 284 l 549.2508 284 553.2756 288.0248 553.2756 293 c 553.2756 410 l 553.2756 414.9752 549.2508 419 544.2756 419 c 51 419 l 46.0248 419 42 414.9752 42 410 c 42 293 l 42 288.0248 46.0248 284 51 284 c h f*',
-      '.803922 .886275 .905882 rg',
+      '1 1 1 rg',
       `BT 1 0 0 1 61 395 Tm /F2 8.5 Tf (${escPdf('VALOR DA DIÁRIA MÉDIA')}) Tj ET`,
       '1 1 1 rg',
       `BT 1 0 0 1 61 367 Tm /F2 25 Tf (${escPdf(brl(dados.valores.diaria_media))}) Tj ET`,
-      '.803922 .886275 .905882 rg',
+      '1 1 1 rg',
       `BT 1 0 0 1 61 342 Tm /F1 9.5 Tf (${escPdf(`Total pago (${dados.reserva.status_pagamento})`)}) Tj ET`,
       '1 1 1 rg',
       `BT 1 0 0 1 61 320 Tm /F2 17 Tf (${escPdf(brl(dados.valores.total_pago))}) Tj ET`,
-      '.270588 .501961 .568627 RG',
+      `${borda} RG`,
       'n 307 304 m 307 398 l S',
-      '.803922 .886275 .905882 rg',
+      '1 1 1 rg',
       `BT 1 0 0 1 328 395 Tm /F2 9 Tf (${escPdf('TOTAL DA RESERVA')}) Tj ET`,
       '1 1 1 rg',
       `BT 1 0 0 1 328 359 Tm /F2 25 Tf (${escPdf(brl(dados.valores.total_reserva))}) Tj ET`,
       `BT 1 0 0 1 328 324 Tm /F1 9 Tf (${escPdf(extrasPartes.join(' '))}) Tj ET`,
-      '.803922 .886275 .905882 rg',
+      '1 1 1 rg',
       `BT 1 0 0 1 328 307 Tm /F1 8.5 Tf (${escPdf(saldoLinha)}) Tj ET`,
-      '.027451 .317647 .403922 rg',
+      `${secundaria} rg`,
       `BT 1 0 0 1 42 246 Tm /F2 10 Tf (${escPdf('CAFÉ DA MANHÃ E HORÁRIOS')}) Tj ET`,
       '.341176 .439216 .47451 rg',
       `BT 1 0 0 1 42 226 Tm /F1 10 Tf (${escPdf(cafeTxt)}) Tj ET`,
-      '.027451 .317647 .403922 rg',
+      `${secundaria} rg`,
       `BT 1 0 0 1 42 167 Tm /F2 10 Tf (${escPdf('CONDIÇÕES DA RESERVA')}) Tj ET`,
       '.341176 .439216 .47451 rg',
       condCmds,
-      '.85098 .894118 .905882 RG',
+      `${borda} RG`,
       'n 42 70 m 553.2756 70 l S',
-      '.027451 .317647 .403922 rg',
-      `BT 1 0 0 1 42 51 Tm /F2 9 Tf (${escPdf(pousada.toUpperCase())}) Tj ET`,
+      `${primaria} rg`,
+      `BT 1 0 0 1 42 51 Tm /F2 ${Math.min(9, 370 / (pousada.length * 0.68)).toFixed(1)} Tf (${escPdf(pousada.toUpperCase())}) Tj ET`,
       '.341176 .439216 .47451 rg',
       `BT 1 0 0 1 429.1582 51 Tm /F1 8.5 Tf (${escPdf('Voucher de hospedagem | 1/1')}) Tj ET`,
     ].join('\n');
@@ -625,8 +640,8 @@ export class VoucherComponent implements OnInit {
     const objs = [
       '<< /Type /Catalog /Pages 2 0 R >>',
       '<< /Type /Pages /Kids [5 0 R] /Count 1 >>',
-      `<< /Type /XObject /Subtype /Image /Width 1081 /Height 1080 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 4 0 R /Filter [/ASCII85Decode /FlateDecode] /Length ${LOGO_RGB_A85.length} >>\nstream\n${LOGO_RGB_A85}\nendstream`,
-      `<< /Type /XObject /Subtype /Image /Width 1081 /Height 1080 /ColorSpace /DeviceGray /Decode [0 1] /BitsPerComponent 8 /Filter [/ASCII85Decode /FlateDecode] /Length ${LOGO_MASK_A85.length} >>\nstream\n${LOGO_MASK_A85}\nendstream`,
+      logo?.objeto ?? `<< /Type /XObject /Subtype /Image /Width 1081 /Height 1080 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 4 0 R /Filter [/ASCII85Decode /FlateDecode] /Length ${LOGO_RGB_A85.length} >>\nstream\n${LOGO_RGB_A85}\nendstream`,
+      logo ? 'null' : `<< /Type /XObject /Subtype /Image /Width 1081 /Height 1080 /ColorSpace /DeviceGray /Decode [0 1] /BitsPerComponent 8 /Filter [/ASCII85Decode /FlateDecode] /Length ${LOGO_MASK_A85.length} >>\nstream\n${LOGO_MASK_A85}\nendstream`,
       '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.2756 841.8898] /Resources << /Font << /F1 6 0 R /F2 7 0 R >> /XObject << /Logo 3 0 R >> >> /Contents 8 0 R >>',
       '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
       '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
@@ -652,14 +667,58 @@ export class VoucherComponent implements OnInit {
     }
     const blob = new Blob([bytes], { type: 'application/pdf' });
     const url = URL.createObjectURL(blob);
-    const win = window.open(url, '_blank');
-    if (!win) {
+    if (leitor && !leitor.closed) {
+      leitor.location.href = url;
+    } else {
       const a = document.createElement('a');
       a.href = url;
       a.download = `Voucher-Reserva-${dados.reserva.id}.pdf`;
       a.click();
     }
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }
+}
+
+function corPdf(cor: string | null | undefined, padrao: string, intensidade = 1): string {
+  const personalizada = cor && /^#[0-9a-f]{6}$/i.test(cor) ? cor : null;
+  return [1, 3, 5].map((i) => {
+    const canal = Number.parseInt((personalizada ?? padrao).slice(i, i + 2), 16) / 255;
+    return (1 - (1 - canal) * (personalizada ? intensidade : 1)).toFixed(4);
+  }).join(' ');
+}
+
+async function carregarLogoPdf(url: string): Promise<{ objeto: string; posicao: string } | null> {
+  const imagem = new Image();
+  imagem.crossOrigin = 'anonymous';
+  imagem.src = url;
+  let temporizador: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const carregou = await Promise.race([
+      imagem.decode().then(() => true),
+      new Promise<false>((resolve) => { temporizador = setTimeout(() => resolve(false), 1800); }),
+    ]);
+    if (!carregou || !imagem.naturalWidth || !imagem.naturalHeight) return null;
+    const escala = Math.min(1, 480 / Math.max(imagem.naturalWidth, imagem.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(imagem.naturalWidth * escala));
+    canvas.height = Math.max(1, Math.round(imagem.naturalHeight * escala));
+    const contexto = canvas.getContext('2d');
+    if (!contexto) return null;
+    contexto.fillStyle = '#ffffff';
+    contexto.fillRect(0, 0, canvas.width, canvas.height);
+    contexto.drawImage(imagem, 0, 0, canvas.width, canvas.height);
+    const jpeg = atob(canvas.toDataURL('image/jpeg', 0.88).split(',')[1]);
+    const fator = Math.min(145 / canvas.width, 95 / canvas.height);
+    const w = canvas.width * fator;
+    const h = canvas.height * fator;
+    return {
+      objeto: `<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n${jpeg}\nendstream`,
+      posicao: `${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${(42 + (145 - w) / 2).toFixed(2)} ${(704 + (95 - h) / 2).toFixed(2)} cm`,
+    };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(temporizador);
   }
 }
 

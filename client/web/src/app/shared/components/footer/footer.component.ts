@@ -1,14 +1,16 @@
 import { Component, inject, signal } from '@angular/core';
+import { NgOptimizedImage } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { IconComponent } from '../icons/icon.component';
 import { HOTEL_CONFIG } from '../../../core/config/hotel-config';
 import { NewsletterService } from '../../../core/services/newsletter.service';
+import { IdentidadeVisualService } from '../../../core/services/identidade-visual.service';
 
 @Component({
   selector: 'app-footer',
-  imports: [RouterLink, IconComponent, FormsModule],
+  imports: [RouterLink, IconComponent, FormsModule, NgOptimizedImage],
   templateUrl: './footer.component.html'
 })
 export class FooterComponent {
@@ -16,6 +18,7 @@ export class FooterComponent {
   private readonly newsletter = inject(NewsletterService);
 
   public readonly hotelConfig = HOTEL_CONFIG;
+  protected readonly identidade = inject(IdentidadeVisualService);
   public readonly safeMapEmbedUrl: SafeResourceUrl =
     this.sanitizer.bypassSecurityTrustResourceUrl(this.hotelConfig.googleMapsEmbedUrl);
 

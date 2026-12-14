@@ -1,6 +1,6 @@
 // Lógica e estado de estoque — separada da camada de UI (estoque.component.ts).
 // O componente herda os membros; templates e comportamento não mudam.
-import { inject, signal, computed, OnInit, effect, Directive } from '@angular/core';
+import { inject, signal, computed, OnInit, effect, Directive, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, Validators } from '@angular/forms';
 import { EstoqueApi } from '@core/api/estoque.api';
@@ -50,6 +50,7 @@ export abstract class EstoqueStore implements OnInit {
       .pipe(takeUntilDestroyed())
       .subscribe((v) => this.termo.set(v.trim().toLowerCase()));
   }
+  private readonly destroyRef = inject(DestroyRef);
   private readonly estoqueApi = inject(EstoqueApi);
   private readonly impressorasApi = inject(ImpressorasApi);
   private readonly notify = inject(NotifyService);
@@ -81,6 +82,11 @@ export abstract class EstoqueStore implements OnInit {
   protected readonly saidaAdd = signal<Record<number, number>>({});
   protected readonly saidaMotivo = signal<Record<number, string>>({});
   protected readonly carregando = signal(true);
+  protected readonly itensProntos = signal(false);
+  protected readonly erroItens = signal(false);
+  protected readonly carregandoMovimentos = signal(true);
+  protected readonly movimentosProntos = signal(false);
+  protected readonly erroMovimentos = signal(false);
   protected readonly busca = new FormControl('', { nonNullable: true });
   /** Termo da busca já normalizado — alimenta o filtro instantâneo. */
   protected readonly termo = signal('');
@@ -98,7 +104,7 @@ export abstract class EstoqueStore implements OnInit {
       headerName: 'Categoria',
       flex: 1,
       minWidth: 130,
-      valueGetter: (p) => this.categoriaNome(p.data?.idcategoria ?? null),
+      field: 'categoria_nome',
     },
     {
       headerName: 'Quantidade',
@@ -184,13 +190,15 @@ export abstract class EstoqueStore implements OnInit {
     if (!q) return true;
     return (
       i.nome.toLowerCase().includes(q) ||
-      this.categoriaNome(i.idcategoria).toLowerCase().includes(q)
+      this.categoriaNome(i).toLowerCase().includes(q)
     );
   }
 
   /** Aba Itens — aplica também o toggle "Somente ativos". */
   protected readonly filtrados = computed(() =>
-    this.itens().filter((i) => (!this.apenasAtivos() || i.ativo) && this.correspondeTermo(i)),
+    this.itens()
+      .filter((i) => (!this.apenasAtivos() || i.ativo) && this.correspondeTermo(i))
+      .map((i) => ({ ...i, categoria_nome: this.categoriaNome(i) })),
   );
   /** Aba Entrada — só itens ativos que combinam com a busca. */
   protected readonly filtradosAtivos = computed(() =>
@@ -217,33 +225,70 @@ export abstract class EstoqueStore implements OnInit {
     this.carregar();
   }
 
+  private seqCarga = 0;
+
   carregar(): void {
-    this.estoqueApi.listarItens(1, 200).subscribe({
+    const seq = ++this.seqCarga;
+    this.carregando.set(true);
+    this.erroItens.set(false);
+    this.estoqueApi.listarItens(1, 200).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (p) => {
+        if (seq !== this.seqCarga) return;
+        this.carregando.set(false);
+        if (!Array.isArray(p?.items)) {
+          this.erroItens.set(true);
+          return;
+        }
         this.itens.set(p.items);
-        this.carregando.set(false);
+        this.itensProntos.set(true);
       },
-      error: (e) => {
+      error: () => {
+        if (seq !== this.seqCarga) return;
         this.carregando.set(false);
-        this.notify.erro(e);
+        this.erroItens.set(true);
       },
     });
-    this.estoqueApi.listarCategorias().subscribe({
-      next: (c) => this.categorias.set(c),
+    this.estoqueApi.listarCategorias().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (c) => { if (seq === this.seqCarga) this.categorias.set(c); },
       error: () => undefined,
     });
-    this.impressorasApi.listarImpressoras().subscribe({
-      next: (p) => this.impressoras.set(p),
+    this.impressorasApi.listarImpressoras().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (p) => { if (seq === this.seqCarga) this.impressoras.set(p); },
       error: () => undefined,
     });
-    this.estoqueApi.listarMovimentos(1, 50).subscribe({
-      next: (p) => this.movimentos.set(p.items),
-      error: () => undefined,
+    this.carregarMovimentos();
+  }
+
+  private seqMovimentos = 0;
+
+  carregarMovimentos(): void {
+    const seq = ++this.seqMovimentos;
+    this.carregandoMovimentos.set(true);
+    this.erroMovimentos.set(false);
+    this.estoqueApi.listarMovimentos(1, 50).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (p) => {
+        if (seq !== this.seqMovimentos) return;
+        this.carregandoMovimentos.set(false);
+        if (!Array.isArray(p?.items)) {
+          this.erroMovimentos.set(true);
+          return;
+        }
+        this.movimentos.set(p.items);
+        this.movimentosProntos.set(true);
+      },
+      error: () => {
+        if (seq !== this.seqMovimentos) return;
+        this.carregandoMovimentos.set(false);
+        this.erroMovimentos.set(true);
+      },
     });
   }
 
-  categoriaNome(id: number | null): string {
-    return this.categorias().find((c) => c.id === id)?.nome ?? 'Sem categoria';
+  categoriaNome(item: ItemEstoque): string {
+    if (item.idcategoria === null) return 'Sem categoria';
+    return item.categoria_nome ??
+      this.categorias().find((c) => c.id === item.idcategoria)?.nome ??
+      'Categoria indisponível';
   }
 
   setEntrada(id: number, e: Event): void {

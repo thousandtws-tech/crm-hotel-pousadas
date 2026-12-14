@@ -1,16 +1,31 @@
+@if (emPainelEfetivo()) {
+  <app-bottom-sheet
+    titulo="Orçamento de hospedagem"
+    descricao="Consulte vagas e gere um PDF sem bloquear acomodações."
+    icone="request_quote"
+    [destaque]="true"
+    [largura]="1120"
+    [ocupado]="salvando()"
+    focoInicial="#orc-titulo"
+    (fechou)="fechar()"
+  >
+    <section class="pg pg-sheet">
+      <ng-container [ngTemplateOutlet]="orcContent" />
+    </section>
+    <div sheet-actions class="orc-sheet-acoes"><ng-container [ngTemplateOutlet]="orcActions" /></div>
+  </app-bottom-sheet>
+} @else {
 <section class="pg" appPullToRefresh [ptrDesativado]="carregandoLista()" (ptr)="recarregar()">
+  <ng-container [ngTemplateOutlet]="orcContent" />
+</section>
+}
+<ng-template #orcContent>
   <header class="pg-head">
-    <div>
-      <h2 class="pg-titulo">Orçamentos</h2>
-      <p class="pg-sub">Proposta de hospedagem consultiva — consulta disponibilidade sem bloquear inventário</p>
-    </div>
+    @if (!emPainelEfetivo()) {
+      <div><h2 class="pg-titulo">Orçamentos</h2><p class="pg-sub">Consulte disponibilidade sem bloquear inventário.</p></div>
+    }
     <div class="head-acoes">
-      @if (emPainelEfetivo()) {
-        <button class="btn-ghost" type="button" (click)="fechar()"
-                title="Fechar painel" aria-label="Fechar painel">
-          <mat-icon>arrow_back</mat-icon> Fechar
-        </button>
-      }
+
       <button class="btn-ghost" type="button" (click)="novoOrcamento()">
         <mat-icon>note_add</mat-icon> Novo orçamento
       </button>
@@ -29,7 +44,7 @@
         <div class="f-grid">
           <label class="campo full">
             <span class="lbl">Título da proposta <b class="req">*</b></span>
-            <input class="input-inn" type="text" placeholder="Réveillon 2026/2027"
+            <input id="orc-titulo" class="input-inn" type="text" placeholder="Réveillon 2026/2027"
                    [value]="titulo()" (input)="titulo.set(inp.value)" #inp />
           </label>
           <label class="campo full">
@@ -67,7 +82,7 @@
             <mat-icon>add</mat-icon> Adicionar
           </button>
         </div>
-        <table class="plain">
+        <table class="plain orc-acomodacoes">
           <thead>
             <tr>
               <th>Categoria e ocupação</th>
@@ -98,17 +113,17 @@
                     </select>
                   </div>
                 </td>
-                <td class="num">
+                <td class="num" data-rotulo="Quartos">
                   <input class="input-inn num" type="number" min="1" [value]="l.quantidade"
                          (input)="atualizarLinha(i, { quantidade: +q.value || 0 })" #q
                          aria-label="Quantidade de quartos" />
                 </td>
-                <td class="num">
+                <td class="num" data-rotulo="Pessoas">
                   <input class="input-inn num" type="number" min="1" [value]="l.pessoas"
                          (input)="atualizarLinha(i, { pessoas: +pe.value || 0 })" #pe
                          aria-label="Quantidade de pessoas" />
                 </td>
-                <td class="num livres">
+                <td class="num livres" data-rotulo="Livres">
                   @if (vagasLivres(l.tipo_acomodacao_id) !== null) {
                     <span class="chip-vagas" [class.falta]="vagasLivres(l.tipo_acomodacao_id)! < l.quantidade">
                       {{ vagasLivres(l.tipo_acomodacao_id) }}
@@ -117,7 +132,7 @@
                     <span class="mut">—</span>
                   }
                 </td>
-                <td class="num">
+                <td class="num orc-remover">
                   <button class="btn-ico" type="button" (click)="removerLinha(i)"
                           aria-label="Remover linha" [disabled]="linhas().length <= 1">
                     <mat-icon>close</mat-icon>
@@ -165,26 +180,7 @@
         </div>
       </div>
 
-      <footer class="barra" id="tour-total">
-        <div class="total">
-          <span class="total-lbl">Total da proposta</span>
-          <strong class="total-v">{{ fmtBrl(total()) }}</strong>
-          <span class="total-det">
-            {{ modoPreco() === 'quarto_noite' ? quartosTotal() + ' quartos' : hospedesTotal() + ' pessoas' }}
-            × {{ noites() }} noites
-          </span>
-        </div>
-        <div class="acoes">
-          <button class="btn-ghost" id="tour-verificar" type="button" (click)="verificar()"
-                  appBtnLoading [appBtnLoading]="verificando()">
-            <mat-icon>fact_check</mat-icon> {{ verificando() ? 'Verificando…' : 'Verificar disponibilidade' }}
-          </button>
-          <button class="btn-dark-blue" type="button" (click)="salvarEGerarPdf()" [disabled]="!podeSalvar()"
-                  appBtnLoading [appBtnLoading]="salvando()">
-            <mat-icon>picture_as_pdf</mat-icon> {{ salvando() ? 'Salvando…' : 'Salvar e gerar PDF' }}
-          </button>
-        </div>
-      </footer>
+      @if (!emPainelEfetivo()) { <ng-container [ngTemplateOutlet]="orcActions" /> }
       @if (faltamVagas()) {
         <p class="aviso"><mat-icon>warning</mat-icon> Algumas categorias não têm vagas suficientes no período — a proposta pode ser salva mesmo assim (orçamento não bloqueia inventário).</p>
       }
@@ -224,4 +220,26 @@
       }
     </aside>
   </div>
-</section>
+</ng-template>
+<ng-template #orcActions>
+      <footer class="barra" id="tour-total">
+        <div class="total">
+          <span class="total-lbl">Total da proposta</span>
+          <strong class="total-v">{{ fmtBrl(total()) }}</strong>
+          <span class="total-det">
+            {{ modoPreco() === 'quarto_noite' ? quartosTotal() + ' quartos' : hospedesTotal() + ' pessoas' }}
+            × {{ noites() }} noites
+          </span>
+        </div>
+        <div class="acoes">
+          <button class="btn-ghost" id="tour-verificar" type="button" (click)="verificar()"
+                  appBtnLoading [appBtnLoading]="verificando()">
+            <mat-icon>fact_check</mat-icon> {{ verificando() ? 'Verificando…' : 'Verificar disponibilidade' }}
+          </button>
+          <button class="btn-dark-blue" type="button" (click)="salvarEGerarPdf()" [disabled]="!podeSalvar()"
+                  [class.is-loading]="salvando()" [attr.aria-busy]="salvando() || null">
+            <mat-icon>picture_as_pdf</mat-icon> {{ salvando() ? 'Salvando…' : 'Salvar e gerar PDF' }}
+          </button>
+        </div>
+      </footer>
+</ng-template>

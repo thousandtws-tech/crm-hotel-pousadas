@@ -19,6 +19,10 @@ pub struct ItemEstoque {
     pub id: i64,
     pub nome: String,
     pub idcategoria: Option<i64>,
+    /// Categoria projetada nas listas, a partir da mesma relação usada pelo PDV.
+    #[sqlx(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub categoria_nome: Option<String>,
     pub quantidade: i32,
     pub valor_unitario: Decimal,
     pub unidade: String,

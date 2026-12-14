@@ -8,6 +8,7 @@ export interface Amenity {
 export interface Accommodation {
   id: string;
   slug: string;
+  numero?: number;
   name: string;
   subtitle: string;
   description: string;
@@ -22,6 +23,8 @@ export interface Accommodation {
   view: string;
   floor: string;
   coverImage: string;
+  /** True when the cover/photos are illustrative rather than published CMS media. */
+  midiaIlustrativa?: boolean;
   images: string[];
   videos?: string[];
   amenities: Amenity[];

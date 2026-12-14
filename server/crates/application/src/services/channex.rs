@@ -949,6 +949,7 @@ impl ChannexService {
                 early_checkin: false,
                 late_checkout: false,
                 expira_em: None,
+                pagamento_site: None,
                 idoperadora: None,
                 idcontrato: None,
             };

@@ -19,6 +19,11 @@ pub struct TokenClaims {
     pub aud: Option<String>,
 }
 
+impl TokenClaims {
+    pub const EMISSOR_CRM: &str = "clarituz-api";
+    pub const EMISSOR_CONTABIL: &str = "clarituz-contabilidade";
+}
+
 #[async_trait]
 pub trait PasswordHasher: Send + Sync {
     fn hash(&self, senha: &str) -> Result<String, DomainError>;

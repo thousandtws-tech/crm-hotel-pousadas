@@ -22,8 +22,4 @@ export class AuthApi extends ApiHttp {
   me() {
     return this.get<M.FuncionarioView>('/auth/me');
   }
-
-  registrar(input: M.RegistroInput) {
-    return this.post<{ mensagem: string }>('/auth/register', input);
-  }
 }

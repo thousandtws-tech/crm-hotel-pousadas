@@ -31,6 +31,7 @@ async fn pdv_comanda_paga_baixa_estoque(pool: PgPool) {
                 tipo: PdvComandaTipo::Balcao,
                 idmesa: None,
                 idquarto: None,
+                idreserva: None,
                 idcliente: None,
                 idgarcom: None,
                 rotulo: Some("Balcão teste".into()),

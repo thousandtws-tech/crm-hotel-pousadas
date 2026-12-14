@@ -8,6 +8,7 @@
 use crate::actor::Ator;
 use crate::error::AppResult;
 use clarituz_domain::entities::Cargo;
+use clarituz_domain::enums::NivelAcesso;
 use clarituz_domain::ports::{AtualizaCargo, CargoRepository, NovoCargo};
 use clarituz_domain::DomainError;
 use serde::Deserialize;
@@ -59,7 +60,9 @@ impl CargosService {
     }
 
     pub async fn listar(&self, apenas_ativos: bool) -> AppResult<Vec<Cargo>> {
-        self.repo.listar(apenas_ativos).await.map_err(Into::into)
+        let mut cargos = self.repo.listar(apenas_ativos).await?;
+        cargos.retain(|c| c.nivel != NivelAcesso::Contador.as_i16());
+        Ok(cargos)
     }
 
     /// Cadastro — restrito a administradores.
@@ -93,6 +96,9 @@ impl CargosService {
             .buscar(id)
             .await?
             .ok_or_else(|| DomainError::nao_encontrado("Cargo não encontrado."))?;
+        if atual.nivel == NivelAcesso::Contador.as_i16() {
+            return Err(DomainError::regra("O cargo contábil é reservado pelo sistema.").into());
+        }
 
         // Cargos-base: nível travado — o RBAC assume 1/2/3 fixos neles.
         if atual.sistema && input.nivel.is_some_and(|n| n != atual.nivel) {

@@ -2,15 +2,30 @@
 // Chamadas passam pelo interceptor de auth (Bearer + rotação de refresh em 401).
 
 import { Service } from '@angular/core';
+import { HttpContext } from '@angular/common/http';
+import { defer, finalize, Observable, shareReplay } from 'rxjs';
+import { SEM_PROGRESSO } from '@core/interceptors/loading.interceptor';
 import * as M from '@core/models';
 import { ApiHttp } from './api-http';
 
 @Service()
 export class ClientesApi extends ApiHttp {
+  private readonly fotosEmCurso = new Map<number, Observable<Blob>>();
+
   listarClientes(busca: string | null, page = 1, porPagina = 20, apenasAtivos = false) {
     return this.get<M.Page<M.Cliente>>('/clientes', {
       busca, page, por_pagina: porPagina, apenas_ativos: apenasAtivos,
     });
+  }
+
+  listarInternacionais(busca: string | null, page = 1) {
+    return this.get<M.Page<M.Cliente>>('/clientes', {
+      busca, page, por_pagina: 12, apenas_ativos: true, apenas_internacionais: true,
+    });
+  }
+
+  criarInternacional(input: M.ClienteInternacionalInput) {
+    return this.post<M.Cliente>('/clientes/internacionais', input);
   }
 
   buscarCliente(id: number) {
@@ -35,18 +50,33 @@ export class ClientesApi extends ApiHttp {
   /** Foto cadastrada do cliente (blob autenticado — use URL.createObjectURL). */
 
   fotoCliente(id: number) {
-    return this.http.get(`${this.base}/clientes/${id}/foto`, {
-      responseType: 'blob',
+    return defer(() => {
+      const emCurso = this.fotosEmCurso.get(id);
+      if (emCurso) return emCurso;
+      const consulta = this.http.get(`${this.base}/clientes/${id}/foto`, {
+        responseType: 'blob',
+        cache: 'no-cache',
+        context: new HttpContext().set(SEM_PROGRESSO, true),
+      }).pipe(
+        finalize(() => {
+          if (this.fotosEmCurso.get(id) === consulta) this.fotosEmCurso.delete(id);
+        }),
+        shareReplay({ bufferSize: 1, refCount: true }),
+      );
+      this.fotosEmCurso.set(id, consulta);
+      return consulta;
     });
   }
 
   uploadFotoCliente(id: number, f: Blob) {
+    this.fotosEmCurso.delete(id);
     return this.http.put(`${this.base}/clientes/${id}/foto`, f, {
       headers: { 'Content-Type': f.type || 'image/jpeg' },
     });
   }
 
   removerFotoCliente(id: number) {
+    this.fotosEmCurso.delete(id);
     return this.del<void>(`/clientes/${id}/foto`);
   }
 

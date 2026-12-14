@@ -4,7 +4,8 @@ use crate::actor::Ator;
 use crate::dto::{FuncionarioInput, FuncionarioUpdate, RegistroInput};
 use crate::error::AppResult;
 use crate::services::CargosService;
-use clarituz_domain::entities::{Funcionario, NovoLog};
+use clarituz_domain::entities::Funcionario;
+use clarituz_domain::enums::NivelAcesso;
 use clarituz_domain::ports::{
     AtualizaFuncionario, FuncionarioRepository, NovoFuncionario, PasswordHasher,
 };
@@ -45,13 +46,56 @@ impl FuncionarioService {
         page: PageParams,
     ) -> AppResult<Page<Funcionario>> {
         self.repo
-            .listar(page, apenas_ativos)
+            .listar(page, apenas_ativos, false)
             .await
             .map_err(Into::into)
     }
 
+    pub async fn listar_contas(
+        &self,
+        ator: &Ator,
+        apenas_ativos: bool,
+        page: PageParams,
+    ) -> AppResult<Page<Funcionario>> {
+        ator.exigir_gerencial()?;
+        Ok(self
+            .repo
+            .listar(page, apenas_ativos, ator.is_admin())
+            .await?)
+    }
+
     /// Cadastro — restrito a administradores.
     pub async fn criar(&self, ator: &Ator, input: FuncionarioInput) -> AppResult<Funcionario> {
+        self.criar_com_perfil(ator, input, false).await
+    }
+
+    pub async fn criar_contador(
+        &self,
+        ator: &Ator,
+        input: RegistroInput,
+    ) -> AppResult<Funcionario> {
+        self.criar_com_perfil(
+            ator,
+            FuncionarioInput {
+                nome: input.nome,
+                login: input.login,
+                senha: input.senha.trim().to_owned(),
+                cpf: None,
+                data_nascimento: None,
+                nivel: NivelAcesso::Contador.as_i16(),
+                cargo_id: None,
+            },
+            true,
+        )
+        .await
+    }
+
+    async fn criar_com_perfil(
+        &self,
+        ator: &Ator,
+        input: FuncionarioInput,
+        contador: bool,
+    ) -> AppResult<Funcionario> {
         ator.exigir_admin()?;
 
         let nome = input.nome.trim();
@@ -66,6 +110,9 @@ impl FuncionarioService {
             return Err(DomainError::validacao("Nível de acesso inválido.").into());
         }
         let (cargo_id, nivel) = self.cargos.resolver(input.cargo_id, input.nivel).await?;
+        if (nivel == NivelAcesso::Contador.as_i16()) != contador {
+            return Err(DomainError::validacao("Use o cadastro de acesso contábil.").into());
+        }
         let cpf = match input
             .cpf
             .as_deref()
@@ -99,45 +146,6 @@ impl FuncionarioService {
         Ok(self.repo.criar(&novo, log).await?)
     }
 
-    /// Auto-cadastro pela tela de login — cria conta de **administrador**
-    /// (nível 1, ativa). Os demais níveis (Recepção, Gerente) são criados
-    /// pelo admin no painel (Administrador → Funcionários). Nunca confie no
-    /// nível vindo do cliente.
-    pub async fn registrar(&self, input: RegistroInput) -> AppResult<Funcionario> {
-        let nome = input.nome.trim();
-        let login = input.login.trim().to_lowercase();
-        if nome.is_empty() || login.is_empty() {
-            return Err(DomainError::validacao("Nome e login são obrigatórios.").into());
-        }
-        if input.senha.len() < 8 {
-            return Err(DomainError::validacao("Senha deve ter ao menos 8 caracteres.").into());
-        }
-        if self.repo.login_em_uso(&login, 0).await? {
-            return Err(DomainError::conflito(format!("Login {login} em uso.")).into());
-        }
-        let (cargo_id, nivel) = self.cargos.resolver(None, 1).await?;
-
-        let novo = NovoFuncionario {
-            nome: nome.to_string(),
-            login: login.clone(),
-            senha_hash: self.hasher.hash(&input.senha)?,
-            cpf: None,
-            data_nascimento: None,
-            nivel,
-            cargo_id,
-            ativo: true,
-        };
-        let log = NovoLog {
-            idfuncionario: None,
-            acao: "auto-cadastro".into(),
-            obs: format!("'{login}' cadastrou-se como administrador pela tela de login."),
-            tabela: "funcionario",
-            idtabela: 0,
-            dados: None,
-        };
-        Ok(self.repo.criar(&novo, log).await?)
-    }
-
     pub async fn atualizar(
         &self,
         ator: &Ator,
@@ -145,7 +153,7 @@ impl FuncionarioService {
         input: FuncionarioUpdate,
     ) -> AppResult<Funcionario> {
         ator.exigir_admin()?;
-        self.buscar(id).await?;
+        let atual = self.buscar(id).await?;
 
         let login = input.login.map(|l| l.trim().to_lowercase());
         if let Some(l) = &login {
@@ -196,6 +204,15 @@ impl FuncionarioService {
                 None => (None, None),
             },
         };
+        if let Some(nivel) = nivel {
+            let contador = NivelAcesso::Contador.as_i16();
+            if (nivel == contador) != (atual.nivel == contador) {
+                return Err(DomainError::validacao(
+                    "O perfil contábil é separado das contas operacionais.",
+                )
+                .into());
+            }
+        }
 
         let dados = AtualizaFuncionario {
             nome: input

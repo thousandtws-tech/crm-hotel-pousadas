@@ -1,7 +1,7 @@
 <div class="page">
   <div class="rd-topbar">
     <button class="btn-dark-blue" type="button" (click)="voltar()">
-      <mat-icon>arrow_back</mat-icon> {{ emPainelEfetivo() ? 'Fechar' : 'Reservas' }}
+      <mat-icon>arrow_back</mat-icon> {{ emPainelEfetivo() ? 'Fechar detalhe' : 'Voltar para Reservas' }}
     </button>
     <button
       class="btn-ghost"
@@ -14,14 +14,22 @@
     </button>
   </div>
 
-  <!-- alerta "checkin-fake" do legado -->
-  @if (checkinFake()) {
-    <div class="alert-warn">Não é possível realizar check-in antes da data de entrada</div>
-  }
-
   @if (carregando()) {
     <div class="center"><app-loader tamanho="lg" rotulo="Carregando reserva…" /></div>
+  } @else if (erroReserva() && !r()) {
+    <div class="alert-warn" role="alert">
+      Não foi possível carregar a reserva.
+      <button type="button" class="btn-ghost" (click)="carregarReservaAtual()">Tentar novamente</button>
+    </div>
   } @else if (r(); as res) {
+    @if (atualizandoReserva()) {
+      <p class="muted" role="status">Atualizando dados desta reserva…</p>
+    } @else if (erroReserva()) {
+      <div class="alert-warn" role="alert">
+        Não foi possível atualizar esta reserva.
+        <button type="button" class="btn-ghost" (click)="carregarReservaAtual()">Tentar novamente</button>
+      </div>
+    }
     @if (colegasVendo().length) {
       <div class="presenca-aviso" role="status">
         <mat-icon aria-hidden="true">visibility</mat-icon>
@@ -42,6 +50,9 @@
       <div class="inner-card-body">
         <div class="head-row">
           <div class="badges">
+            @if (comConsumo()) {
+              <span class="my-badge status-chip bg-blue">Com consumo</span>
+            }
             @if (res.status === 'c') {
               <span class="my-badge status-chip bg-danger">Reserva cancelada</span>
             } @else {
@@ -67,10 +78,14 @@
                 <button class="btn-green" type="button" (click)="abrirModal('checkin')">
                   Realizar Check-in
                 </button>
-              } @else {
-                <button class="btn-gray" type="button" (click)="mostrarCheckinFake()">
-                  Check-in
+              } @else if (auth.isAdmin()) {
+                <button class="btn-green" type="button" (click)="abrirModal('checkin')"
+                        [disabled]="atualizandoReserva() || erroReserva()"
+                        title="Abre a revisão da entrada e do acréscimo para confirmar">
+                  Realizar check-in antecipado
                 </button>
+              } @else {
+                <small class="muted">A antecipação da entrada exige autorização de um administrador.</small>
               }
             } @else if (res.checkin_em) {
               <button class="btn-gray" type="button" (click)="abrirDados('checkin')">
@@ -220,7 +235,14 @@
         </span>
       </div>
       <div class="inner-card-body">
-        @if (recebimentos().length) {
+        @if (erroRecebimentos()) {
+          <p class="muted" role="alert">
+            Não foi possível consultar os recebimentos.
+            <button type="button" class="btn-ghost" (click)="recarregarRecebimentos()">Tentar novamente</button>
+          </p>
+        } @else if (!recebimentosProntos()) {
+          <p class="muted" role="status">Consultando recebimentos…</p>
+        } @else if (recebimentos().length) {
           <ul class="receb-lista">
             @for (b of recebimentos(); track b.id) {
               <li class="receb-item">
@@ -248,6 +270,14 @@
           <p class="muted">Nenhum recebimento manual registrado.</p>
         }
 
+        @if (erroOpcoesRecebimento()) {
+          <p class="muted" role="alert">
+            Não foi possível carregar as opções de recebimento.
+            <button type="button" class="btn-ghost" (click)="carregarOpcoesRecebimento()">Tentar novamente</button>
+          </p>
+        } @else if (estadoContas() === 'pronto' && !contas().length) {
+          <p class="muted">Cadastre uma conta financeira ativa para registrar recebimentos.</p>
+        } @else if (formularioRecebimentoPronto()) {
         <form [formGroup]="recebForm" (ngSubmit)="registrarRecebimento()" class="receb-form">
           <div class="receb-grid">
             <div class="receb-col-form">
@@ -304,7 +334,7 @@
                 <input class="input-inn" formControlName="observacao" placeholder="Ex.: Pix do hóspede — sinal da reserva" />
               </div>
 
-              <button class="btn-primary receb-submit" type="submit" [disabled]="recebForm.invalid || enviando()">
+              <button class="btn-primary receb-submit" type="submit" [disabled]="recebForm.invalid || enviando() || !formularioRecebimentoPronto()">
                 <mat-icon>check_circle</mat-icon>
                 {{ enviando() ? 'Registrando…' : 'Registrar recebimento' }}
               </button>
@@ -326,6 +356,9 @@
             }
           </div>
         </form>
+        } @else if (recebimentosProntos() && !erroReserva()) {
+          <p class="muted" role="status">Preparando formulário de recebimento…</p>
+        }
       </div>
     </div>
 
@@ -654,6 +687,16 @@
                   </tr>
                 </thead>
                 <tbody>
+                  @if (estadoItens() === 'carregando') {
+                    <tr><td colspan="5" class="muted tc"><span role="status">Consultando itens consumidos…</span></td></tr>
+                  } @else if (estadoItens() === 'erro') {
+                    <tr>
+                      <td colspan="5" class="muted tc">
+                        <span role="alert">Não foi possível consultar os itens consumidos.</span>
+                        <button class="btn-ghost" type="button" (click)="carregarItensConsumidos()">Tentar novamente</button>
+                      </td>
+                    </tr>
+                  } @else {
                   @for (i of itens(); track i.id) {
                     <tr>
                       <td>{{ i.id }}</td>
@@ -667,9 +710,10 @@
                       <td colspan="5" class="muted tc">Nenhum item consumido.</td>
                     </tr>
                   }
+                  }
                 </tbody>
               </table>
-              @if (itens().length) {
+              @if (estadoItens() === 'pronto' && itens().length) {
                 <button class="btn-dark-blue print" type="button" (click)="reimprimirProducao()">
                   <mat-icon>print</mat-icon> Reimprimir pedidos (setores)
                 </button>
@@ -823,16 +867,50 @@
 
 <!-- ===== modal Realizar Check-in (mCheck-in.php) ===== -->
 @if (modal() === 'checkin') {
-  <div class="overlay" (click.self)="fecharModal()">
-    <div class="modal-inn" role="dialog" aria-modal="true" aria-label="Realizar Check-in">
+  <div class="overlay" (click.self)="fecharModal()" (keydown.escape)="$event.stopPropagation(); !enviando() && fecharModal()">
+    <div class="modal-inn" role="dialog" aria-modal="true" cdkTrapFocus [cdkTrapFocusAutoCapture]="true"
+         [attr.aria-label]="propostaAntecipacao() ? 'Realizar check-in antecipado' : 'Realizar check-in'">
       <div class="modal-head">
-        <h5>Realizar Check-in</h5>
+        <h5>{{ propostaAntecipacao() ? 'Revisar check-in antecipado' : 'Realizar check-in' }}</h5>
         <button class="close" type="button" (click)="fecharModal()" aria-label="Fechar">
           <mat-icon>close</mat-icon>
         </button>
       </div>
       <div class="modal-body">
         <form [formGroup]="checkinForm">
+          @if (propostaAntecipacao(); as proposta) {
+            <div class="alert-warn" role="note">
+              <strong>Reserva Nº {{ id() }}</strong>
+              <div class="duo mt">
+                <div>
+                  <span class="muted">Entrada original</span><br />
+                  <time [attr.datetime]="proposta.entrada_prevista">{{ proposta.entrada_prevista | date: 'dd/MM/yyyy' }}</time>
+                </div>
+                <div>
+                  <span class="muted">Nova entrada</span><br />
+                  <time [attr.datetime]="proposta.entrada"><strong>{{ proposta.entradaLegivel }}</strong></time>
+                </div>
+              </div>
+              <p class="mt">Saída mantida: <time [attr.datetime]="proposta.saida_prevista">{{ proposta.saida_prevista | date: 'dd/MM/yyyy' }}</time>.</p>
+              <p class="mt">
+                {{ proposta.noites }} {{ proposta.noites === 1 ? 'diária adicional' : 'diárias adicionais' }}
+                × R$ {{ num(proposta.acrescimo) / proposta.noites | number: '1.2-2' }}
+                = <strong>{{ proposta.valorLegivel }} de acréscimo</strong> na hospedagem.
+              </p>
+              <p class="mt">
+                Abrir esta revisão não altera a reserva. Ao confirmar, o sistema confere a disponibilidade
+                e só conclui se o quarto estiver livre nas noites adicionais.
+              </p>
+            </div>
+            <label class="lbl2 mt">
+              Motivo da antecipação (obrigatório)
+              <input class="input-inn" type="text" formControlName="motivoAntecipacao"
+                     minlength="3" maxlength="200" required aria-describedby="checkin-antecipacao-ajuda" />
+            </label>
+            <small class="muted" id="checkin-antecipacao-ajuda">
+              Somente um administrador pode confirmar. Informe de 3 a 200 caracteres.
+            </small>
+          } @else {
           <span class="lbl2">Escolha uma opção</span>
           <label class="radio-row">
             <input type="radio" formControlName="modo" value="auto" />
@@ -857,6 +935,10 @@
           <small class="muted note">
             * Apenas é possível realizar check-in manual com no máximo 1 dia de diferença
           </small>
+          }
+          @if (erroCheckin(); as mensagem) {
+            <p class="alert-warn mt" role="alert">{{ mensagem }}</p>
+          }
           @if (ecaBloqueio()) {
             <div class="alert-eca mt">
               <strong>Menor desacompanhado (ECA art. 82)</strong>
@@ -889,10 +971,11 @@
               <button
                 class="btn-green"
                 type="button"
-                [disabled]="enviando() || checkinForm.invalid"
+                [disabled]="enviando() || checkinForm.invalid ||
+                  (!!propostaAntecipacao() && (checkinForm.value.motivoAntecipacao?.trim()?.length ?? 0) < 3)"
                 (click)="confirmarCheckin()"
               >
-                Concluir Check-in
+                {{ enviando() ? 'Concluindo…' : propostaAntecipacao() ? 'Confirmar check-in antecipado' : 'Concluir Check-in' }}
               </button>
             }
           </div>
@@ -904,8 +987,8 @@
 
 <!-- ===== modal Realizar Check-out (mCheck-out.php) ===== -->
 @if (modal() === 'checkout') {
-  <div class="overlay" (click.self)="fecharModal()">
-    <div class="modal-inn" role="dialog" aria-modal="true" aria-label="Realizar Check-out">
+  <div class="overlay" (click.self)="fecharModal()" (keydown.escape)="$event.stopPropagation(); !enviando() && fecharModal()">
+    <div class="modal-inn" role="dialog" aria-modal="true" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" aria-label="Realizar Check-out">
       <div class="modal-head">
         <h5>Realizar Check-out</h5>
         <button class="close" type="button" (click)="fecharModal()" aria-label="Fechar">
@@ -917,7 +1000,7 @@
           <div class="fgrid">
             <div class="f c6">
               <label class="lbl2">Total de itens consumidos</label>
-              <input class="input-inn ro" readonly [value]="itens().length" />
+              <input class="input-inn ro" readonly [value]="estadoItens() === 'pronto' ? itens().length : '—'" />
             </div>
             <div class="f c6">
               <label class="lbl2">Valor total consumido</label>
@@ -932,7 +1015,7 @@
               <input class="input-inn ro" readonly [value]="diarias()" />
             </div>
             <div class="f c6">
-              <label class="lbl2">Valor total da diária</label>
+              <label class="lbl2">Valor total das diárias</label>
               <input
                 class="input-inn ro"
                 readonly
@@ -1029,16 +1112,41 @@
                 }
               </select>
             </div>
+            @if (podeReceberNoCheckout() && erroRecebimentos()) {
+              <p class="f c12 muted" role="alert">
+                Saldo não conferido.
+                <button type="button" class="btn-ghost" (click)="recarregarRecebimentos()">Consultar novamente</button>
+              </p>
+            } @else if (podeReceberNoCheckout() && !recebimentosProntos()) {
+              <p class="f c12 muted" role="status">Conferindo saldo antes de registrar pagamento…</p>
+            }
+            @if (podeReceberNoCheckout() && (checkoutForm.controls.registrar_saldo.value || (recebimentosProntos() && contas().length && saldoCheckout() > 0))) {
+              <label class="switch-row f c12">
+                <input type="checkbox" formControlName="registrar_saldo" />
+                Registrar R$ {{ saldoCheckout() | number: '1.2-2' }} no caixa neste check-out
+              </label>
+              @if (checkoutForm.controls.registrar_saldo.value) {
+                <div class="f c12">
+                  <label class="lbl2" for="checkout-conta">Conta financeira</label>
+                  <select id="checkout-conta" class="input-inn" formControlName="idconta_financeira">
+                    <option [ngValue]="0">Selecione a conta</option>
+                    @for (conta of contas(); track conta.id) {
+                      <option [ngValue]="conta.id">{{ conta.nome }}</option>
+                    }
+                  </select>
+                </div>
+              }
+            }
           </form>
 
           <div class="end mt">
             <button
               class="btn-green"
               type="button"
-              [disabled]="enviando() || checkoutForm.invalid"
+              [disabled]="checkoutBloqueado()"
               (click)="confirmarCheckout()"
             >
-              Confirmar Pagamento
+              {{ checkoutForm.controls.registrar_saldo.value ? 'Registrar recebimento e fechar' : 'Concluir check-out' }}
             </button>
           </div>
         }
@@ -1049,8 +1157,8 @@
 
 <!-- ===== modal Dados do check-in (mDadosCheckin.php) ===== -->
 @if (modal() === 'dados-checkin'; as m) {
-  <div class="overlay" (click.self)="fecharModal()">
-    <div class="modal-inn" role="dialog" aria-modal="true" aria-label="Dados do check-in">
+  <div class="overlay" (click.self)="fecharModal()" (keydown.escape)="$event.stopPropagation(); !enviando() && fecharModal()">
+    <div class="modal-inn" role="dialog" aria-modal="true" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" aria-label="Dados do check-in">
       <div class="modal-head">
         <h5>Dados do check-in</h5>
         <button class="close" type="button" (click)="fecharModal()" aria-label="Fechar">
@@ -1085,8 +1193,8 @@
 
 <!-- ===== modal Dados do check-out (mDadosCheckout.php) ===== -->
 @if (modal() === 'dados-checkout') {
-  <div class="overlay" (click.self)="fecharModal()">
-    <div class="modal-inn" role="dialog" aria-modal="true" aria-label="Dados do check-out">
+  <div class="overlay" (click.self)="fecharModal()" (keydown.escape)="$event.stopPropagation(); !enviando() && fecharModal()">
+    <div class="modal-inn" role="dialog" aria-modal="true" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" aria-label="Dados do check-out">
       <div class="modal-head">
         <h5>Dados do check-out</h5>
         <button class="close" type="button" (click)="fecharModal()" aria-label="Fechar">
@@ -1148,8 +1256,8 @@
 
 <!-- ===== modal Cancelar reserva (mCancelarReserva / mCancelarReservaAdministrador) ===== -->
 @if (modal() === 'cancelar') {
-  <div class="overlay" (click.self)="fecharModal()">
-    <div class="modal-inn sm" role="dialog" aria-modal="true" aria-label="Cancelar reserva">
+  <div class="overlay" (click.self)="fecharModal()" (keydown.escape)="$event.stopPropagation(); !enviando() && fecharModal()">
+    <div class="modal-inn sm" role="dialog" aria-modal="true" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" aria-label="Cancelar reserva">
       <div class="modal-body">
         <h5 class="cancel-title">Essa reserva será cancelada, deseja mesmo continuar?</h5>
         @if (cancelarAdmin()) {
@@ -1197,8 +1305,8 @@
 
 <!-- ===== modal Emitir FNRH ===== -->
 @if (modal() === 'fnrh') {
-  <div class="overlay" (click.self)="fecharModal()">
-    <div class="modal-inn sm" role="dialog" aria-modal="true" aria-label="Emitir FNRH">
+  <div class="overlay" (click.self)="fecharModal()" (keydown.escape)="$event.stopPropagation(); !enviando() && fecharModal()">
+    <div class="modal-inn sm" role="dialog" aria-modal="true" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" aria-label="Emitir FNRH">
       <div class="modal-head">
         <h5>Emitir FNRH — ficha de registro</h5>
         <button class="close" type="button" (click)="fecharModal()" aria-label="Fechar">
@@ -1242,8 +1350,8 @@
 
 <!-- ===== modal QR pré-check-in ===== -->
 @if (modal() === 'qr' && qrFnrh(); as qr) {
-  <div class="overlay" (click.self)="fecharModal()">
-    <div class="modal-inn sm" role="dialog" aria-modal="true" aria-label="QR Code da pré-ficha">
+  <div class="overlay" (click.self)="fecharModal()" (keydown.escape)="$event.stopPropagation(); !enviando() && fecharModal()">
+    <div class="modal-inn sm" role="dialog" aria-modal="true" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" aria-label="QR Code da pré-ficha">
       <div class="modal-head">
         <h5>Pré-check-in por QR Code</h5>
         <button class="close" type="button" (click)="fecharModal()" aria-label="Fechar">

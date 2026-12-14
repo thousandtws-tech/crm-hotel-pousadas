@@ -342,6 +342,7 @@ impl IaTool for ClientesBuscar {
                 &FiltroCliente {
                     busca: Some(a.busca),
                     apenas_ativos: true,
+                    apenas_internacionais: false,
                 },
                 PageParams {
                     page: 1,

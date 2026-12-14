@@ -13,7 +13,7 @@
   align-items: center;
   gap: 4px;
   font-size: 0.8125rem;
-  color: #1a6f8a;
+  color: var(--brand-secondary);
   width: fit-content;
 }
 .volta mat-icon {
@@ -184,7 +184,7 @@
   cursor: pointer;
   white-space: nowrap;
 }
-.mini-btn:hover { background: #f1f5f9; }
+.mini-btn:hover { background: var(--brand-hover); }
 .mini-btn.perigo { color: #b91c1c; border-color: #fecaca; }
 
 .acoes {
@@ -203,7 +203,7 @@
   font-weight: 600;
   cursor: pointer;
 }
-.btn-pri:hover:not(:disabled) { background: #155e75; }
+.btn-pri:hover:not(:disabled) { background: var(--brand-secondary); }
 .btn-pri:disabled { opacity: 0.6; cursor: default; }
 .btn-sec {
   display: inline-flex;
@@ -218,7 +218,7 @@
   font-weight: 600;
   cursor: pointer;
 }
-.btn-sec:hover:not(:disabled) { background: #ecfeff; }
+.btn-sec:hover:not(:disabled) { background: var(--brand-hover); }
 .btn-sec:disabled { opacity: 0.6; cursor: default; }
 .btn-sec.perigo { color: #b91c1c; border-color: #fecaca; }
 .btn-sec.perigo:hover:not(:disabled) { background: #fef2f2; }

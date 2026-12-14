@@ -19,6 +19,10 @@ export class PdvApi extends ApiHttp {
     });
   }
 
+  listarEstadias() {
+    return this.get<M.EstadiaPdvView[]>('/pdv/estadias');
+  }
+
   listarMesas() {
     return this.get<M.MesaView[]>('/pdv/mesas');
   }

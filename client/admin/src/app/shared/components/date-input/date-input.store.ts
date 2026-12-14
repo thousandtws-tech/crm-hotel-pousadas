@@ -63,7 +63,7 @@ export const BR_FORMATS: MatDateFormats = {
  */
 @Directive()
 export abstract class DateInputStore implements ControlValueAccessor {
-  declare protected readonly value: InputSignal<string | null>;
+  declare protected readonly value: InputSignal<string | null | undefined>;
   declare protected readonly min: InputSignal<string | null>;
   declare protected readonly max: InputSignal<string | null>;
   declare protected readonly rotulo: InputSignal<string | null>;
@@ -76,7 +76,12 @@ export abstract class DateInputStore implements ControlValueAccessor {
   private onTouched: () => void = () => {};
 
   constructor() {
-    effect(() => this.writeValue(this.value()));
+    // Sem [value], apenas o ControlValueAccessor controla o campo.
+    // null explícito segue limpando o modo standalone.
+    effect(() => {
+      const valorExterno = this.value();
+      if (valorExterno !== undefined) this.writeValue(valorExterno);
+    });
     this.ctrl.valueChanges.subscribe((d) => this.alterar.emit(this.iso(d) ?? ''));
   }
 

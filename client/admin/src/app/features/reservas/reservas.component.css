@@ -20,14 +20,14 @@
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.04em;
-  color: #4b95ab;
+  color: var(--brand-wave);
 }
 .titulo {
   margin: 0;
   font-family: var(--font-display);
   font-size: 2rem;
   font-weight: 600;
-  color: #054054;
+  color: var(--brand-action);
   line-height: 1.1;
   display: flex;
   align-items: center;
@@ -61,8 +61,8 @@
     color 0.15s;
 }
 .btn-ghost:hover:not(:disabled) {
-  border-color: #1a6f8a;
-  color: #1a6f8a;
+  border-color: var(--brand-secondary);
+  color: var(--brand-secondary);
 }
 .btn-ghost:disabled {
   opacity: 0.5;
@@ -71,7 +71,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  background: #054054;
+  background: var(--brand-action);
   color: #fff;
   border: none;
   border-radius: 10px;
@@ -85,7 +85,7 @@
   transition: background 0.15s;
 }
 .btn-pri:hover:not(:disabled) {
-  background: #1a6f8a;
+  background: var(--brand-secondary);
   color: #fff;
 }
 .btn-pri:disabled {
@@ -123,8 +123,8 @@
   font-family: inherit;
 }
 .btn-linha:hover {
-  border-color: #1a6f8a;
-  color: #1a6f8a;
+  border-color: var(--brand-secondary);
+  color: var(--brand-secondary);
 }
 
 /* ---------- KPIs ---------- */
@@ -153,7 +153,7 @@
     transform 0.12s;
 }
 .stat-btn:hover {
-  border-color: #4b95ab;
+  border-color: var(--brand-wave);
   box-shadow: 0 4px 14px rgba(5, 64, 84, 0.1);
   transform: translateY(-1px);
 }
@@ -177,7 +177,7 @@
   font-family: var(--font-display);
   font-size: 2rem;
   font-weight: 600;
-  color: #054054;
+  color: var(--brand-action);
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
@@ -194,7 +194,7 @@
   border-radius: 10px;
   flex-shrink: 0;
   background: #eef4f6;
-  color: #054054;
+  color: var(--brand-action);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -204,7 +204,7 @@
 .ico-casa,
 .ico-atn {
   background: #eef4f6;
-  color: #054054;
+  color: var(--brand-action);
 }
 
 /* ---------- card principal ---------- */
@@ -252,11 +252,11 @@
   white-space: nowrap;
 }
 .seg-btn:hover:not(.ativo) {
-  color: #1a6f8a;
+  color: var(--brand-secondary);
 }
 .seg-btn.ativo {
   background: #fff;
-  color: #054054;
+  color: var(--brand-action);
   box-shadow: 0 1px 4px rgba(5, 64, 84, 0.16);
 }
 
@@ -278,7 +278,7 @@
     box-shadow 0.15s;
 }
 .rv-busca.foco {
-  border-color: #1a6f8a;
+  border-color: var(--brand-secondary);
   box-shadow: 0 0 0 3px rgba(26, 111, 138, 0.14);
 }
 .rv-busca-icone {
@@ -317,7 +317,7 @@
   padding: 0;
 }
 .rv-limpar:hover {
-  background: #d7e0e6;
+  background: var(--brand-hover-strong);
 }
 .rs-range {
   width: 250px;
@@ -343,12 +343,12 @@
   transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease, transform 0.15s ease;
 }
 .pf:hover:not(.on) {
-  border-color: #4b95ab;
-  color: #1a6f8a;
+  border-color: var(--brand-wave);
+  color: var(--brand-secondary);
 }
 .pf.on {
-  background: #054054;
-  border-color: #054054;
+  background: var(--brand-action);
+  border-color: var(--brand-action);
   color: #fff;
 }
 
@@ -367,7 +367,7 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  background: #f4f8fa;
+  background: var(--brand-surface);
   color: #40525d;
   font-size: 0.75rem;
   font-weight: 600;
@@ -403,7 +403,7 @@
   height: 40px;
   border-radius: 50%;
   flex-shrink: 0;
-  background: linear-gradient(135deg, #1a6f8a, #4b95ab);
+  background: linear-gradient(135deg, var(--brand-secondary), var(--brand-wave));
   color: #fff;
   display: inline-flex;
   align-items: center;
@@ -419,7 +419,7 @@
 }
 .rv-cell-txt strong {
   font-size: 0.875rem;
-  color: #054054;
+  color: var(--brand-action);
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -466,7 +466,7 @@
 .rv-valor {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
-  color: #054054;
+  color: var(--brand-action);
   white-space: nowrap;
 }
 .rv-total {
@@ -503,7 +503,7 @@
   padding: 0 12px;
   border: none;
   border-radius: 8px;
-  background: #054054;
+  background: var(--brand-action);
   color: #fff;
   font-family: inherit;
   font-size: 0.75rem;
@@ -515,7 +515,7 @@
   white-space: nowrap;
 }
 .btn-ck:hover:not(:disabled) {
-  background: #1a6f8a;
+  background: var(--brand-secondary);
   transform: translateY(-1px);
 }
 .btn-ck:disabled {
@@ -673,7 +673,7 @@
   background: #2e9e5b;
 }
 .dt.oc {
-  background: #4b95ab;
+  background: var(--brand-wave);
 }
 .dt.pd {
   background: #d4a017;

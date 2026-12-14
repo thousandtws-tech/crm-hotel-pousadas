@@ -1,49 +1,58 @@
 import { TestBed } from '@angular/core/testing';
+import { AuthStore } from '@core/services/auth.store';
 import { of } from 'rxjs';
 import { routes } from '../../app.routes';
 import { PreloadService } from './preload.service';
 
-describe('PreloadService — preload seletivo', () => {
-  let svc: PreloadService;
+describe('PreloadService', () => {
+  let autenticado: boolean;
+  let contador: boolean;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({});
-    svc = TestBed.inject(PreloadService);
+    autenticado = false;
+    contador = false;
+    TestBed.configureTestingModule({
+      providers: [{
+        provide: AuthStore,
+        useValue: { autenticado: () => autenticado, isContador: () => contador },
+      }],
+    });
+    vi.useFakeTimers();
   });
 
-  it('baixa o chunk de rota marcada com preload', () => {
-    let carregou = false;
-    svc
-      .preload({ data: { preload: true } }, () => {
-        carregou = true;
-        return of(null);
-      })
-      .subscribe();
-    expect(carregou).toBe(true);
+  afterEach(() => vi.useRealTimers());
+
+  it('não baixa módulos no login, no perfil contábil ou em rota não prioritária', () => {
+    const service = TestBed.inject(PreloadService);
+    const load = vi.fn(() => of(true));
+    service.preload({ data: { preload: true } }, load).subscribe();
+    autenticado = true;
+    contador = true;
+    service.preload({ data: { preload: true } }, load).subscribe();
+    contador = false;
+    service.preload({ path: 'sob-demanda' }, load).subscribe();
+    vi.advanceTimersByTime(3_000);
+    expect(load).not.toHaveBeenCalled();
   });
 
-  it('ignora rota sem a flag — fica sob demanda', () => {
-    let carregou = false;
-    svc
-      .preload({ path: 'auditoria' }, () => {
-        carregou = true;
-        return of(null);
-      })
-      .subscribe();
-    expect(carregou).toBe(false);
+  it('espera três segundos e só baixa para uma sessão ativa', () => {
+    const service = TestBed.inject(PreloadService);
+    const load = vi.fn(() => of(true));
+    autenticado = true;
+    service.preload({ data: { preload: true } }, load).subscribe();
+    vi.advanceTimersByTime(2_999);
+    expect(load).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(load).toHaveBeenCalledTimes(1);
+    service.preload({ data: { preload: true } }, load).subscribe();
+    autenticado = false;
+    vi.advanceTimersByTime(3_000);
+    expect(load).toHaveBeenCalledTimes(1);
   });
 });
 
-describe('Rotas — contrato de preload', () => {
-  const filhos = routes.find((r) => r.path === '')?.children ?? [];
-
-  // Todas as telas do shell pré-carregam em background após o login — a
-  // navegação do CRM inteira fica instantânea (chunks são pequenos; o
-  // custo de banda é uma vez por sessão, não por clique).
-  it('toda rota de feature do shell está marcada para preload', () => {
-    const sem = filhos
-      .filter((r) => r.path !== '' && !r.redirectTo && r.data?.['preload'] !== true)
-      .map((r) => r.path);
-    expect(sem).toEqual([]);
-  });
+it('antecipa somente Recepção, Reservas e Clientes e mantém as demais rotas sob demanda', () => {
+  const children = routes.find((route) => route.path === '')?.children ?? [];
+  expect(children.filter((route) => route.data?.['preload'] === true).map((route) => route.path))
+    .toEqual(['recepcao', 'reservas', 'clientes']);
 });

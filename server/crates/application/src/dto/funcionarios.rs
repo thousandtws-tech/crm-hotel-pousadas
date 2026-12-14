@@ -15,8 +15,7 @@ pub struct FuncionarioInput {
     pub cargo_id: Option<i64>,
 }
 
-/// Auto-cadastro pela tela de login — cria conta de administrador; os demais
-/// níveis (Recepção, Gerente) são criados no painel.
+/// Dados básicos para um administrador criar um acesso contábil.
 #[derive(Debug, Deserialize)]
 pub struct RegistroInput {
     pub nome: String,

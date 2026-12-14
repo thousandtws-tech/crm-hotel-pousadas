@@ -38,6 +38,7 @@ pub async fn config_publico(
     State(s): State<AppState>,
 ) -> Result<Json<serde_json::Value>, AppError> {
     let online = s.services.pagamentos_online.pagamento_online_ativo().await;
+    let pix_disponivel = s.services.pix.dados().await.ok().flatten().is_some();
     // Aviso de "pagamento na recepção" — editável/desativável nas
     // configurações da pousada; falha na leitura não derruba o config
     // (o site usa o padrão visível, comportamento anterior).
@@ -48,7 +49,9 @@ pub async fn config_publico(
     let recepcao_msg = estabelecimento.and_then(|e| e.pagamento_recepcao_msg);
     Ok(Json(serde_json::json!({
         "pagamento_online": online,
+        "pix_disponivel": pix_disponivel,
         "pagamento_recepcao_ativo": recepcao_ativo,
+        "recepcao_garante_reserva": recepcao_ativo && s.services.reservas.recepcao_garante_reserva(),
         "pagamento_recepcao_msg": recepcao_msg,
     })))
 }

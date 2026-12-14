@@ -183,6 +183,24 @@ describe('RealtimeService — lifecycle e deltas', () => {
     expect(rt.delta('reserva')).toBe(antes);
   });
 
+  it('não repete a mesma notificação persistida, mas aceita outra com o mesmo texto', async () => {
+    rt.iniciar();
+    await vi.advanceTimersByTimeAsync(0);
+    const avisos = FakeSocket.instances[0].channels.get('avisos')!;
+    const payload = { id: 37, tipo: 'info', titulo: 'Reserva', mensagem: 'Quarto Nº101' };
+    const notify = TestBed.inject(NotifyService);
+
+    avisos.emit('aviso', payload);
+    avisos.emit('aviso', { ...payload });
+    expect(rt.avisoSeq()).toBe(1);
+    expect(notify.ok).toHaveBeenCalledTimes(1);
+
+    avisos.emit('aviso', { ...payload, id: 38 });
+    expect(rt.avisoSeq()).toBe(2);
+    expect(notify.ok).toHaveBeenCalledTimes(2);
+    expect(rt.ultimoAviso()?.id).toBe(38);
+  });
+
   it('aviso recebido atualiza signals (ultimoAviso/avisoSeq)', async () => {
     rt.iniciar();
     await vi.advanceTimersByTimeAsync(0);

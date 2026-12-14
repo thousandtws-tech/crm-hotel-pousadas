@@ -12,7 +12,7 @@
   resize: vertical;
 }
 .rr-input:focus-visible {
-  outline: 2px solid #054054;
+  outline: 2px solid var(--brand-action);
   outline-offset: 0;
 }
 .rr-menu {
@@ -45,10 +45,10 @@
 }
 .rr-menu button:focus-visible,
 .rr-menu li.sel > button {
-  background: #eef4f7;
+  background: var(--brand-hover);
 }
 .rr-menu code {
-  color: #054054;
+  color: var(--brand-action);
   font-weight: 600;
 }
 .rr-menu span {

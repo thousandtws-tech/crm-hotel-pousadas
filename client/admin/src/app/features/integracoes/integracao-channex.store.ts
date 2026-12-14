@@ -1,6 +1,6 @@
 // Lógica e estado de integracao-channex — separada da camada de UI (integracao-channex.component.ts).
 // O componente herda os membros; templates e comportamento não mudam.
-import { effect, inject, input, signal, Directive } from '@angular/core';
+import { effect, inject, input, signal, untracked, Directive } from '@angular/core';
 import { FormBuilder } from '@angular/forms';
 import { IntegracoesApi } from '@core/api/integracoes.api';
 import { NotifyService } from '@core/services/notify.service';
@@ -31,7 +31,12 @@ export abstract class IntegracaoChannexStore {
   protected readonly resumo = signal<M.DistResumo | null>(null);
   protected readonly selRt = signal<Record<number, string>>({});
   protected readonly selRp = signal<Record<number, string>>({});
+  protected readonly carregando = signal(true);
+  protected readonly falhou = signal(false);
+  protected readonly falhaDados = signal(false);
   protected readonly ocupado = signal(false);
+
+  private consulta = 0;
 
   protected readonly fApiKey = this.fb.nonNullable.control('');
   protected readonly fSecret = this.fb.nonNullable.control('');
@@ -42,18 +47,63 @@ export abstract class IntegracaoChannexStore {
   constructor() {
     effect(() => {
       this.ambiente();
-      this.carregar();
+      untracked(() => this.carregar());
     });
   }
 
-  private carregar(): void {
+  protected carregar(): void {
     const amb = this.ambiente();
-    this.api.buscar('channex', amb).subscribe({ next: (i) => this.i.set(i) });
-    this.opcoes.set(null);
-    this.api.distOpcoes(amb).subscribe({ next: (r) => this.opcoes.set(r.data) });
-    this.api.distRevisoes(amb).subscribe({ next: (r) => this.revisoes.set(r.data) });
-    this.api.distPendencias(amb).subscribe({ next: (r) => this.pendencias.set(r.data) });
-    this.api.distResumo(amb).subscribe({ next: (r) => this.resumo.set(r.data) });
+    const consulta = ++this.consulta;
+    const atual = () => consulta === this.consulta && this.ambiente() === amb;
+    // Preserve o formulário e as seções durante a atualização do mesmo ambiente.
+    this.carregando.set(this.i()?.ambiente !== amb);
+    if (this.carregando()) {
+      this.opcoes.set(null);
+      this.revisoes.set([]);
+      this.pendencias.set([]);
+      this.resumo.set(null);
+    }
+    this.falhou.set(false);
+    this.falhaDados.set(false);
+    const falhaDados = () => {
+      if (atual()) this.falhaDados.set(true);
+    };
+    this.api.buscar('channex', amb).subscribe({
+      next: (i) => {
+        if (!atual()) return;
+        this.i.set(i);
+        this.carregando.set(false);
+      },
+      error: () => {
+        if (!atual()) return;
+        this.falhou.set(true);
+        this.carregando.set(false);
+      },
+    });
+    this.api.distOpcoes(amb).subscribe({
+      next: (r) => {
+        if (atual()) this.opcoes.set(r.data);
+      },
+      error: falhaDados,
+    });
+    this.api.distRevisoes(amb).subscribe({
+      next: (r) => {
+        if (atual()) this.revisoes.set(r.data);
+      },
+      error: falhaDados,
+    });
+    this.api.distPendencias(amb).subscribe({
+      next: (r) => {
+        if (atual()) this.pendencias.set(r.data);
+      },
+      error: falhaDados,
+    });
+    this.api.distResumo(amb).subscribe({
+      next: (r) => {
+        if (atual()) this.resumo.set(r.data);
+      },
+      error: falhaDados,
+    });
   }
 
   protected salvar(): void {

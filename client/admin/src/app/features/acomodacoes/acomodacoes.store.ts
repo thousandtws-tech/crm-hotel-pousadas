@@ -33,8 +33,6 @@ import {
   TextoSubCell,
 } from '@shared/data-grid/grid-cells';
 
-type Modal = 'tipos' | 'quarto' | null;
-
 @Directive()
 export abstract class AcomodacoesStore implements OnInit {
   private readonly rt = inject(RealtimeService);
@@ -155,8 +153,7 @@ export abstract class AcomodacoesStore implements OnInit {
       minWidth: 190,
       cellRenderer: TextoSubCell,
       cellRendererParams: {
-        titulo: (t: TarifaPeriodo) =>
-          `${fmtDataGrid(t.inicio)} → ${fmtDataGrid(t.fim)}`,
+        titulo: (t: TarifaPeriodo) => `${fmtDataGrid(t.inicio)} → ${fmtDataGrid(t.fim)}`,
         sub: (t: TarifaPeriodo) =>
           t.prioridade > 0 ? `prioridade ${t.prioridade} no desempate` : '',
       },
@@ -217,8 +214,10 @@ export abstract class AcomodacoesStore implements OnInit {
   protected readonly skel = [1, 2, 3, 4, 5];
   protected readonly num = num;
 
-  protected readonly modal = signal<Modal>(null);
-  protected readonly drawerAberto = signal(false);
+  protected readonly modal = signal<'quarto' | null>(null);
+  protected readonly painelAberto = signal(false);
+  protected readonly abaPainel = signal<'acomodacao' | 'tipos'>('acomodacao');
+  protected readonly salvandoAcomodacao = signal(false);
   protected readonly editando = signal<Acomodacao | null>(null);
   /** Marca a 1ª tentativa de salvar — exibe os erros inline daí em diante. */
   protected readonly tentouSalvar = signal(false);
@@ -229,6 +228,17 @@ export abstract class AcomodacoesStore implements OnInit {
   protected readonly tarifasTipo = signal<number | null>(null);
   protected readonly faixas = signal<{ hospedes: number; valor: string }[]>([]);
   protected readonly salvandoFaixas = signal(false);
+  protected readonly carregandoFaixas = signal(false);
+  protected readonly criandoTipo = signal(false);
+  protected readonly confirmandoTipo = signal<number | null>(null);
+  protected readonly excluindoTipo = signal(false);
+  protected readonly painelOcupado = computed(
+    () =>
+      this.salvandoAcomodacao() ||
+      this.criandoTipo() ||
+      this.salvandoFaixas() ||
+      this.excluindoTipo(),
+  );
   protected readonly novoTipo = new FormControl('', [Validators.required]);
   protected readonly tipoNomeCtrl = new FormControl('', [Validators.required]);
   protected readonly quartoNumero = new FormControl('', [Validators.required]);
@@ -322,21 +332,22 @@ export abstract class AcomodacoesStore implements OnInit {
   }
 
   onEsc(): void {
-    if (this.tour.ativo()) return;
+    if (this.tour.ativo() || this.painelAberto()) return;
     if (this.modal()) this.fecharModal();
     else if (this.selecionada()) this.selecionada.set(null);
-    else if (this.drawerAberto()) this.fecharDrawer();
   }
 
-  fecharDrawer(): void {
-    this.drawerAberto.set(false);
+  fecharPainel(): void {
+    this.painelAberto.set(false);
     this.editando.set(null);
-    document.body.style.overflow = '';
+    this.editandoTipo.set(null);
+    this.confirmandoTipo.set(null);
+    this.tarifasTipo.set(null);
+    this.novoTipo.reset();
   }
 
   fecharModal(): void {
     this.modal.set(null);
-    this.editandoTipo.set(null);
   }
 
   chk(e: Event): boolean {
@@ -380,17 +391,20 @@ export abstract class AcomodacoesStore implements OnInit {
         error: () => this.vagasLivres.set([]),
       });
     }
-    this.drawerAberto.set(true);
-    document.body.style.overflow = 'hidden';
-    setTimeout(() => document.getElementById('ac-nome')?.focus(), 260);
+    this.abaPainel.set('acomodacao');
+    this.painelAberto.set(true);
   }
 
   salvar(): void {
+    if (this.salvandoAcomodacao()) return;
     if (this.form.invalid) {
       this.tentouSalvar.set(true);
       this.notify.aviso('Revise os campos destacados.');
       setTimeout(
-        () => document.querySelector('.drawer .inval')?.scrollIntoView({ block: 'center' }),
+        () =>
+          document
+            .querySelector<HTMLElement>('#form-acomodacao .inval, #form-acomodacao .err mat-select')
+            ?.focus(),
         60,
       );
       return;
@@ -411,8 +425,10 @@ export abstract class AcomodacoesStore implements OnInit {
     const op = editando
       ? this.acomodacoesApi.atualizarAcomodacao(editando.id, input)
       : this.acomodacoesApi.criarAcomodacao(input);
+    this.salvandoAcomodacao.set(true);
     op.subscribe({
       next: (salva) => {
+        this.salvandoAcomodacao.set(false);
         const vagas = this.vagasSel();
         if (!editando && vagas.length > 0) {
           forkJoin(vagas.map((id) => this.estacionamentoApi.vincularVaga(id, salva.id))).subscribe({
@@ -420,27 +436,31 @@ export abstract class AcomodacoesStore implements OnInit {
           });
         }
         this.notify.ok(editando ? 'Acomodação atualizada.' : 'Acomodação cadastrada.');
-        this.fecharDrawer();
+        this.fecharPainel();
         this.carregar();
       },
-      error: (e) => this.notify.erro(e),
+      error: (e) => {
+        this.salvandoAcomodacao.set(false);
+        this.notify.erro(e);
+      },
     });
-  }
-
-  abrirTipos(): void {
-    this.modal.set('tipos');
   }
 
   criarTipo(): void {
     const nome = this.novoTipo.value?.trim();
-    if (!nome) return;
+    if (!nome || this.criandoTipo()) return;
+    this.criandoTipo.set(true);
     this.acomodacoesApi.criarTipo(nome).subscribe({
       next: (salvo) => {
+        this.criandoTipo.set(false);
         this.novoTipo.reset();
         this.tipos.update((l) => [...l, salvo].sort((a, b) => a.nome.localeCompare(b.nome)));
         this.notify.ok('Tipo criado.');
       },
-      error: (e) => this.notify.erro(e),
+      error: (e) => {
+        this.criandoTipo.set(false);
+        this.notify.erro(e);
+      },
     });
   }
 
@@ -456,9 +476,11 @@ export abstract class AcomodacoesStore implements OnInit {
       this.tarifasTipo.set(null);
       return;
     }
+    this.carregandoFaixas.set(true);
     this.tarifasTipo.set(t.id);
     this.acomodacoesApi.tarifasOcupacao(t.id).subscribe({
       next: (lista) => {
+        if (this.tarifasTipo() !== t.id) return;
         // Semente: faixas 1..3 sempre visíveis (spec), mescladas com o que já existe.
         const base = [1, 2, 3].map((h) => {
           const ex = lista.find((x) => x.hospedes === h);
@@ -468,8 +490,14 @@ export abstract class AcomodacoesStore implements OnInit {
           .filter((x) => x.hospedes > 3)
           .map((x) => ({ hospedes: x.hospedes, valor: String(Number(x.valor)) }));
         this.faixas.set([...base, ...extras]);
+        this.carregandoFaixas.set(false);
       },
-      error: (e) => this.notify.erro(e),
+      error: (e) => {
+        if (this.tarifasTipo() !== t.id) return;
+        this.carregandoFaixas.set(false);
+        this.tarifasTipo.set(null);
+        this.notify.erro(e);
+      },
     });
   }
 
@@ -552,18 +580,21 @@ export abstract class AcomodacoesStore implements OnInit {
     });
   }
 
-  async excluirTipo(t: TipoAcomodacao): Promise<void> {
-    const ok = await this.confirm.perguntar(`Excluir o tipo de acomodação "${t.nome}"?`, {
-      titulo: 'Excluir tipo',
-      confirmar: 'Excluir',
-    });
-    if (!ok) return;
+  excluirTipo(t: TipoAcomodacao): void {
+    if (this.confirmandoTipo() !== t.id || this.excluindoTipo()) return;
+    this.excluindoTipo.set(true);
     this.acomodacoesApi.excluirTipo(t.id).subscribe({
       next: () => {
+        this.excluindoTipo.set(false);
+        this.confirmandoTipo.set(null);
+        if (this.tarifasTipo() === t.id) this.tarifasTipo.set(null);
         this.notify.ok('Tipo excluído.');
         this.carregarTipos();
       },
-      error: (e) => this.notify.erro(e),
+      error: (e) => {
+        this.excluindoTipo.set(false);
+        this.notify.erro(e);
+      },
     });
   }
 
@@ -662,137 +693,99 @@ export abstract class AcomodacoesStore implements OnInit {
     });
   }
 
-  /** Tour guiado da tela (driver.js) — abre até o drawer de cadastro. */
+  /** Tour guiado da tela de acomodações. */
   iniciarTour(): void {
-    this.tour.iniciar(
-      [
-        {
-          popover: {
-            title: 'Bem-vindo à tela de Acomodações!',
-            description:
-              'Este tour rápido mostra cada parte da tela. Avance com <b>Próximo</b> ' +
-              'e feche a qualquer momento no ✕ ou pela tecla Esc.',
-          },
+    this.tour.iniciar([
+      {
+        popover: {
+          title: 'Bem-vindo à tela de Acomodações!',
+          description:
+            'Este tour rápido mostra cada parte da tela. Avance com <b>Próximo</b> ' +
+            'e feche a qualquer momento no ✕ ou pela tecla Esc.',
         },
-        {
-          element: '#tour-busca',
-          popover: {
-            title: 'Busca rápida',
-            description:
-              'Filtre por <b>nome</b>, <b>número</b> ou <b>tipo</b> — a lista ' +
-              'filtra sozinha enquanto digita.',
-            side: 'bottom',
-          },
-        },
-        {
-          element: '#tour-ativas',
-          popover: {
-            title: 'Somente ativas',
-            description:
-              'Ligado, a lista mostra apenas acomodações ativas. Desligado, ' +
-              'aparecem todas — inclusive as inativas.',
-            side: 'bottom',
-          },
-        },
-        {
-          element: '#tour-tipos',
-          popover: {
-            title: 'Tipos de acomodação',
-            description:
-              'Aqui você cria e organiza os <b>tipos</b> (Suíte, Chalé, ' +
-              'Apartamento…) usados no cadastro de cada acomodação.',
-            side: 'bottom',
-          },
-        },
-        {
-          element: '#tour-nova',
-          popover: {
-            title: 'Nova acomodação',
-            description:
-              'Clique aqui para cadastrar. Um painel abre à direita com o ' +
-              'formulário — vou abrir para você ver!',
-            side: 'bottom',
-            onNextClick: () => {
-              this.abrirForm();
-              setTimeout(() => this.tour.avancar(), 420);
-            },
-          },
-        },
-        {
-          element: '.drawer',
-          popover: {
-            title: 'Painel de cadastro',
-            description:
-              'Campos com <b>*</b> são obrigatórios. Você ainda escolhe a ' +
-              '<b>cor do calendário</b> e pode vincular vagas de estacionamento ' +
-              'livres. Conclua em <b>Cadastrar</b> no rodapé.',
-            side: 'left',
-            onNextClick: () => {
-              this.fecharDrawer();
-              setTimeout(() => this.tour.avancar(), 120);
-            },
-            onPrevClick: () => {
-              this.fecharDrawer();
-              this.tour.voltar();
-            },
-          },
-        },
-        {
-          element: '#tour-tabela',
-          popover: {
-            title: 'Lista de acomodações',
-            description:
-              'Cada linha mostra a <b>cor do calendário</b>, nome, tipo, diária ' + 'e capacidade.',
-            side: 'top',
-          },
-        },
-        {
-          element: '.ag-row .dg-acao[title="Quartos físicos e tarifas"]',
-          skipMissingElement: true,
-          popover: {
-            title: 'Quartos físicos e tarifas',
-            description:
-              'O <b>olho</b> abre a janela da acomodação: cadastre quartos ' +
-              'reais, ative/desative cada um e veja o histórico de tarifas.',
-            side: 'left',
-          },
-        },
-        {
-          element: '.ag-row .dg-st',
-          skipMissingElement: true,
-          popover: {
-            title: 'Ativar / desativar',
-            description:
-              'Clique no selo para mudar o status — <b>Ativo</b> aparece ' +
-              'destacado, <b>Inativo</b> esmaecido. Acomodações inativas não ' +
-              'aparecem para reserva.',
-            side: 'top',
-          },
-        },
-        {
-          element: '.ag-row .dg-acao[title="Editar"]',
-          skipMissingElement: true,
-          popover: {
-            title: 'Ações da acomodação',
-            description:
-              '<b>Lápis</b> edita os dados · <b>olho</b> abre quartos e ' +
-              'tarifas · <b>lixeira</b> exclui (apaga também quartos e fotos ' +
-              'do site, sempre com confirmação).',
-            side: 'left',
-          },
-        },
-        {
-          popover: {
-            title: 'Pronto!',
-            description:
-              'Você já conhece a tela de Acomodações. Para rever, clique em ' +
-              '<b>Tutorial</b> no topo a qualquer momento.',
-          },
-        },
-      ],
-      () => {
-        if (this.drawerAberto()) this.fecharDrawer();
       },
-    );
+      {
+        element: '#tour-busca',
+        popover: {
+          title: 'Busca rápida',
+          description:
+            'Filtre por <b>nome</b>, <b>número</b> ou <b>tipo</b> — a lista ' +
+            'filtra sozinha enquanto digita.',
+          side: 'bottom',
+        },
+      },
+      {
+        element: '#tour-ativas',
+        popover: {
+          title: 'Somente ativas',
+          description:
+            'Ligado, a lista mostra apenas acomodações ativas. Desligado, ' +
+            'aparecem todas — inclusive as inativas.',
+          side: 'bottom',
+        },
+      },
+      {
+        element: '#tour-nova',
+        popover: {
+          title: 'Gerenciar acomodações',
+          description:
+            'O painel inferior reúne <b>Nova acomodação</b> e <b>Tipos de acomodação</b>. ' +
+            'Na seção de tipos, você também configura diárias por ocupação.',
+          side: 'bottom',
+        },
+      },
+      {
+        element: '#tour-tabela',
+        popover: {
+          title: 'Lista de acomodações',
+          description:
+            'Cada linha mostra a <b>cor do calendário</b>, nome, tipo, diária ' + 'e capacidade.',
+          side: 'top',
+        },
+      },
+      {
+        element: '.ag-row .dg-acao[title="Quartos físicos e tarifas"]',
+        skipMissingElement: true,
+        popover: {
+          title: 'Quartos físicos e tarifas',
+          description:
+            'O <b>olho</b> abre a janela da acomodação: cadastre quartos ' +
+            'reais, ative/desative cada um e veja o histórico de tarifas.',
+          side: 'left',
+        },
+      },
+      {
+        element: '.ag-row .dg-st',
+        skipMissingElement: true,
+        popover: {
+          title: 'Ativar / desativar',
+          description:
+            'Clique no selo para mudar o status — <b>Ativo</b> aparece ' +
+            'destacado, <b>Inativo</b> esmaecido. Acomodações inativas não ' +
+            'aparecem para reserva.',
+          side: 'top',
+        },
+      },
+      {
+        element: '.ag-row .dg-acao[title="Editar"]',
+        skipMissingElement: true,
+        popover: {
+          title: 'Ações da acomodação',
+          description:
+            '<b>Lápis</b> edita os dados · <b>olho</b> abre quartos e ' +
+            'tarifas · <b>lixeira</b> exclui (apaga também quartos e fotos ' +
+            'do site, sempre com confirmação).',
+          side: 'left',
+        },
+      },
+      {
+        popover: {
+          title: 'Pronto!',
+          description:
+            'Você já conhece a tela de Acomodações. Para rever, clique em ' +
+            '<b>Tutorial</b> no topo a qualquer momento.',
+        },
+      },
+    ]);
   }
 }

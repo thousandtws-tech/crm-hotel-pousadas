@@ -1,7 +1,9 @@
 // Lógica e estado de compras — separada da camada de UI (compras.component.ts).
 // O componente herda os membros; templates e comportamento não mudam.
-import { computed, effect, inject, signal, Directive } from '@angular/core';
+import { computed, effect, inject, signal, Directive, untracked } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import {
   Fornecedor,
@@ -58,8 +60,10 @@ export abstract class ComprasStore {
   private readonly tour = inject(TourService);
   private readonly rt = inject(RealtimeService);
   private readonly confirm = inject(ConfirmService);
+  private readonly route = inject(ActivatedRoute);
 
   private uidSeq = 0;
+  private pedidoSeq = 0;
 
   readonly aba = signal<'pedidos' | 'fornecedores'>('pedidos');
   readonly pedidos = signal<PedidoCompraView[]>([]);
@@ -68,7 +72,9 @@ export abstract class ComprasStore {
   readonly detalhe = signal<PedidoCompraView | null>(null);
   readonly detalheItens = signal<PedidoItemView[]>([]);
   readonly novo = signal(false);
+  protected readonly fornecedorAberto = signal(false);
   readonly abrindoNovo = signal(false);
+  protected readonly reposicaoSugerida = signal(false);
   readonly criando = signal(false);
   readonly salvandoForn = signal(false);
   readonly salvandoReceb = signal(false);
@@ -159,17 +165,51 @@ export abstract class ComprasStore {
   });
 
   constructor() {
+    const params = this.route.snapshot.queryParamMap;
+    this.filtro.set(this.statusDaRota(params.get('status')));
+    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((atual) => {
+      const filtro = this.statusDaRota(atual.get('status'));
+      if (filtro !== this.filtro()) this.setFiltro(filtro);
+      const item = Number(atual.get('repor'));
+      if (Number.isSafeInteger(item) && item > 0) void this.novoPedido(item);
+    });
+
     effect(() => {
-      this.rt.delta('compra_pedido');
-      this.rt.delta('fornecedor');
-      void this.carregar();
-      void this.carregarFornecedores();
+      this.rt.mudanca('compra_pedido', 'fornecedor');
+      untracked(() => {
+        void this.carregar();
+        void this.carregarFornecedores();
+      });
     });
   }
 
+  private statusDaRota(status: string | null): string {
+    return this.TABS.find((tab) => tab.v === status)?.v ?? '';
+  }
+
   protected fecharModais(): void {
-    if (this.novo()) this.novo.set(false);
-    else if (this.detalhe()) this.fechar();
+    if (!this.novo() && !this.fornecedorAberto() && this.detalhe()) this.fechar();
+  }
+
+  protected fecharNovoPedido(): void {
+    if (!this.criando() && !this.salvandoForn()) this.novo.set(false);
+  }
+
+  protected abrirNovoFornecedor(): void {
+    this.limparConsultaFornecedor();
+    this.fornForm.reset({ lead_time_dias: 0 });
+    this.fornecedorAberto.set(true);
+  }
+
+  protected fecharFornecedor(): void {
+    if (!this.salvandoForn()) this.fornecedorAberto.set(false);
+  }
+
+  private limparConsultaFornecedor(): void {
+    this.cnpjFornReq++;
+    this.ultimoCnpjForn = '';
+    this.cnpjFornBuscando.set(false);
+    this.cnpjFornMsg.set(null);
   }
 
   alternarAba(): void {
@@ -281,6 +321,7 @@ export abstract class ComprasStore {
   }
 
   async carregar(): Promise<void> {
+    const pedido = ++this.pedidoSeq;
     this.carregando.set(true);
     try {
       const r = await firstValueFrom(
@@ -289,13 +330,14 @@ export abstract class ComprasStore {
           pagina: this.pagina(),
         }),
       );
+      if (pedido !== this.pedidoSeq) return;
       this.pedidos.set(r.items);
       this.total.set(r.total);
       void this.carregarContagens();
     } catch (e) {
-      this.nt.erro(e);
+      if (pedido === this.pedidoSeq) this.nt.erro(e);
     } finally {
-      this.carregando.set(false);
+      if (pedido === this.pedidoSeq) this.carregando.set(false);
     }
   }
 
@@ -324,8 +366,11 @@ export abstract class ComprasStore {
     }
   }
 
-  async novoPedido(): Promise<void> {
-    this.linhas.set([{ uid: ++this.uidSeq, iditem: null, quantidade: 1, valor_unit: null }]);
+  async novoPedido(repor?: number): Promise<void> {
+    if (this.abrindoNovo()) return;
+    const uid = ++this.uidSeq;
+    this.linhas.set([{ uid, iditem: null, quantidade: 1, valor_unit: null }]);
+    this.reposicaoSugerida.set(false);
     this.geraPag.set(true);
     this.criandoFornRapido.set(false);
     const primeiroAtivo = this.fornecedoresAtivos()[0]?.id ?? null;
@@ -339,13 +384,46 @@ export abstract class ComprasStore {
     this.novo.set(true);
     this.abrindoNovo.set(true);
     try {
-      const [it] = await Promise.all([
+      const [it, , itemReposicao] = await Promise.all([
         this.itens().length
           ? Promise.resolve({ items: this.itens(), total: this.itens().length })
           : firstValueFrom(this.estoqueApi.listarItens(1, 500, true)),
         this.fornecedores().length ? Promise.resolve() : this.carregarFornecedores(),
+        repor
+          ? firstValueFrom(this.estoqueApi.buscarItem(repor)).catch(() => null)
+          : Promise.resolve(null),
       ]);
-      this.itens.set(it.items);
+      this.itens.set(
+        itemReposicao?.ativo
+          ? [itemReposicao, ...it.items.filter((item) => item.id !== itemReposicao.id)]
+          : it.items,
+      );
+      if (!this.novo()) return;
+      if (
+        itemReposicao?.ativo &&
+        itemReposicao.estoque_minimo > 0 &&
+        itemReposicao.quantidade <= itemReposicao.estoque_minimo
+      ) {
+        const falta = itemReposicao.estoque_minimo - itemReposicao.quantidade;
+        const custo = Number(itemReposicao.valor_unitario);
+        this.linhas.update((linhas) =>
+          linhas.map((linha) =>
+            linha.uid === uid && linha.iditem === null
+              ? {
+                  ...linha,
+                  iditem: itemReposicao.id,
+                  quantidade: falta || 1,
+                  valor_unit: custo > 0 ? custo : null,
+                }
+              : linha,
+          ),
+        );
+        this.reposicaoSugerida.set(falta > 0);
+      } else if (itemReposicao?.ativo) {
+        this.nt.aviso('O saldo atual já não está na faixa de reposição. Revise antes de comprar.');
+      } else if (repor) {
+        this.nt.aviso('Selecione o item manualmente. Não foi possível preparar a reposição.');
+      }
       if (this.fornSel() === null && this.fornecedoresAtivos().length) {
         const id = this.fornecedoresAtivos()[0].id;
         this.fornSel.set(id);
@@ -386,6 +464,7 @@ export abstract class ComprasStore {
 
   async salvarFornecedor(): Promise<void> {
     const v = this.fornForm.getRawValue();
+    if (!v.nome.trim() || this.fornForm.invalid || this.salvandoForn()) return;
     const b: FornecedorInput = {
       nome: v.nome.trim(),
       cnpj: v.cnpj.trim() || undefined,
@@ -397,7 +476,7 @@ export abstract class ComprasStore {
     try {
       await firstValueFrom(this.comprasApi.salvarFornecedor(b));
       this.nt.ok(v.id ? 'Fornecedor atualizado.' : 'Fornecedor cadastrado.');
-      this.fornForm.reset({ lead_time_dias: 0 });
+      this.fornecedorAberto.set(false);
       await this.carregarFornecedores();
     } catch (e) {
       this.nt.erro(e);
@@ -444,7 +523,7 @@ export abstract class ComprasStore {
       .replace(/(\d{4})(\d{1,2})$/, '$1-$2');
     this.fornForm.controls.cnpj.setValue(v, { emitEvent: false });
     if (d.length === 14) this.buscarCnpjForn(d);
-    else this.ultimoCnpjForn = '';
+    else this.limparConsultaFornecedor();
   }
 
   /** CNPJ completo -> BrasilAPI preenche nome/telefone vazios; falhas ficam manuais. */
@@ -480,6 +559,7 @@ export abstract class ComprasStore {
   }
 
   editarForn(f: Fornecedor): void {
+    this.limparConsultaFornecedor();
     this.fornForm.setValue({
       id: f.id,
       nome: f.nome,
@@ -488,6 +568,7 @@ export abstract class ComprasStore {
       telefone: f.telefone ?? '',
       lead_time_dias: f.lead_time_dias,
     });
+    this.fornecedorAberto.set(true);
   }
 
   async toggleForn(f: Fornecedor): Promise<void> {
@@ -501,6 +582,7 @@ export abstract class ComprasStore {
   }
 
   async criarPedido(): Promise<void> {
+    if (this.criando() || this.abrindoNovo() || this.salvandoForn()) return;
     const v = this.pedForm.getRawValue();
     const itens = this.linhas().filter((l) => l.iditem !== null && l.quantidade > 0);
     const idforn = this.fornSel() ?? (typeof v.idfornecedor === 'number' ? v.idfornecedor : null);

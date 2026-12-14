@@ -1,8 +1,8 @@
 <section class="pg">
   <header class="pg-head">
     <div>
-      <h2 class="pg-titulo">Escalas &amp; CLT</h2>
-      <p class="pg-sub">Regimes 5x1, 6x1 e 12x36 — validação automática de jornada</p>
+      <h3 class="pg-titulo">Escalas</h3>
+      <p class="pg-sub">Turnos, jornadas da equipe e verificação de pendências</p>
     </div>
     <div class="filtros">
       <button
@@ -12,130 +12,214 @@
         title="Ver tutorial da tela"
         aria-label="Ver tutorial da tela"
       >
-        <mat-icon>school</mat-icon>
+        <mat-icon aria-hidden="true">help_outline</mat-icon>
       </button>
-      <input type="date" [(ngModel)]="inicio" (change)="carregar()" aria-label="Início" />
-      <input type="date" [(ngModel)]="fim" (change)="carregar()" aria-label="Fim" />
-      <button class="btn-mini" id="tour-clt" (click)="validarClt()">Validar CLT</button>
+      @if (aba() !== 'grade' || turnos().length) {
+        <button class="btn-mini primario" type="button" (click)="modalJornada.set(true)">
+          <mat-icon aria-hidden="true">add</mat-icon> Nova jornada
+        </button>
+      }
     </div>
   </header>
 
-  <nav class="abas" id="tour-abas">
-    <button class="aba" [class.ativa]="aba() === 'grade'" (click)="aba.set('grade')">
+  <div class="abas" id="tour-abas" role="group" aria-label="Opções da área">
+    <button
+      class="aba"
+      [class.ativa]="aba() === 'grade'"
+      [attr.aria-pressed]="aba() === 'grade'"
+      (click)="aba.set('grade')"
+    >
       Grade de turnos
     </button>
-    <button class="aba" [class.ativa]="aba() === 'jornadas'" (click)="aba.set('jornadas')">
+    <button
+      class="aba"
+      [class.ativa]="aba() === 'jornadas'"
+      [attr.aria-pressed]="aba() === 'jornadas'"
+      (click)="aba.set('jornadas')"
+    >
       Jornadas
     </button>
-    <button class="aba" [class.ativa]="aba() === 'clt'" (click)="aba.set('clt'); validarClt()">
+    <button
+      class="aba"
+      id="tour-clt"
+      [class.ativa]="aba() === 'clt'"
+      [attr.aria-pressed]="aba() === 'clt'"
+      (click)="aba.set('clt'); validarClt()"
+    >
       Conformidade CLT
       @if (violacoes().length) {
         <span class="badge">{{ violacoes().length }}</span>
       }
     </button>
-  </nav>
+  </div>
 
   @if (aba() === 'grade') {
-    <div class="bloco">
-      <h3>{{ turnos().length }} turnos no período</h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Data</th>
-            <th>Funcionário</th>
-            <th>Início</th>
-            <th>Fim</th>
-            <th>Almoço</th>
-            <th>Origem</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (t of turnos(); track t.id) {
-            <tr>
-              <td>{{ t.data | date: 'EEE dd/MM' }}</td>
-              <td>{{ nomeFunc(t.idfuncionario) }}</td>
-              <td>
-                <input
-                  type="time"
-                  [ngModel]="hhmm(t.inicio)"
-                  (ngModelChange)="horasEdit.set(t.id + '-i', $event); editado(t)"
-                  aria-label="Início"
-                />
-              </td>
-              <td>
-                <input
-                  type="time"
-                  [ngModel]="hhmm(t.fim)"
-                  (ngModelChange)="horasEdit.set(t.id + '-f', $event); editado(t)"
-                  aria-label="Fim"
-                />
-              </td>
-              <td>{{ t.almoco_min }}min</td>
-              <td>{{ t.origem }}</td>
-              <td>
-                @if (alterados().has(t.id)) {
-                  <button class="btn-mini" (click)="salvarTurno(t)">Salvar</button>
-                }
-                <button class="btn-mini danger" (click)="removerTurno(t)">Excluir</button>
-              </td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="7" class="vazio">Nenhum turno — configure jornadas na aba ao lado.</td>
-            </tr>
+    <section class="bloco grade" aria-labelledby="grade-titulo">
+      <header class="grade-cab">
+        <div>
+          <h4 id="grade-titulo">Turnos no período</h4>
+          @if (turnos().length && estadoGrade() === 'pronto' && !periodoInvalido()) {
+            <p>{{ turnos().length }} {{ turnos().length === 1 ? 'turno' : 'turnos' }}</p>
           }
-        </tbody>
-      </table>
-    </div>
+        </div>
+        <div class="filtros periodo" role="group" aria-label="Período da grade">
+          <label
+            >De
+            <input
+              type="date"
+              [ngModel]="inicio"
+              (ngModelChange)="inicio = $event; carregar()"
+              aria-label="Início do período"
+            />
+          </label>
+          <label
+            >Até
+            <input
+              type="date"
+              [ngModel]="fim"
+              (ngModelChange)="fim = $event; carregar()"
+              aria-label="Fim do período"
+            />
+          </label>
+        </div>
+      </header>
+      @if (periodoInvalido()) {
+        <p class="grade-mensagem" role="status">
+          Informe as duas datas. A data final deve ser igual ou posterior à inicial.
+        </p>
+      } @else if (estadoGrade() === 'carregando') {
+        <p class="grade-mensagem" role="status">Carregando turnos…</p>
+      } @else if (estadoGrade() === 'erro') {
+        <div class="grade-mensagem">
+          <p role="status">Não foi possível carregar os turnos.</p>
+          <button type="button" class="btn-mini" (click)="carregar()">Tentar novamente</button>
+        </div>
+      } @else if (!turnos().length) {
+        <div class="grade-vazia">
+          <mat-icon aria-hidden="true">calendar_today</mat-icon>
+          <h5>Nenhum turno neste período</h5>
+          @if (jornadas().length) {
+            <p>Consulte as jornadas cadastradas ou ajuste as datas acima.</p>
+            <button class="btn-mini" type="button" (click)="aba.set('jornadas')">
+              Ver jornadas
+            </button>
+          } @else {
+            <p>Cadastre uma jornada para gerar os turnos da equipe.</p>
+            <button class="btn-mini primario" type="button" (click)="modalJornada.set(true)">
+              <mat-icon aria-hidden="true">add</mat-icon> Nova jornada
+            </button>
+          }
+        </div>
+      } @else {
+        <div class="grade-tabela" tabindex="0" role="region" aria-label="Tabela de turnos">
+          <table>
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Funcionário</th>
+                <th>Início</th>
+                <th>Fim</th>
+                <th>Almoço</th>
+                <th>Origem</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (t of turnos(); track t.id) {
+                <tr>
+                  <td>{{ t.data | date: 'EEE dd/MM' }}</td>
+                  <td>{{ nomeFunc(t.idfuncionario) }}</td>
+                  <td>
+                    <input
+                      type="time"
+                      [ngModel]="hhmm(t.inicio)"
+                      (ngModelChange)="horasEdit.set(t.id + '-i', $event); editado(t)"
+                      aria-label="Início"
+                    />
+                  </td>
+                  <td>
+                    <input
+                      type="time"
+                      [ngModel]="hhmm(t.fim)"
+                      (ngModelChange)="horasEdit.set(t.id + '-f', $event); editado(t)"
+                      aria-label="Fim"
+                    />
+                  </td>
+                  <td>{{ t.almoco_min }} min</td>
+                  <td>{{ t.origem }}</td>
+                  <td>
+                    @if (alterados().has(t.id)) {
+                      <button class="btn-mini" (click)="salvarTurno(t)">Salvar</button>
+                    }
+                    <button class="btn-mini danger" (click)="removerTurno(t)">Excluir</button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
   }
 
   @if (aba() === 'jornadas') {
     <div class="bloco">
-      <h3>
-        Regimes cadastrados
-        <button class="btn-mini" (click)="modalJornada.set(true)">Nova jornada</button>
-      </h3>
+      <h4>Jornadas cadastradas</h4>
       <app-data-grid
         [dados]="jornadas()"
         [colunas]="colunasJornadas"
         vazioIcone="schedule"
         vazioTexto="Nenhuma jornada — cadastre para gerar turnos."
       />
-      <p class="vazio">Salvar uma jornada gera automaticamente os turnos dos próximos 30 dias.</p>
+      <p class="vazio">O período de geração dos turnos é definido no cadastro da jornada.</p>
     </div>
   }
 
   @if (aba() === 'clt') {
     <div class="bloco">
-      <h3>Violações encontradas (próximos 14 dias)</h3>
-      <app-data-grid
-        [dados]="violacoes()"
-        [colunas]="colunasViolacoes"
-        [chave]="chaveViolacao"
-        vazioIcone="verified"
-        vazioTexto="Nenhuma violação — escalas em conformidade."
-      />
+      <header class="grade-cab">
+        <div>
+          <h4>Verificação de jornada</h4>
+          <p>Próximos 14 dias</p>
+        </div>
+        <button
+          type="button"
+          class="btn-mini"
+          [disabled]="estadoClt() === 'carregando'"
+          (click)="validarClt()"
+        >
+          Validar CLT
+        </button>
+      </header>
+      @if (estadoClt() === 'carregando') {
+        <p class="grade-mensagem" role="status">Verificando jornadas…</p>
+      } @else if (estadoClt() === 'erro') {
+        <p class="grade-mensagem" role="status">Não foi possível concluir a verificação.</p>
+      } @else if (estadoClt() === 'indisponivel') {
+        <p class="grade-mensagem" role="status">Verificação indisponível para este acesso.</p>
+      } @else {
+        <app-data-grid
+          [dados]="violacoes()"
+          [colunas]="colunasViolacoes"
+          [chave]="chaveViolacao"
+          vazioIcone="verified"
+          vazioTexto="Nenhuma pendência encontrada nas verificações deste período."
+        />
+      }
     </div>
   }
 
   @if (modalJornada()) {
-    <div
-      class="overlay"
-      (click)="modalJornada.set(false)"
-      (keydown.escape)="modalJornada.set(false)"
+    <app-bottom-sheet
+      titulo="Nova jornada"
+      [ocupado]="salvandoFormulario()"
+      (fechou)="modalJornada.set(false)"
     >
-      <div
-        class="modal"
-        role="dialog"
-        aria-modal="true"
-        (click)="$event.stopPropagation()"
-        (keydown)="$event.stopPropagation()"
-      >
-        <h3>Nova jornada</h3>
+      <div class="op-form">
         <label
           >Funcionário
           <select [(ngModel)]="jornadaForm.idfuncionario">
+            <option [ngValue]="0" disabled>Selecione um funcionário</option>
             @for (f of funcionarios(); track f.id) {
               <option [ngValue]="f.id">{{ f.nome }}</option>
             }
@@ -155,17 +239,37 @@
         </div>
         <label>Almoço (minutos) <input type="number" [(ngModel)]="jornadaForm.almoco_min" /></label>
         <label
-          >Data âncora (1º dia de trabalho do ciclo)
+          >Primeiro dia de trabalho do ciclo
           <input type="date" [(ngModel)]="jornadaForm.ancora" />
         </label>
         <label>Dias a gerar <input type="number" [(ngModel)]="diasGerar" min="7" max="90" /></label>
-        <div class="acoes">
-          <button class="btn-sec" (click)="modalJornada.set(false)">Cancelar</button>
-          <button class="btn" [disabled]="!jornadaForm.idfuncionario" (click)="gravarJornada()">
-            Salvar e gerar turnos
-          </button>
-        </div>
       </div>
-    </div>
+      <div class="acoes" sheet-actions>
+        <button
+          type="button"
+          class="btn-sec"
+          (click)="modalJornada.set(false)"
+          [disabled]="salvandoFormulario()"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          class="btn"
+          [disabled]="
+            salvandoFormulario() ||
+            !jornadaForm.idfuncionario ||
+            !jornadaForm.ancora ||
+            !jornadaForm.entrada ||
+            !jornadaForm.saida ||
+            diasGerar < 7 ||
+            diasGerar > 90
+          "
+          (click)="gravarJornada()"
+        >
+          Salvar e gerar turnos
+        </button>
+      </div>
+    </app-bottom-sheet>
   }
 </section>

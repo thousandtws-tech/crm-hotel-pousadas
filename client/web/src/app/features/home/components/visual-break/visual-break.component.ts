@@ -7,7 +7,7 @@ import { MotionService } from '../../../../core/services/motion.service';
   selector: 'app-visual-break',
   imports: [RouterLink, IconComponent],
   template: `
-    <section class="break-section relative w-full min-h-[380px] sm:min-h-[440px] lg:min-h-[500px] flex items-center justify-center overflow-hidden bg-[#032B38] text-white py-14 sm:py-18 lg:py-20">
+    <section class="break-section relative w-full min-h-[380px] sm:min-h-[440px] lg:min-h-[500px] flex items-center justify-center overflow-hidden bg-[var(--color-ocean-dark)] text-white py-14 sm:py-18 lg:py-20">
       <!-- High-Impact Panoramic Horizon Background with Parallax -->
       <div class="break-img-wrap absolute inset-0 z-0 overflow-hidden">
         <img
@@ -16,7 +16,7 @@ import { MotionService } from '../../../../core/services/motion.service';
           loading="lazy"
           class="break-img parallax-image w-full h-full object-cover object-center filter brightness-[0.65]"
         />
-        <div class="absolute inset-0 bg-[#032B38]/55"></div>
+        <div class="absolute inset-0 bg-[var(--color-ocean-dark)]/55"></div>
       </div>
 
       <!-- Center Minimalist Typography -->

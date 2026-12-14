@@ -64,6 +64,8 @@ pub struct Settings {
     pub sinal_percentual: u32,
     /// Minutos que a acomodação fica bloqueada aguardando pagamento.
     pub hold_minutos: i64,
+    /// Autorização comercial explícita para garantir reserva nova sem pré-pagamento.
+    pub site_reserva_recepcao_garantida: bool,
     /// Resend — sem chave, o canal e-mail falha controlado na fila.
     pub resend_api_key: Option<String>,
     /// Remetente verificado — ex.: "Pousada <reservas@dominio>".
@@ -169,6 +171,8 @@ impl Settings {
             }),
             sinal_percentual: env_u32("SINAL_PERCENTUAL").unwrap_or(30).min(100),
             hold_minutos: env_i64("HOLD_MINUTOS").unwrap_or(30).clamp(30, 1440),
+            site_reserva_recepcao_garantida: env_string("SITE_RESERVA_RECEPCAO_GARANTIDA")
+                .is_some_and(|valor| valor.eq_ignore_ascii_case("true")),
             resend_api_key: env_string("RESEND_API_KEY"),
             email_remetente: env_string("EMAIL_REMETENTE").unwrap_or_else(|| {
                 "Pousada Espírito do Mar <reservas@espiritodomar.com.br>".into()

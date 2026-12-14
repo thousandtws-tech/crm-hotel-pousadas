@@ -27,7 +27,10 @@
               {
                 "glob": "**/*",
                 "input": "public"
-              }
+              },
+              { "glob": "worker.min.js*", "ignore": ["**/*.map"], "input": "node_modules/tesseract.js/dist", "output": "/assets/passaporte-ocr-v1/" },
+              { "glob": "{tesseract-core-lstm.wasm.js,LICENSE}", "input": "node_modules/tesseract.js-core", "output": "/assets/passaporte-ocr-v1/" },
+              { "glob": "por.traineddata.gz", "input": "node_modules/@tesseract.js-data/por/4.0.0_best_int", "output": "/assets/identidade-ocr-v1/" }
             ],
             "styles": ["src/styles.css"],
             "polyfills": ["@angular/localize/init"],

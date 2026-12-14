@@ -1,16 +1,15 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { VerificacaoApi } from '@core/api/verificacao.api';
+import { AuthStore } from '@core/services/auth.store';
 import type { MinhaVerificacao } from '@core/models';
-import { firstValueFrom } from 'rxjs';
-import { catchError, map } from 'rxjs/operators';
-import { of } from 'rxjs';
+import { catchError, firstValueFrom, of } from 'rxjs';
 
 const BYPASS_KEY = 'verificacao_bypass_admin';
 const TTL_MS = 30_000;
 
 /** Cache curto — o portão roda a cada navegação; um HTTP por 30s basta. */
-let cache: { at: number; v: MinhaVerificacao | null } | null = null;
+let cache: { token: string | null; at: number; v: MinhaVerificacao | null } | null = null;
 
 /** Bypass de emergência gravado pela tela de verificação (só admins veem). */
 export function marcarBypassAdmin(): void {
@@ -26,24 +25,25 @@ export function invalidarCacheVerificacao(): void {
 /**
  * Portão de identidade — roda no shell autenticado: quando a integração
  * Didit de produção exige verificação e o funcionário ainda não aprovou o
- * KYC, toda navegação cai na tela de verificação. Falha da API (rede fora,
- * deploy) não tranca: deixa passar e a tela tenta de novo na próxima rota.
+ * KYC, toda navegação cai na tela de verificação. A conta contábil espera
+ * a aprovação explícita. A equipe mantém a navegação durante falhas da API.
  * Admin (nível 1) pode liberar o acesso de emergência pela tela — o
  * backend informa `admin` e a marcação fica na sessionStorage da aba.
  */
 export const verificacaoGuard: CanActivateFn = async () => {
   const api = inject(VerificacaoApi);
   const router = inject(Router);
-  if (!cache || Date.now() - cache.at > TTL_MS) {
-    const v = await firstValueFrom(
-      api.minha().pipe(
-        map((x) => x),
-        catchError(() => of(null)),
-      ),
-    );
-    cache = { at: Date.now(), v };
+  const auth = inject(AuthStore);
+  const token = auth.accessToken();
+  const contador = auth.isContador();
+  let resultado = cache;
+  if (!resultado || resultado.token !== token || Date.now() - resultado.at > TTL_MS) {
+    const v = await firstValueFrom(api.minha().pipe(catchError(() => of(null))));
+    resultado = { token, at: Date.now(), v };
+    cache = resultado;
   }
-  const r = cache.v;
+  const r = resultado.v;
+  if (contador) return r?.aprovada === true || router.createUrlTree(['/verificacao']);
   if (!r || !r.bloqueado) return true;
   if (r.admin && sessionStorage.getItem(BYPASS_KEY) === '1') return true;
   return router.createUrlTree(['/verificacao']);

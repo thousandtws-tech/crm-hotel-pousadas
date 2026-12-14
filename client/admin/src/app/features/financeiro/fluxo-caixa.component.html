@@ -81,7 +81,13 @@
         />
       </div>
     </section>
+  } @else if (estado() === 'erro') {
+    <section class="card">
+      <p role="alert">Não foi possível carregar o fluxo de caixa do período selecionado.</p>
+      <button type="button" class="btn-ghost" (click)="carregar()">Tentar novamente</button>
+    </section>
   } @else {
-    <div class="skel sk-bloco"></div>
+    <p role="status">Carregando o fluxo de caixa do período selecionado…</p>
+    <div class="skel sk-bloco" aria-hidden="true"></div>
   }
 </div>

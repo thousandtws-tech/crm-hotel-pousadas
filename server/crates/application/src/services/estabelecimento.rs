@@ -4,8 +4,12 @@ use crate::actor::Ator;
 use crate::dto::{EnderecoInput, EstabelecimentoInput};
 use crate::error::AppResult;
 use chrono::NaiveDate;
-use clarituz_domain::entities::{EnderecoEstabelecimento, Estabelecimento};
+use clarituz_domain::entities::{
+    AlteracaoLogo, DadosIdentidadeVisual, EnderecoEstabelecimento, Estabelecimento,
+    IdentidadeVisual,
+};
 use clarituz_domain::ports::{DadosEndereco, DadosEstabelecimento, EstabelecimentoRepository};
+use clarituz_domain::DomainError;
 use std::sync::Arc;
 
 pub struct EstabelecimentoService {
@@ -19,6 +23,82 @@ impl EstabelecimentoService {
 
     pub async fn obter(&self) -> AppResult<Option<Estabelecimento>> {
         self.repo.obter().await.map_err(Into::into)
+    }
+
+    pub async fn identidade(&self) -> AppResult<IdentidadeVisual> {
+        Ok(self.repo.identidade().await?)
+    }
+
+    pub async fn salvar_identidade(
+        &self,
+        ator: &Ator,
+        mut dados: DadosIdentidadeVisual,
+        logo: AlteracaoLogo,
+        icone: AlteracaoLogo,
+    ) -> AppResult<IdentidadeVisual> {
+        ator.exigir_admin()?;
+        dados.nome = dados
+            .nome
+            .map(|nome| nome.trim().to_owned())
+            .filter(|nome| !nome.is_empty());
+        if dados
+            .nome
+            .as_ref()
+            .is_some_and(|nome| nome.chars().count() > 80 || nome.chars().any(char::is_control))
+        {
+            return Err(DomainError::validacao(
+                "Informe um nome de exibição de até 80 caracteres.",
+            )
+            .into());
+        }
+        for cor in [&dados.primaria, &dados.secundaria, &dados.destaque]
+            .into_iter()
+            .chain(dados.aparencia.iter().flat_map(|aparencia| [
+                &aparencia.cor_icones,
+                &aparencia.cor_icones_menu,
+                &aparencia.grafico_primaria,
+                &aparencia.grafico_secundaria,
+                &aparencia.grafico_terciaria,
+                &aparencia.fundo_cartoes,
+                &aparencia.borda_cartoes,
+            ]))
+            .flatten()
+        {
+            if cor.len() != 7
+                || !cor.starts_with('#')
+                || !cor.as_bytes()[1..].iter().all(u8::is_ascii_hexdigit)
+            {
+                return Err(
+                    DomainError::validacao("Use cores no formato hexadecimal #RRGGBB.").into(),
+                );
+            }
+        }
+        if dados.aparencia.as_ref().is_some_and(|aparencia| {
+            aparencia.preenchimento_icones.is_some_and(|v| v > 1)
+                || aparencia.peso_icones.is_some_and(|v| !(100..=700).contains(&v))
+                || aparencia.grau_icones.is_some_and(|v| !(-50..=200).contains(&v))
+                || aparencia.tamanho_optico_icones.is_some_and(|v| !(20..=48).contains(&v))
+        }) {
+            return Err(DomainError::validacao("Ajustes de estilo dos ícones fora do intervalo.").into());
+        }
+        if [&dados.primaria, &dados.secundaria]
+            .into_iter()
+            .flatten()
+            .any(|cor| contraste_com_branco(cor) < 4.5)
+        {
+            return Err(DomainError::validacao(
+                "As cores principal e secundária precisam de contraste de 4,5:1 com branco.",
+            )
+            .into());
+        }
+        let log = ator.log(
+            "edição",
+            "Atualizou a identidade visual",
+            "identidade_visual",
+            0,
+            None,
+        );
+        Ok(self.repo.salvar_identidade(&dados, logo, icone, log).await?)
     }
 
     pub async fn obter_endereco(&self) -> AppResult<Option<EnderecoEstabelecimento>> {
@@ -215,6 +295,20 @@ impl EstabelecimentoService {
     pub async fn logo_atual(&self) -> AppResult<Option<(String, String)>> {
         self.repo.logo_atual().await.map_err(Into::into)
     }
+}
+
+fn contraste_com_branco(cor: &str) -> f64 {
+    let canal = |inicio| {
+        let valor =
+            f64::from(u8::from_str_radix(&cor[inicio..inicio + 2], 16).unwrap_or_default()) / 255.0;
+        if valor <= 0.04045 {
+            valor / 12.92
+        } else {
+            ((valor + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    let luminancia = canal(1) * 0.2126 + canal(3) * 0.7152 + canal(5) * 0.0722;
+    1.05 / (luminancia + 0.05)
 }
 
 /// Sanitiza as janelas de alta temporada: só `{inicio,fim,rotulo}` com

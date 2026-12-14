@@ -8,10 +8,28 @@ import { RouterLink } from '@angular/router';
 import { estadoDe } from './integracoes.const';
 import { IntegracaoZapiStore } from './integracao-zapi.store';
 
+import { IntegracaoNavegacaoComponent } from './integracao-navegacao.component';
+
 @Component({
   selector: 'app-integracao-zapi',
-  imports: [ReactiveFormsModule, RouterLink, MatIconModule, DatePipe, DataGridComponent],
+  imports: [
+    IntegracaoNavegacaoComponent,
+    ReactiveFormsModule,
+    RouterLink,
+    MatIconModule,
+    DatePipe,
+    DataGridComponent,
+  ],
   templateUrl: './integracao-zapi.component.html',
-  styleUrl: './integracao-zapi.component.css',
+  styleUrls: ['./integracao-zapi.component.css', './integracao-workspace.css'],
 })
-export class IntegracaoZapiComponent extends IntegracaoZapiStore {}
+export class IntegracaoZapiComponent extends IntegracaoZapiStore {
+  protected readonly secoes = [
+    { id: 'credenciais', rotulo: 'Credenciais', icone: 'key' },
+    { id: 'sessao', rotulo: 'Sessão WhatsApp', icone: 'qr_code_2' },
+    { id: 'webhook', rotulo: 'Webhooks', icone: 'webhook' },
+    { id: 'teste', rotulo: 'Mensagem de teste', icone: 'send' },
+    { id: 'operacao', rotulo: 'Operação', icone: 'settings' },
+    { id: 'eventos', rotulo: 'Eventos de webhook', icone: 'history' },
+  ];
+}

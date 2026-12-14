@@ -9,14 +9,14 @@ import { MotionService } from '../../core/services/motion.service';
   imports: [IconComponent],
   template: `
     <!-- Header Hero -->
-    <header class="loc-page-header relative pt-28 pb-12 sm:pt-32 sm:pb-14 lg:pt-36 lg:pb-16 bg-[#032B38] text-white overflow-hidden">
+    <header class="loc-page-header relative pt-28 pb-12 sm:pt-32 sm:pb-14 lg:pt-36 lg:pb-16 bg-[var(--color-ocean-dark)] text-white overflow-hidden">
       <div class="absolute inset-0 z-0">
         <img
           src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=2200&q=85"
           alt="Região costeira de Cabo Frio e Praia do Peró"
           class="w-full h-full object-cover object-center filter brightness-[0.5]"
         />
-        <div class="absolute inset-0 bg-gradient-to-t from-[#032B38] via-[#032B38]/50 to-transparent"></div>
+        <div class="absolute inset-0 bg-gradient-to-t from-[var(--color-ocean-dark)] via-[var(--color-ocean-dark)]/50 to-transparent"></div>
       </div>
 
       <div class="relative z-10 container-editorial text-center flex flex-col items-center">
@@ -36,7 +36,7 @@ import { MotionService } from '../../core/services/motion.service';
           
           <!-- Directions and Access (Col 1-6) -->
           <div class="loc-info-col lg:col-span-6 flex flex-col items-start">
-            <h2 class="type-title text-[#054054] mb-4">Próxima à Praia do Peró</h2>
+            <h2 class="type-title text-[var(--color-ocean-deep)] mb-4">Próxima à Praia do Peró</h2>
             
             <p class="type-body mb-6">
               Situada na Rua Anequim, no bairro Peró, em Cabo Frio (Rio de Janeiro), a Pousada Espírito do Mar oferece fácil acesso à Praia do Peró e às conveniências do bairro, facilitando o deslocamento para aproveitar o litoral da Região dos Lagos.
@@ -46,7 +46,7 @@ import { MotionService } from '../../core/services/motion.service';
             <div class="w-full border-t border-b border-[#DCE6EA] divide-y divide-[#DCE6EA] mb-6 text-sm">
               @for (d of hotelConfig.nearbyPoints; track d.label) {
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between py-3 gap-1">
-                  <span class="font-medium text-[#054054]">{{ d.label }}</span>
+                  <span class="font-medium text-[var(--color-ocean-deep)]">{{ d.label }}</span>
                   <span class="text-[#536B73] font-light text-xs sm:text-sm">{{ d.detail }}</span>
                 </div>
               }
@@ -54,15 +54,15 @@ import { MotionService } from '../../core/services/motion.service';
 
             <!-- Orientation Notes -->
             <div class="space-y-3.5 mb-6 w-full">
-              <div class="p-4 bg-[#EEF3F5] border-l-2 border-[#054054]">
-                <h3 class="text-xs font-semibold text-[#054054] mb-1">Referência de Endereço</h3>
+              <div class="p-4 bg-[#EEF3F5] border-l-2 border-[var(--color-ocean-deep)]">
+                <h3 class="text-xs font-semibold text-[var(--color-ocean-deep)] mb-1">Referência de Endereço</h3>
                 <p class="text-xs text-[#536B73] leading-relaxed">
                   {{ hotelConfig.address.fullFormatted }}. {{ hotelConfig.address.divergenceNote }}
                 </p>
               </div>
 
-              <div class="p-4 bg-[#EEF3F5] border-l-2 border-[#DDA554]">
-                <h3 class="text-xs font-semibold text-[#054054] mb-1">Atendimento para Chegada</h3>
+              <div class="p-4 bg-[#EEF3F5] border-l-2 border-[var(--color-gold)]">
+                <h3 class="text-xs font-semibold text-[var(--color-ocean-deep)] mb-1">Atendimento para Chegada</h3>
                 <p class="text-xs text-[#536B73] leading-relaxed">
                   Em caso de dúvida sobre o trajeto ou estacionamento, entre em contato pelo telefone {{ hotelConfig.phone }}.
                 </p>
@@ -91,7 +91,7 @@ import { MotionService } from '../../core/services/motion.service';
               />
             </div>
             <div class="pt-4 text-xs text-[#536B73]">
-              <span class="text-[#054054] font-medium">{{ hotelConfig.address.fullFormatted }}</span>
+              <span class="text-[var(--color-ocean-deep)] font-medium">{{ hotelConfig.address.fullFormatted }}</span>
               <span class="block text-xs mt-0.5">Bairro Peró · Cabo Frio — Rio de Janeiro</span>
             </div>
           </div>

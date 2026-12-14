@@ -14,6 +14,7 @@ pub struct ReservaResumo {
     pub acomodacao_cor: String,
     pub idcliente: i64,
     pub cliente_nome: String,
+    pub cliente_tem_foto: bool,
     pub quantidade_hospedes: i32,
     pub entradaprevista: NaiveDate,
     pub saidaprevista: NaiveDate,
@@ -23,6 +24,8 @@ pub struct ReservaResumo {
     pub idquarto: Option<i64>,
     pub quarto_numero: Option<String>,
     pub valor_estadia: Option<Decimal>,
+    /// Itens/adicionais efetivamente lançados em uma conta válida.
+    pub consumo_lancado: bool,
     /// Pré-check-in do hóspede — preenchida quando a ficha veio pelo link.
     #[sqlx(default)]
     pub fnrh_preenchida_em: Option<DateTime<Utc>>,
@@ -55,8 +58,11 @@ pub struct ReservaDetalhe {
     pub cliente_telefone: Option<String>,
     /// Prazo de pagamento da reserva online (NULL = recepção, sem hold).
     pub expira_em: Option<DateTime<Utc>>,
+    pub pagamento_site: Option<crate::enums::PagamentoReservaSite>,
     /// Identificador opaco dos links públicos (pagamento, portal, FNRH).
     pub token_publico: uuid::Uuid,
+    /// Mesma projeção da lista: consumo lançado sem incluir diárias.
+    pub consumo_lancado: bool,
     /// Preenchido por segunda consulta — não vem do join principal.
     #[sqlx(skip)]
     pub consumo: Option<ConsumoResumo>,
@@ -113,7 +119,11 @@ pub struct AcomodacaoDisponivel {
     pub id: i64,
     pub nome: String,
     pub numero: i32,
+    /// Diária média quando o total exato da estadia for informado.
     pub valor: Decimal,
+    #[sqlx(default)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub valor_estadia: Option<Decimal>,
     pub capacidade: i32,
     /// Tipo/categoria — a reserva pelo site escolhe a categoria e o
     /// servidor atribui uma unidade livre deste tipo.

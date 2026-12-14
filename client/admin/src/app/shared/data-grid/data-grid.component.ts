@@ -30,13 +30,28 @@ import { AG_GRID_LOCALE_BR } from '@ag-grid-community/locale';
 ModuleRegistry.registerModules([AllCommunityModule]);
 
 const TEMA = themeQuartz.withParams({
-  accentColor: '#054054',
+  accentColor: 'var(--brand-action)',
   headerBackgroundColor: '#f7f9fa',
   headerTextColor: '#455a64',
   borderColor: '#e2e8f0',
-  rowHoverColor: '#eef4f7',
+  rowHoverColor: 'var(--brand-hover)',
   wrapperBorderRadius: 10,
   rowVerticalPaddingScale: 0.9,
+});
+const TEMA_RESERVAS = TEMA.withParams({
+  headerBackgroundColor: '#eff5f7',
+  headerTextColor: '#254f60',
+  headerFontWeight: 650,
+  oddRowBackgroundColor: '#fbfdfe',
+  borderColor: '#dbe6eb',
+});
+const TEMA_CLIENTES = TEMA.withParams({
+  headerBackgroundColor: '#edf4f6',
+  headerTextColor: '#254f60',
+  headerFontWeight: 600,
+  borderColor: '#dbe6eb',
+  wrapperBorder: false,
+  wrapperBorderRadius: 0,
 });
 
 /** Overlay de "sem linhas" — ícone + mensagem parametrizáveis. */
@@ -69,11 +84,15 @@ export class GridVazioOverlay {
 @Component({
   selector: 'app-data-grid',
   imports: [AgGridAngular],
+  host: { '[class.dg-reservas]': "variante() === 'reservas'" },
   template: `
+    @if (variante() === 'reservas' && dados().length && !carregando()) {
+      <p class="dg-dica">Deslize para ver as outras colunas.</p>
+    }
     <ag-grid-angular
       class="dg"
       [style.height]="altura()"
-      [theme]="tema"
+      [theme]="tema()"
       [rowData]="dados()"
       [columnDefs]="colunas()"
       [defaultColDef]="padrao"
@@ -88,8 +107,9 @@ export class GridVazioOverlay {
       [noRowsOverlayComponentParams]="vazioParams()"
       [getRowId]="rowId"
       [rowClassRules]="linhaRegras()"
+      [tooltipShowDelay]="variante() === 'reservas' ? 350 : 2000"
       [suppressCellFocus]="true"
-      [rowHeight]="44"
+      [rowHeight]="alturasLinha[variante()]"
       [headerHeight]="42"
       (rowClicked)="clicou.emit($event)"
       (gridReady)="gridPronto($event)"
@@ -99,11 +119,26 @@ export class GridVazioOverlay {
   styles: `
     :host { display: block; width: 100%; }
     .dg { width: 100%; }
+    :host(.dg-reservas) {
+      container-type: inline-size;
+      --dg-acoes-alinhamento: flex-start;
+      --dg-acoes-espaco: 4px;
+      --dg-perigo-margem: auto;
+      --dg-avatar-fundo: #e7f0f3;
+      --dg-avatar-texto: #254f60;
+      --dg-texto-secundario: #536a75;
+      --dg-marcador-tamanho: 8px;
+    }
+    .dg-dica { display: none; }
+    @container (max-width: 952px) {
+      .dg-dica { display: block; margin: 0 0 6px; color: #536a75; font-size: .75rem; }
+    }
   `,
 })
 export class DataGridComponent<T = unknown> {
   readonly dados = input.required<T[]>();
   readonly colunas = input.required<ColDef<T>[]>();
+  readonly variante = input<'padrao' | 'reservas' | 'clientes'>('padrao');
   readonly carregando = input(false);
   /** Paginação client-side do grid. Server-side: desligue e use paginator externo. */
   readonly paginacao = input(false);
@@ -121,8 +156,15 @@ export class DataGridComponent<T = unknown> {
   );
   readonly clicou = output<RowClickedEvent<T>>();
 
-  protected readonly tema = TEMA;
+  protected readonly tema = computed(() => {
+    switch (this.variante()) {
+      case 'reservas': return TEMA_RESERVAS;
+      case 'clientes': return TEMA_CLIENTES;
+      default: return TEMA;
+    }
+  });
   protected readonly locale = AG_GRID_LOCALE_BR;
+  protected readonly alturasLinha = { padrao: 44, reservas: 54, clientes: 56 };
   protected readonly vazioComp = GridVazioOverlay;
   protected readonly carregandoComp = GridLoadingOverlayComponent;
   protected readonly vazioParams = computed(() => ({
@@ -169,12 +211,12 @@ export class DataGridComponent<T = unknown> {
   /** Ajusta cada coluna ao conteúdo; se sobrar espaço, distribui para
       preencher a largura — se faltar, rolagem horizontal em vez de texto cortado. */
   protected ajustar(): void {
-    if (!this.api) return;
+    const larguraGrid = (this.el.nativeElement as HTMLElement).clientWidth;
+    if (!this.api || !larguraGrid) return;
     this.api.autoSizeAllColumns(false);
     const cols = this.api.getAllDisplayedColumns();
     const larguraCols = cols.reduce((s, c) => s + c.getActualWidth(), 0);
-    const larguraGrid = (this.el.nativeElement as HTMLElement).clientWidth;
-    if (larguraGrid > 0 && larguraCols < larguraGrid - 2) {
+    if (larguraCols < larguraGrid - 2) {
       this.api.sizeColumnsToFit({ defaultMinWidth: 80 });
     }
   }

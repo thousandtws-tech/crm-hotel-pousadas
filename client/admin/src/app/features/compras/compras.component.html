@@ -2,11 +2,8 @@
   <!-- ============ Cabeçalho ============ -->
   <header class="cab">
     <div>
-      <p class="eyebrow">Suprimentos</p>
       <h1>Compras</h1>
-      <p class="sub">
-        Pedidos de compra, fornecedores e recebimento integrado ao estoque e financeiro.
-      </p>
+      <p class="sub">Pedidos, fornecedores e recebimentos</p>
     </div>
     <div class="cab-acoes">
       <button
@@ -279,466 +276,113 @@
 
   <!-- ============ ABA: FORNECEDORES ============ -->
   @if (aba() === 'fornecedores') {
-    <div class="sec">
-      <h2>Fornecedores homologados</h2>
-      <span class="sec-cnt"
-        >{{ fornecedoresAtivos().length }} ativos de {{ fornecedores().length }} cadastrados</span
-      >
-    </div>
-
-    <div class="forn-layout">
-      <section class="card card-pad forn-form-card">
-        <div class="forn-card-head">
-          <h3>
-            <mat-icon>{{ fornForm.controls.id.value ? 'edit' : 'person_add' }}</mat-icon>
-            {{ fornForm.controls.id.value ? 'Atualizar fornecedor' : 'Novo fornecedor' }}
-          </h3>
-          @if (fornForm.controls.id.value) {
-            <button type="button" class="btn-link" (click)="fornForm.reset({ lead_time_dias: 0 })">
-              Limpar edição
-            </button>
-          }
-        </div>
-
-        @if (fornForm.controls.id.value) {
-          <div class="aviso aviso-sm">
-            <mat-icon>info</mat-icon>
-            <span
-              >A atualização identifica o fornecedor pelo <b>nome</b>; alterar o nome cria um novo
-              cadastro.</span
-            >
-          </div>
-        }
-
-        <form class="forn-form" [formGroup]="fornForm" (ngSubmit)="salvarFornecedor()">
-          <label class="fld">
-            <span class="lbl">Razão social / Nome fantasia *</span>
-            <input
-              class="inp"
-              formControlName="nome"
-              placeholder="Ex.: Distribuidora Litoral Ltda"
-            />
-          </label>
-          <div class="fld-row">
-            <label class="fld">
-              <span class="lbl">
-                CNPJ
-                @if (cnpjFornBuscando()) {
-                  <small class="lbl-hint">consultando…</small>
-                }
-              </span>
-              <input
-                class="inp"
-                formControlName="cnpj"
-                placeholder="00.000.000/0000-00"
-                (input)="mascaraCnpjForn($event)"
-              />
-              @if (cnpjFornMsg(); as msg) {
-                <small class="lbl-hint">{{ msg }}</small>
-              }
-            </label>
-            <label class="fld">
-              <span class="lbl">Lead time (dias)</span>
-              <input class="inp" type="number" min="0" formControlName="lead_time_dias" />
-            </label>
-          </div>
-          <div class="fld-row">
-            <label class="fld">
-              <span class="lbl">Pessoa de contato</span>
-              <input class="inp" formControlName="contato" placeholder="Nome do representante" />
-            </label>
-            <label class="fld">
-              <span class="lbl">Telefone / WhatsApp</span>
-              <input class="inp" formControlName="telefone" placeholder="(00) 00000-0000" />
-            </label>
-          </div>
-          <div class="forn-form-foot">
-            <button
-              class="btn-dark w-full"
-              type="submit"
-              [disabled]="fornForm.invalid || salvandoForn()"
-            >
-              <mat-icon>save</mat-icon>
-              {{
-                salvandoForn()
-                  ? 'Salvando…'
-                  : fornForm.controls.id.value
-                    ? 'Salvar alterações'
-                    : 'Cadastrar fornecedor'
-              }}
-            </button>
-          </div>
-        </form>
-      </section>
-
-      <section class="card">
-        <div class="filtros">
-          <label class="busca">
-            <span class="lbl">Buscar fornecedor</span>
-            <div class="busca-wrap">
-              <mat-icon class="busca-ic">search</mat-icon>
-              <input
-                class="inp inp-busca"
-                placeholder="Nome, CNPJ ou contato…"
-                [value]="buscaForn()"
-                (input)="buscaForn.set(inp($event))"
-                aria-label="Buscar fornecedor"
-              />
-            </div>
-          </label>
-        </div>
-        <div class="tbl-wrap">
-          <table class="tbl">
-            <thead>
-              <tr>
-                <th>Fornecedor</th>
-                <th>Contato</th>
-                <th>Prazo de entrega</th>
-                <th>Status</th>
-                <th class="ta">Ações</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (f of fornecedoresFiltrados(); track f.id) {
-                <tr [class.inativo]="!f.ativo">
-                  <td>
-                    <div class="ped">
-                      <div class="ped-ic"><mat-icon>storefront</mat-icon></div>
-                      <div class="ped-txt">
-                        <strong>{{ f.nome }}</strong>
-                        <small>{{ f.cnpj || 'CNPJ não informado' }}</small>
-                      </div>
-                    </div>
-                  </td>
-                  <td>
-                    <div class="ped-txt">
-                      <strong>{{ f.contato || '—' }}</strong>
-                      <small>{{ f.telefone || 'Sem telefone' }}</small>
-                    </div>
-                  </td>
-                  <td>
-                    <span class="lead-pill">
-                      <mat-icon>local_shipping</mat-icon>
-                      {{ f.lead_time_dias }} {{ f.lead_time_dias === 1 ? 'dia' : 'dias' }}
-                    </span>
-                  </td>
-                  <td>
-                    <span [class]="f.ativo ? 'st st_recebido' : 'st st_cancelado'">
-                      <mat-icon>{{ f.ativo ? 'check_circle' : 'block' }}</mat-icon>
-                      {{ f.ativo ? 'Ativo' : 'Inativo' }}
-                    </span>
-                  </td>
-                  <td class="ta">
-                    <div class="ac">
-                      <button
-                        type="button"
-                        class="ic"
-                        (click)="editarForn(f)"
-                        title="Editar dados"
-                        aria-label="Editar fornecedor"
-                      >
-                        <mat-icon>edit</mat-icon>
-                      </button>
-                      <button
-                        type="button"
-                        class="ic"
-                        (click)="toggleForn(f)"
-                        [title]="f.ativo ? 'Desativar fornecedor' : 'Reativar fornecedor'"
-                        [attr.aria-label]="f.ativo ? 'Desativar fornecedor' : 'Reativar fornecedor'"
-                      >
-                        <mat-icon>{{ f.ativo ? 'toggle_on' : 'toggle_off' }}</mat-icon>
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              } @empty {
-                <tr>
-                  <td colspan="5">
-                    <div class="vazio">
-                      <mat-icon>local_shipping</mat-icon>
-                      <strong>Nenhum fornecedor cadastrado</strong>
-                      <p>Use o formulário ao lado para cadastrar seu primeiro fornecedor.</p>
-                    </div>
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </div>
-  }
-
-  <!-- ============ MODAL: NOVO PEDIDO DE COMPRA ============ -->
-  @if (novo()) {
-    <div class="overlay" (click.self)="novo.set(false)">
-      <div
-        class="modal-inn modal-compra"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="np-titulo"
-      >
-        <div class="modal-head">
-          <h5 id="np-titulo"><mat-icon>add_shopping_cart</mat-icon> Novo pedido de compra</h5>
-          <button type="button" class="close" (click)="novo.set(false)" aria-label="Fechar">
-            &times;
-          </button>
-        </div>
-
-        <form class="modal-body np-body" [formGroup]="pedForm" (ngSubmit)="criarPedido()">
-          @if (abrindoNovo()) {
-            <div class="aviso">
-              <app-loader
-                tamanho="sm"
-                [bloco]="false"
-                rotulo="Carregando fornecedores e catálogo de insumos…"
-                [mostrarTexto]="true"
-              />
-            </div>
-          }
-
-          <!-- Bloco 1: Fornecedor + Entrega/Financeiro -->
-          <div class="np-sec">
-            <div class="np-sec-head">
-              <span class="np-step">1</span>
-              <div>
-                <strong>Fornecedor e condições</strong>
-                <small>Escolha o fornecedor homologado ou cadastre um novo rapidamente.</small>
-              </div>
-              <button
-                type="button"
-                class="btn-link"
-                (click)="criandoFornRapido.set(!criandoFornRapido())"
-              >
-                <mat-icon>{{ criandoFornRapido() ? 'expand_less' : 'add' }}</mat-icon>
-                {{ criandoFornRapido() ? 'Fechar cadastro rápido' : 'Novo fornecedor rápido' }}
-              </button>
-            </div>
-
-            @if (criandoFornRapido()) {
-              <div class="quick-forn">
-                <input
-                  class="inp"
-                  placeholder="Nome do fornecedor *"
-                  [value]="rapidoNome()"
-                  (input)="rapidoNome.set(inp($event))"
-                  aria-label="Nome do novo fornecedor"
-                />
-                <input
-                  class="inp"
-                  placeholder="CNPJ (opcional)"
-                  [value]="rapidoCnpj()"
-                  (input)="mascaraCnpjRapido($event)"
-                  aria-label="CNPJ do novo fornecedor"
-                />
-                <input
-                  class="inp"
-                  type="number"
-                  min="0"
-                  placeholder="Prazo (dias)"
-                  [value]="rapidoLead()"
-                  (input)="rapidoLead.set(num($event))"
-                  aria-label="Lead time em dias"
-                />
-                <button
-                  type="button"
-                  class="btn-dark"
-                  [disabled]="!rapidoNome().trim() || salvandoForn()"
-                  (click)="criarFornecedorRapido()"
-                >
-                  <mat-icon>check</mat-icon> Salvar e selecionar
-                </button>
-              </div>
-            }
-
-            <div class="np-grid">
-              <label class="fld">
-                <span class="lbl">Fornecedor *</span>
-                <select
-                  class="inp"
-                  formControlName="idfornecedor"
-                  (change)="sincronizarFornecedor()"
-                  aria-label="Fornecedor"
-                >
-                  <option [ngValue]="null" disabled>Selecione um fornecedor ativo…</option>
-                  @for (f of fornecedoresAtivos(); track f.id) {
-                    <option [ngValue]="f.id">
-                      {{ f.nome }}{{ f.cnpj ? ' · ' + f.cnpj : '' }} (prazo {{ f.lead_time_dias }}d)
-                    </option>
-                  }
-                </select>
-                @if (fornecedorSelecionado(); as fs) {
-                  <small class="hint ok-hint">
-                    <mat-icon class="mini">event_available</mat-icon>
-                    Entrega prevista: <b>{{ dataPrevistaEstimada(fs.lead_time_dias) }}</b> ({{
-                      fs.lead_time_dias
-                    }}
-                    {{ fs.lead_time_dias === 1 ? 'dia corrido' : 'dias corridos' }})
-                  </small>
-                } @else if (!abrindoNovo() && !fornecedoresAtivos().length) {
-                  <small class="hint warn-hint">
-                    Nenhum fornecedor ativo. Clique em "Novo fornecedor rápido" acima.
-                  </small>
-                }
-              </label>
-
-              <div class="fld">
-                <span class="lbl">Integração financeira</span>
-                <label class="chk-box">
-                  <input
-                    type="checkbox"
-                    formControlName="gerar_pagamento"
-                    (change)="geraPag.set(chk($event))"
-                  />
-                  <div>
-                    <strong>Gerar conta a pagar automaticamente</strong>
-                    <small>Lança a despesa no Financeiro vinculada a este pedido</small>
-                  </div>
-                </label>
-                @if (geraPag()) {
-                  <label class="fld mt-6">
-                    <span class="lbl">Vencimento da fatura (opcional)</span>
-                    <app-date formControlName="vencimento" rotulo="Vencimento da conta a pagar" />
-                    <small class="hint">Se deixar em branco, usa a data prevista de entrega.</small>
-                  </label>
-                }
-              </div>
-            </div>
-          </div>
-
-          <!-- Bloco 2: Itens do Pedido -->
-          <div class="np-sec">
-            <div class="np-sec-head">
-              <span class="np-step">2</span>
-              <div>
-                <strong>Itens do pedido</strong>
-                <small
-                  >Selecione os produtos do estoque, quantidades e custo unitário negociado.</small
-                >
-              </div>
-              <button type="button" class="btn-out btn-sm" (click)="adicionarLinha()">
-                <mat-icon>add</mat-icon> Adicionar linha
-              </button>
-            </div>
-
-            <div class="np-itens-tbl">
-              <div class="np-head">
-                <span>Item de estoque *</span>
-                <span>Qtd *</span>
-                <span>Custo unit. (R$)</span>
-                <span class="ta">Subtotal</span>
-                <span></span>
-              </div>
-
-              @for (ln of linhas(); track ln.uid; let idx = $index) {
-                <div class="np-linha">
-                  <div class="np-item-col">
-                    <select
-                      class="inp"
-                      [value]="ln.iditem ?? ''"
-                      (change)="selecionarItemLinha(ln.uid, $event)"
-                      [attr.aria-label]="'Item da linha ' + (idx + 1)"
-                    >
-                      <option value="" disabled>Selecione o produto ou insumo…</option>
-                      @for (it of itens(); track it.id) {
-                        <option [value]="it.id">
-                          {{ it.nome }} ({{ it.unidade }}) — saldo: {{ it.quantidade }}
-                        </option>
-                      }
-                    </select>
-                    @if (itemPorId(ln.iditem); as itSel) {
-                      <small class="item-meta">
-                        Estoque atual: <b>{{ itSel.quantidade }} {{ itSel.unidade }}</b> · Mínimo:
-                        {{ itSel.estoque_minimo }} {{ itSel.unidade }}
-                        @if (itSel.quantidade <= itSel.estoque_minimo) {
-                          <span class="low-tag">Abaixo do mínimo</span>
-                        }
-                      </small>
-                    }
-                  </div>
-
-                  <input
-                    class="inp"
-                    type="number"
-                    min="1"
-                    step="1"
-                    placeholder="Qtd"
-                    [value]="ln.quantidade"
-                    (input)="atualizarQtdLinha(ln.uid, $event)"
-                    aria-label="Quantidade"
-                  />
-
-                  <input
-                    class="inp"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    placeholder="0,00"
-                    [value]="ln.valor_unit ?? ''"
-                    (input)="atualizarValorLinha(ln.uid, $event)"
-                    aria-label="Custo unitário"
-                  />
-
-                  <div class="np-sub ta">
-                    @if (ln.valor_unit !== null && ln.quantidade > 0) {
-                      <strong>R$ {{ moeda(ln.quantidade * ln.valor_unit) }}</strong>
-                    } @else {
-                      <span class="mut-inline">—</span>
-                    }
-                  </div>
-
-                  <button
-                    type="button"
-                    class="ic ic-del"
-                    (click)="removerLinha(ln.uid)"
-                    aria-label="Remover item"
-                    [disabled]="linhas().length === 1"
-                    title="Remover linha"
-                  >
-                    <mat-icon>delete_outline</mat-icon>
-                  </button>
-                </div>
-              }
-            </div>
-          </div>
-
-          <!-- Bloco 3: Observações e Resumo -->
-          <div class="np-rod-grid">
-            <label class="fld">
-              <span class="lbl">Observações / Condições comerciais</span>
-              <input
-                class="inp"
-                formControlName="observacao"
-                placeholder="Ex.: Entrega pela manhã, boleto 28 dias, NF enviada por e-mail…"
-              />
-            </label>
-
-            <div class="resumo-box">
-              <div class="resumo-ln">
-                <span>Itens válidos</span>
-                <b>{{ itensValidosCount() }} {{ itensValidosCount() === 1 ? 'item' : 'itens' }}</b>
-              </div>
-              <div class="resumo-ln resumo-tot">
-                <span>Total estimado</span>
-                <strong>R$ {{ moeda(totalPrevisto()) }}</strong>
-              </div>
-            </div>
-          </div>
-
-          <div class="np-acoes">
-            <button type="button" class="btn-out" (click)="novo.set(false)">Cancelar</button>
-            <button
-              type="submit"
-              class="btn-dark"
-              [disabled]="!podeCriar() || criando() || abrindoNovo()"
-            >
-              <mat-icon>check_circle</mat-icon>
-              {{ criando() ? 'Registrando pedido…' : 'Confirmar pedido de compra' }}
-            </button>
-          </div>
-        </form>
+    <header class="sec forn-cab">
+      <div>
+        <h2>Fornecedores</h2>
+        <span class="sec-cnt"
+          >{{ fornecedoresAtivos().length }} ativos de {{ fornecedores().length }} cadastrados</span
+        >
       </div>
-    </div>
+      <button type="button" class="btn-dark" (click)="abrirNovoFornecedor()">
+        <mat-icon aria-hidden="true">person_add</mat-icon> Novo fornecedor
+      </button>
+    </header>
+
+    <section class="card">
+      <div class="filtros">
+        <label class="busca">
+          <span class="lbl">Buscar fornecedor</span>
+          <div class="busca-wrap">
+            <mat-icon class="busca-ic">search</mat-icon>
+            <input
+              class="inp inp-busca"
+              placeholder="Nome, CNPJ ou contato…"
+              [value]="buscaForn()"
+              (input)="buscaForn.set(inp($event))"
+              aria-label="Buscar fornecedor"
+            />
+          </div>
+        </label>
+      </div>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th>Fornecedor</th>
+              <th>Contato</th>
+              <th>Prazo de entrega</th>
+              <th>Status</th>
+              <th class="ta">Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (f of fornecedoresFiltrados(); track f.id) {
+              <tr [class.inativo]="!f.ativo">
+                <td>
+                  <div class="ped">
+                    <div class="ped-ic"><mat-icon>storefront</mat-icon></div>
+                    <div class="ped-txt">
+                      <strong>{{ f.nome }}</strong>
+                      <small>{{ f.cnpj || 'CNPJ não informado' }}</small>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <div class="ped-txt">
+                    <strong>{{ f.contato || '—' }}</strong>
+                    <small>{{ f.telefone || 'Sem telefone' }}</small>
+                  </div>
+                </td>
+                <td>
+                  <span class="lead-pill">
+                    <mat-icon>local_shipping</mat-icon>
+                    {{ f.lead_time_dias }} {{ f.lead_time_dias === 1 ? 'dia' : 'dias' }}
+                  </span>
+                </td>
+                <td>
+                  <span [class]="f.ativo ? 'st st_recebido' : 'st st_cancelado'">
+                    <mat-icon>{{ f.ativo ? 'check_circle' : 'block' }}</mat-icon>
+                    {{ f.ativo ? 'Ativo' : 'Inativo' }}
+                  </span>
+                </td>
+                <td class="ta">
+                  <div class="ac">
+                    <button
+                      type="button"
+                      class="ic"
+                      (click)="editarForn(f)"
+                      title="Editar dados"
+                      aria-label="Editar fornecedor"
+                    >
+                      <mat-icon>edit</mat-icon>
+                    </button>
+                    <button
+                      type="button"
+                      class="ic"
+                      (click)="toggleForn(f)"
+                      [title]="f.ativo ? 'Desativar fornecedor' : 'Reativar fornecedor'"
+                      [attr.aria-label]="f.ativo ? 'Desativar fornecedor' : 'Reativar fornecedor'"
+                    >
+                      <mat-icon>{{ f.ativo ? 'toggle_on' : 'toggle_off' }}</mat-icon>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5">
+                  <div class="vazio">
+                    <mat-icon>local_shipping</mat-icon>
+                    <strong>Nenhum fornecedor cadastrado</strong>
+                    <p>Selecione Novo fornecedor para começar.</p>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
   }
 
   <!-- ============ MODAL: DETALHE E RECEBIMENTO DO PEDIDO ============ -->
@@ -948,3 +592,362 @@
     </div>
   }
 </div>
+
+<ng-template #painelPedido>
+  <section class="compra-sheet">
+    <header class="sheet-head">
+      <h3 id="np-titulo" tabindex="-1">Novo pedido de compra</h3>
+      <button
+        type="button"
+        class="ic sheet-fechar"
+        (click)="fecharNovoPedido()"
+        [disabled]="criando() || salvandoForn()"
+        aria-label="Fechar"
+      >
+        <mat-icon aria-hidden="true">close</mat-icon>
+      </button>
+    </header>
+    <form class="sheet-form" [formGroup]="pedForm" (ngSubmit)="criarPedido()">
+      <div class="sheet-body">
+        @if (abrindoNovo()) {
+          <div class="aviso">
+            <app-loader
+              tamanho="sm"
+              [bloco]="false"
+              rotulo="Carregando fornecedores e catálogo de insumos…"
+              [mostrarTexto]="true"
+            />
+          </div>
+        }
+        @if (reposicaoSugerida()) {
+          <p class="aviso">
+            Quantidade sugerida para chegar ao mínimo. Confira as entregas já previstas e ajuste o
+            pedido antes de confirmar.
+          </p>
+        }
+
+        <!-- Bloco 1: Fornecedor + Entrega/Financeiro -->
+        <div class="np-sec">
+          <div class="np-sec-head">
+            <h4>Fornecedor</h4>
+            <button
+              type="button"
+              class="btn-link"
+              (click)="criandoFornRapido.set(!criandoFornRapido())"
+            >
+              <mat-icon>{{ criandoFornRapido() ? 'expand_less' : 'add' }}</mat-icon>
+              {{ criandoFornRapido() ? 'Fechar cadastro rápido' : 'Novo fornecedor rápido' }}
+            </button>
+          </div>
+
+          @if (criandoFornRapido()) {
+            <div class="quick-forn">
+              <input
+                class="inp"
+                placeholder="Nome do fornecedor *"
+                [value]="rapidoNome()"
+                (input)="rapidoNome.set(inp($event))"
+                aria-label="Nome do novo fornecedor"
+              />
+              <input
+                class="inp"
+                placeholder="CNPJ (opcional)"
+                [value]="rapidoCnpj()"
+                (input)="mascaraCnpjRapido($event)"
+                aria-label="CNPJ do novo fornecedor"
+              />
+              <input
+                class="inp"
+                type="number"
+                min="0"
+                placeholder="Prazo (dias)"
+                [value]="rapidoLead()"
+                (input)="rapidoLead.set(num($event))"
+                aria-label="Lead time em dias"
+              />
+              <button
+                type="button"
+                class="btn-dark"
+                [disabled]="!rapidoNome().trim() || salvandoForn()"
+                (click)="criarFornecedorRapido()"
+              >
+                <mat-icon>check</mat-icon> Salvar e selecionar
+              </button>
+            </div>
+          }
+
+          <label class="fld">
+            <span class="lbl">Fornecedor *</span>
+            <select
+              class="inp"
+              formControlName="idfornecedor"
+              (change)="sincronizarFornecedor()"
+              aria-label="Fornecedor"
+            >
+              <option [ngValue]="null" disabled>Selecione um fornecedor ativo…</option>
+              @for (f of fornecedoresAtivos(); track f.id) {
+                <option [ngValue]="f.id">
+                  {{ f.nome }}{{ f.cnpj ? ' · ' + f.cnpj : '' }} (prazo {{ f.lead_time_dias }}d)
+                </option>
+              }
+            </select>
+            @if (fornecedorSelecionado(); as fs) {
+              <small class="hint ok-hint">
+                <mat-icon class="mini">event_available</mat-icon>
+                Entrega prevista: <b>{{ dataPrevistaEstimada(fs.lead_time_dias) }}</b> ({{
+                  fs.lead_time_dias
+                }}
+                {{ fs.lead_time_dias === 1 ? 'dia corrido' : 'dias corridos' }})
+              </small>
+            } @else if (!abrindoNovo() && !fornecedoresAtivos().length) {
+              <small class="hint warn-hint"> Cadastre um fornecedor para continuar. </small>
+            }
+          </label>
+        </div>
+
+        <!-- Bloco 2: Itens do Pedido -->
+        <div class="np-sec">
+          <div class="np-sec-head">
+            <h4>Itens do pedido</h4>
+            <button type="button" class="btn-out btn-sm" (click)="adicionarLinha()">
+              <mat-icon aria-hidden="true">add</mat-icon> Adicionar item
+            </button>
+          </div>
+          <div class="np-itens-tbl">
+            @for (ln of linhas(); track ln.uid; let idx = $index) {
+              <div class="np-linha">
+                <div class="np-item-col">
+                  <label class="fld">
+                    <span class="lbl">Produto *</span>
+                    <select
+                      class="inp"
+                      [value]="ln.iditem ?? ''"
+                      [disabled]="abrindoNovo()"
+                      (change)="selecionarItemLinha(ln.uid, $event)"
+                      [attr.aria-label]="'Item da linha ' + (idx + 1)"
+                    >
+                      <option value="" disabled>Selecione um item</option>
+                      @for (it of itens(); track it.id) {
+                        <option [value]="it.id">{{ it.nome }} ({{ it.unidade }})</option>
+                      }
+                    </select>
+                  </label>
+                  @if (itemPorId(ln.iditem); as item) {
+                    <small class="item-meta">
+                      Saldo {{ item.quantidade }} {{ item.unidade }}
+                      @if (item.estoque_minimo > 0) {
+                        · Mínimo {{ item.estoque_minimo }} {{ item.unidade }}
+                      }
+                    </small>
+                  }
+                </div>
+
+                <label class="fld">
+                  <span class="lbl">Quantidade</span>
+                  <input
+                    class="inp"
+                    type="number"
+                    min="1"
+                    step="1"
+                    placeholder="Qtd"
+                    [value]="ln.quantidade"
+                    (input)="atualizarQtdLinha(ln.uid, $event)"
+                  />
+                </label>
+
+                <label class="fld">
+                  <span class="lbl">Custo unitário (R$)</span>
+                  <input
+                    class="inp"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="0,00"
+                    [value]="ln.valor_unit ?? ''"
+                    (input)="atualizarValorLinha(ln.uid, $event)"
+                  />
+                </label>
+
+                <div class="np-sub ta">
+                  <span class="lbl">Subtotal</span>
+                  @if (ln.valor_unit !== null && ln.quantidade > 0) {
+                    <strong>R$ {{ moeda(ln.quantidade * ln.valor_unit) }}</strong>
+                  } @else {
+                    <span class="mut-inline">—</span>
+                  }
+                </div>
+
+                <button
+                  type="button"
+                  class="ic ic-del"
+                  (click)="removerLinha(ln.uid)"
+                  aria-label="Remover item"
+                  [disabled]="linhas().length === 1"
+                  title="Remover linha"
+                >
+                  <mat-icon>delete_outline</mat-icon>
+                </button>
+              </div>
+            }
+          </div>
+        </div>
+
+        <section class="np-sec">
+          <h4>Pagamento e observações</h4>
+          <div class="np-grid">
+            <div class="fld">
+              <label class="chk-box">
+                <input
+                  type="checkbox"
+                  formControlName="gerar_pagamento"
+                  (change)="geraPag.set(chk($event))"
+                />
+                <div>
+                  <strong>Gerar conta a pagar no Financeiro</strong>
+                </div>
+              </label>
+              @if (geraPag()) {
+                <div class="fld mt-6">
+                  <span class="lbl">Vencimento (opcional)</span>
+                  <app-date formControlName="vencimento" rotulo="Vencimento da conta a pagar" />
+                  <small class="hint">Em branco, usa a data prevista de entrega.</small>
+                </div>
+              }
+            </div>
+            <label class="fld">
+              <span class="lbl">Observações (opcional)</span>
+              <input
+                class="inp"
+                formControlName="observacao"
+                placeholder="Ex.: Entrega pela manhã, boleto 28 dias, NF enviada por e-mail…"
+              />
+            </label>
+          </div>
+        </section>
+      </div>
+      <footer class="sheet-foot">
+        <div class="sheet-total" aria-live="polite">
+          <span
+            >Total estimado · {{ itensValidosCount() }}
+            {{ itensValidosCount() === 1 ? 'item' : 'itens' }}</span
+          >
+          <strong>R$ {{ moeda(totalPrevisto()) }}</strong>
+        </div>
+        <div class="np-acoes">
+          <button
+            type="button"
+            class="btn-out"
+            (click)="fecharNovoPedido()"
+            [disabled]="criando() || salvandoForn()"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            class="btn-dark"
+            [disabled]="!podeCriar() || criando() || abrindoNovo() || salvandoForn()"
+          >
+            <mat-icon>check_circle</mat-icon>
+            {{ criando() ? 'Registrando pedido…' : 'Confirmar pedido' }}
+          </button>
+        </div>
+      </footer>
+    </form>
+  </section>
+</ng-template>
+
+<ng-template #painelFornecedor>
+  <section class="compra-sheet">
+    <header class="sheet-head">
+      <h3 id="forn-titulo">
+        {{ fornForm.controls.id.value ? 'Editar fornecedor' : 'Novo fornecedor' }}
+      </h3>
+      <button
+        type="button"
+        class="ic sheet-fechar"
+        (click)="fecharFornecedor()"
+        [disabled]="salvandoForn()"
+        aria-label="Fechar"
+      >
+        <mat-icon aria-hidden="true">close</mat-icon>
+      </button>
+    </header>
+    <form class="sheet-form" [formGroup]="fornForm" (ngSubmit)="salvarFornecedor()">
+      <div class="sheet-body">
+        @if (fornForm.controls.id.value) {
+          <p class="aviso">Alterar o nome cria um novo cadastro de fornecedor.</p>
+        }
+        <label class="fld">
+          <span class="lbl">Nome do fornecedor *</span>
+          <input
+            class="inp"
+            id="forn-nome"
+            formControlName="nome"
+            placeholder="Ex.: Distribuidora Litoral Ltda"
+          />
+        </label>
+        <div class="fld-row">
+          <label class="fld">
+            <span class="lbl">
+              CNPJ
+              @if (cnpjFornBuscando()) {
+                <small class="lbl-hint">consultando…</small>
+              }
+            </span>
+            <input
+              class="inp"
+              formControlName="cnpj"
+              inputmode="numeric"
+              placeholder="00.000.000/0000-00"
+              (input)="mascaraCnpjForn($event)"
+            />
+            @if (cnpjFornMsg(); as msg) {
+              <small class="lbl-hint">{{ msg }}</small>
+            }
+          </label>
+          <label class="fld">
+            <span class="lbl">Prazo de entrega (dias)</span>
+            <input class="inp" type="number" min="0" formControlName="lead_time_dias" />
+          </label>
+        </div>
+        <div class="fld-row">
+          <label class="fld">
+            <span class="lbl">Pessoa de contato</span>
+            <input class="inp" formControlName="contato" placeholder="Nome do representante" />
+          </label>
+          <label class="fld">
+            <span class="lbl">Telefone / WhatsApp</span>
+            <input
+              class="inp"
+              formControlName="telefone"
+              type="tel"
+              placeholder="(00) 00000-0000"
+            />
+          </label>
+        </div>
+      </div>
+      <footer class="sheet-foot">
+        <div class="np-acoes">
+          <button
+            type="button"
+            class="btn-out"
+            (click)="fecharFornecedor()"
+            [disabled]="salvandoForn()"
+          >
+            Cancelar
+          </button>
+          <button class="btn-dark" type="submit" [disabled]="fornForm.invalid || salvandoForn()">
+            <mat-icon>save</mat-icon>
+            {{
+              salvandoForn()
+                ? 'Salvando…'
+                : fornForm.controls.id.value
+                  ? 'Salvar alterações'
+                  : 'Cadastrar fornecedor'
+            }}
+          </button>
+        </div>
+      </footer>
+    </form>
+  </section>
+</ng-template>

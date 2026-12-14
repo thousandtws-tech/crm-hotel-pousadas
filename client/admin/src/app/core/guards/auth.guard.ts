@@ -19,3 +19,9 @@ export const adminGuard: CanActivateFn = () => {
   if (auth.isAdmin()) return true;
   return inject(Router).createUrlTree(['/']);
 };
+
+export const crmGuard: CanActivateFn = () =>
+  !inject(AuthStore).isContador() || inject(Router).createUrlTree(['/contabilidade']);
+
+export const contadorGuard: CanActivateFn = () =>
+  inject(AuthStore).isContador() || inject(Router).createUrlTree(['/']);

@@ -11,14 +11,14 @@ import { HOTEL_CONFIG } from '../../core/config/hotel-config';
   imports: [LightboxComponent],
   template: `
     <!-- Header Hero -->
-    <header class="gallery-page-header relative pt-28 pb-12 sm:pt-32 sm:pb-14 lg:pt-36 lg:pb-16 bg-[#032B38] text-white overflow-hidden">
+    <header class="gallery-page-header relative pt-28 pb-12 sm:pt-32 sm:pb-14 lg:pt-36 lg:pb-16 bg-[var(--color-ocean-dark)] text-white overflow-hidden">
       <div class="absolute inset-0 z-0">
         <img
           src="https://images.unsplash.com/photo-1576013551627-0cc20b96c2a7?auto=format&fit=crop&w=2200&q=85"
           alt="Arquivo Fotográfico da Pousada Espírito do Mar"
           class="w-full h-full object-cover object-center filter brightness-[0.5]"
         />
-        <div class="absolute inset-0 bg-gradient-to-t from-[#032B38] via-[#032B38]/50 to-transparent"></div>
+        <div class="absolute inset-0 bg-gradient-to-t from-[var(--color-ocean-dark)] via-[var(--color-ocean-dark)]/50 to-transparent"></div>
       </div>
 
       <div class="relative z-10 container-editorial text-center flex flex-col items-center">
@@ -46,8 +46,8 @@ import { HOTEL_CONFIG } from '../../core/config/hotel-config';
               (click)="galleryService.setCategory(cat.id)"
               class="px-4 py-2 text-xs transition duration-200 border-b-2 focus:outline-none cursor-pointer"
               [class]="galleryService.selectedCategory() === cat.id
-                ? 'border-[#054054] text-[#054054] font-medium'
-                : 'border-transparent text-[#536B73] hover:text-[#054054]'"
+                ? 'border-[var(--color-ocean-deep)] text-[var(--color-ocean-deep)] font-medium'
+                : 'border-transparent text-[#536B73] hover:text-[var(--color-ocean-deep)]'"
             >
               {{ cat.label }}
             </button>
@@ -68,7 +68,7 @@ import { HOTEL_CONFIG } from '../../core/config/hotel-config';
                 loading="lazy"
                 class="w-full h-full object-cover transition-transform duration-500"
               />
-              <div class="absolute inset-0 bg-gradient-to-t from-[#032B38]/80 via-[#032B38]/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end p-4 sm:p-5">
+              <div class="absolute inset-0 bg-gradient-to-t from-[var(--color-ocean-dark)]/80 via-[var(--color-ocean-dark)]/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end p-4 sm:p-5">
                 <div class="translate-y-2 group-hover:translate-y-0 transition-transform duration-300">
                   <span class="text-xs text-[#8A5A1E] block mb-0.5">{{ item.categoryLabel }}</span>
                   <span class="font-serif text-base sm:text-lg text-white leading-tight block">{{ item.title }}</span>

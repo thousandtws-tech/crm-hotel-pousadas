@@ -182,10 +182,11 @@ type Bloco = (
 );
 
 /// Acumula os comandos gráficos do relatório e pagina em A4.
-struct Paginas {
+struct Paginas<'a> {
     prontas: Vec<Vec<Cmd>>,
     corrente: Vec<Cmd>,
     y: i32,
+    marca: &'a super::marca_pdf::MarcaPdf,
 }
 
 const MARGEM_X: i32 = 48;
@@ -194,12 +195,13 @@ const TOPO_Y: i32 = 790;
 const RODAPE_Y: i32 = 64;
 const CORPO_FONTE: u16 = 10;
 
-impl Paginas {
-    fn novo() -> Self {
+impl<'a> Paginas<'a> {
+    fn novo(marca: &'a super::marca_pdf::MarcaPdf) -> Self {
         Self {
             prontas: Vec::new(),
             corrente: Vec::new(),
             y: TOPO_Y,
+            marca,
         }
     }
 
@@ -213,26 +215,35 @@ impl Paginas {
     fn push(&mut self, l: Linha) {
         match l {
             Linha::Titulo { pousada, gerado_em } => {
-                // Banner institucional #032B38 no topo da página
                 let box_h = 74;
                 let box_y = self.y - box_h + 18;
                 self.corrente.push(format!(
-                    "0.012 0.169 0.220 rg {MARGEM_X} {box_y} {LARGURA_UTIL} {box_h} re f"
+                    "{} rg {MARGEM_X} {box_y} {LARGURA_UTIL} {box_h} re f",
+                    self.marca.primaria,
                 ));
+                self.corrente.push(format!(
+                    "{} rg {MARGEM_X} {box_y} {LARGURA_UTIL} 2 re f",
+                    self.marca.destaque,
+                ));
+                let logo_x = MARGEM_X + LARGURA_UTIL - 81;
+                self.corrente.push(format!("1 1 1 rg {logo_x} {} 66 48 re f", box_y + 13));
+                self.corrente.push(self.marca.desenhar_logo(logo_x as f32 + 4.0, box_y as f32 + 17.0, 58.0, 40.0));
                 let tx = MARGEM_X + 20;
                 let y_eye = box_y + box_h - 20;
                 let y_tit = box_y + box_h - 42;
                 let y_sub = box_y + 14;
                 self.corrente.push(format!(
-                    "0.561 0.745 0.796 rg BT /F2 8 Tf {tx} {y_eye} Td ({}) Tj ET",
+                    "1 1 1 rg BT /F2 8 Tf {tx} {y_eye} Td ({}) Tj ET",
                     esc("PORTAL DE PRIVACIDADE  ·  RELATÓRIO DO TITULAR (LGPD ART. 18)")
                 ));
+                let titulo = format!("Meus dados — {pousada}");
+                let tamanho = 16.0_f32.min(385.0 / (titulo.chars().count() as f32 * 0.65));
                 self.corrente.push(format!(
-                    "1 1 1 rg BT /F2 16 Tf {tx} {y_tit} Td ({}) Tj ET",
-                    esc(&format!("Meus dados — {pousada}"))
+                    "1 1 1 rg BT /F2 {tamanho:.1} Tf {tx} {y_tit} Td ({}) Tj ET",
+                    esc(&titulo)
                 ));
                 self.corrente.push(format!(
-                    "0.85 0.91 0.93 rg BT /F1 9 Tf {tx} {y_sub} Td ({}) Tj ET",
+                    "1 1 1 rg BT /F1 9 Tf {tx} {y_sub} Td ({}) Tj ET",
                     esc(&format!("Documento emitido em {gerado_em}"))
                 ));
                 self.y = box_y - 10;
@@ -243,13 +254,15 @@ impl Paginas {
                 }
                 self.y -= 22;
                 self.corrente.push(format!(
-                    "0.012 0.169 0.220 rg BT /F2 11 Tf {MARGEM_X} {} Td ({}) Tj ET",
+                    "{} rg BT /F2 11 Tf {MARGEM_X} {} Td ({}) Tj ET",
+                    self.marca.primaria,
                     self.y,
                     esc(&t)
                 ));
                 self.y -= 6;
                 self.corrente.push(format!(
-                    "0.863 0.902 0.918 RG 0.8 w {MARGEM_X} {} m {} {} l S",
+                    "{} RG 0.8 w {MARGEM_X} {} m {} {} l S",
+                    self.marca.borda,
                     self.y,
                     MARGEM_X + LARGURA_UTIL,
                     self.y
@@ -262,7 +275,8 @@ impl Paginas {
                 }
                 self.y -= 16;
                 self.corrente.push(format!(
-                    "0.020 0.251 0.329 rg BT /F2 10 Tf {MARGEM_X} {} Td ({}) Tj ET",
+                    "{} rg BT /F2 10 Tf {MARGEM_X} {} Td ({}) Tj ET",
+                    self.marca.secundaria,
                     self.y,
                     esc(&t)
                 ));
@@ -272,7 +286,7 @@ impl Paginas {
                     self.quebrar();
                 }
                 self.y -= 15;
-                let x_val = MARGEM_X + 185;
+                let x_val = MARGEM_X + 199;
                 self.corrente.push(format!(
                     "0.325 0.420 0.451 rg BT /F1 {CORPO_FONTE} Tf {MARGEM_X} {} Td ({}) Tj ET",
                     self.y,
@@ -306,7 +320,8 @@ impl Paginas {
         let total = self.prontas.len().max(1);
         for (idx, cmds) in self.prontas.iter_mut().enumerate() {
             cmds.push(format!(
-                "0.863 0.902 0.918 RG 0.6 w {MARGEM_X} 48 m {} 48 l S",
+                "{} RG 0.6 w {MARGEM_X} 48 m {} 48 l S",
+                self.marca.borda,
                 MARGEM_X + LARGURA_UTIL
             ));
             cmds.push(format!(
@@ -363,10 +378,6 @@ pub(crate) fn esc(s: &str) -> String {
 }
 
 /// Serializa as páginas num PDF válido — xref + trailer corretos.
-pub(crate) fn montar(paginas: &[Vec<Cmd>]) -> Vec<u8> {
-    montar_com(paginas, None)
-}
-
 /// `montar` + imagem JPEG opcional exposta como `/Im1` em todas as páginas
 /// (dimensões em pixels — o posicionamento fica no `cm`/`Do` do conteúdo).
 pub(crate) fn montar_com(paginas: &[Vec<Cmd>], jpeg: Option<(&[u8], u32, u32)>) -> Vec<u8> {
@@ -578,9 +589,9 @@ fn secoes(export: &Value, pousada: &str) -> Vec<Linha> {
 }
 
 /// Renderiza o export do titular (`exportar_cliente`) em PDF.
-pub fn render_export(export: &Value, pousada: &str) -> AppResult<Vec<u8>> {
-    let mut pag = Paginas::novo();
-    for linha in secoes(export, pousada) {
+pub fn render_export(export: &Value, marca: &super::marca_pdf::MarcaPdf) -> AppResult<Vec<u8>> {
+    let mut pag = Paginas::novo(marca);
+    for linha in secoes(export, &marca.nome) {
         pag.push(linha);
     }
     let paginas = pag.terminar();
@@ -588,7 +599,7 @@ pub fn render_export(export: &Value, pousada: &str) -> AppResult<Vec<u8>> {
         tracing::error!("lgpd pdf: export sem conteúdo");
         return Err(DomainError::Infra.into());
     }
-    Ok(montar(&paginas))
+    Ok(montar_com(&paginas, Some(marca.jpeg())))
 }
 
 #[cfg(test)]
@@ -618,7 +629,8 @@ mod tests {
 
     #[test]
     fn pdf_valido_e_legivel() {
-        let pdf = render_export(&export_fake(), "Pousada Espírito do Mar").unwrap();
+        let marca = super::super::marca_pdf::MarcaPdf::nova(None, "Pousada Espírito do Mar");
+        let pdf = render_export(&export_fake(), &marca).unwrap();
         let s = String::from_utf8_lossy(&pdf);
         assert!(s.starts_with("%PDF-1.4"), "cabeçalho PDF");
         assert!(s.contains("trailer"), "trailer presente");
@@ -647,7 +659,8 @@ mod tests {
             .map(|_| json!({"entradaprevista": "2025-12-01"}))
             .collect();
         e["reservas"] = json!(reservas);
-        let pdf = render_export(&e, "Pousada").unwrap();
+        let marca = super::super::marca_pdf::MarcaPdf::nova(None, "Pousada");
+        let pdf = render_export(&e, &marca).unwrap();
         let s = String::from_utf8_lossy(&pdf);
         assert!(s.matches("/Type /Page ").count() >= 2, "mais de uma página");
     }

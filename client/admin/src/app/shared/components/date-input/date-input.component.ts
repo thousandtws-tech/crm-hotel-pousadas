@@ -19,9 +19,11 @@ import { BrDateAdapter, BR_FORMATS, DateInputStore } from './date-input.store';
   styleUrl: './date-input.component.css',
 })
 export class DateInputComponent extends DateInputStore {
-  override readonly value = input<string | null>(null);
+  override readonly value = input<string | null>();
   override readonly min = input<string | null>(null);
   override readonly max = input<string | null>(null);
   override readonly rotulo = input<string | null>(null);
+  readonly obrigatorio = input(false);
+  readonly erroId = input<string | null>(null);
   override readonly alterar = output<string>();
 }

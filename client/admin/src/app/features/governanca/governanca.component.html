@@ -1,8 +1,8 @@
 <section class="pg">
   <header class="pg-head">
     <div>
-      <h2 class="pg-titulo">Governança</h2>
-      <p class="pg-sub">Limpeza, enxoval e lavanderia — D-1 automático às 22h UTC</p>
+      <h3 class="pg-titulo">Governança</h3>
+      <p class="pg-sub">Tarefas de limpeza, lavanderia e controle de enxoval</p>
     </div>
     <div class="filtros">
       <button
@@ -15,30 +15,64 @@
         <mat-icon>school</mat-icon>
       </button>
       <input type="date" [(ngModel)]="dataQuadro" (change)="carregarQuadro()" aria-label="Data" />
-      <button class="btn-mini" id="tour-d1" (click)="gerarD1()">Gerar tarefas de amanhã</button>
+      <button class="btn-mini primario" id="tour-d1" (click)="gerarD1()">
+        Gerar tarefas de amanhã
+      </button>
     </div>
   </header>
 
-  <nav class="abas" id="tour-abas">
-    <button class="aba" [class.ativa]="aba() === 'quadro'" (click)="aba.set('quadro')">
+  <div class="abas" id="tour-abas" role="group" aria-label="Opções da área">
+    <button
+      class="aba"
+      [class.ativa]="aba() === 'quadro'"
+      [attr.aria-pressed]="aba() === 'quadro'"
+      (click)="aba.set('quadro')"
+    >
       Quadro do dia
     </button>
-    <button class="aba" [class.ativa]="aba() === 'previsao'" (click)="aba.set('previsao')">
+    <button
+      class="aba"
+      [class.ativa]="aba() === 'previsao'"
+      [attr.aria-pressed]="aba() === 'previsao'"
+      (click)="aba.set('previsao')"
+    >
       Previsão 14 dias
     </button>
-    <button class="aba" [class.ativa]="aba() === 'lavanderia'" (click)="aba.set('lavanderia')">
-      Lavanderia & Enxoval
+    <button
+      class="aba"
+      [class.ativa]="aba() === 'lavanderia'"
+      [attr.aria-pressed]="aba() === 'lavanderia'"
+      (click)="abrirLavanderia()"
+    >
+      Lavanderia e enxoval
     </button>
-  </nav>
+  </div>
 
   @if (aba() === 'quadro') {
     <div class="bloco">
-      <h3>{{ tarefas().length }} tarefas em {{ dataQuadro | date: 'dd/MM/yyyy' }}</h3>
+      <h3>Tarefas de {{ dataQuadro | date: 'dd/MM/yyyy' }}</h3>
+      <div class="op-resumo" role="group" aria-label="Situação das tarefas">
+        @for (grupo of resumoQuadro(); track grupo.status) {
+          <button
+            type="button"
+            class="chip"
+            [class.ativa]="filtroQuadro() === grupo.status"
+            [attr.aria-pressed]="filtroQuadro() === grupo.status"
+            (click)="filtroQuadro.set(grupo.status)"
+          >
+            <strong>{{ grupo.valor }}</strong> {{ grupo.rotulo }}
+          </button>
+        }
+      </div>
       <app-data-grid
-        [dados]="tarefas()"
+        [dados]="tarefasVisiveis()"
         [colunas]="colunasTarefas"
         vazioIcone="task_alt"
-        vazioTexto="Nenhuma tarefa — o cron gera às 22h UTC ou use o botão acima."
+        [vazioTexto]="
+          filtroQuadro()
+            ? 'Nenhuma tarefa com esse status.'
+            : 'Nenhuma tarefa para a data selecionada.'
+        "
       />
     </div>
   }
@@ -54,7 +88,8 @@
         vazioTexto="Sem previsão calculada ainda."
       />
       <p class="vazio">
-        Checkout=60min · stayover=30min · capacidade = turnos do setor governança em Escalas.
+        O cálculo estima 60 min por saída e 30 min por limpeza durante a estadia. A capacidade vem
+        dos turnos de Governança.
       </p>
     </div>
   }
@@ -71,56 +106,79 @@
       }
     </div>
 
-    <div class="bloco">
-      <h3>
-        Lotes de lavanderia
-        <button class="btn-mini" (click)="modalLote.set(true)">Novo lote</button>
-        <button class="btn-mini" (click)="fecharMes()">Fechar mês (conta a pagar)</button>
-      </h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Fornecedor</th>
-            <th>Competência</th>
-            <th>Enviado</th>
-            <th>Itens</th>
-            <th>Devolvidos</th>
-            <th>Custo</th>
-            <th>Status</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (l of lotes(); track l.id) {
-            <tr>
-              <td>{{ l.fornecedor }}</td>
-              <td>{{ l.competencia | date: 'MM/yyyy' }}</td>
-              <td>{{ l.enviado_em | date: 'dd/MM' }}</td>
-              <td>{{ l.qtd_itens }}</td>
-              <td>{{ l.qtd_devolvida }}</td>
-              <td>{{ brl(l.custo_centavos) }}</td>
-              <td>
-                <span class="st st-{{ l.status }}">{{ l.status.replace('_', ' ') }}</span>
-              </td>
-              <td>
-                @if (l.status !== 'fechado' && l.qtd_devolvida < l.qtd_itens) {
-                  <button class="btn-mini" (click)="devolver(l)">Devolução</button>
-                }
-              </td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="8" class="vazio">Nenhum lote registrado.</td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
+    <section class="bloco" aria-labelledby="lav-titulo">
+      <div class="lav-toolbar">
+        <div>
+          <h3 id="lav-titulo">Lotes de lavanderia</h3>
+          <p>Registre envios e confira o que cada empresa devolveu.</p>
+        </div>
+        <div class="lav-acoes">
+          <label>Competência
+            <input type="month" [ngModel]="mesLavanderia()" (ngModelChange)="trocarMes($event)" />
+          </label>
+          <a class="btn-mini" routerLink="/suprimentos/compras">Gerenciar fornecedores</a>
+          <button class="btn-mini primario" [disabled]="carregandoLotes() || erroLotes()" (click)="abrirFormularioLote()">Registrar envio</button>
+          <button class="btn-mini" [disabled]="carregandoLotes() || erroLotes() || !lotes().length"
+            (click)="abrirFechamento()">Revisar fechamento</button>
+        </div>
+      </div>
+      @if (carregandoLotes()) {
+        <p role="status">Carregando lotes da competência…</p>
+      } @else if (erroLotes()) {
+        <p role="alert">Não foi possível carregar os lotes.</p>
+        <button type="button" class="btn-mini" (click)="carregarLotes()">Tentar novamente</button>
+      } @else {
+        <div class="lav-resumo">
+          <span><strong>{{ resumoLavanderia().enviados }}</strong> peças enviadas</span>
+          <span><strong>{{ resumoLavanderia().devolvidos }}</strong> devolvidas</span>
+          <span><strong>{{ resumoLavanderia().pendentes }}</strong> na empresa</span>
+          <span><strong>{{ resumoLavanderia().separadas }}</strong> separadas na pousada</span>
+        </div>
+        <div class="lav-tabela" role="region" aria-label="Lotes de lavanderia" tabindex="0">
+          <table>
+            <thead><tr>
+              <th scope="col">Lote / Empresa</th><th scope="col">Enviado em</th>
+              <th scope="col">Enviadas</th><th scope="col">Devolvidas</th><th scope="col">Na empresa</th>
+              <th scope="col">Custo</th><th scope="col">Status</th><th scope="col">Ação</th>
+            </tr></thead>
+            <tbody>
+              @for (l of lotes(); track l.id) {
+                <tr>
+                  <td><strong>#{{ l.id }}</strong> · {{ l.fornecedor }}
+                    @if (!l.idfornecedor) { <small class="lav-nota">Cadastro anterior</small> }
+                    @if (l.observacao) { <small class="lav-nota">{{ l.observacao }}</small> }
+                  </td>
+                  <td>{{ l.enviado_em | date:'dd/MM' }}</td><td>{{ l.qtd_itens }}</td>
+                  <td>{{ l.qtd_devolvida }}
+                    @if (l.qtd_separada) { <small class="lav-nota">{{ l.qtd_separada }} separada(s)</small> }
+                  </td><td>{{ l.qtd_devolvida > l.qtd_itens ? 'Divergência' : l.qtd_itens - l.qtd_devolvida }}</td>
+                  <td>{{ brl(l.custo_centavos) }}</td>
+                  <td><span class="st st-{{ l.status }}">{{ l.status.replace('_',' ') }}</span>
+                    @if (l.idlancamento) { <small class="lav-nota">Conta #{{ l.idlancamento }}</small> }
+                  </td>
+                  <td>@if (l.status !== 'fechado' && l.qtd_devolvida < l.qtd_itens) {
+                    <button type="button" class="btn-mini" (click)="abrirConferencia(l)">Conferir retorno</button>
+                  }
+                    @if (l.status !== 'fechado' && l.qtd_separada > 0) {
+                      <button type="button" class="btn-mini" (click)="abrirReinspecao(l)">Reinspecionar</button>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="8" class="vazio">Nenhum lote nesta competência.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
 
     <div class="bloco">
       <h3>
         Movimentações de enxoval
-        <button class="btn-mini" (click)="modalMov.set(true)">Registrar</button>
+        <button class="btn-mini primario" (click)="modalMov.set(true)">
+          Registrar movimentação
+        </button>
       </h3>
       <table>
         <thead>
@@ -150,48 +208,118 @@
   }
 
   @if (modalLote()) {
-    <div class="overlay" (click)="modalLote.set(false)" (keydown.escape)="modalLote.set(false)">
-      <div
-        class="modal"
-        role="dialog"
-        aria-modal="true"
-        (click)="$event.stopPropagation()"
-        (keydown)="$event.stopPropagation()"
-      >
-        <h3>Novo lote de lavanderia</h3>
-        <label>Fornecedor <input [(ngModel)]="novoLote.fornecedor" /></label>
-        <label>Quantidade de itens <input type="number" [(ngModel)]="novoLote.qtd_itens" /></label>
-        <label
-          >Custo total (R$) <input type="number" step="0.01" [(ngModel)]="novoLote.custo"
-        /></label>
-        <div class="acoes">
-          <button class="btn-sec" (click)="modalLote.set(false)">Cancelar</button>
-          <button
-            class="btn"
-            [disabled]="!novoLote.fornecedor || !novoLote.qtd_itens"
-            (click)="abrirLote()"
-          >
-            Enviar lote
-          </button>
-        </div>
+    <app-bottom-sheet
+      titulo="Novo lote de lavanderia"
+      [ocupado]="salvandoFormulario()"
+      (fechou)="modalLote.set(false)"
+    >
+      <div class="op-form">
+        @if (statusPrestadores() === 'carregando') {
+          <p role="status">Carregando empresas cadastradas…</p>
+        } @else if (statusPrestadores() === 'erro') {
+          <p role="alert">Não foi possível carregar os fornecedores.</p>
+          <button type="button" class="btn-mini" (click)="abrirFormularioLote()">Tentar novamente</button>
+        } @else {
+          <label>Empresa
+            <select [(ngModel)]="novoLote.idfornecedor">
+              <option [ngValue]="null">Escolha a empresa</option>
+              @for (f of prestadores(); track f.id) { <option [ngValue]="f.id">{{ f.nome }}</option> }
+            </select>
+          </label>
+          <a routerLink="/suprimentos/compras">Cadastrar ou editar empresas em Compras</a>
+        }
+        <label>Total de peças enviadas <input type="number" min="1" max="1000000" step="1" [(ngModel)]="novoLote.qtd_itens" /></label>
+        <label>Valor informado para o lote (R$)
+          <input inputmode="decimal" maxlength="13" placeholder="0,00" [(ngModel)]="novoLote.custo" />
+        </label>
+        <label>Identificação das peças ou referência da remessa (opcional)
+          <textarea maxlength="500" rows="3" [(ngModel)]="novoLote.observacao"></textarea>
+        </label>
       </div>
-    </div>
+      <div class="acoes" sheet-actions>
+        <button type="button" class="btn-sec" [disabled]="salvandoFormulario()" (click)="modalLote.set(false)">Cancelar</button>
+        <button type="button" class="btn" [disabled]="salvandoFormulario() || !loteValido()" (click)="abrirLote()">Registrar envio</button>
+      </div>
+    </app-bottom-sheet>
+  }
+
+  @if (modalDevolucao(); as lote) {
+    <app-bottom-sheet titulo="Conferir retorno de lavanderia" [ocupado]="salvandoFormulario()" (fechou)="modalDevolucao.set(null)">
+      <div class="op-form">
+        <p><strong>Lote #{{ lote.id }}</strong> · {{ lote.fornecedor }}</p>
+        <p>{{ lote.qtd_itens }} enviadas, {{ lote.qtd_devolvida }} já devolvidas, {{ lote.qtd_itens - lote.qtd_devolvida }} pendentes.</p>
+        <label>Peças que voltaram agora
+          <input type="number" min="1" step="1" [max]="lote.qtd_itens - lote.qtd_devolvida"
+            [(ngModel)]="quantidadeDevolvida" />
+        </label>
+        <label>Dessas, quantas precisam ficar separadas?
+          <input type="number" min="0" step="1" [max]="quantidadeDevolvida ?? 0" [(ngModel)]="quantidadeSeparada" />
+        </label>
+        @if (quantidadeSeparada) {
+          <label>Motivo da separação <input maxlength="300" [(ngModel)]="motivoSeparacao" /></label>
+        }
+        @if (devolucaoValida(lote)) {
+          <p role="status">Após este retorno: {{ lote.qtd_itens - lote.qtd_devolvida - (quantidadeDevolvida ?? 0) }} pendentes.</p>
+        }
+      </div>
+      <div class="acoes" sheet-actions>
+        <button type="button" class="btn-sec" [disabled]="salvandoFormulario()" (click)="modalDevolucao.set(null)">Cancelar</button>
+        <button type="button" class="btn" [disabled]="salvandoFormulario() || !devolucaoValida(lote)"
+          (click)="devolver(lote)">Registrar retorno</button>
+      </div>
+    </app-bottom-sheet>
+  }
+
+  @if (modalReinspecao(); as lote) {
+    <app-bottom-sheet titulo="Reinspecionar peças separadas" [ocupado]="salvandoFormulario()" (fechou)="modalReinspecao.set(null)">
+      <div class="op-form">
+        <p>Lote #{{ lote.id }} · {{ lote.qtd_separada }} peça(s) separadas na pousada.</p>
+        <label>Quantidade aprovada após reinspeção
+          <input type="number" min="1" [max]="lote.qtd_separada" step="1" [(ngModel)]="reinspecionadas" />
+        </label>
+        <label>Justificativa <input maxlength="300" [(ngModel)]="motivoReinspecao" /></label>
+        <p>Não registre novo retorno: essas peças já estão na pousada.</p>
+      </div>
+      <div class="acoes" sheet-actions>
+        <button type="button" class="btn-sec" [disabled]="salvandoFormulario()" (click)="modalReinspecao.set(null)">Cancelar</button>
+        <button type="button" class="btn" [disabled]="salvandoFormulario() || !reinspecaoValida(lote)"
+          (click)="registrarReinspecao(lote)">Aceitar peças</button>
+      </div>
+    </app-bottom-sheet>
+  }
+
+  @if (modalFechamento()) {
+    <app-bottom-sheet titulo="Revisar conta da lavanderia" [ocupado]="salvandoFormulario()" (fechou)="modalFechamento.set(false)">
+      <div class="op-form">
+        <label>Empresa da competência {{ mesLavanderia() }}
+          <select [(ngModel)]="fornecedorFechamento">
+            <option [ngValue]="null">{{ fornecedoresMes().length ? 'Selecione uma empresa' : 'Lotes anteriores sem empresa vinculada' }}</option>
+            @for (f of fornecedoresMes(); track f[0]) { <option [ngValue]="f[0]">{{ f[1] }}</option> }
+          </select>
+        </label>
+        <label>Vencimento conforme a fatura <input type="date" [(ngModel)]="vencimentoLavanderia" /></label>
+        <p>{{ lotesFechamento().length }} lote(s) · <strong>{{ brl(totalFechamento()) }}</strong></p>
+        @if (!fechamentoValido()) { <p>Selecione uma empresa, confira todas as devoluções e confira o valor e o vencimento antes de fechar.</p> }
+        <p>Gerar a conta a pagar não registra pagamento. O fechamento exige acesso gerencial.</p>
+      </div>
+      <div class="acoes" sheet-actions>
+        <button type="button" class="btn-sec" [disabled]="salvandoFormulario()" (click)="modalFechamento.set(false)">Cancelar</button>
+        <button type="button" class="btn" [disabled]="salvandoFormulario() || !fechamentoValido()" (click)="fecharMes()">Gerar conta a pagar</button>
+      </div>
+    </app-bottom-sheet>
   }
 
   @if (modalMov()) {
-    <div class="overlay" (click)="modalMov.set(false)" (keydown.escape)="modalMov.set(false)">
-      <div
-        class="modal"
-        role="dialog"
-        aria-modal="true"
-        (click)="$event.stopPropagation()"
-        (keydown)="$event.stopPropagation()"
-      >
-        <h3>Movimentação de enxoval</h3>
+    <app-bottom-sheet
+      titulo="Movimentação de enxoval"
+      [ocupado]="salvandoFormulario()"
+      (fechou)="modalMov.set(false)"
+    >
+      <div class="op-form">
         <label
           >Peça <input [(ngModel)]="novaMov.tipo_item" placeholder="Lençol casal, toalha banho…"
         /></label>
-        <label>Quantidade <input type="number" [(ngModel)]="novaMov.quantidade" /></label>
+        <label>Quantidade <input type="number" min="1" [(ngModel)]="novaMov.quantidade" /></label>
         <label
           >Origem
           <select [(ngModel)]="novaMov.origem">
@@ -210,17 +338,30 @@
             <option value="descarte">Descarte</option>
           </select>
         </label>
-        <div class="acoes">
-          <button class="btn-sec" (click)="modalMov.set(false)">Cancelar</button>
-          <button
-            class="btn"
-            [disabled]="!novaMov.tipo_item || !novaMov.quantidade"
-            (click)="gravarMov()"
-          >
-            Registrar
-          </button>
-        </div>
       </div>
-    </div>
+      <div class="acoes" sheet-actions>
+        <button
+          type="button"
+          class="btn-sec"
+          (click)="modalMov.set(false)"
+          [disabled]="salvandoFormulario()"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          class="btn"
+          [disabled]="
+            salvandoFormulario() ||
+            !novaMov.tipo_item.trim() ||
+            novaMov.quantidade < 1 ||
+            novaMov.origem === novaMov.destino
+          "
+          (click)="gravarMov()"
+        >
+          Registrar
+        </button>
+      </div>
+    </app-bottom-sheet>
   }
 </section>

@@ -14,14 +14,15 @@
 //! - bebês contam na capacidade física (sem isenção automática);
 //! - pets não filtram — devolvemos `aviso` objetivo.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
 use chrono::{Datelike, Days, Months, NaiveDate};
 
 use crate::dto::reservas::{
     BuscaAcomodacaoOut, BuscaAlternativaOut, BuscaDateInput, BuscaHospedesInput, BuscaPublicaInput,
-    BuscaPublicaResponse, StayPresetInput, TOLERANCIAS_VALIDAS,
+    BuscaPublicaResponse, DiariaPublicaOut, DiariasCalendarioQuery, StayPresetInput,
+    TOLERANCIAS_VALIDAS,
 };
 use crate::error::AppResult;
 use clarituz_domain::ports::{CmsRepository, ReservaRepository};
@@ -56,6 +57,27 @@ struct Candidato {
 impl BuscaReservaService {
     pub fn new(reservas: Arc<dyn ReservaRepository>, cms: Arc<dyn CmsRepository>) -> Self {
         Self { reservas, cms }
+    }
+
+    pub async fn diarias_calendario(
+        &self,
+        consulta: DiariasCalendarioQuery,
+    ) -> AppResult<BTreeMap<NaiveDate, Decimal>> {
+        let hoje = time::hoje();
+        let horizonte = hoje + Months::new(HORIZONTE_MESES);
+        if consulta.inicio < hoje
+            || consulta.fim > horizonte + Days::new(1)
+            || !(1..=62).contains(&(consulta.fim - consulta.inicio).num_days())
+            || !(1..=MAX_PESSOAS).contains(&consulta.hospedes)
+        {
+            return Err(DomainError::validacao("Datas ou ocupação inválidas para consultar diárias.").into());
+        }
+        let janela = PeriodoEstadia::new(consulta.inicio, consulta.fim)?;
+        let diarias = self
+            .reservas
+            .menores_diarias_publicadas(janela, consulta.hospedes, consulta.acomodacao_slug.as_deref())
+            .await?;
+        Ok(diarias.into_iter().map(|(dia, valor)| (dia, money::round2(valor))).collect())
     }
 
     pub async fn buscar(&self, input: BuscaPublicaInput) -> AppResult<BuscaPublicaResponse> {
@@ -109,33 +131,41 @@ impl BuscaReservaService {
                 .disponibilidade(periodo, Some(pessoas), idacomodacao, None)
                 .await?;
 
-            // Preço real do período — noite a noite com tarifa de data
-            // aplicada; `valor` vira a diária média para o "/noite".
-            let ids: Vec<i64> = disponiveis.iter().map(|a| a.id).collect();
-            let precos = self.reservas.precos_estadia(periodo, pessoas, &ids).await?;
-            let diarias = Decimal::from((c.fim - c.inicio).num_days().max(1));
-
-            let acomodacoes: Vec<BuscaAcomodacaoOut> = disponiveis
+            // As linhas do motor são a origem tanto do total quanto do
+            // detalhamento; a diária média permanece somente para o cliente legado.
+            let elegiveis: Vec<_> = disponiveis
                 .into_iter()
-                .filter(|a| a.capacidade >= pessoas)
-                .filter_map(|a| {
-                    publicadas.get(&a.id).map(|p| {
-                        let valor_total = precos
-                            .get(&a.id)
-                            .copied()
-                            .unwrap_or_else(|| a.valor * diarias);
-                        BuscaAcomodacaoOut {
-                            id: a.id,
-                            slug: p.slug.clone(),
-                            nome: p.nome.clone(),
-                            numero: p.numero,
-                            capacidade: a.capacidade,
-                            valor: money::round2(valor_total / diarias),
-                            valor_total: money::round2(valor_total),
-                        }
-                    })
-                })
+                .filter_map(|a| publicadas.get(&a.id).map(|p| (a, p)))
+                .filter(|(a, _)| a.capacidade >= pessoas)
                 .collect();
+            if elegiveis.is_empty() {
+                continue;
+            }
+            let ids: Vec<i64> = elegiveis.iter().map(|(a, _)| a.id).collect();
+            let mut precos = HashMap::<i64, Vec<DiariaPublicaOut>>::new();
+            for p in self.reservas.precos_diarios(periodo, pessoas, &ids).await? {
+                precos.entry(p.idacomodacao).or_default().push(DiariaPublicaOut {
+                    data: p.dia,
+                    valor: p.valor,
+                });
+            }
+            let noites = (c.fim - c.inicio).num_days() as u32;
+            let mut acomodacoes = Vec::with_capacity(elegiveis.len());
+            for (a, p) in elegiveis {
+                let diarias = precos.remove(&a.id).filter(|d| d.len() == noites as usize)
+                    .ok_or_else(|| DomainError::conflito("Não foi possível cotar todas as diárias. Consulte novamente."))?;
+                let valor_total: Decimal = diarias.iter().map(|d| d.valor).sum();
+                acomodacoes.push(BuscaAcomodacaoOut {
+                    id: a.id,
+                    slug: p.slug.clone(),
+                    nome: p.nome.clone(),
+                    numero: p.numero,
+                    capacidade: a.capacidade,
+                    valor: money::round2(valor_total / Decimal::from(noites)),
+                    valor_total: money::round2(valor_total),
+                    diarias,
+                });
+            }
 
             if !acomodacoes.is_empty() {
                 alternativas.push(BuscaAlternativaOut {

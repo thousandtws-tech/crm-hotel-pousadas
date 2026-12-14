@@ -17,7 +17,8 @@ import {
   rotuloProvedor,
 } from './integracoes.const';
 
-const PROVEDORES: M.ProvedorPagamento[] = ['stripe', 'pagbank', 'mercadopago'];
+type ProvedorDetalhe = M.ProvedorPagamento | 'serpro';
+const PROVEDORES: ProvedorDetalhe[] = ['stripe', 'pagbank', 'mercadopago', 'serpro'];
 const AMBIENTES: M.AmbienteIntegracao[] = ['producao', 'teste'];
 
 /**
@@ -33,7 +34,8 @@ export abstract class IntegracaoDetalheStore {
   private readonly fb = inject(FormBuilder);
 
   /** `:provedor` e `:ambiente` da rota — via withComponentInputBinding. */
-  readonly provedor = input<M.ProvedorPagamento>('stripe');
+  readonly provedor = input<ProvedorDetalhe>('stripe');
+  protected readonly eSerpro = computed(() => this.provedor() === 'serpro');
   readonly ambiente = input<M.AmbienteIntegracao>('producao');
   protected readonly i = signal<M.IntegracaoView | null>(null);
   protected readonly eventos = signal<M.EventoIntegracaoView[]>([]);
@@ -103,7 +105,7 @@ export abstract class IntegracaoDetalheStore {
         for (const k of Object.keys(this.controles)) this.controle(k).setValue('');
         this.limpar.set({});
         this.carregando.set(false);
-        this.carregarEventos();
+        if (!this.eSerpro()) this.carregarEventos();
       },
       error: () => {
         this.carregando.set(false);
@@ -202,6 +204,7 @@ export abstract class IntegracaoDetalheStore {
   protected definirPadrao(): void {
     const i = this.i();
     if (!i) return;
+    if (i.provedor === 'serpro') return;
     this.definindo.set(true);
     this.api.definirPadrao(i.provedor, i.ambiente).subscribe({
       next: () => {

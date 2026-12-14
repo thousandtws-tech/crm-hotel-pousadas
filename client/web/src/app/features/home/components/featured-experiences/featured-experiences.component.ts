@@ -16,7 +16,7 @@ import { MotionService } from '../../../../core/services/motion.service';
           <span class="type-eyebrow text-[#8A5A1E] block mb-2 sm:mb-3">
             Estrutura & Comodidades
           </span>
-          <h2 id="experiences-heading" class="type-title text-[#054054]">
+          <h2 id="experiences-heading" class="type-title text-[var(--color-ocean-deep)]">
             Lazer e conveniência para seus dias em Cabo Frio.
           </h2>
         </div>
@@ -34,7 +34,7 @@ import { MotionService } from '../../../../core/services/motion.service';
 
           <div class="exp-text-1 lg:col-span-4 space-y-4 sm:space-y-5">
             <span class="type-eyebrow block text-[#536B73]">Lazer ao Ar Livre</span>
-            <h3 class="font-serif text-3xl text-[#054054]">
+            <h3 class="font-serif text-3xl text-[var(--color-ocean-deep)]">
               Piscina externa e espaços de descanso.
             </h3>
             <p class="type-body text-sm sm:text-base text-[#536B73]">
@@ -58,7 +58,7 @@ import { MotionService } from '../../../../core/services/motion.service';
           <!-- Text on left -->
           <div class="exp-text-2 lg:col-span-5 space-y-4 sm:space-y-5 lg:order-1 order-2">
             <span class="type-eyebrow block text-[#536B73]">Hospitalidade Diária</span>
-            <h3 class="font-serif text-3xl text-[#054054]">
+            <h3 class="font-serif text-3xl text-[var(--color-ocean-deep)]">
               Café da manhã e quartos equipados.
             </h3>
             <p class="type-body text-sm sm:text-base text-[#536B73]">

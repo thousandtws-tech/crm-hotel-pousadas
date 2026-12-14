@@ -5,7 +5,11 @@ use chrono_tz::America::Sao_Paulo;
 
 /// Data de negócio "hoje" no fuso da pousada.
 pub fn hoje() -> NaiveDate {
-    Utc::now().with_timezone(&Sao_Paulo).date_naive()
+    data_local(Utc::now())
+}
+
+pub fn data_local(em: DateTime<Utc>) -> NaiveDate {
+    em.with_timezone(&Sao_Paulo).date_naive()
 }
 
 /// Instant atual em UTC.

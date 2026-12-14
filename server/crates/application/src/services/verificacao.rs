@@ -24,6 +24,7 @@ use clarituz_domain::entities::{
     AmbienteIntegracao, Integracao, ProvedorIntegracao, StatusVerificacaoIdentidade,
     VerificacaoIdentidade, VerificacaoListItem,
 };
+use clarituz_domain::enums::NivelAcesso;
 use clarituz_domain::ports::{
     CredentialVault, FuncionarioRepository, IntegracaoRepository, NovaVerificacao,
     ProvedorVerificacao, VerificacaoRepository,
@@ -45,7 +46,7 @@ pub struct MinhaVerificacao {
     pub rotulo: String,
     /// URL da sessão viva — quando existe, o usuário pode abrir/continuar.
     pub url: Option<String>,
-    /// A integração de produção exige verificação para liberar o sistema.
+    /// Contas contábeis sempre exigem KYC. Na equipe vale a configuração de produção.
     pub exigido: bool,
     /// `exigido && !aprovada` — frontend bloqueia a navegação.
     pub bloqueado: bool,
@@ -53,6 +54,8 @@ pub struct MinhaVerificacao {
     /// para nunca trancar todo mundo para fora do painel.
     pub admin: bool,
     pub aprovada: bool,
+    /// Integração de produção habilitada e com fluxo definido.
+    pub sessao_disponivel: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -176,9 +179,13 @@ impl VerificacaoService {
             .integracoes
             .buscar(ProvedorIntegracao::Didit, AmbienteIntegracao::Producao)
             .await?;
-        let exigido = integ
-            .as_ref()
-            .is_some_and(|i| i.habilitado && Self::cfg_bool(i, "exigir_verificacao"));
+        let exigido = ator.nivel == NivelAcesso::Contador
+            || integ
+                .as_ref()
+                .is_some_and(|i| i.habilitado && Self::cfg_bool(i, "exigir_verificacao"));
+        let sessao_disponivel = integ.as_ref().is_some_and(|i| {
+            i.habilitado && Self::cfg(i, "workflow_id").is_some_and(|id| !id.trim().is_empty())
+        });
 
         let v = match &integ {
             Some(i) => self.repo.atual(ator.id, i.id).await?,
@@ -201,6 +208,7 @@ impl VerificacaoService {
             bloqueado,
             admin: ator.is_admin(),
             aprovada,
+            sessao_disponivel,
         })
     }
 

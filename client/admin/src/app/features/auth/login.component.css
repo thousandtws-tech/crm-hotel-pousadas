@@ -12,7 +12,7 @@
   background:
     linear-gradient(180deg, rgba(3, 43, 56, 0.45) 0%, rgba(3, 43, 56, 0.82) 78%),
     url('https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=2400&q=90')
-      center / cover no-repeat #032b38;
+      center / cover no-repeat var(--brand-dark);
 }
 .login-image-content {
   position: relative;
@@ -116,7 +116,7 @@
   text-align: center;
   font-size: 1.75rem;
   font-weight: 700;
-  color: #054054;
+  color: var(--brand-action);
   margin: 0 0 1.5rem;
   letter-spacing: -0.02em;
 }
@@ -158,12 +158,12 @@
 }
 .login-input:focus {
   outline: none;
-  border-color: #054054;
+  border-color: var(--brand-action);
   background: #fff;
   box-shadow: 0 0 0 3px rgba(5, 64, 84, 0.1);
 }
 .form-group:focus-within .form-ico {
-  color: #054054;
+  color: var(--brand-action);
 }
 
 .alert-err {
@@ -185,7 +185,7 @@
   margin-top: 0.35rem;
   border: none;
   border-radius: 8px;
-  background: #054054;
+  background: var(--brand-action);
   color: #fff;
   font-family: inherit;
   font-size: 1rem;
@@ -208,7 +208,7 @@
   transition: transform 0.15s;
 }
 .btn-entrar:hover:not(:disabled) {
-  background: #042f3d;
+  background: var(--brand-dark);
   box-shadow: 0 8px 20px -8px rgba(5, 64, 84, 0.55);
   transform: translateY(-1px);
 }
@@ -235,7 +235,7 @@
   transition: color 0.15s;
 }
 .login-foot a:hover {
-  color: #054054;
+  color: var(--brand-action);
   text-decoration: underline;
 }
 
@@ -249,7 +249,7 @@
     background:
       linear-gradient(180deg, rgba(3, 43, 56, 0.55) 0%, rgba(3, 43, 56, 0.9) 70%),
       url('https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1600&q=85')
-        center / cover no-repeat #032b38;
+        center / cover no-repeat var(--brand-dark);
   }
   .login-foot {
     color: rgba(255, 255, 255, 0.6);

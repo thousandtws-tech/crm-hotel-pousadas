@@ -72,6 +72,7 @@ pub struct ComunicacaoService {
     pousada: String,
     lgpd: Arc<dyn LgpdRepository>,
     campanhas: Arc<dyn CampanhaRepository>,
+    marca_pdf: Arc<super::marca_pdf::MarcaPdfService>,
     /// Seleção explícita do provedor WhatsApp — `None` em testes legados.
     com_resolver: Option<Arc<dyn ComunicacaoResolver>>,
 }
@@ -92,6 +93,7 @@ impl ComunicacaoService {
         lgpd: Arc<dyn LgpdRepository>,
         campanhas: Arc<dyn CampanhaRepository>,
         com_resolver: Option<Arc<dyn ComunicacaoResolver>>,
+        marca_pdf: Arc<super::marca_pdf::MarcaPdfService>,
     ) -> Self {
         Self {
             fila,
@@ -107,6 +109,7 @@ impl ComunicacaoService {
             lgpd,
             campanhas,
             com_resolver,
+            marca_pdf,
         }
     }
 
@@ -195,7 +198,7 @@ impl ComunicacaoService {
                     // ou reenvio manual auditado).
                     if e == DomainError::Infra
                         && matches!(item.canal, CanalEnvio::Whatsapp | CanalEnvio::Sms)
-                        && item.template.starts_with(TPL_POS_RESERVA_PREFIX)
+                        && (item.template.starts_with(TPL_POS_RESERVA_PREFIX) || item.template == "atendimento_wa_resposta")
                     {
                         self.fila
                             .marcar_desconhecido(item.id, &e.to_string())
@@ -215,6 +218,15 @@ impl ComunicacaoService {
     }
 
     async fn enviar_item(&self, item: &ItemFila) -> Result<OutcomeEnvio, DomainError> {
+        if item.template == "atendimento_wa_resposta" {
+            if item.payload["janela_ate"].as_i64().unwrap_or_default() <= Utc::now().timestamp() {
+                return Ok(OutcomeEnvio::Suprimido("Janela de resposta encerrada.".into()));
+            }
+            let phone = std::env::var("WHATSAPP_PHONE_ID").ok();
+            if item.provedor.as_deref() != Some("meta") || phone.as_deref().filter(|v| !v.is_empty()) != item.payload["phone_id"].as_str() || phone.is_none() {
+                return Ok(OutcomeEnvio::Suprimido("Conta de WhatsApp não conferida.".into()));
+            }
+        }
         if item.canal == CanalEnvio::Email && self.fila.email_suprimido(&item.destino).await? {
             return Ok(OutcomeEnvio::Suprimido(
                 "destino suprimido (bounce/complaint)".into(),
@@ -431,7 +443,7 @@ impl ComunicacaoService {
     /// Link público da pré-ficha — menu "2-Check-in" e reenvios manuais.
     pub fn link_fnrh(&self, r: &ReservaAuto) -> Option<String> {
         r.token_publico
-            .map(|t| format!("{}/fnrh/{}", self.site_base, t))
+            .map(|t| format!("{}/fnrh#{}", self.site_base, t))
     }
 
     /// Link da pré-ficha — chamado na confirmação da reserva e no cron.
@@ -441,7 +453,7 @@ impl ComunicacaoService {
         let Some(token) = r.token_publico else {
             return 0;
         };
-        let link = format!("{}/fnrh/{}", self.site_base, token);
+        let link = format!("{}/fnrh#{}", self.site_base, token);
         let corpo = serde_json::json!({
             "assunto": format!("Complete sua ficha de hospedagem — {}", self.pousada),
             "html": self.html_fnrh(r, &link),
@@ -458,7 +470,7 @@ impl ComunicacaoService {
 
     async fn enviar_checkout(&self, r: &ReservaAuto) {
         let Some(token) = r.token_publico else { return };
-        let link = format!("{}/checkout-online/{}", self.site_base, token);
+        let link = format!("{}/checkout-online#{}", self.site_base, token);
         let corpo = serde_json::json!({
             "assunto": format!("Lembrete de check-out — {}", self.pousada),
             "html": self.html_checkout(r, &link),
@@ -489,7 +501,7 @@ impl ComunicacaoService {
 
     /// Pesquisa pós-estadia — link único por avaliação (token próprio).
     pub async fn enviar_pesquisa(&self, r: &ReservaAuto, av: &Avaliacao, lembrete: bool) {
-        let link = format!("{}/avaliacao/{}", self.site_base, av.token);
+        let link = format!("{}/avaliacao#{}", self.site_base, av.token);
         let assunto = if lembrete {
             format!("Como foi sua estadia? — {}", self.pousada)
         } else {
@@ -988,7 +1000,7 @@ impl ComunicacaoService {
             let _ = write!(
                 s,
                 "\n\nAdiante seu check-in preenchendo a ficha de hospedagem \
-                 (dados + foto do documento): {}/fnrh/{}",
+                 (dados + foto do documento): {}/fnrh#{}",
                 self.site_base, token
             );
         }
@@ -1024,7 +1036,7 @@ impl ComunicacaoService {
     /// (adivinhar o Nº da reserva não revela nada).
     fn link_portal(&self, r: &ReservaPosReserva) -> Option<String> {
         r.token_publico
-            .map(|t| format!("{}/portal/{}", self.site_base, t))
+            .map(|t| format!("{}/portal#{}", self.site_base, t))
     }
 
     /// Envelope HTML simples — quebras de linha viram <br> (mesmo
@@ -1370,7 +1382,8 @@ impl ComunicacaoService {
     /// PDF legível dos dados do titular — baixado direto pelo portal.
     pub async fn lgpd_pdf_publico(&self, token: uuid::Uuid) -> AppResult<Vec<u8>> {
         let export = self.export_por_token(token).await?;
-        crate::services::lgpd_pdf::render_export(&export, &self.pousada)
+        let marca = self.marca_pdf.carregar(&self.pousada).await;
+        crate::services::lgpd_pdf::render_export(&export, &marca)
     }
 
     /// Enfileira o documento do titular — e-mail com PDF anexo ou
@@ -1392,7 +1405,8 @@ impl ComunicacaoService {
             }
         };
         let export = self.lgpd.exportar_cliente(r.idcliente).await?;
-        let pdf = crate::services::lgpd_pdf::render_export(&export, &self.pousada)?;
+        let marca = self.marca_pdf.carregar(&self.pousada).await;
+        let pdf = crate::services::lgpd_pdf::render_export(&export, &marca)?;
         let pdf_b64 = {
             use base64::Engine;
             base64::engine::general_purpose::STANDARD.encode(&pdf)

@@ -1,6 +1,6 @@
 // Lógica e estado de foto-capture — separada da camada de UI (foto-capture.component.ts).
 // O componente herda os membros; templates e comportamento não mudam.
-import { ElementRef, OnDestroy, OnInit, computed, signal } from '@angular/core';
+import { DestroyRef, ElementRef, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import type { InputSignal, OutputEmitterRef, Signal } from '@angular/core';
 import { Directive } from '@angular/core';
 
@@ -16,6 +16,7 @@ const QUALIDADE_JPEG = 0.85;
 @Directive()
 export abstract class FotoCaptureStore implements OnInit, OnDestroy {
   declare protected readonly modo: InputSignal<ModoCaptura>;
+  declare protected readonly passaporte: InputSignal<boolean>;
   declare protected readonly confirmada: OutputEmitterRef<Blob>;
   declare protected readonly cancelada: OutputEmitterRef<void>;
   declare protected readonly video: Signal<ElementRef<HTMLVideoElement> | undefined>;
@@ -28,10 +29,11 @@ export abstract class FotoCaptureStore implements OnInit, OnDestroy {
   protected readonly preview = signal<string | null>(null);
 
   protected readonly titulo = computed(() =>
-    this.modo() === 'documento' ? 'Digitalizar documento' : 'Foto do cliente',
+    this.passaporte() ? 'Ler passaporte' : this.modo() === 'documento' ? 'Digitalizar documento' : 'Foto do cliente',
   );
 
   private stream: MediaStream | null = null;
+  private readonly destroyRef = inject(DestroyRef);
   private blob: Blob | null = null;
 
   ngOnInit(): void {
@@ -46,14 +48,20 @@ export abstract class FotoCaptureStore implements OnInit, OnDestroy {
     this.estado.set('iniciando');
     this.erroMsg.set('');
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: this.modo() === 'documento' ? 'environment' : 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
         audio: false,
       });
+      if (this.destroyRef.destroyed) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      this.stream = stream;
       const el = this.video()?.nativeElement;
       if (el) el.srcObject = this.stream;
       this.estado.set('ativa');
     } catch (e) {
+      if (this.destroyRef.destroyed) return;
       this.stream = null;
       this.erroMsg.set(this.mensagemErro(e));
       this.estado.set('erro');
@@ -87,7 +95,7 @@ export abstract class FotoCaptureStore implements OnInit, OnDestroy {
     ctx.drawImage(v, sx, sy, cw, ch, 0, 0, outW, outH);
     canvas.toBlob(
       (b) => {
-        if (!b) return;
+        if (!b || this.destroyRef.destroyed) return;
         this.blob = b;
         this.liberarPreview();
         this.preview.set(URL.createObjectURL(b));

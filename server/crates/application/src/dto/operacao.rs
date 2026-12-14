@@ -46,6 +46,8 @@ pub struct NovaTarefaInput {
 
 #[derive(Debug, Deserialize)]
 pub struct NovoLoteInput {
+    pub idfornecedor: Option<i64>,
+    #[serde(default)]
     pub fornecedor: String,
     pub competencia: Option<chrono::NaiveDate>,
     pub qtd_itens: i32,
@@ -90,6 +92,10 @@ pub struct StatusTarefaInput {
 #[derive(Debug, Deserialize)]
 pub struct DevolverLoteInput {
     pub qtd_devolvida: i32,
+    pub devolvido_antes: Option<i32>,
+    #[serde(default)]
+    pub qtd_separada: i32,
+    pub motivo_separacao: Option<String>,
     pub custo_centavos: Option<i64>,
 }
 

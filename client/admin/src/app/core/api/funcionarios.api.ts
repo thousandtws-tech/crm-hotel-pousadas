@@ -17,6 +17,10 @@ export class FuncionariosApi extends ApiHttp {
     return this.post<M.Funcionario>('/funcionarios', input);
   }
 
+  criarContador(input: Pick<M.FuncionarioInput, 'nome' | 'login' | 'senha'>) {
+    return this.post<M.Funcionario>('/contabilidade/acessos', input);
+  }
+
   atualizarFuncionario(id: number, input: M.FuncionarioUpdate) {
     return this.put<M.Funcionario>(`/funcionarios/${id}`, input);
   }

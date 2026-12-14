@@ -95,10 +95,15 @@ pub trait GovernancaRepository: Send + Sync {
         &self,
         id: i64,
         qtd_devolvida: i32,
+        devolvido_antes: Option<i32>,
+        qtd_separada: i32,
+        motivo_separacao: Option<&str>,
         custo_centavos: Option<i64>,
+        registrado_por: i64,
     ) -> Result<LavanderiaLote, DomainError>;
+    async fn lav_reinspecionar(&self, id: i64, qtd: i32, separadas_antes: i32, motivo: &str, ator: i64) -> Result<LavanderiaLote, DomainError>;
     /// Fecha o mês: marca lotes e gera conta a pagar consolidada.
-    async fn lav_fechar_competencia(&self, competencia: NaiveDate) -> Result<i64, DomainError>;
+    async fn lav_fechar_competencia(&self, competencia: NaiveDate, idfornecedor: Option<i64>, vencimento: Option<NaiveDate>, total_conferido: Option<i64>) -> Result<i64, DomainError>;
     async fn enxoval_mov(&self, limite: i64) -> Result<Vec<EnxovalMov>, DomainError>;
     async fn enxoval_registrar(&self, m: &NovoMovEnxoval) -> Result<(), DomainError>;
     /// Posição por tipo de peça (entradas - saídas).
@@ -118,6 +123,7 @@ pub struct NovaTarefa {
 
 #[derive(Debug, Clone)]
 pub struct NovoLote {
+    pub idfornecedor: Option<i64>,
     pub fornecedor: String,
     pub competencia: NaiveDate,
     pub qtd_itens: i32,

@@ -12,7 +12,7 @@
   margin: 0;
   font-size: 1.5rem;
   font-weight: 600;
-  color: #054054;
+  color: var(--brand-action);
   letter-spacing: -0.02em;
 }
 .fin-sub {
@@ -45,7 +45,7 @@
 .kpi-num {
   font-size: 1.25rem;
   font-weight: 600;
-  color: #054054;
+  color: var(--brand-action);
   line-height: 1;
   letter-spacing: 0;
   font-variant-numeric: tabular-nums;
@@ -85,7 +85,7 @@
   margin: 0;
   font-size: 1rem;
   font-weight: 600;
-  color: #054054;
+  color: var(--brand-action);
 }
 .card-head small {
   font-size: 0.75rem;
@@ -100,7 +100,7 @@
   font-size: 0.875rem;
 }
 .tab thead th {
-  background: #f4f8fa;
+  background: var(--brand-surface);
   color: #40525d;
   font-size: 0.75rem;
   font-weight: 600;
@@ -128,15 +128,15 @@
 }
 .dre .l-subtotal td {
   font-weight: 600;
-  color: #054054;
-  background: #f4f8fa;
+  color: var(--brand-action);
+  background: var(--brand-surface);
   border-top: 1px solid #dbe4e9;
 }
 .dre .l-destaque td {
   font-weight: 600;
-  color: #054054;
+  color: var(--brand-action);
   background: #eaf4f0;
-  border-top: 2px solid #1a6f8a;
+  border-top: 2px solid var(--brand-secondary);
   font-size: 1rem;
 }
 .cod {

@@ -1,7 +1,7 @@
 use crate::http::error::ApiError as AppError;
 use crate::http::state::AppState;
 use axum::body::Bytes;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{header, HeaderMap, HeaderName, StatusCode};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::Json;
@@ -13,6 +13,7 @@ use clarituz_application::dto::{
 use clarituz_domain::entities::{
     AcomodacaoCms, AcomodacaoCmsView, AcomodacaoMidia, AcomodacaoPublica,
 };
+use clarituz_domain::enums::PagamentoReservaSite;
 use clarituz_domain::events::EventoApp;
 use clarituz_domain::DomainError;
 use std::convert::Infallible;
@@ -269,6 +270,28 @@ pub async fn publico_criar_reserva(
     ctx: clarituz_application::actor::RequestCtx,
     Json(input): Json<ReservaPublicaInput>,
 ) -> Result<(StatusCode, Json<ReservaPublicaOutput>), AppError> {
+    if input.unidade_exata {
+        let unidade = s.services.cms.listar_publicadas().await?.into_iter().any(|a| {
+            Some(a.id) == input.idacomodacao &&
+                input.slug.as_deref().is_none_or(|slug| slug == a.slug)
+        });
+        if !unidade {
+            return Err(DomainError::validacao("A unidade escolhida não está disponível no catálogo.").into());
+        }
+    }
+    // Verifique a opção antes de criar cadastro ou travar inventário.
+    match input.pagamento {
+        Some(PagamentoReservaSite::Pix) if s.services.pix.dados().await?.is_none() => {
+            return Err(DomainError::regra("Pix direto indisponível neste momento.").into());
+        }
+        Some(PagamentoReservaSite::Recepcao)
+            if s.services.estabelecimento.obter().await?
+                .is_some_and(|e| !e.pagamento_recepcao_ativo) =>
+        {
+            return Err(DomainError::regra("A opção de pagamento na recepção está indisponível.").into());
+        }
+        _ => {}
+    }
     Ok((
         StatusCode::CREATED,
         Json(
@@ -289,4 +312,11 @@ pub async fn publico_busca_disponibilidade(
     Json(input): Json<clarituz_application::dto::reservas::BuscaPublicaInput>,
 ) -> Result<Json<clarituz_application::dto::reservas::BuscaPublicaResponse>, AppError> {
     Ok(Json(s.services.reserva_busca.buscar(input).await?))
+}
+
+pub async fn publico_diarias_calendario(
+    State(s): State<AppState>,
+    Query(consulta): Query<clarituz_application::dto::reservas::DiariasCalendarioQuery>,
+) -> Result<impl axum::response::IntoResponse, AppError> {
+    Ok(Json(s.services.reserva_busca.diarias_calendario(consulta).await?))
 }

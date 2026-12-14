@@ -24,16 +24,10 @@ pub struct Acomodacao {
     pub descricao: Option<String>,
     pub cor: String,
     pub ativo: bool,
-    /// TRUE = unidade sintética que abrange todas as físicas (pousada inteira):
-    /// reservá-la indisponibiliza as demais e qualquer reserva/bloqueio em
-    /// unidade física a indisponibiliza — expande o overlap nas consultas.
     pub abrange_todas: bool,
     pub version: i64,
     pub criado_em: DateTime<Utc>,
     pub atualizado_em: DateTime<Utc>,
-    /// Diária "a partir de" vigente hoje — tarifa_periodo > menor faixa de
-    /// ocupação vigente em dia de semana > `valor` base. Só populada nos
-    /// SELECTs (RETURNING não admite subconsulta); `valor` segue a base.
     #[sqlx(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub diaria_vigente: Option<Decimal>,
@@ -66,9 +60,7 @@ pub struct TarifaOcupacao {
     pub idtipo_acomodacao: i64,
     pub hospedes: i32,
     pub valor: Decimal,
-    /// TRUE = noites de sexta e sábado; FALSE = domingo a quinta.
     pub fim_semana: bool,
-    /// Janela de vigência (ambos NULL = regra permanente).
     pub inicio: Option<NaiveDate>,
     pub fim: Option<NaiveDate>,
     pub rotulo: Option<String>,
@@ -76,8 +68,6 @@ pub struct TarifaOcupacao {
     pub atualizado_em: DateTime<Utc>,
 }
 
-/// Diária diferenciada para noites de um período — fds, feriados,
-/// alta temporada. Sobrepõe a tarifa por ocupação e a tarifa base.
 #[derive(Debug, Clone, FromRow, Serialize)]
 pub struct TarifaPeriodo {
     pub id: i64,

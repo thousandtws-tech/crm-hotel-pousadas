@@ -13,7 +13,7 @@
   margin: 0;
   font-size: 1.5rem;
   font-weight: 600;
-  color: #054054;
+  color: var(--brand-action);
   letter-spacing: -0.02em;
 }
 .pg-sub {
@@ -55,8 +55,8 @@
   height: 17px;
 }
 .btn-tour:hover {
-  border-color: #054054;
-  color: #054054;
+  border-color: var(--brand-action);
+  color: var(--brand-action);
 }
 
 /* ---------- banners ---------- */
@@ -96,7 +96,7 @@
   align-items: center;
   justify-content: center;
   background: #eef4f6;
-  color: #054054;
+  color: var(--brand-action);
 }
 .pg-banner-ic mat-icon {
   font-size: 1.25rem;
@@ -106,7 +106,7 @@
 .pg-banner strong {
   display: block;
   font-size: 0.875rem;
-  color: #054054;
+  color: var(--brand-action);
   margin-bottom: 3px;
 }
 .pg-banner p {
@@ -140,7 +140,7 @@
 .pg-est-num {
   font-size: 1.5rem;
   font-weight: 600;
-  color: #054054;
+  color: var(--brand-action);
   line-height: 1;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
@@ -188,7 +188,7 @@
     box-shadow 0.15s;
 }
 .pg-busca.foco {
-  border-color: #054054;
+  border-color: var(--brand-action);
   box-shadow: 0 0 0 3px rgba(5, 64, 84, 0.1);
 }
 .pg-busca-icone {
@@ -232,7 +232,7 @@
   height: 14px;
 }
 .pg-limpar:hover {
-  background: #d7e0e6;
+  background: var(--brand-hover-strong);
 }
 .pg-contagem {
   font-size: 0.75rem;
@@ -251,7 +251,7 @@
   font-size: 0.875rem;
 }
 .pg-tabela thead th {
-  background: #f4f8fa;
+  background: var(--brand-surface);
   color: #40525d;
   font-size: 0.75rem;
   font-weight: 600;
@@ -275,7 +275,7 @@
 }
 .td-cod {
   font-weight: 600;
-  color: #054054;
+  color: var(--brand-action);
   white-space: nowrap;
 }
 .td-cod mat-icon {
@@ -288,7 +288,7 @@
 }
 .td-id {
   font-weight: 600;
-  color: #054054;
+  color: var(--brand-action);
 }
 .pg-cell {
   display: flex;
@@ -301,7 +301,7 @@
   height: 34px;
   border-radius: 50%;
   flex-shrink: 0;
-  background: linear-gradient(135deg, #1a6f8a, #4b95ab);
+  background: linear-gradient(135deg, var(--brand-secondary), var(--brand-wave));
   color: #fff;
   display: inline-flex;
   align-items: center;
@@ -312,7 +312,7 @@
 }
 .pg-cell-nome {
   font-weight: 600;
-  color: #054054;
+  color: var(--brand-action);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -355,8 +355,8 @@
   height: 16px;
 }
 .acao-btn:hover {
-  border-color: #054054;
-  color: #054054;
+  border-color: var(--brand-action);
+  color: var(--brand-action);
 }
 .acao-btn.perigo:hover {
   border-color: #b3261e;
@@ -392,7 +392,7 @@
   align-items: center;
   gap: 8px;
   font-weight: 600;
-  color: #054054;
+  color: var(--brand-action);
 }
 .pg-forma-nome mat-icon {
   font-size: 1rem;
@@ -491,7 +491,7 @@
   margin: 0;
   font-size: 1rem;
   font-weight: 600;
-  color: #054054;
+  color: var(--brand-action);
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -500,7 +500,7 @@
   font-size: 1.125rem;
   width: 19px;
   height: 19px;
-  color: #054054;
+  color: var(--brand-action);
 }
 .modal-head .close {
   border: none;
@@ -516,7 +516,7 @@
   padding: 0;
 }
 .modal-head .close:hover {
-  background: #d7e0e6;
+  background: var(--brand-hover-strong);
 }
 .modal-head .close mat-icon {
   font-size: 16px;
@@ -531,7 +531,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  background: #f4f8fa;
+  background: var(--brand-surface);
   border: 1px dashed #c5d6de;
   border-radius: 10px;
   padding: 8px 12px;
@@ -544,7 +544,7 @@
   border-radius: 8px;
   flex-shrink: 0;
   background: #eef4f6;
-  color: #054054;
+  color: var(--brand-action);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -561,7 +561,7 @@
 }
 .pg-novo-txt strong {
   font-size: 0.875rem;
-  color: #054054;
+  color: var(--brand-action);
 }
 .pg-novo-txt small {
   font-size: 0.75rem;
@@ -577,7 +577,7 @@
   border: 1px solid #d7e0e6;
   border-radius: 999px;
   background: #eef4f6;
-  color: #054054;
+  color: var(--brand-action);
   padding: 5px 12px;
   font-size: 0.8125rem;
   font-weight: 600;
@@ -588,7 +588,7 @@
     background 0.15s;
 }
 .st-chip:hover {
-  border-color: #054054;
+  border-color: var(--brand-action);
 }
 .st-chip.off {
   background: #f4f6f8;

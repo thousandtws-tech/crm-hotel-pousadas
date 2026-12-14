@@ -7,7 +7,7 @@ use async_trait::async_trait;
 use clarituz_domain::entities::{
     Acomodacao, EnderecoEstabelecimento, Estabelecimento, FormaPagamento, Frigobar, ItemFrigobar,
     NovoLog, Quarto, TarifaHistorico, TarifaOcupacao, TarifaPeriodo, TipoAcomodacao,
-    VagaEstacionamento,
+    VagaEstacionamento, AlteracaoLogo, DadosIdentidadeVisual, IdentidadeVisual,
 };
 use clarituz_domain::ports::{
     AcomodacaoRepository, AtualizaAcomodacao, DadosEndereco, DadosEstabelecimento,
@@ -1228,6 +1228,65 @@ impl PgEstabelecimentoRepository {
 
 #[async_trait]
 impl EstabelecimentoRepository for PgEstabelecimentoRepository {
+    async fn identidade(&self) -> Result<IdentidadeVisual, DomainError> {
+        sqlx::query_as::<_, IdentidadeVisual>(IDENTIDADE_VISUAL_SQL)
+            .fetch_one(&self.pool)
+            .await
+            .map_err(map_db_err)
+    }
+
+    async fn salvar_identidade(
+        &self,
+        dados: &DadosIdentidadeVisual,
+        logo: AlteracaoLogo,
+        icone: AlteracaoLogo,
+        log: NovoLog,
+    ) -> Result<IdentidadeVisual, DomainError> {
+        let mut tx = self.pool.begin().await.map_err(map_db_err)?;
+        let (alterar_icone, icone_caminho) = match icone {
+            AlteracaoLogo::Manter => (false, None),
+            AlteracaoLogo::Restaurar => (true, None),
+            AlteracaoLogo::Substituir { caminho, .. } => (true, Some(caminho)),
+        };
+        let atualizado = sqlx::query(
+            "UPDATE identidade_visual SET nome=$1, primaria=$2, secundaria=$3, destaque=$4,
+             aparencia=COALESCE($6, aparencia),
+             icone_caminho=CASE WHEN $7 THEN $8 ELSE icone_caminho END,
+             icone_versao=CASE WHEN NOT $7 THEN icone_versao WHEN $8 IS NULL THEN NULL ELSE version+1 END,
+             version=version+1 WHERE unica AND version=$5",
+        )
+        .bind(&dados.nome)
+        .bind(&dados.primaria)
+        .bind(&dados.secundaria)
+        .bind(&dados.destaque)
+        .bind(dados.version)
+        .bind(dados.aparencia.as_ref().map(sqlx::types::Json))
+        .bind(alterar_icone)
+        .bind(icone_caminho)
+        .execute(&mut *tx)
+        .await
+        .map_err(map_db_err)?;
+        if atualizado.rows_affected() == 0 {
+            return Err(DomainError::conflito(
+                "A identidade foi atualizada em outra sessão. Consulte a versão atual antes de publicar.",
+            ));
+        }
+        match logo {
+            AlteracaoLogo::Manter => {}
+            AlteracaoLogo::Restaurar => atualizar_logo(&mut tx, None).await?,
+            AlteracaoLogo::Substituir { nome, caminho } => {
+                atualizar_logo(&mut tx, Some((&nome, &caminho))).await?;
+            }
+        }
+        audit::gravar(&mut *tx, &log).await?;
+        let identidade = sqlx::query_as::<_, IdentidadeVisual>(IDENTIDADE_VISUAL_SQL)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(map_db_err)?;
+        tx.commit().await.map_err(map_db_err)?;
+        Ok(identidade)
+    }
+
     async fn obter(&self) -> Result<Option<Estabelecimento>, DomainError> {
         sqlx::query_as::<_, Estabelecimento>(
             "SELECT id, cnpj, razao_social, site, email, telefone, celular,
@@ -1474,16 +1533,11 @@ impl EstabelecimentoRepository for PgEstabelecimentoRepository {
         log: NovoLog,
     ) -> Result<(), DomainError> {
         let mut tx = self.pool.begin().await.map_err(map_db_err)?;
-        sqlx::query("DELETE FROM logo_estabelecimento")
+        sqlx::query("UPDATE identidade_visual SET version=version+1 WHERE unica")
             .execute(&mut *tx)
             .await
             .map_err(map_db_err)?;
-        sqlx::query("INSERT INTO logo_estabelecimento (nome, caminho) VALUES ($1, $2)")
-            .bind(nome)
-            .bind(caminho)
-            .execute(&mut *tx)
-            .await
-            .map_err(map_db_err)?;
+        atualizar_logo(&mut tx, Some((nome, caminho))).await?;
         audit::gravar(&mut *tx, &log).await?;
         tx.commit().await.map_err(map_db_err)?;
         Ok(())
@@ -1497,4 +1551,28 @@ impl EstabelecimentoRepository for PgEstabelecimentoRepository {
         .await
         .map_err(map_db_err)
     }
+}
+
+const IDENTIDADE_VISUAL_SQL: &str = "SELECT nome, primaria, secundaria, destaque, version, aparencia,
+    icone_caminho, icone_versao,
+    (SELECT id FROM logo_estabelecimento ORDER BY id DESC LIMIT 1) AS logo_versao
+    FROM identidade_visual WHERE unica";
+
+async fn atualizar_logo(
+    conexao: &mut sqlx::PgConnection,
+    arquivo: Option<(&str, &str)>,
+) -> Result<(), DomainError> {
+    sqlx::query("DELETE FROM logo_estabelecimento")
+        .execute(&mut *conexao)
+        .await
+        .map_err(map_db_err)?;
+    if let Some((nome, caminho)) = arquivo {
+        sqlx::query("INSERT INTO logo_estabelecimento (nome, caminho) VALUES ($1, $2)")
+            .bind(nome)
+            .bind(caminho)
+            .execute(&mut *conexao)
+            .await
+            .map_err(map_db_err)?;
+    }
+    Ok(())
 }

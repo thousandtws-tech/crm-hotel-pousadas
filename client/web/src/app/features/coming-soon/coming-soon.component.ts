@@ -1,3 +1,4 @@
+import { IdentidadeVisualService } from '../../core/services/identidade-visual.service';
 import { Component, inject } from '@angular/core';
 import { Meta } from '@angular/platform-browser';
 import { HOTEL_CONFIG } from '../../core/config/hotel-config';
@@ -19,7 +20,7 @@ import { WhatsappFloatComponent } from '../../shared/components/whatsapp-float/w
       <div class="overlay" aria-hidden="true"></div>
 
       <section class="conteudo">
-        <img src="/logo.svg" alt="Pousada Espírito do Mar" class="marca" />
+        <img [src]="identidade.logo()" (error)="identidade.usarLogoPadrao()" [alt]="identidade.nome()" class="marca" />
 
         <h1>Em breve, uma nova experiência à beira-mar.</h1>
 
@@ -40,7 +41,7 @@ import { WhatsappFloatComponent } from '../../shared/components/whatsapp-float/w
       justify-content: center;
       position: relative;
       overflow: hidden;
-      background: #032b38;
+      background: var(--color-ocean-dark);
       padding: 3rem 1.5rem;
     }
     .fundo {
@@ -99,6 +100,7 @@ import { WhatsappFloatComponent } from '../../shared/components/whatsapp-float/w
   `,
 })
 export class ComingSoonComponent {
+  protected readonly identidade = inject(IdentidadeVisualService);
   private readonly seo = inject(SeoService);
   private readonly meta = inject(Meta);
 

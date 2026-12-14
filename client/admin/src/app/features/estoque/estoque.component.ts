@@ -3,7 +3,6 @@ import { Component } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatIconModule } from '@angular/material/icon';
-import { RouterLink } from '@angular/router';
 import { MatSelectModule } from '@angular/material/select';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { num } from '@core/utils/num.utils';
@@ -20,7 +19,6 @@ import { EstoqueStore } from './estoque.store';
     MatSelectModule,
     MatFormFieldModule,
     ReactiveFormsModule,
-    RouterLink,
     DataGridComponent,
   ],
   templateUrl: './estoque.component.html',

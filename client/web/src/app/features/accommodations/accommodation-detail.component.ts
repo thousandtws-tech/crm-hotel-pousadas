@@ -20,14 +20,14 @@ import { MotionService } from '../../core/services/motion.service';
   template: `
     @if (accommodation(); as acc) {
       <!-- Room Hero Section -->
-      <section class="detail-hero relative pt-28 pb-12 sm:pt-32 sm:pb-14 lg:pt-36 lg:pb-16 bg-[#032B38] text-white overflow-hidden">
+      <section class="detail-hero relative pt-28 pb-12 sm:pt-32 sm:pb-14 lg:pt-36 lg:pb-16 bg-[var(--color-ocean-dark)] text-white overflow-hidden">
         <div class="absolute inset-0 z-0">
           <img
             [src]="activeHeroImage()"
             [alt]="acc.name + ' (imagem ilustrativa)'"
             class="detail-hero-img w-full h-full object-cover object-center filter brightness-[0.6] transition duration-700"
           />
-          <div class="absolute inset-0 bg-gradient-to-t from-[#032B38] via-[#032B38]/45 to-transparent"></div>
+          <div class="absolute inset-0 bg-gradient-to-t from-[var(--color-ocean-dark)] via-[var(--color-ocean-dark)]/45 to-transparent"></div>
         </div>
 
         <div class="detail-hero-content relative z-10 container-editorial flex flex-col items-start">
@@ -61,15 +61,15 @@ import { MotionService } from '../../core/services/motion.service';
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 py-4 sm:py-5 border-y border-[#DCE6EA] mb-8 sm:mb-10">
                 <div>
                   <span class="type-caption block text-[#536B73] mb-1">Capacidade</span>
-                  <span class="text-sm font-medium text-[#054054]">Até {{ acc.guests }} hóspedes</span>
+                  <span class="text-sm font-medium text-[var(--color-ocean-deep)]">Até {{ acc.guests }} hóspedes</span>
                 </div>
                 <div>
                   <span class="type-caption block text-[#536B73] mb-1">Configuração</span>
-                  <span class="text-sm font-medium text-[#054054]">{{ acc.beds }}</span>
+                  <span class="text-sm font-medium text-[var(--color-ocean-deep)]">{{ acc.beds }}</span>
                 </div>
                 <div>
                   <span class="type-caption block text-[#536B73] mb-1">Característica</span>
-                  <span class="text-sm font-medium text-[#054054]">{{ acc.view }}</span>
+                  <span class="text-sm font-medium text-[var(--color-ocean-deep)]">{{ acc.view }}</span>
                 </div>
               </div>
 
@@ -101,7 +101,7 @@ import { MotionService } from '../../core/services/motion.service';
                       type="button"
                       (click)="activeHeroImage.set(img)"
                       class="relative aspect-[16/10] overflow-hidden border transition duration-200 focus:outline-none cursor-pointer"
-                      [class]="activeHeroImage() === img ? 'border-[#054054] opacity-100 ring-1 ring-[#054054]' : 'border-[#DCE6EA] opacity-60 hover:opacity-100'"
+                      [class]="activeHeroImage() === img ? 'border-[var(--color-ocean-deep)] opacity-100 ring-1 ring-[var(--color-ocean-deep)]' : 'border-[#DCE6EA] opacity-60 hover:opacity-100'"
                       [attr.aria-label]="'Ver foto ' + (idx + 1)"
                     >
                       <img [src]="img" [alt]="acc.name + ' miniatura ' + (idx + 1)" class="w-full h-full object-cover" />
@@ -128,13 +128,13 @@ import { MotionService } from '../../core/services/motion.service';
 
               <!-- Editorial Narrative Description -->
               <div class="mb-8 sm:mb-10 pb-8 sm:pb-10 border-b border-[#DCE6EA]">
-                <h2 class="font-serif text-2xl sm:text-3xl text-[#054054] mb-4">Sobre a acomodação</h2>
+                <h2 class="font-serif text-2xl sm:text-3xl text-[var(--color-ocean-deep)] mb-4">Sobre a acomodação</h2>
                 <div class="space-y-4 type-body text-base">
                   <p>{{ acc.description }}</p>
                 </div>
 
                 @if (acc.editorialQuote) {
-                  <blockquote class="pl-6 border-l-2 border-[#DDA554] font-serif text-lg text-[#054054] my-6">
+                  <blockquote class="pl-6 border-l-2 border-[var(--color-gold)] font-serif text-lg text-[var(--color-ocean-deep)] my-6">
                     “{{ acc.editorialQuote }}”
                   </blockquote>
                 }
@@ -142,11 +142,11 @@ import { MotionService } from '../../core/services/motion.service';
 
               <!-- Amenities List -->
               <div class="mb-8 sm:mb-10">
-                <h2 class="font-serif text-2xl sm:text-3xl text-[#054054] mb-4">Comodidades da Categoria</h2>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-y-3 gap-x-8 text-sm text-[#054054]">
+                <h2 class="font-serif text-2xl sm:text-3xl text-[var(--color-ocean-deep)] mb-4">Comodidades da Categoria</h2>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-y-3 gap-x-8 text-sm text-[var(--color-ocean-deep)]">
                   @for (amenity of acc.amenities; track amenity.id) {
                     <div class="flex items-center gap-3 py-2 border-b border-[#DCE6EA]">
-                      <span class="w-1.5 h-1.5 rounded-full bg-[#DDA554]"></span>
+                      <span class="w-1.5 h-1.5 rounded-full bg-[var(--color-gold)]"></span>
                       <span class="font-normal">{{ amenity.name }}</span>
                     </div>
                   }
@@ -162,7 +162,7 @@ import { MotionService } from '../../core/services/motion.service';
                 <div class="flex items-baseline justify-between mb-5 pb-5 border-b border-[#DCE6EA]">
                   <div>
                     <span class="type-caption block text-[#536B73]">Tarifas para o período</span>
-                    <span class="font-serif text-2xl text-[#054054] font-bold">
+                    <span class="font-serif text-2xl text-[var(--color-ocean-deep)] font-bold">
                       {{ acc.priceLabel }}
                     </span>
                   </div>
@@ -173,9 +173,9 @@ import { MotionService } from '../../core/services/motion.service';
                   <div class="rounded-xl border border-[#DCE6EA] bg-white overflow-hidden mb-2">
                     <div class="grid grid-cols-2">
                       <div class="px-3.5 py-2.5 border-r border-[#DCE6EA] cursor-pointer" (click)="ciPicker.open()">
-                        <span class="block text-[10px] font-semibold uppercase tracking-[0.08em] text-[#054054]">Check-in</span>
+                        <span class="block text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--color-ocean-deep)]">Check-in</span>
                         <input
-                          class="w-full text-sm text-[#032B38] placeholder-[#8A9AA1] bg-transparent outline-none cursor-pointer"
+                          class="w-full text-sm text-[var(--color-ocean-dark)] placeholder-[#8A9AA1] bg-transparent outline-none cursor-pointer"
                           [matDatepicker]="ciPicker"
                           [min]="minDate"
                           [ngModel]="checkInDate()"
@@ -189,9 +189,9 @@ import { MotionService } from '../../core/services/motion.service';
                         <mat-datepicker #ciPicker panelClass="booking-datepicker-panel"></mat-datepicker>
                       </div>
                       <div class="px-3.5 py-2.5 cursor-pointer" (click)="coPicker.open()">
-                        <span class="block text-[10px] font-semibold uppercase tracking-[0.08em] text-[#054054]">Check-out</span>
+                        <span class="block text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--color-ocean-deep)]">Check-out</span>
                         <input
-                          class="w-full text-sm text-[#032B38] placeholder-[#8A9AA1] bg-transparent outline-none cursor-pointer"
+                          class="w-full text-sm text-[var(--color-ocean-dark)] placeholder-[#8A9AA1] bg-transparent outline-none cursor-pointer"
                           [matDatepicker]="coPicker"
                           [min]="minCheckOutDate()"
                           [ngModel]="checkOutDate()"
@@ -206,7 +206,7 @@ import { MotionService } from '../../core/services/motion.service';
                       </div>
                     </div>
                     <div class="px-3.5 py-2.5 border-t border-[#DCE6EA]">
-                      <span class="block text-[10px] font-semibold uppercase tracking-[0.08em] text-[#054054]">Hóspedes</span>
+                      <span class="block text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--color-ocean-deep)]">Hóspedes</span>
                       <mat-select
                         [(ngModel)]="guests"
                         name="guests"
@@ -220,12 +220,12 @@ import { MotionService } from '../../core/services/motion.service';
                     </div>
                   </div>
 
-                  <p class="text-[11px] text-[#536B73] mb-4 px-1">Entrada a partir das 13h · Saída até as 11h</p>
+                  <p class="text-[11px] text-[#536B73] mb-4 px-1">Entrada a partir das {{ hotelConfig.checkInLabel }} · Saída até as {{ hotelConfig.checkOutLabel }}</p>
 
                   <!-- Summary Calc -->
                   <div class="py-3 border-y border-[#DCE6EA] flex justify-between items-center text-xs text-[#536B73] mb-4">
                     <span>Período selecionado</span>
-                    <span class="font-serif text-base text-[#054054] font-bold">
+                    <span class="font-serif text-base text-[var(--color-ocean-deep)] font-bold">
                       @if (datesValid()) {
                         {{ nights() }} {{ nights() === 1 ? 'diária' : 'diárias' }}
                       } @else {
@@ -280,7 +280,7 @@ import { MotionService } from '../../core/services/motion.service';
       <!-- Fallback when accommodation is not found -->
       <section class="py-44 text-center bg-white">
         <div class="max-w-md mx-auto px-6">
-          <h1 class="font-serif text-3xl text-[#054054] mb-4">Acomodação não encontrada</h1>
+          <h1 class="font-serif text-3xl text-[var(--color-ocean-deep)] mb-4">Acomodação não encontrada</h1>
           <p class="type-body mb-8">A categoria solicitada não foi localizada. Consulte todas as opções de acomodações disponíveis na pousada.</p>
           <a routerLink="/acomodacoes" class="btn-primary">
             Conheça nossas acomodações

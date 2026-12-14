@@ -27,6 +27,9 @@ const ITENS = [
 ];
 
 async function mockAdminApi(page: Page): Promise<void> {
+  const itens = ITENS.map((i) => ({ ...i }));
+  const estoque = [{ id: 5, nome: 'Água sem gás', idcategoria: 1, quantidade: 12, ativo: true }];
+  const categorias = [{ id: 1, nome: 'Bebidas', ativo: true }];
   await page.route(`${API}/auth/login`, (route) =>
     route.fulfill({
       status: 200, contentType: 'application/json',
@@ -43,10 +46,18 @@ async function mockAdminApi(page: Page): Promise<void> {
     if (url.includes('/auth/login')) return route.fallback();
     let body: unknown;
     if (url.includes('/frigobares/painel'))
-      body = { frigobares: FRIGOBARES, acomodacoes: ACOMODACOES, itens: [], categorias: [] };
-    else if (url.includes('/frigobares/') && url.includes('/itens')) body = ITENS;
+      body = { frigobares: FRIGOBARES, acomodacoes: ACOMODACOES, itens: estoque, categorias };
+    else if (url.endsWith('/frigobares/1/itens') && route.request().method() === 'POST') {
+      const { iditem, quantidade } = route.request().postDataJSON();
+      const produto = itens.find((i) => i.iditem === iditem)!;
+      produto.quantidade += quantidade;
+      estoque[0].quantidade -= quantidade;
+      body = produto;
+    }
+    else if (/\/frigobares\/\d+\/itens$/.test(url))
+      body = itens.filter((i) => url.endsWith(`/frigobares/${i.idfrigobar}/itens`));
     else if (url.includes('/frigobares')) body = FRIGOBARES;
-    else if (url.includes('/estoque/itens')) body = { items: [], total: 0 };
+    else if (url.includes('/estoque/itens')) body = { items: estoque, total: estoque.length };
     else if (url.includes('/estoque/categorias')) body = [];
     else if (url.includes('/acomodacoes')) body = { items: ACOMODACOES, total: ACOMODACOES.length };
     else if (url.includes('/dashboard'))
@@ -60,8 +71,9 @@ async function mockAdminApi(page: Page): Promise<void> {
 
 test.use({ viewport: { width: 1920, height: 1080 } });
 
-test('frigobares — página minimalista', async ({ page }) => {
+test('frigobares — busca por acomodação e reposição em desktop e celular', async ({ page }) => {
   await mockAdminApi(page);
+  await page.routeWebSocket('**/socket/**', () => {});
 
   await page.goto('/login');
   await page.locator('input[formcontrolname="login"]').fill('admin');
@@ -71,18 +83,21 @@ test('frigobares — página minimalista', async ({ page }) => {
 
   await page.goto('/frigobares');
   await expect(page.locator('h2.fr-titulo')).toContainText('Frigobares', { timeout: 15_000 });
-  await expect(page.locator('.eyebrow')).toContainText('Cadastro');
-  await expect(page.locator('.fr-contador')).toContainText('3 frigobares · 2 ativos');
-  await expect(page.locator('.fr-info-card')).toHaveCount(3);
+  await expect(page.locator('.fr-resultados')).toContainText('3 frigobares · 2 ativos');
   await expect(page.locator('.ag-row')).toHaveCount(3);
   await expect(page.locator('.dg-st')).toHaveCount(3);
   await expect(page.locator('.dg-st.neutro')).toHaveCount(1); // frigobar 3 inativo
   await expect(page.locator('.dg-acao').first()).toBeVisible();
 
-  // busca filtra por modelo
-  await page.locator('.fr-busca-input').fill('consul');
+  await page.getByRole('searchbox').fill('chale');
   await expect(page.locator('.ag-row')).toHaveCount(1);
-  await page.locator('.fr-busca-input').fill('');
+  await expect(page.locator('.ag-row')).toContainText('Chalé Jardim');
+  await page.getByRole('searchbox').fill('inexistente');
+  await expect(page.getByText('Nenhum frigobar corresponde aos filtros')).toBeVisible();
+  await page.getByRole('button', { name: 'Limpar filtros' }).click();
+  await expect(page.getByRole('searchbox')).toBeFocused();
+  await page.getByRole('switch', { name: 'Somente ativos' }).click();
+  await expect(page.locator('.ag-row')).toHaveCount(2);
 
   // drawer abre à direita, por cima de tudo (incl. bolha MAR IA)
   await page.locator('#tour-novo').click();
@@ -94,13 +109,28 @@ test('frigobares — página minimalista', async ({ page }) => {
   await page.locator('.drawer-fechar').click();
   await expect(drawer).toBeHidden();
 
-  // modal detalhe — itens e chips neutros
-  await page.getByRole('button', { name: 'Ver itens e repor' }).first().click();
-  const modal = page.locator('.modal-fr');
+  await page.getByRole('button', { name: 'Itens e reposição' }).first().click();
+  const modal = page.getByRole('dialog', { name: /Suíte Master/ });
   await expect(modal).toBeVisible();
-  await expect(modal.locator('.det-faixa')).toBeVisible();
-  await expect(modal.locator('.fr-tabela-itens tbody tr')).toHaveCount(2);
-  await expect(modal.locator('.modal-body .st-chip')).toHaveCount(2);
+  await expect(modal.locator('.fr-itens li')).toHaveCount(2);
+  await modal.getByRole('combobox', { name: 'Produto do estoque' }).click();
+  await page.getByRole('option', { name: /Água sem gás/ }).click();
+  await modal.getByRole('spinbutton', { name: 'Quantidade' }).fill('2');
+  await modal.getByRole('button', { name: 'Repor item' }).click();
+  await expect(modal.getByText('8 unidades', { exact: true })).toBeVisible();
+  await page.screenshot({ path: 'capturas-crm/frigobares-min-1920.png', animations: 'disabled' });
+  await page.keyboard.press('Escape');
+  await expect(modal).toBeHidden();
 
-  await page.screenshot({ path: 'capturas-crm/frigobares-min-1920.png' });
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(page.locator('.fr-tabela-desktop')).toBeHidden();
+    await expect(page.locator('.fr-lista-mobile li')).toHaveCount(2);
+    await page.locator('.fr-lista-mobile li').filter({ hasText: 'Chalé Jardim' })
+      .getByRole('button', { name: 'Itens e reposição' }).click();
+    const outro = page.getByRole('dialog', { name: /Chalé Jardim/ });
+    await expect(outro.getByText('Nenhum item neste frigobar')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await outro.getByRole('button', { name: 'Fechar itens e reposição' }).click();
+  }
 });

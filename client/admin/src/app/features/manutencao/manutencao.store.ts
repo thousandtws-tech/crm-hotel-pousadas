@@ -1,6 +1,7 @@
 // Lógica e estado de manutencao — separada da camada de UI (manutencao.component.ts).
 // O componente herda os membros; templates e comportamento não mudam.
 import { OnInit, inject, signal, Directive } from '@angular/core';
+import { finalize } from 'rxjs';
 import { OperacaoApi } from '@core/api/operacao.api';
 import { NotifyService } from '@core/services/notify.service';
 import { TourService } from '@core/services/tour.service';
@@ -21,6 +22,12 @@ import {
 type Aba = 'ordens' | 'pmoc';
 
 const PRIORIDADES: PrioridadeManut[] = ['baixa', 'media', 'alta', 'urgente'];
+const ROTULOS_PRIORIDADE: Record<PrioridadeManut, string> = {
+  baixa: 'Baixa',
+  media: 'Média',
+  alta: 'Alta',
+  urgente: 'Urgente',
+};
 const STATUS: StatusManut[] = [
   'aberta',
   'em_execucao',
@@ -41,10 +48,12 @@ export abstract class ManutencaoStore implements OnInit {
   protected readonly pmoc = signal<PmocRegistro[]>([]);
   protected readonly itensPmoc = signal<string[]>([]);
   protected readonly filtroStatus = signal('');
+  protected readonly salvandoFormulario = signal(false);
   protected readonly modalOrdem = signal(false);
   protected readonly modalPmoc = signal(false);
   protected checkPmoc: boolean[] = Array(10).fill(true);
   protected readonly prioridades = PRIORIDADES;
+  protected readonly rotulosPrioridade = ROTULOS_PRIORIDADE;
   protected readonly statusLista = STATUS;
 
   // -- AG Grid -----------------------------------------------------------------
@@ -67,13 +76,9 @@ export abstract class ManutencaoStore implements OnInit {
       width: 115,
       cellRenderer: StatusChipCell,
       cellRendererParams: {
-        rotulo: (o: ManutOrdem) => o.prioridade,
+        rotulo: (o: ManutOrdem) => ROTULOS_PRIORIDADE[o.prioridade],
         tom: (o: ManutOrdem) =>
-          o.prioridade === 'urgente'
-            ? 'erro'
-            : o.prioridade === 'alta'
-              ? 'aviso'
-              : 'neutro',
+          o.prioridade === 'urgente' ? 'erro' : o.prioridade === 'alta' ? 'aviso' : 'neutro',
       },
     },
     {
@@ -193,6 +198,8 @@ export abstract class ManutencaoStore implements OnInit {
   }
 
   criarOrdem(): void {
+    if (this.salvandoFormulario() || !this.novaOrdem.titulo.trim()) return;
+    this.salvandoFormulario.set(true);
     this.operacaoApi
       .manutCriar({
         titulo: this.novaOrdem.titulo,
@@ -201,6 +208,7 @@ export abstract class ManutencaoStore implements OnInit {
         prioridade: this.novaOrdem.prioridade,
         descricao: this.novaOrdem.descricao,
       })
+      .pipe(finalize(() => this.salvandoFormulario.set(false)))
       .subscribe({
         next: (salva) => {
           this.modalOrdem.set(false);
@@ -218,6 +226,8 @@ export abstract class ManutencaoStore implements OnInit {
   }
 
   registrarPmoc(): void {
+    if (this.salvandoFormulario() || !this.pmocForm.nome.trim() || !this.itensPmoc().length) return;
+    this.salvandoFormulario.set(true);
     const itens = this.itensPmoc().map((item, i) => ({
       item,
       conforme: this.checkPmoc[i] ?? false,
@@ -231,6 +241,7 @@ export abstract class ManutencaoStore implements OnInit {
         responsavel_art: this.pmocForm.art,
         observacoes: this.pmocForm.obs,
       })
+      .pipe(finalize(() => this.salvandoFormulario.set(false)))
       .subscribe({
         next: (salvo) => {
           this.modalPmoc.set(false);

@@ -31,6 +31,8 @@ class TestRecepcao extends RecepcaoStore {
   setBloqueios = (b: Bloqueio[]) => this.bloqueios.set(b);
   bloqueioAlvoS = () => this.bloqueioAlvo();
   carregandoS = () => this.carregando();
+  atualizandoS = () => this.atualizandoTurno();
+  erroTurnoS = () => this.erroTurno();
   aguardandoS = () => this.aguardando();
   itemsS = () => this.items();
   totalS = () => this.total();
@@ -225,11 +227,13 @@ describe('RecepcaoStore', () => {
     flushPainel(painel);
   };
 
-  /** ngOnInit dispara 6 leituras: painel+bloqueios, lista, grupos+operadoras+acomodações. */
+  /** Alimenta o Turno e as consultas auxiliares para os testes de operação. */
   const boot = (painel: PainelRecepcao = PAINEL) => {
     store.ngOnInit();
     http.expectOne(`${API}/bloqueios`).flush([BLOQUEIO]);
     reqPainel().flush(painel);
+    store.carregarLista();
+    store.carregarGrupos();
     flushLista({ items: [RES(42, 'p', HOJE, DEPOIS)], total: 1 });
     http.expectOne(`${API}/grupos`).flush([GRUPO]);
     http.expectOne(`${API}/operadoras`).flush([OPERADORA]);
@@ -261,6 +265,55 @@ describe('RecepcaoStore', () => {
 
   afterEach(() => http.verify());
 
+  it('mantém chegadas e saídas visíveis quando a atualização do turno falha e recupera no retry', () => {
+    store.ngOnInit();
+    flushRecarga();
+    const chegadas = store.chegadasS();
+    const saidas = store.saidasS();
+
+    store.carregar(false);
+    expect(store.carregandoS()).toBe(false);
+    expect(store.atualizandoS()).toBe(true);
+    http.expectNone(`${API}/bloqueios`);
+    reqPainel().flush(null, { status: 503, statusText: 'Unavailable' });
+
+    expect(store.erroTurnoS()).toBe(true);
+    expect(store.atualizandoS()).toBe(false);
+    expect(store.chegadasS()).toBe(chegadas);
+    expect(store.saidasS()).toBe(saidas);
+
+    store.carregar(false);
+    flushPainel();
+    expect(store.erroTurnoS()).toBe(false);
+  });
+
+  it('aceita a leitura de bloqueios mesmo se o painel recarregar em paralelo', () => {
+    store.ngOnInit();
+    const bloqueios = http.expectOne(`${API}/bloqueios`);
+    const primeiro = reqPainel();
+    store.carregar(false);
+    flushPainel();
+    primeiro.flush({ chegadas: [], na_casa: [], mapa: [] });
+    bloqueios.flush([BLOQUEIO]);
+
+    expect(store.bloqueiosS()).toEqual([BLOQUEIO]);
+    expect(store.chegadasS()).not.toHaveLength(0);
+  });
+
+  it('abre o Turno com duas leituras e só busca Reservas e Grupos nas respectivas abas', () => {
+    store.ngOnInit();
+    flushPainel();
+    http.expectOne(`${API}/bloqueios`).flush([BLOQUEIO]);
+    http.expectNone((r) => r.url !== `${API}/reservas/painel-recepcao`);
+    expect(store.mapaS()).toHaveLength(4);
+    store.selecionarAba('reservas');
+    flushLista();
+    store.selecionarAba('grupos');
+    http.expectOne(`${API}/grupos`).flush([GRUPO]);
+    http.expectOne(`${API}/operadoras`).flush([OPERADORA]);
+    http.expectOne((r) => r.url === `${API}/acomodacoes`).flush({ items: [ACOMODACAO], total: 1 });
+  });
+
   it('ngOnInit consolida o painel: chegadas, na casa, saídas de hoje e mapa', () => {
     boot();
 
@@ -285,10 +338,6 @@ describe('RecepcaoStore', () => {
     expect(req.request.params.get('data')).toBe(HOJE);
     req.flush(PAINEL);
     http.expectOne(`${API}/bloqueios`).flush([]);
-    flushLista();
-    http.expectOne(`${API}/grupos`).flush([]);
-    http.expectOne(`${API}/operadoras`).flush([]);
-    http.expectOne((r) => r.url === `${API}/acomodacoes`).flush({ items: [], total: 0 });
   });
 
   it('ocupação e atenção derivam do mapa (status i, limpeza e manutenção)', () => {
@@ -542,18 +591,20 @@ describe('RecepcaoStore', () => {
     flushLista();
   });
 
-  it('saídas inclui check-out vencido — hóspede fantasma não some da coluna', () => {
+  it('prioriza check-outs vencidos na fila de saídas', () => {
     boot({
       ...PAINEL,
       // 'i' com saída ontem: o backend manda na_casa sem filtro de período;
       // a coluna Saídas deve expor o check-out pendente como o mais urgente.
       na_casa: [RES(90, 'i', HOJE, HOJE), RES(92, 'i', ONTEM, ONTEM), RES(91, 'i', HOJE, DEPOIS)],
     });
-    expect(store.saidasS().map((r) => r.id)).toEqual([90, 92]);
+    expect(store.saidasS().map((r) => r.id)).toEqual([92, 90]);
   });
 
-  it('delta realtime recarrega painel e lista de reservas (com debounce)', async () => {
+  it('delta realtime recarrega painel e lista de reservas aberta (com debounce)', async () => {
     boot();
+    store.selecionarAba('reservas');
+    flushLista();
     TestBed.tick();
 
     tick.set(1);
@@ -606,10 +657,6 @@ describe('RecepcaoStore', () => {
     store.ngOnInit();
     http.expectOne(`${API}/bloqueios`).flush([]);
     reqPainel().flush('erro', { status: 500, statusText: 'Erro' });
-    flushLista();
-    http.expectOne(`${API}/grupos`).flush([]);
-    http.expectOne(`${API}/operadoras`).flush([]);
-    http.expectOne((r) => r.url === `${API}/acomodacoes`).flush({ items: [], total: 0 });
 
     expect(store.carregandoS()).toBe(false);
     expect(notify.erro).toHaveBeenCalled();
@@ -619,10 +666,8 @@ describe('RecepcaoStore', () => {
     store.ngOnInit();
     http.expectOne(`${API}/bloqueios`).flush([]);
     flushPainel();
+    store.selecionarAba('reservas');
     reqLista().flush('erro', { status: 500, statusText: 'Erro' });
-    http.expectOne(`${API}/grupos`).flush([]);
-    http.expectOne(`${API}/operadoras`).flush([]);
-    http.expectOne((r) => r.url === `${API}/acomodacoes`).flush({ items: [], total: 0 });
 
     expect(store.carregandoListaS()).toBe(false);
     expect(notify.erro).toHaveBeenCalled();

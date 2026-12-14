@@ -1,15 +1,15 @@
 :host {
   display: block;
   --c-bg: #fff;
-  --c-sub: #f4f8fa;
+  --c-sub: var(--brand-surface);
   --c-mut: #eef4f6;
   --c-brd: #dce6ea;
   --c-brd2: #c6d6dd;
-  --c-ink: #054054;
+  --c-ink: var(--brand-action);
   --c-ink2: #2e4a55;
   --c-ink3: #47636d;
   --c-txt: #536b73;
-  --mdc-circular-progress-active-indicator-color: #054054;
+  --mdc-circular-progress-active-indicator-color: var(--brand-action);
 }
 .cms-shell {
   background: var(--c-bg);
@@ -76,13 +76,13 @@
   white-space: nowrap;
 }
 .btn-primary {
-  background: #054054;
+  background: var(--brand-action);
   color: #fff;
-  border: 1px solid #054054;
+  border: 1px solid var(--brand-action);
 }
 .btn-primary:hover:not(:disabled) {
-  background: #042f3d;
-  border-color: #042f3d;
+  background: var(--brand-dark);
+  border-color: var(--brand-dark);
   color: #fff;
 }
 .btn-ghost {
@@ -444,13 +444,13 @@
   color: var(--c-ink);
 }
 .pill-toggle.pill-solid {
-  background: #054054;
+  background: var(--brand-action);
   color: #fff;
-  border-color: #054054;
+  border-color: var(--brand-action);
 }
 .pill-toggle.pill-solid:hover {
-  background: #042f3d;
-  border-color: #042f3d;
+  background: var(--brand-dark);
+  border-color: var(--brand-dark);
 }
 .pill-toggle.pill-solid .pill-dot {
   background: #fff;

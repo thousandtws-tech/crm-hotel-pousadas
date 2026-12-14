@@ -171,4 +171,51 @@ describe('IntegracoesComponent', () => {
     expect(el.textContent).toContain('Não foi possível carregar');
     expect(el.querySelector('.vazio-card')).toBeTruthy();
   });
+
+  it('combina busca sem acentos, categoria e atenção apenas em produção', async () => {
+    const fixture = TestBed.createComponent(IntegracoesComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    mock.expectOne(`${API}/integracoes`).flush([
+      integracao({ provedor: 'stripe', ambiente: 'teste', estado: 'falha' }),
+      integracao({
+        provedor: 'zapi',
+        categoria: 'comunicacao',
+        estado: 'ativa',
+        config: { sessao: { conectado: false } },
+      }),
+      integracao({
+        provedor: 'resend',
+        categoria: 'comunicacao',
+        estado: 'ativa',
+      }),
+    ]);
+    await fixture.whenStable();
+
+    const busca = el.querySelector<HTMLInputElement>('input[type="search"]')!;
+    busca.value = 'comunicacao';
+    busca.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(el.querySelectorAll('.card-prov')).toHaveLength(2);
+
+    el.querySelector<HTMLButtonElement>('.filtro-atencao')!.click();
+    await fixture.whenStable();
+    expect(el.querySelectorAll('.card-prov')).toHaveLength(1);
+    expect(el.querySelector('.banner img')?.getAttribute('src')).toBe(
+      '/marcas-integracoes/zapi.svg',
+    );
+
+    busca.value = '';
+    busca.dispatchEvent(new Event('input'));
+    const categoria = el.querySelector<HTMLSelectElement>('select')!;
+    categoria.value = 'pagamento';
+    categoria.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    expect(el.querySelector('.vazio-card')?.textContent).toContain('Nenhum provedor encontrado');
+
+    el.querySelector<HTMLButtonElement>('.vazio-card button')!.click();
+    await fixture.whenStable();
+    expect(el.querySelectorAll('.card-prov')).toHaveLength(3);
+  });
 });

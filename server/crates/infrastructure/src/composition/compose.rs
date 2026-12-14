@@ -10,7 +10,7 @@ use clarituz_application::services::{
 };
 use clarituz_application::Services;
 use clarituz_domain::ports::{
-    EventoPublisher, FuncionarioRepository, ImpressoraGateway, PasswordHasher, TokenIssuer,
+    EventoPublisher, FuncionarioRepository, ImpressoraGateway, ObjectStore, PasswordHasher, TokenIssuer,
 };
 use clarituz_shared::Settings;
 use sqlx::PgPool;
@@ -22,7 +22,12 @@ pub struct BuiltServices {
     pub issuer: Arc<dyn TokenIssuer>,
 }
 
-pub fn build_services(settings: &Settings, pool: &PgPool, eventos: &EventBus) -> BuiltServices {
+pub fn build_services(
+    settings: &Settings,
+    pool: &PgPool,
+    eventos: &EventBus,
+    storage: Arc<dyn ObjectStore>,
+) -> BuiltServices {
     let funcionarios: Arc<dyn FuncionarioRepository> =
         Arc::new(PgFuncionarioRepository::new(pool.clone()));
     let sessoes = Arc::new(PgSessaoRepository::new(pool.clone()));
@@ -140,6 +145,10 @@ pub fn build_services(settings: &Settings, pool: &PgPool, eventos: &EventBus) ->
         .map(|(u, k)| Arc::new(crate::integrations::maria::MariaClient::new(u, k.clone())) as _);
 
     let lgpd_repo = Arc::new(PgLgpdRepository::new(pool.clone()));
+    let marca_pdf = Arc::new(marca_pdf::MarcaPdfService::new(
+        Arc::new(PgEstabelecimentoRepository::new(pool.clone())),
+        storage,
+    ));
     let comunicacao_svc = Arc::new(ComunicacaoService::new(
         fila_envio_repo.clone(),
         Arc::new(PgPushRepository::new(pool.clone())),
@@ -154,6 +163,7 @@ pub fn build_services(settings: &Settings, pool: &PgPool, eventos: &EventBus) ->
         lgpd_repo.clone(),
         Arc::new(PgCampanhaRepository::new(pool.clone())),
         com_resolver.clone(),
+        marca_pdf.clone(),
     ));
 
     // Distribuição (Channex) — antes do ReservaService: mutações de
@@ -220,6 +230,7 @@ pub fn build_services(settings: &Settings, pool: &PgPool, eventos: &EventBus) ->
         fila: fila_envio_repo.clone(),
         contratos: Arc::new(PgContratoRepository::new(pool.clone())),
         hold_minutos: settings.hold_minutos,
+        site_reserva_recepcao_garantida: settings.site_reserva_recepcao_garantida,
         dist: distribuicao_svc.clone(),
         comunicacao: Some(comunicacao_svc.clone()),
         // SERPRO/FNRH — o cofre de integrações manda; envs `SERPRO_*`
@@ -476,6 +487,8 @@ pub fn build_services(settings: &Settings, pool: &PgPool, eventos: &EventBus) ->
             Arc::new(PgOrcamentoRepository::new(pool.clone())),
             reserva_repo.clone(),
             Arc::new(PgTipoAcomodacaoRepository::new(pool.clone())),
+            marca_pdf,
+            settings.pousada_nome.clone(),
         )),
         pagamentos_online: pagamentos_online_svc,
         integracoes: integracoes_svc,
