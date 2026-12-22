@@ -1,0 +1,22 @@
+name: Railway access check
+on: workflow_dispatch
+permissions: {}
+jobs:
+  access:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: npm install -g @railway/cli@5.91.2
+      - name: Verify read access to production API
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: |
+          set -euo pipefail
+          : "${RAILWAY_TOKEN:?Missing RAILWAY_TOKEN}"
+          railway deployment list -s api-server-rust -e production -p 540c1145-2aa0-41a3-83d1-3ea71e659a52 --limit 1 --json |
+            jq -er '.[0] | select(.id != null) | "api-server-rust: " + .status'
