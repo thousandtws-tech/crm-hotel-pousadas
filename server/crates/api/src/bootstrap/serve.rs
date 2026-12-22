@@ -31,6 +31,7 @@ pub async fn serve(
         login_rate_limit_per_min: settings.login_rate_limit_per_min,
     };
     workers::spawn_all(&state, settings.stripe_secret_key.is_some());
+    crate::http::routes::infinitepay::spawn(state.clone());
     let app = router::build(state);
 
     let listener = tokio::net::TcpListener::bind(&settings.http_addr).await?;

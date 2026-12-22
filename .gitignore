@@ -46,3 +46,4 @@ test-results/
 client/e2e/capturas-crm/
 
 .fake
+.neon

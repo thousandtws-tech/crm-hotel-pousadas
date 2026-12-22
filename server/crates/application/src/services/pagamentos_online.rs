@@ -295,6 +295,11 @@ impl PagamentosOnlineService {
             .buscar_detalhe(idreserva)
             .await?
             .ok_or_else(|| DomainError::nao_encontrado("Reserva não encontrada."))?;
+        if reserva.pagamento_site == Some(PagamentoReservaSite::Infinitepay) {
+            return Err(DomainError::conflito(
+                "Use o checkout InfinitePay já escolhido para esta reserva.",
+            ).into());
+        }
         if reserva.pagamento_site == Some(PagamentoReservaSite::Recepcao) {
             return Err(DomainError::conflito(
                 "A opção selecionada nesta reserva foi pagamento na recepção.",
@@ -1319,6 +1324,9 @@ impl PagamentosOnlineService {
             .buscar(idpagamento)
             .await?
             .ok_or_else(|| DomainError::nao_encontrado("Pagamento não encontrado."))?;
+        if p.provedor == "infinitepay" {
+            return Err(DomainError::regra("Faça o estorno na InfinitePay e registre a devolução no painel de cobranças.").into());
+        }
         if !p.status.liquidado() {
             return Err(
                 DomainError::regra("Só é possível reembolsar pagamento já confirmado.").into(),

@@ -56,8 +56,10 @@ async fn catalogo_sem_config_mostra_nao_configurada(pool: PgPool) {
     let cat = svc.catalogo(&c.ator).await.unwrap();
     // Pagamentos/Spedy/Didit/Channex/Serpro ×2 ambientes (14) +
     // Z-API, Infobip e Resend só produção (3) + Google (1) +
-    // OpenAI/Anthropic/xAI só produção (3).
-    assert_eq!(cat.len(), 21);
+    // OpenAI/Anthropic/xAI/Muse só produção (4).
+    assert_eq!(cat.len(), 22);
+    assert!(cat.iter().any(|i| i.provedor == ProvedorIntegracao::Muse
+        && i.ambiente == AmbienteIntegracao::Producao));
     assert!(cat.iter().all(|i| matches!(
         i.estado,
         EstadoEfetivo::NaoConfigurada | EstadoEfetivo::GerenciadoPeloAmbiente

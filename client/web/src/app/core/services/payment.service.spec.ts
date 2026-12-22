@@ -22,6 +22,28 @@ describe('PaymentService', () => {
 
   afterEach(() => mock.verify());
 
+  it('InfinitePay começa desligado e não envia o valor, a chave ou dados pessoais', async () => {
+    expect(service.infinite()).toBeNull();
+    service.carregarInfinite();
+    mock.expectOne(environment.apiUrl + '/publico/infinitepay')
+      .flush({ativo:true,pix:true,minutos:30});
+    expect(service.infinite()?.ativo).toBe(true);
+    const promise = service.pagarInfinite('token-local');
+    const req = mock.expectOne(environment.apiUrl + '/publico/infinitepay/link');
+    expect(req.request.body).toEqual({token:'token-local',recepcao:false});
+    expect(req.request.headers.has('X-Api-Key')).toBe(false);
+    req.flush({});
+    await expect(promise).rejects.toThrow('Link indisponível');
+  });
+
+  it('uma falha da InfinitePay não habilita o checkout nem desliga a recepção', () => {
+    const antes = service.recepcao();
+    service.carregarInfinite();
+    mock.expectOne(environment.apiUrl + '/publico/infinitepay').error(new ProgressEvent('error'));
+    expect(service.infinite()).toBeNull();
+    expect(service.recepcao()).toEqual(antes);
+  });
+
   it('criarCheckout posta token e tipo — sem valor no corpo', async () => {
     const promise = service.criarCheckout('tok-1', 'sinal');
     const req = mock.expectOne(`${API}/checkout`);

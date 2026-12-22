@@ -280,6 +280,9 @@ pub async fn publico_criar_reserva(
         }
     }
     // Verifique a opção antes de criar cadastro ou travar inventário.
+    if input.pagamento == Some(PagamentoReservaSite::Infinitepay) {
+        super::infinitepay::disponivel(&s).await?;
+    }
     match input.pagamento {
         Some(PagamentoReservaSite::Pix) if s.services.pix.dados().await?.is_none() => {
             return Err(DomainError::regra("Pix direto indisponível neste momento.").into());

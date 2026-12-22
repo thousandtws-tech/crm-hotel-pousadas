@@ -36,6 +36,32 @@ fn modalidade_publica_rejeita_valor_nao_suportado_e_preserva_ausencia() {
 
 #[sqlx::test(migrations = "../../migrations")]
 async fn recepcao_fica_pendente_sem_qr_e_perde_hold_se_nao_confirmada(pool: PgPool) {
+    validar_recepcao(pool).await;
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn recepcao_com_infinitepay_habilitado(pool: PgPool) {
+    sqlx::query("UPDATE infinitepay_config SET ativo=true, handle='fixture', minutos=12")
+        .execute(&pool).await.unwrap();
+    validar_recepcao(pool).await;
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn infinitepay_respeita_prazo_e_impede_checkout_concorrente(pool: PgPool) {
+    let c = cenario(pool.clone()).await;
+    sqlx::query("UPDATE infinitepay_config SET ativo=true, handle='fixture', minutos=12")
+        .execute(&pool).await.unwrap();
+    let input = serde_json::from_value(entrada(c.idacomodacao, "infinitepay")).unwrap();
+    let criada = c.services.reservas.criar_reserva_site(input, None).await.unwrap();
+    assert_eq!(criada.status,"aguardando_infinitepay");
+    let prazo=criada.expira_em.unwrap()-Utc::now();
+    assert!((690..=720).contains(&prazo.num_seconds()));
+    let token=criada.token_publico.unwrap();
+    assert!(!c.services.pagamentos_online.status_publico(token).await.unwrap().confirmada);
+    assert!(c.services.pagamentos_online.valor_cobranca_publico(token,TipoPagamento::Integral).await.is_err());
+}
+
+async fn validar_recepcao(pool: PgPool) {
     let c = cenario(pool.clone()).await;
     let input: ReservaPublicaInput =
         serde_json::from_value(entrada(c.idacomodacao, "recepcao")).unwrap();

@@ -1402,6 +1402,10 @@ impl ReservaService {
                         "aguardando_pix",
                         "Aguardando Pix. O pagamento direto precisa ser confirmado pela recepção; confira o prazo antes de pagar.".to_owned(),
                     ),
+                    Some(PagamentoReservaSite::Infinitepay) => (
+                        "aguardando_infinitepay",
+                        "Aguardando confirmação do pagamento pela InfinitePay.".to_owned(),
+                    ),
                     None => (
                         "reserva_criada",
                         format!(

@@ -5,7 +5,7 @@ export interface BookingFilter {
   accommodationSlug?: string;
 }
 
-export type PagamentoReserva = 'recepcao' | 'pix';
+export type PagamentoReserva = 'recepcao' | 'pix' | 'infinitepay';
 
 export interface BookingSubmission {
   pagamento?: PagamentoReserva;

@@ -628,6 +628,17 @@ import { catalogoReserva, FILTROS_QUARTOS_INICIAIS, resultadosReserva, type Filt
 
                   <fieldset class="space-y-3 border-t border-[#DCE6EA] pt-4">
                     <legend class="font-serif text-lg text-[var(--color-ocean-deep)]">Como prefere pagar?</legend>
+                    @if (paymentService.infinite(); as ip) {
+                      @if (ip.ativo) {
+                        <label class="flex items-start gap-3 rounded-xl border border-[#DCE6EA] p-3 cursor-pointer">
+                          <input type="radio" name="pagamento" value="infinitepay" [ngModel]="pagamento()" (ngModelChange)="pagamento.set($event)" />
+                          <span><strong class="block text-sm">Pagar agora com {{ip.pix ? 'Pix ou ' : ''}}cartão em até 12x</strong>
+                            <span class="text-xs">Você pagará a hospedagem na página segura da InfinitePay. Pague em até {{ip.minutos}} minutos ou a vaga será liberada.
+                            Cancelamento no Pix antes da chegada: mais de 15 dias, reembolso integral. De 7 a 15 dias, 50%. Menos de 7 dias ou não comparecimento, sem reembolso. Para cartão, solicite análise à recepção.</span>
+                          </span>
+                        </label>
+                      }
+                    }
                     @if (paymentService.recepcao()?.ativo === true) {
                       <label class="flex items-start gap-3 rounded-xl border border-[#DCE6EA] p-3 cursor-pointer">
                         <input type="radio" name="pagamento" value="recepcao" [ngModel]="pagamento()" (ngModelChange)="pagamento.set($event)" class="mt-1" />
@@ -646,7 +657,7 @@ import { catalogoReserva, FILTROS_QUARTOS_INICIAIS, resultadosReserva, type Filt
                     }
                     @if (paymentService.recepcao() === null || paymentService.pixDisponivel() === null) {
                       <p role="status" class="text-xs text-[#536B73]">Consultando formas de pagamento…</p>
-                    } @else if (paymentService.recepcao()?.ativo !== true && paymentService.pixDisponivel() !== true) {
+                    } @else if (paymentService.recepcao()?.ativo !== true && paymentService.pixDisponivel() !== true && !paymentService.infinite()?.ativo) {
                       <p role="alert" class="text-xs text-[#536B73]">Pagamento online indisponível. <a class="underline" [href]="'tel:' + hotelConfig.phoneHref">Fale com a recepção</a> para reservar.</p>
                     }
                   </fieldset>
@@ -702,7 +713,7 @@ import { catalogoReserva, FILTROS_QUARTOS_INICIAIS, resultadosReserva, type Filt
                     @if (isLoading()) {
                       <span>Enviando consulta...</span>
                     } @else {
-                      <span>{{ pagamento() === 'pix' ? 'Registrar e seguir para o Pix' : paymentService.recepcaoGaranteReserva() ? 'Confirmar reserva' : 'Solicitar pré-reserva' }}</span>
+                      <span>{{ pagamento() === 'infinitepay' ? 'Continuar na InfinitePay' : pagamento() === 'pix' ? 'Registrar e seguir para o Pix' : paymentService.recepcaoGaranteReserva() ? 'Confirmar reserva' : 'Solicitar pré-reserva' }}</span>
                     }
                   </button>
                 </form>
@@ -775,6 +786,13 @@ import { catalogoReserva, FILTROS_QUARTOS_INICIAIS, resultadosReserva, type Filt
                 </div>
 
                 @if (reservaToken(); as tok) {
+                  @if (pagamento() === 'infinitepay' && (falhaInfinite() || prazoExpirado()) && resultado()?.token && !confirmacaoAtiva()) {
+                    <p role="alert">Pagamento não concluído. Se você já pagou, fale com a recepção antes de tentar novamente.</p>
+                    <button type="button" class="underline" (click)="iniciarInfinite(resultado()!.token!)">Tentar de novo</button>
+                    @if (paymentService.recepcao()?.ativo) {
+                      <button type="button" class="underline" (click)="iniciarInfinite(resultado()!.token!, true)">Pagar na recepção</button>
+                    }
+                  }
                   @if (pagamento() === 'pix' && !confirmacaoAtiva() && !prazoExpirado()) {
                     <div class="bg-white border border-[#DCE6EA] rounded-2xl p-5 sm:p-6 shadow-sm space-y-3">
                       <h3 class="font-serif text-xl text-[var(--color-ocean-deep)]">Pagar agora via Pix</h3>
@@ -905,7 +923,7 @@ import { catalogoReserva, FILTROS_QUARTOS_INICIAIS, resultadosReserva, type Filt
                       <div class="flex justify-between gap-2"><dt>Cobrado agora</dt><dd>{{ brl(0) }}</dd></div>
                       <div class="flex justify-between gap-2"><dt>Na recepção</dt><dd>{{ brl(estimatedTotal()!) }}</dd></div>
                     } @else {
-                      <div class="flex justify-between gap-2"><dt>Agora via Pix</dt><dd>{{ brl(estimatedTotal()!) }}</dd></div>
+                      <div class="flex justify-between gap-2"><dt>{{ pagamento() === 'infinitepay' ? 'Agora na InfinitePay' : 'Agora via Pix' }}</dt><dd>{{ brl(estimatedTotal()!) }}</dd></div>
                     }
                   </dl>
                 }
@@ -1379,7 +1397,14 @@ export class BookingComponent implements OnInit {
     return `${d}/${m}/${y}`;
   }
 
+  readonly falhaInfinite = signal(false);
+  async iniciarInfinite(token: string, recepcao = false): Promise<void> {
+    this.falhaInfinite.set(false);
+    try { await this.paymentService.pagarInfinite(token, recepcao); }
+    catch { this.falhaInfinite.set(true); }
+  }
   public ngOnInit(): void {
+    this.paymentService.carregarInfinite();
     this.seoService.updateSeo({
       title: 'Consultar Disponibilidade | Pousada Espírito do Mar, Cabo Frio',
       description: 'Consulte a disponibilidade de hospedagem na Pousada Espírito do Mar, localizada no bairro Peró, em Cabo Frio (RJ).',
@@ -1462,7 +1487,7 @@ export class BookingComponent implements OnInit {
 
     const pagamento = this.pagamento();
     if (!pagamento || !this.aceiteTermos()
-        || (pagamento === 'pix' ? this.paymentService.pixDisponivel() !== true : this.paymentService.recepcao()?.ativo !== true)) {
+        || (pagamento === 'infinitepay' ? !this.paymentService.infinite()?.ativo : pagamento === 'pix' ? this.paymentService.pixDisponivel() !== true : this.paymentService.recepcao()?.ativo !== true)) {
       this.errorMessage.set('Escolha uma forma de pagamento disponível e aceite os termos.');
       return;
     }
@@ -1510,6 +1535,7 @@ export class BookingComponent implements OnInit {
       this.relogio.set(Date.now());
       this.isSuccess.set(true);
       if (resp.token) {
+        if (pagamento === 'infinitepay') void this.iniciarInfinite(resp.token);
         if (pagamento === 'pix' && resp.status === 'aguardando_pix') void this.carregarPix();
         let ticks = 0;
         this.statusTimer = setInterval(() => {

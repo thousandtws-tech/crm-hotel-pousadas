@@ -1,4 +1,5 @@
 pub mod auth;
+pub mod infinitepay;
 pub mod cafe;
 pub mod caixa;
 pub mod catalogo;

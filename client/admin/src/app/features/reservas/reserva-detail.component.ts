@@ -11,9 +11,11 @@ import { ReservaFiscalComponent } from './reserva-fiscal.component';
 import { ReservaDetailStore } from './reserva-detail.store';
 import { LoaderComponent } from '@shared/loaders';
 
+import { InfinitepayComponent } from '../pagamentos/infinitepay.component';
 @Component({
   selector: 'app-reserva-detail',
   imports: [
+    InfinitepayComponent,
     DatePipe,
     DecimalPipe,
     ReactiveFormsModule,

@@ -77,7 +77,6 @@ pub struct BaixaLancamento {
     pub idforma_pagamento: Option<i64>,
     pub observacao: Option<String>,
     pub idfuncionario: Option<i64>,
-    /// Chave no object store do comprovante anexado (recebimento manual).
     pub comprovante: Option<String>,
     pub criado_em: DateTime<Utc>,
 }

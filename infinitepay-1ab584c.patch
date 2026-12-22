@@ -1,0 +1,2017 @@
+diff --git a/client/admin/src/app/features/integracoes/integracoes.component.html b/client/admin/src/app/features/integracoes/integracoes.component.html
+index 0335977b791234cac62b2898634acb14c702386e..4650c3956a9bdf1e35d8bce22a132e848b8e5dae 100644
+--- a/client/admin/src/app/features/integracoes/integracoes.component.html
++++ b/client/admin/src/app/features/integracoes/integracoes.component.html
+@@ -2,6 +2,7 @@
+   <header class="cab">
+     <div class="cab-texto">
+       <h1>Integrações</h1>
++      <a routerLink="/pagamentos" fragment="infinitepay">Configurar checkout InfinitePay em Pagamentos</a>
+       <p>Conecte os serviços que sua hospedagem usa e acompanhe o status de cada integração.</p>
+     </div>
+     <button
+diff --git a/client/admin/src/app/features/pagamentos/infinitepay.component.ts b/client/admin/src/app/features/pagamentos/infinitepay.component.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..cdeee67a194bb21f9891d942093dfc815a933066
+--- /dev/null
++++ b/client/admin/src/app/features/pagamentos/infinitepay.component.ts
+@@ -0,0 +1,349 @@
++import { Component, OnInit, Service, inject, input, signal, effect } from '@angular/core';
++import { CurrencyPipe, DatePipe } from '@angular/common';
++import { FormsModule } from '@angular/forms';
++import { firstValueFrom } from 'rxjs';
++import { ApiHttp } from '@core/api/api-http';
++import { AuthStore } from '@core/services/auth.store';
++
++interface Config {
++  ativo: boolean;
++  handle: string;
++  pix: boolean;
++  unico: boolean;
++  parcelas: number;
++  horas: number;
++  minutos: number;
++  conciliar: number;
++}
++interface Charge {
++  ordem: string;
++  reserva: number | null;
++  comanda: number | null;
++  descricao: string;
++  status: string;
++  url: string | null;
++  recibo: string | null;
++  metodo: string | null;
++  parcelas: number | null;
++  centavos: number;
++  criada: string;
++  vence: string;
++  paga: string | null;
++  estorno: string | null;
++  estornada: string | null;
++}
++interface Panel {
++  cobrancas: Charge[];
++  alertas: { ordem: string; motivo: string; data: string }[];
++}
++
++@Service()
++class InfiniteApi extends ApiHttp {
++  options() {
++    return this.get<{ ativo: boolean }>('/publico/infinitepay');
++  }
++  config() {
++    return this.get<{ config: Config; chave: boolean }>('/infinitepay/config');
++  }
++  save(c: Config) {
++    return this.put('/infinitepay/config', c);
++  }
++  test(c: Config) {
++    return this.post<{ ok: boolean }>('/infinitepay/testar', c);
++  }
++  list() {
++    return this.get<Panel>('/infinitepay');
++  }
++  link(tipo: string, id: number) {
++    return this.post<{ url: string }>('/infinitepay/link', { [tipo]: id });
++  }
++  refund(ordem: string, protocolo: string) {
++    return this.post('/infinitepay/estorno', { ordem, protocolo });
++  }
++}
++
++@Component({
++  selector: 'app-infinitepay',
++  imports: [CurrencyPipe, DatePipe, FormsModule],
++  styles: [
++    `
++      :host {
++        display: block;
++        min-width: 0;
++      }
++      details,
++      article {
++        background: var(--surface, #fff);
++        border: 1px solid #ccdadd;
++        border-radius: 12px;
++        padding: 1rem;
++        margin: 0.8rem 0;
++      }
++      summary,
++      button {
++        cursor: pointer;
++        font-weight: 600;
++      }
++      button,
++      a {
++        display: inline-block;
++        padding: 0.55rem 0.75rem;
++        color: #075e59;
++        text-decoration: underline;
++      }
++      label {
++        display: grid;
++        gap: 0.3rem;
++      }
++      input:not([type='checkbox']),
++      select {
++        border: 1px solid #a9bfc1;
++        padding: 0.55rem;
++        border-radius: 6px;
++        width: 100%;
++        min-width: 0;
++      }
++      .grid {
++        display: grid;
++        grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
++        gap: 1rem;
++        margin: 1rem 0;
++      }
++      p,
++      small {
++        display: block;
++        overflow-wrap: anywhere;
++        margin: 0.4rem 0;
++        line-height: 1.5;
++      }
++    `,
++  ],
++  template: ` @if (painel() && permitido()) {
++      <details (toggle)="abrir($event)">
++        <summary>InfinitePay · Cobranças e configuração</summary>
++        @if (config(); as c) {
++          <h3>Checkout Integrado</h3>
++          <p>
++            Use a chave da conta da pousada, nunca a do desenvolvedor. Configure INFINITEPAY_API_KEY
++            no servidor. O painel não recebe a chave.
++          </p>
++          <p>Chave com formato válido: {{ chave() ? 'sim' : 'não' }}</p>
++          <div class="grid">
++            <label>InfiniteTag sem $ <input [(ngModel)]="c.handle" maxlength="80" /></label>
++            <label
++              >Parcelas com taxas da pousada
++              <input type="number" min="0" max="12" [(ngModel)]="c.parcelas"
++            /></label>
++            <label
++              >Validade do link avulso (horas)
++              <input type="number" min="1" max="8760" [(ngModel)]="c.horas"
++            /></label>
++            <label
++              >Prazo da reserva (minutos)
++              <input type="number" min="5" max="1440" [(ngModel)]="c.minutos"
++            /></label>
++            <label
++              >Reconsulta (minutos) <input type="number" min="1" max="60" [(ngModel)]="c.conciliar"
++            /></label>
++            <label
++              ><span><input type="checkbox" [(ngModel)]="c.pix" /> Aceitar Pix</span></label
++            >
++            <label
++              ><span><input type="checkbox" [(ngModel)]="c.unico" /> Pagamento único</span></label
++            >
++            <label
++              ><span
++                ><input type="checkbox" [(ngModel)]="c.ativo" /> Ativar checkout real</span
++              ></label
++            >
++          </div>
++          <button type="button" (click)="salvar(c, true)">Testar configuração</button>
++          <button type="button" (click)="salvar(c, false)">Salvar configuração</button>
++          <small
++            >O teste verifica apenas o formato e as URLs, sem gerar cobrança. Valores maiores por
++            taxas exigem conferência manual.</small
++          >
++        }
++        @if (ativo()) {
++          <div class="grid">
++            <label
++              >Origem<select [(ngModel)]="tipo">
++                <option value="reserva">Reserva</option>
++                <option value="comanda">Comanda</option>
++              </select></label
++            >
++            <label>Número<input type="number" min="1" [(ngModel)]="numero" /></label>
++          </div>
++          <button type="button" [disabled]="!numero || ocupado()" (click)="gerar(tipo, numero)">
++            Gerar link InfinitePay
++          </button>
++        }
++        <button type="button" (click)="atualizar()">Atualizar cobranças</button>
++        @for (a of dados()?.alertas; track $index) {
++          <p role="alert">{{ a.data | date: 'short' }} · {{ a.ordem }} · {{ a.motivo }}</p>
++        }
++        @for (x of dados()?.cobrancas; track x.ordem) {
++          <article>
++            <strong
++              >{{ x.descricao }} · {{ x.centavos / 100 | currency: 'BRL' }} · {{ x.status }}</strong
++            >
++            <small
++              >{{ x.ordem }} · Criada {{ x.criada | date: 'short' }} · Vencimento
++              {{ x.vence | date: 'short' }}</small
++            >
++            @if (x.paga) {
++              <p>
++                {{ x.metodo === 'pix' ? 'Pix' : 'Cartão' }} · {{ x.parcelas }}x ·
++                {{ x.paga | date: 'short' }}
++              </p>
++            }
++            @if (x.recibo) {
++              <a [href]="x.recibo" target="_blank" rel="noopener noreferrer">Comprovante</a>
++            }
++            @if (x.url && x.status === 'aguardando') {
++              <button type="button" (click)="copiar(x.url)">Copiar link</button>
++            }
++            @if (x.status === 'paga' && auth.canFinanceiro()) {
++              <p>
++                Faça o estorno no app da InfinitePay. Registre aqui somente após confirmar a
++                devolução integral para lançar a saída no financeiro.
++              </p>
++              <button type="button" (click)="estorno(x)">Registrar estorno manual</button>
++            }
++            @if (x.estorno) {
++              <small>{{ x.estorno }} · {{ x.estornada | date: 'short' }}</small>
++            }
++          </article>
++        } @empty {
++          <p>Nenhuma cobrança para exibir.</p>
++        }
++      </details>
++    } @else if (ativo() && permitido()) {
++      <button
++        type="button"
++        [disabled]="ocupado()"
++        (click)="gerar(reserva() ? 'reserva' : 'comanda', reserva() || comanda())"
++      >
++        Gerar link InfinitePay
++      </button>
++    }
++    @if (link(); as url) {
++      <input aria-label="Link InfinitePay" readonly [value]="url" />
++      <button type="button" (click)="copiar(url)">Copiar link</button>
++      <a [href]="'https://wa.me/?text=' + encode(url)" target="_blank" rel="noopener noreferrer"
++        >Abrir WhatsApp</a
++      >
++    }
++    <span role="status">{{ aviso() }}</span>`,
++})
++export class InfinitepayComponent implements OnInit {
++  readonly painel = input(false);
++  readonly reserva = input<number>();
++  readonly comanda = input<number>();
++  readonly auth = inject(AuthStore);
++  private readonly api = inject(InfiniteApi);
++  readonly ativo = signal(false);
++  readonly config = signal<Config | null>(null);
++  readonly chave = signal(false);
++  readonly dados = signal<Panel | null>(null);
++  readonly link = signal('');
++  readonly aviso = signal('');
++  readonly ocupado = signal(false);
++  readonly encode = encodeURIComponent;
++  tipo = 'reserva';
++  numero = 0;
++  permitido() {
++    return (
++      this.auth.canFinanceiro() || this.auth.user()?.nivel === 2 || this.auth.user()?.nivel === 3
++    );
++  }
++  constructor() {
++    effect(() => {
++      this.reserva();
++      this.comanda();
++      this.link.set('');
++      this.aviso.set('');
++    });
++  }
++  ngOnInit() {
++    if (this.permitido())
++      this.api
++        .options()
++        .subscribe({ next: (r) => this.ativo.set(r.ativo), error: () => this.ativo.set(false) });
++  }
++  abrir(event: Event) {
++    if (!(event.target as HTMLDetailsElement).open) return;
++    if (this.auth.isAdmin())
++      this.api.config().subscribe({
++        next: (r) => {
++          this.config.set(r.config);
++          this.chave.set(r.chave);
++        },
++        error: () => this.aviso.set('Configuração indisponível.'),
++      });
++    this.atualizar();
++  }
++  atualizar() {
++    this.api
++      .list()
++      .subscribe({
++        next: (r) => this.dados.set(r),
++        error: () => this.aviso.set('Não foi possível consultar as cobranças.'),
++      });
++  }
++  async salvar(c: Config, test: boolean) {
++    try {
++      if (test) {
++        const r = await firstValueFrom(this.api.test(c));
++        this.aviso.set(
++          r.ok
++            ? 'Formato válido. Nenhuma cobrança criada.'
++            : 'Revise a InfiniteTag, a chave, os prazos e as URLs HTTPS.',
++        );
++        return;
++      }
++      await firstValueFrom(this.api.save(c));
++      this.ativo.set(c.ativo);
++      this.aviso.set('Configuração salva.');
++    } catch {
++      this.aviso.set('Revise a configuração. Não foi possível salvar ou validar.');
++    }
++  }
++  async gerar(tipo: string, id?: number) {
++    if (!id || this.ocupado()) return;
++    this.link.set('');
++    this.ocupado.set(true);
++    try {
++      const result = await firstValueFrom(this.api.link(tipo, id));
++      if (!this.painel() && id !== (this.reserva() || this.comanda())) return;
++      this.link.set(result.url);
++      this.aviso.set('Link disponível. Nenhuma mensagem enviada.');
++      if (this.painel()) this.atualizar();
++    } catch {
++      this.aviso.set('Não foi possível gerar o link. Verifique o saldo e as cobranças abertas.');
++    } finally {
++      this.ocupado.set(false);
++    }
++  }
++  async copiar(url: string) {
++    try {
++      await navigator.clipboard.writeText(url);
++      this.aviso.set('Link copiado.');
++    } catch {
++      this.link.set(url);
++      this.aviso.set('Selecione e copie o endereço.');
++    }
++  }
++  async estorno(x: Charge) {
++    const protocolo = window.prompt(
++      'Informe o protocolo do estorno integral já concluído no app. Esta ação lança a saída no financeiro, sem devolver dinheiro pelo app.',
++    );
++    if (!protocolo) return;
++    try {
++      await firstValueFrom(this.api.refund(x.ordem, protocolo));
++      this.atualizar();
++    } catch {
++      this.aviso.set('Não foi possível registrar o estorno.');
++    }
++  }
++}
+diff --git a/client/admin/src/app/features/pagamentos/pagamentos.component.html b/client/admin/src/app/features/pagamentos/pagamentos.component.html
+index 90dd75778a7a8efd2769a31dc7e2f0cb6657a9b3..43530d36bca35e3d57d68d75267a392e1fb893b4 100644
+--- a/client/admin/src/app/features/pagamentos/pagamentos.component.html
++++ b/client/admin/src/app/features/pagamentos/pagamentos.component.html
+@@ -1,4 +1,5 @@
+ <div class="page">
++  <app-infinitepay id="infinitepay" [painel]="true" />
+   <!-- ================= Cabeçalho ================= -->
+   <div class="pg-head">
+     <div>
+diff --git a/client/admin/src/app/features/pagamentos/pagamentos.component.ts b/client/admin/src/app/features/pagamentos/pagamentos.component.ts
+index e86366e28bb228e0ba7f04108db1da04bf705abc..4646e7e6e16f102df235bd4e3f2c7da10c62ca35 100644
+--- a/client/admin/src/app/features/pagamentos/pagamentos.component.ts
++++ b/client/admin/src/app/features/pagamentos/pagamentos.component.ts
+@@ -3,10 +3,11 @@ import { Component } from '@angular/core';
+ import { MatIconModule } from '@angular/material/icon';
+ import { PagamentosStore } from './pagamentos.store';
+ 
++import { InfinitepayComponent } from '../pagamentos/infinitepay.component';
+ @Component({
+   selector: 'app-pagamentos',
+   host: { '(document:keydown.escape)': 'onEsc()' },
+-  imports: [MatIconModule],
++  imports: [InfinitepayComponent, MatIconModule],
+   templateUrl: './pagamentos.component.html',
+   styleUrl: './pagamentos.component.css',
+ })
+diff --git a/client/admin/src/app/features/pdv/pdv.component.html b/client/admin/src/app/features/pdv/pdv.component.html
+index 7bc1016ed4a9b1644e92ca8f864868130be6208e..d804ecd9dc2b61567d75d0e00f5e05aedaece325 100644
+--- a/client/admin/src/app/features/pdv/pdv.component.html
++++ b/client/admin/src/app/features/pdv/pdv.component.html
+@@ -514,6 +514,7 @@
+                 <span class="cc-total-vl">{{ fmt(com.total_itens) }}</span>
+               </div>
+               @if (com.status === 'aberta') {
++                <app-infinitepay [comanda]="com.id" />
+                 <button
+                   type="button"
+                   class="btn-prim block pdv-fechar"
+diff --git a/client/admin/src/app/features/pdv/pdv.component.ts b/client/admin/src/app/features/pdv/pdv.component.ts
+index 06e5c9bddb62ba83bfc9068e0058d3dfd2d64303..237025bca7c662cfd22b861717e2828a8d14f1f9 100644
+--- a/client/admin/src/app/features/pdv/pdv.component.ts
++++ b/client/admin/src/app/features/pdv/pdv.component.ts
+@@ -7,10 +7,11 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+ import { PdvStore } from './pdv.store';
+ import { DataGridComponent } from '@shared/data-grid/data-grid.component';
+ 
++import { InfinitepayComponent } from '../pagamentos/infinitepay.component';
+ @Component({
+   selector: 'app-pdv',
+   host: { '(document:keydown.escape)': 'fecharModais()' },
+-  imports: [DatePipe, ReactiveFormsModule, MatIconModule, RouterLink, RouterLinkActive, RouterOutlet, DataGridComponent],
++  imports: [InfinitepayComponent, DatePipe, ReactiveFormsModule, MatIconModule, RouterLink, RouterLinkActive, RouterOutlet, DataGridComponent],
+   templateUrl: './pdv.component.html',
+   styleUrls: ['./pdv.component.css', './pdv.extra.css'],
+ })
+diff --git a/client/admin/src/app/features/reservas/reserva-detail.component.html b/client/admin/src/app/features/reservas/reserva-detail.component.html
+index 556749f1f9c2f0000a1d304789f3f736675c8002..04ac8cc7d85e008430a6d21df2d2a590674b6a5b 100644
+--- a/client/admin/src/app/features/reservas/reserva-detail.component.html
++++ b/client/admin/src/app/features/reservas/reserva-detail.component.html
+@@ -179,6 +179,7 @@
+       </div>
+     </div>
+ 
++    @if (res.status === 'p' || res.status === 'i') { <app-infinitepay [reserva]="res.id" /> }
+     <!-- ===== Link de pagamento — enviar ao hóspede ===== -->
+     @if (res.status === 'p' && linkPag()) {
+       <div class="inner-card" id="tour-pagamento">
+diff --git a/client/admin/src/app/features/reservas/reserva-detail.component.ts b/client/admin/src/app/features/reservas/reserva-detail.component.ts
+index 7c7805e813271e56f0facbbb6354321d0c2283bd..120d6104a1f0e5d649ef51e08cfb9e89e0353cd7 100644
+--- a/client/admin/src/app/features/reservas/reserva-detail.component.ts
++++ b/client/admin/src/app/features/reservas/reserva-detail.component.ts
+@@ -11,9 +11,11 @@ import { ReservaFiscalComponent } from './reserva-fiscal.component';
+ import { ReservaDetailStore } from './reserva-detail.store';
+ import { LoaderComponent } from '@shared/loaders';
+ 
++import { InfinitepayComponent } from '../pagamentos/infinitepay.component';
+ @Component({
+   selector: 'app-reserva-detail',
+   imports: [
++    InfinitepayComponent,
+     DatePipe,
+     DecimalPipe,
+     ReactiveFormsModule,
+diff --git a/client/web/src/app/app.routes.ts b/client/web/src/app/app.routes.ts
+index 014fdd9931d444e24034ca97f5964552b66668d8..ea93833fe51e31ff7633f2faff0185401ae72011 100644
+--- a/client/web/src/app/app.routes.ts
++++ b/client/web/src/app/app.routes.ts
+@@ -9,6 +9,7 @@ function linkPrivado(
+ }
+ 
+ export const routes: Routes = [
++  {path:'infinitepay',loadComponent:()=>import('./features/booking/infinitepay.component').then(m=>m.InfinitepayComponent)},
+   {
+     path: 'em-breve',
+     loadComponent: () => import('./features/coming-soon/coming-soon.component').then((m) => m.ComingSoonComponent)
+diff --git a/client/web/src/app/core/models/booking-request.model.ts b/client/web/src/app/core/models/booking-request.model.ts
+index b5f3a003efa1abf20d5246cd5397f8326d099eb7..506c65e46366879f8f0d0814cd48547aaa363438 100644
+--- a/client/web/src/app/core/models/booking-request.model.ts
++++ b/client/web/src/app/core/models/booking-request.model.ts
+@@ -5,7 +5,7 @@ export interface BookingFilter {
+   accommodationSlug?: string;
+ }
+ 
+-export type PagamentoReserva = 'recepcao' | 'pix';
++export type PagamentoReserva = 'recepcao' | 'pix' | 'infinitepay';
+ 
+ export interface BookingSubmission {
+   pagamento?: PagamentoReserva;
+diff --git a/client/web/src/app/core/services/payment.service.spec.ts b/client/web/src/app/core/services/payment.service.spec.ts
+index 2baf2805625fa2d863911365bdc9c2cdfb3f54ad..11a8c12bdf3464f63252eb8cc2b98b4c9996345a 100644
+--- a/client/web/src/app/core/services/payment.service.spec.ts
++++ b/client/web/src/app/core/services/payment.service.spec.ts
+@@ -22,6 +22,28 @@ describe('PaymentService', () => {
+ 
+   afterEach(() => mock.verify());
+ 
++  it('InfinitePay começa desligado e não envia o valor, a chave ou dados pessoais', async () => {
++    expect(service.infinite()).toBeNull();
++    service.carregarInfinite();
++    mock.expectOne(environment.apiUrl + '/publico/infinitepay')
++      .flush({ativo:true,pix:true,minutos:30});
++    expect(service.infinite()?.ativo).toBe(true);
++    const promise = service.pagarInfinite('token-local');
++    const req = mock.expectOne(environment.apiUrl + '/publico/infinitepay/link');
++    expect(req.request.body).toEqual({token:'token-local',recepcao:false});
++    expect(req.request.headers.has('X-Api-Key')).toBe(false);
++    req.flush({});
++    await expect(promise).rejects.toThrow('Link indisponível');
++  });
++
++  it('uma falha da InfinitePay não habilita o checkout nem desliga a recepção', () => {
++    const antes = service.recepcao();
++    service.carregarInfinite();
++    mock.expectOne(environment.apiUrl + '/publico/infinitepay').error(new ProgressEvent('error'));
++    expect(service.infinite()).toBeNull();
++    expect(service.recepcao()).toEqual(antes);
++  });
++
+   it('criarCheckout posta token e tipo — sem valor no corpo', async () => {
+     const promise = service.criarCheckout('tok-1', 'sinal');
+     const req = mock.expectOne(`${API}/checkout`);
+diff --git a/client/web/src/app/core/services/payment.service.ts b/client/web/src/app/core/services/payment.service.ts
+index 912a119a0105d853597c6c459999a8be32331035..8758f2d913082d3861598bd961fcad810555ec1a 100644
+--- a/client/web/src/app/core/services/payment.service.ts
++++ b/client/web/src/app/core/services/payment.service.ts
+@@ -31,7 +31,7 @@ export interface PagamentoResumo {
+ }
+ 
+ export interface StatusReserva {
+-  pagamento?: 'recepcao' | 'pix' | null;
++  pagamento?: 'recepcao' | 'pix' | 'infinitepay' | null;
+   prazo_expirado?: boolean;
+   pagamento_confirmado?: boolean;
+   status_reserva: 'p' | 'i' | 'c' | 'f';
+@@ -71,6 +71,26 @@ export class PaymentService {
+   private readonly recepcaoState = signal<{ ativo: boolean; msg: string | null } | null>(null);
+   public readonly recepcao = this.recepcaoState.asReadonly();
+ 
++  readonly infinite = signal<{ativo:boolean; pix:boolean; minutos:number} | null>(null);
++  carregarInfinite(): void {
++    this.http.get<{ativo:boolean; pix:boolean; minutos:number}>(this.apiUrl + '/publico/infinitepay')
++      .subscribe({next: c => this.infinite.set(c), error: () => this.infinite.set(null)});
++  }
++  async pagarInfinite(token: string, recepcao = false): Promise<void> {
++    const r = await firstValueFrom(this.http.post<{url?:string; ordem?:string; recepcao?:boolean}>(
++      this.apiUrl + '/publico/infinitepay/link', {token, recepcao}));
++    if (r.recepcao) { location.assign('/portal#' + token); return; }
++    if (!r.url) throw new Error('Link indisponível');
++    const destino = new URL(r.url);
++    if (destino.protocol !== 'https:' || !(destino.hostname === 'infinitepay.io' || destino.hostname.endsWith('.infinitepay.io'))) {
++      throw new Error('Destino de checkout inválido');
++    }
++    if (r.ordem) {
++      try { sessionStorage.setItem('ip:' + r.ordem, token); }
++      catch { /* O webhook continua válido quando o navegador bloqueia armazenamento. */ }
++    }
++    location.assign(r.url);
++  }
+   public constructor() {
+     this.http
+       .get<{
+diff --git a/client/web/src/app/core/utils/token-link.ts b/client/web/src/app/core/utils/token-link.ts
+index 40feef3153639b6d0d6bc3b80521dbd2383dc3b9..d435b7234e962ec44a5e91b004c9d34607a722a8 100644
+--- a/client/web/src/app/core/utils/token-link.ts
++++ b/client/web/src/app/core/utils/token-link.ts
+@@ -10,6 +10,7 @@ export const CAMINHOS_COM_TOKEN = [
+ ] as const;
+ 
+ export const CAMINHOS_RETORNO_PAGAMENTO = [
++  'infinitepay',
+   'reserva/pagamento/sucesso',
+   'reserva/pagamento/cancelado',
+ ] as const;
+diff --git a/client/web/src/app/features/booking/booking.component.ts b/client/web/src/app/features/booking/booking.component.ts
+index 28af07844a9cdecaa1795e4df8679c37f03e04f4..8ff44b3c10d60ee1f4b9b27088a8f7ae23248d9b 100644
+--- a/client/web/src/app/features/booking/booking.component.ts
++++ b/client/web/src/app/features/booking/booking.component.ts
+@@ -628,6 +628,17 @@ import { catalogoReserva, FILTROS_QUARTOS_INICIAIS, resultadosReserva, type Filt
+ 
+                   <fieldset class="space-y-3 border-t border-[#DCE6EA] pt-4">
+                     <legend class="font-serif text-lg text-[var(--color-ocean-deep)]">Como prefere pagar?</legend>
++                    @if (paymentService.infinite(); as ip) {
++                      @if (ip.ativo) {
++                        <label class="flex items-start gap-3 rounded-xl border border-[#DCE6EA] p-3 cursor-pointer">
++                          <input type="radio" name="pagamento" value="infinitepay" [ngModel]="pagamento()" (ngModelChange)="pagamento.set($event)" />
++                          <span><strong class="block text-sm">Pagar agora com {{ip.pix ? 'Pix ou ' : ''}}cartão em até 12x</strong>
++                            <span class="text-xs">Você pagará a hospedagem na página segura da InfinitePay. Pague em até {{ip.minutos}} minutos ou a vaga será liberada.
++                            Cancelamento no Pix antes da chegada: mais de 15 dias, reembolso integral. De 7 a 15 dias, 50%. Menos de 7 dias ou não comparecimento, sem reembolso. Para cartão, solicite análise à recepção.</span>
++                          </span>
++                        </label>
++                      }
++                    }
+                     @if (paymentService.recepcao()?.ativo === true) {
+                       <label class="flex items-start gap-3 rounded-xl border border-[#DCE6EA] p-3 cursor-pointer">
+                         <input type="radio" name="pagamento" value="recepcao" [ngModel]="pagamento()" (ngModelChange)="pagamento.set($event)" class="mt-1" />
+@@ -646,7 +657,7 @@ import { catalogoReserva, FILTROS_QUARTOS_INICIAIS, resultadosReserva, type Filt
+                     }
+                     @if (paymentService.recepcao() === null || paymentService.pixDisponivel() === null) {
+                       <p role="status" class="text-xs text-[#536B73]">Consultando formas de pagamento…</p>
+-                    } @else if (paymentService.recepcao()?.ativo !== true && paymentService.pixDisponivel() !== true) {
++                    } @else if (paymentService.recepcao()?.ativo !== true && paymentService.pixDisponivel() !== true && !paymentService.infinite()?.ativo) {
+                       <p role="alert" class="text-xs text-[#536B73]">Pagamento online indisponível. <a class="underline" [href]="'tel:' + hotelConfig.phoneHref">Fale com a recepção</a> para reservar.</p>
+                     }
+                   </fieldset>
+@@ -702,7 +713,7 @@ import { catalogoReserva, FILTROS_QUARTOS_INICIAIS, resultadosReserva, type Filt
+                     @if (isLoading()) {
+                       <span>Enviando consulta...</span>
+                     } @else {
+-                      <span>{{ pagamento() === 'pix' ? 'Registrar e seguir para o Pix' : paymentService.recepcaoGaranteReserva() ? 'Confirmar reserva' : 'Solicitar pré-reserva' }}</span>
++                      <span>{{ pagamento() === 'infinitepay' ? 'Continuar na InfinitePay' : pagamento() === 'pix' ? 'Registrar e seguir para o Pix' : paymentService.recepcaoGaranteReserva() ? 'Confirmar reserva' : 'Solicitar pré-reserva' }}</span>
+                     }
+                   </button>
+                 </form>
+@@ -775,6 +786,13 @@ import { catalogoReserva, FILTROS_QUARTOS_INICIAIS, resultadosReserva, type Filt
+                 </div>
+ 
+                 @if (reservaToken(); as tok) {
++                  @if (pagamento() === 'infinitepay' && (falhaInfinite() || prazoExpirado()) && resultado()?.token && !confirmacaoAtiva()) {
++                    <p role="alert">Pagamento não concluído. Se você já pagou, fale com a recepção antes de tentar novamente.</p>
++                    <button type="button" class="underline" (click)="iniciarInfinite(resultado()!.token!)">Tentar de novo</button>
++                    @if (paymentService.recepcao()?.ativo) {
++                      <button type="button" class="underline" (click)="iniciarInfinite(resultado()!.token!, true)">Pagar na recepção</button>
++                    }
++                  }
+                   @if (pagamento() === 'pix' && !confirmacaoAtiva() && !prazoExpirado()) {
+                     <div class="bg-white border border-[#DCE6EA] rounded-2xl p-5 sm:p-6 shadow-sm space-y-3">
+                       <h3 class="font-serif text-xl text-[var(--color-ocean-deep)]">Pagar agora via Pix</h3>
+@@ -905,7 +923,7 @@ import { catalogoReserva, FILTROS_QUARTOS_INICIAIS, resultadosReserva, type Filt
+                       <div class="flex justify-between gap-2"><dt>Cobrado agora</dt><dd>{{ brl(0) }}</dd></div>
+                       <div class="flex justify-between gap-2"><dt>Na recepção</dt><dd>{{ brl(estimatedTotal()!) }}</dd></div>
+                     } @else {
+-                      <div class="flex justify-between gap-2"><dt>Agora via Pix</dt><dd>{{ brl(estimatedTotal()!) }}</dd></div>
++                      <div class="flex justify-between gap-2"><dt>{{ pagamento() === 'infinitepay' ? 'Agora na InfinitePay' : 'Agora via Pix' }}</dt><dd>{{ brl(estimatedTotal()!) }}</dd></div>
+                     }
+                   </dl>
+                 }
+@@ -1379,7 +1397,14 @@ export class BookingComponent implements OnInit {
+     return `${d}/${m}/${y}`;
+   }
+ 
++  readonly falhaInfinite = signal(false);
++  async iniciarInfinite(token: string, recepcao = false): Promise<void> {
++    this.falhaInfinite.set(false);
++    try { await this.paymentService.pagarInfinite(token, recepcao); }
++    catch { this.falhaInfinite.set(true); }
++  }
+   public ngOnInit(): void {
++    this.paymentService.carregarInfinite();
+     this.seoService.updateSeo({
+       title: 'Consultar Disponibilidade | Pousada Espírito do Mar, Cabo Frio',
+       description: 'Consulte a disponibilidade de hospedagem na Pousada Espírito do Mar, localizada no bairro Peró, em Cabo Frio (RJ).',
+@@ -1462,7 +1487,7 @@ export class BookingComponent implements OnInit {
+ 
+     const pagamento = this.pagamento();
+     if (!pagamento || !this.aceiteTermos()
+-        || (pagamento === 'pix' ? this.paymentService.pixDisponivel() !== true : this.paymentService.recepcao()?.ativo !== true)) {
++        || (pagamento === 'infinitepay' ? !this.paymentService.infinite()?.ativo : pagamento === 'pix' ? this.paymentService.pixDisponivel() !== true : this.paymentService.recepcao()?.ativo !== true)) {
+       this.errorMessage.set('Escolha uma forma de pagamento disponível e aceite os termos.');
+       return;
+     }
+@@ -1510,6 +1535,7 @@ export class BookingComponent implements OnInit {
+       this.relogio.set(Date.now());
+       this.isSuccess.set(true);
+       if (resp.token) {
++        if (pagamento === 'infinitepay') void this.iniciarInfinite(resp.token);
+         if (pagamento === 'pix' && resp.status === 'aguardando_pix') void this.carregarPix();
+         let ticks = 0;
+         this.statusTimer = setInterval(() => {
+diff --git a/client/web/src/app/features/booking/infinitepay.component.ts b/client/web/src/app/features/booking/infinitepay.component.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..aac1499e9fd7547b2353eec99cfdeb782dca8a48
+--- /dev/null
++++ b/client/web/src/app/features/booking/infinitepay.component.ts
+@@ -0,0 +1,96 @@
++import { Component, DestroyRef, afterNextRender, inject, signal } from '@angular/core';
++import { HttpClient } from '@angular/common/http';
++import { ActivatedRoute } from '@angular/router';
++import { firstValueFrom } from 'rxjs';
++import { API_URL } from '../../core/config/api-url';
++import { PaymentService } from '../../core/services/payment.service';
++
++@Component({
++  selector: 'app-infinitepay',
++  template: ` <main class="mx-auto max-w-lg px-6 py-16 text-[var(--color-ocean-deep)]">
++    <p>Pousada Espírito do Mar · InfinitePay</p>
++    <h1 role="status" class="font-serif text-3xl my-5">{{ mensagem() }}</h1>
++    @if (paga() && token()) {
++      <a class="underline" [href]="'/portal#' + token()">Abrir portal e voucher</a>
++    } @else if (falhou() && token()) {
++      <p>A vaga depende de nova verificação de disponibilidade.</p>
++      <button class="p-3 underline" (click)="retry(false)">Tentar de novo</button>
++      @if (payment.recepcao()?.ativo) {
++        <button class="p-3 underline" (click)="retry(true)">Pagar na recepção</button>
++      }
++    } @else if (!paga()) {
++      <p>
++        Se já pagou, não pague outra vez. Guarde o comprovante e fale com a recepção em caso de
++        dúvida.
++      </p>
++    }
++  </main>`,
++})
++export class InfinitepayComponent {
++  readonly payment = inject(PaymentService);
++  private readonly http = inject(HttpClient);
++  private readonly api = inject(API_URL);
++  private readonly params = inject(ActivatedRoute).snapshot.queryParamMap;
++  private readonly destroy = inject(DestroyRef);
++  readonly mensagem = signal('Confirmando pagamento…');
++  readonly paga = signal(false);
++  readonly falhou = signal(false);
++  readonly token = signal('');
++  constructor() {
++    afterNextRender(() => void this.confirmar());
++  }
++  private async confirmar(): Promise<void> {
++    const order = this.params.get('order_nsu');
++    if (!order) {
++      this.mensagem.set('Pedido não identificado.');
++      return;
++    }
++    try {
++      this.token.set(sessionStorage.getItem('ip:' + order) ?? '');
++    } catch {
++      /* A consulta da cobrança funciona sem acesso ao portal. */
++    }
++    history.replaceState(history.state, '', location.pathname);
++    const data = {
++      order_nsu: order,
++      slug: this.params.get('slug'),
++      transaction_nsu: this.params.get('transaction_nsu'),
++      receipt_url: this.params.get('receipt_url'),
++    };
++    for (let i = 0; i < 30 && !this.destroy.destroyed; i++) {
++      try {
++        const r = await firstValueFrom(
++          this.http.post<{ status: string; site: boolean }>(
++            this.api + '/publico/infinitepay/status',
++            i ? { order_nsu: order } : data,
++          ),
++        );
++        if (r.status === 'paga') {
++          this.paga.set(true);
++          this.mensagem.set(
++            r.site ? 'Pagamento recebido e reserva confirmada.' : 'Pagamento recebido.',
++          );
++          return;
++        }
++        if (['expirada', 'cancelada', 'falhou', 'estornada'].includes(r.status)) {
++          this.mensagem.set(
++            r.status === 'estornada' ? 'Pagamento estornado.' : 'Pagamento não concluído.',
++          );
++          this.falhou.set(r.site && ['expirada', 'falhou'].includes(r.status));
++          return;
++        }
++      } catch {
++        this.mensagem.set('Aguardando confirmação da pousada.');
++      }
++      await new Promise((resolve) => setTimeout(resolve, 3000));
++    }
++    this.mensagem.set('Confirmação pendente. Consulte a recepção.');
++  }
++  async retry(recepcao: boolean): Promise<void> {
++    try {
++      await this.payment.pagarInfinite(this.token(), recepcao);
++    } catch {
++      this.mensagem.set('Não foi possível reservar essa vaga. Fale com a recepção.');
++    }
++  }
++}
+diff --git a/docs/infinitepay.md b/docs/infinitepay.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..b41e984a4cd261ab40245098d756c13090c06a2b
+--- /dev/null
++++ b/docs/infinitepay.md
+@@ -0,0 +1,40 @@
++# Checkout InfinitePay da Pousada Espírito do Mar
++
++## Escopo de homologação
++
++O módulo começa desligado. A migração 0201_infinitepay.sql foi preparada na árvore local. Antes de publicar, compare a sequência e os checksums das migrações com a versão da API que está no Railway. A árvore local não contém todas as migrações da API publicada. Não execute o servidor desta árvore apontando para produção para testar. O servidor roda migrações ao iniciar e pode ler .env.local de um diretório pai.
++
++Use uma base descartável sem dados reais, URLs de homologação e serviços externos desabilitados. Os testes Rust usam PostgreSQL com btree_gist e criam bancos separados. Os testes do checkout iniciam um servidor HTTP em loopback com respostas simuladas. Não é preciso fornecer a chave para executar os testes. Não há modo sandbox no checkout real.
++
++## Configuração da pousada
++
++1. Na Conta Web ou app da pousada, abra as configurações de Checkout e habilite o checkout integrado. Copie a InfiniteTag sem o cifrão.
++2. Gere uma chave de API da própria conta da pousada. Armazene a chave no gerenciador de segredos da API Rust com o nome INFINITEPAY_API_KEY. Não use chave de desenvolvedor. Não cole a chave no CRM, em um arquivo Angular, no repositório ou nos logs.
++3. Configure SITE_BASE com a origem HTTPS do site e PUBLIC_API_URL com a origem HTTPS da API. O endpoint de retorno é /infinitepay no site. O endpoint do webhook é /api/v1/publico/infinitepay/webhook na API.
++4. No CRM, entre como administrador em Pagamentos e abra InfinitePay. Informe a tag, a quantidade de parcelas com taxas assumidas pela pousada, a disponibilidade de Pix, a validade das cobranças avulsas em horas, o prazo das reservas em minutos e o intervalo de conciliação. Mantenha pagamento único ligado para evitar pagamentos adicionais.
++5. Testar configuração valida somente o formato local, os limites dos campos, a presença da chave em formato esperado e os prefixos HTTPS. Não prova que a conta é a titular da chave. Salve com a opção de ativação desmarcada. Ativar em um servidor com chave válida gera links reais.
++
++O site envia apenas o token da reserva ao pedir o link. A recepção informa a origem e o identificador. A API monta a descrição e o valor usando o banco. Não são enviados nome, telefone, CPF, endereço nem e-mail ao provedor. Os dados de cartão permanecem na página hospedada.
++
++## Operação
++
++- Reserva pública → pré-reserva com prazo padrão de 30 minutos → link → checkout hospedado → webhook ou retorno → fila PostgreSQL → payment_check → pagamento, recebível e baixa na mesma transação → comunicação existente de confirmação → portal e voucher.
++- Reserva do CRM ou comanda aberta → Gerar link InfinitePay → copiar ou abrir o WhatsApp por ação explícita → mesma conciliação. Uma comanda quitada fecha, gera o recebível e a comissão quando aplicável. O pagamento online entra na primeira conta bancária ativa, com a mesma preferência do espelho online legado. Não movimenta dinheiro físico.
++- O webhook só recebe 200 após gravar o evento ou reconhecer repetição. A chave de deduplicação inclui pedido, transação e evento. A baixa exige success, paid e ambos os valores em centavos iguais ao esperado. Revalida o saldo sob bloqueio. Um segundo evento settled não duplica uma baixa feita por paid.
++- A rotina consulta a fila a cada cinco segundos. As falhas de consulta ficam para nova tentativa no intervalo configurado, até 100 tentativas. Sem slug e transaction_nsu a consulta não é possível. A rotina de expiração continua independente do recebimento de webhook.
++- Se o provedor rejeitar a criação com erro HTTP 4xx, a tentativa falha e a reserva pública não paga é liberada. Em timeout ou erro ambíguo, a tentativa aguarda até o vencimento, evitando emitir outro link quando o primeiro pode existir. No vencimento, o CRM libera a vaga se não houver baixa. Nova tentativa reabre a mesma reserva somente se a restrição de disponibilidade permitir. A alternativa de pagamento na recepção respeita a opção comercial da pousada.
++- Avisos de falha, cancelamento e estorno não são assinados. Geram alertas de conferência, sem cancelar uma reserva por conta própria. A consulta documentada informa pagamento e não atesta a causa da ausência de pagamento. O prazo do link continua valendo. O mesmo cuidado se aplica a valores divergentes e pagamentos tardios. Confira o app antes de qualquer lançamento manual.
++- Em Pagamentos, atualize a lista para ver alertas, método, parcelas, datas, recibo quando fornecido por domínio InfinitePay e links. A consulta mostra as 500 últimas cobranças e os 100 últimos alertas. A lista não é um extrato completo.
++- Estorno integral exige permissão financeira, devolução já concluída no app e protocolo. O registro local gera a contrapartida de saída e atualiza o pagamento da reserva. Não transmite instrução de estorno. Devoluções parciais devem ser conciliadas manualmente fora desse botão. Política Pix antes da entrada: mais de 15 dias, 100%. De 7 até 15 dias, 50%. Abaixo de 7 dias ou não comparecimento, zero. Para cartão, confira método, parcelas e regras aplicáveis no app.
++- Desligar a integração impede a geração de novos links. Mantenha as URLs anteriores acessíveis para links em circulação. Um link emitido não pode ser cancelado por API.
++
++## Testes locais
++
++Use DATABASE_URL apontando explicitamente para PostgreSQL de teste. Na pasta server, execute cargo test --workspace --no-fail-fast. Para o recorte específico, execute cargo test -p clarituz-api infinitepay e cargo test -p clarituz-infrastructure --test qa_pagamento_publico --test qa_conciliacao_caixa. Na raiz, execute npm run build, npm --prefix client/admin test -- --watch=false e npm --prefix client/web test -- --watch=false.
++
++A reserva de referência usa duas diárias de R$ 350,00. O item agregado é uma estadia com quantity 1 e price 70000. O simulador também cobre R$ 10,00 no balcão, retorno negativo, divergência de um centavo, repetição, expiração, reabertura e registro duplicado de estorno.
++
++## Contrato externo
++
++[Documentação do Checkout Integrado](https://www.infinitepay.io/checkout-documentacao). O cartão continua disponível em até 12 parcelas. Assumir taxas só até uma parcela específica não limita as opções do comprador. Se houver taxas repassadas, paid_amount pode exceder amount. Por decisão de conciliação estrita, o CRM sinaliza a divergência e não baixa automaticamente. O módulo exige chave mesmo para Pix porque sempre define validade e opções. Não há QR Pix embutido, consulta por pedido isolado nem estorno por API.
++
+diff --git a/server/.env.example b/server/.env.example
+index 6a39f9e4540628e7d00a6e315e73931b6e8c955d..97ac48fce1937b9b5ab579815da0d687ff21da46 100644
+--- a/server/.env.example
++++ b/server/.env.example
+@@ -71,3 +71,6 @@ STORAGE_DIR=./storage
+ # SERPRO_FNRH_USUARIO=usuario-da-chave-de-api
+ # SERPRO_FNRH_SENHA=token-da-chave-de-api
+ # SERPRO_FNRH_CPF_SOLICITANTE=00000000000       # CPF do responsável (header obrigatório)
++
++# Checkout InfinitePay. Defina no cofre da API, nunca no Angular. Desligado no CRM por padrão.
++# INFINITEPAY_API_KEY
+diff --git a/server/crates/api/src/bootstrap/serve.rs b/server/crates/api/src/bootstrap/serve.rs
+index 1c5e42fc6b9bafe10269b372a4e40c4ba24fd1b1..eff06859e1a57c79017fd272d7b1f284ea2a9f47 100644
+--- a/server/crates/api/src/bootstrap/serve.rs
++++ b/server/crates/api/src/bootstrap/serve.rs
+@@ -31,6 +31,7 @@ pub async fn serve(
+         login_rate_limit_per_min: settings.login_rate_limit_per_min,
+     };
+     workers::spawn_all(&state, settings.stripe_secret_key.is_some());
++    crate::http::routes::infinitepay::spawn(state.clone());
+     let app = router::build(state);
+ 
+     let listener = tokio::net::TcpListener::bind(&settings.http_addr).await?;
+diff --git a/server/crates/api/src/http/router.rs b/server/crates/api/src/http/router.rs
+index 7da405f2f87726b12625565be1ee806c41ce7026..daa09d2bda3e0fbe877a19237ff9a8b564d03d21 100644
+--- a/server/crates/api/src/http/router.rs
++++ b/server/crates/api/src/http/router.rs
+@@ -1445,6 +1445,7 @@ pub fn build(state: AppState) -> Router {
+         ));
+ 
+     let router = Router::new()
++        .merge(routes::infinitepay::routes())
+         .route("/healthz", get(healthz))
+         .route("/readyz", get(readyz))
+         .route(
+diff --git a/server/crates/api/src/http/routes/cms.rs b/server/crates/api/src/http/routes/cms.rs
+index 06831b8aff55133bbdb8a1ed9052d6bd20f1f779..97a62d1ff91c4f915727f521114078b4d1c1fbc6 100644
+--- a/server/crates/api/src/http/routes/cms.rs
++++ b/server/crates/api/src/http/routes/cms.rs
+@@ -280,6 +280,9 @@ pub async fn publico_criar_reserva(
+         }
+     }
+     // Verifique a opção antes de criar cadastro ou travar inventário.
++    if input.pagamento == Some(PagamentoReservaSite::Infinitepay) {
++        super::infinitepay::disponivel(&s).await?;
++    }
+     match input.pagamento {
+         Some(PagamentoReservaSite::Pix) if s.services.pix.dados().await?.is_none() => {
+             return Err(DomainError::regra("Pix direto indisponível neste momento.").into());
+diff --git a/server/crates/api/src/http/routes/infinitepay.rs b/server/crates/api/src/http/routes/infinitepay.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..8197351b33ddd87084901ba62f892f9c02eb45ea
+--- /dev/null
++++ b/server/crates/api/src/http/routes/infinitepay.rs
+@@ -0,0 +1,838 @@
++//! Checkout hospedado. Somente o conciliador tem acesso à rotina de baixa.
++use crate::http::{error::ApiError, middleware::IpRateLimit, state::AppState};
++use axum::{
++    extract::State,
++    http::StatusCode as Code,
++    middleware::from_fn_with_state,
++    routing::{get, post},
++    Json, Router,
++};
++use chrono::{DateTime, Utc};
++use clarituz_application::actor::Ator;
++use clarituz_domain::DomainError;
++use serde::{Deserialize, Serialize};
++use serde_json::{json, Value};
++use sqlx::{FromRow, PgPool};
++use std::time::Duration;
++use uuid::Uuid;
++type Reply = Result<Json<Value>, Code>;
++const BAD: Code = Code::BAD_REQUEST;
++const ERR: Code = Code::SERVICE_UNAVAILABLE;
++const API: &str = "https://api.checkout.infinitepay.io";
++
++pub fn routes() -> Router<AppState> {
++    let limited = Router::new()
++        .route("/api/v1/infinitepay/link", post(link))
++        .route("/api/v1/publico/infinitepay/link", post(public_link))
++        .route_layer(from_fn_with_state(
++            IpRateLimit::novo(10, Duration::from_secs(60)),
++            IpRateLimit::middleware,
++        ));
++    Router::new()
++        .merge(limited)
++        .route("/api/v1/infinitepay/config", get(config).put(save))
++        .route("/api/v1/infinitepay/testar", post(test))
++        .route("/api/v1/infinitepay", get(list))
++        .route("/api/v1/infinitepay/estorno", post(refund))
++        .route("/api/v1/publico/infinitepay", get(options))
++        .route(
++            "/api/v1/publico/infinitepay/webhook",
++            post(webhook).route_layer(from_fn_with_state(
++                IpRateLimit::novo(120, Duration::from_secs(60)),
++                IpRateLimit::middleware,
++            )),
++        )
++        .route(
++            "/api/v1/publico/infinitepay/status",
++            post(status).route_layer(from_fn_with_state(
++                IpRateLimit::novo(60, Duration::from_secs(60)),
++                IpRateLimit::middleware,
++            )),
++        )
++}
++
++#[derive(Deserialize, Serialize, FromRow)]
++struct Config {
++    ativo: bool,
++    handle: String,
++    parcelas: i32,
++    pix: bool,
++    unico: bool,
++    horas: i32,
++    minutos: i32,
++    conciliar: i32,
++}
++fn key() -> Result<String, Code> {
++    std::env::var("INFINITEPAY_API_KEY")
++        .ok()
++        .filter(|k| {
++            k.starts_with("inchk_") && k.len() > 6 && k.bytes().all(|b| b.is_ascii_graphic())
++        })
++        .ok_or(ERR)
++}
++fn valid_id(s: &str) -> bool {
++    !s.is_empty()
++        && s.len() <= 160
++        && s.bytes()
++            .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
++}
++fn valid(c: &Config) -> bool {
++    valid_id(&c.handle)
++        && !c.handle.starts_with("inchk_")
++        && c.handle.len() <= 80
++        && (0..=12).contains(&c.parcelas)
++        && (1..=8760).contains(&c.horas)
++        && (5..=1440).contains(&c.minutos)
++        && (1..=60).contains(&c.conciliar)
++}
++fn ready(s: &AppState, c: &Config) -> bool {
++    valid(c)
++        && key().is_ok()
++        && s.site_base.starts_with("https://")
++        && s.api_base
++            .as_deref()
++            .is_some_and(|u| u.starts_with("https://"))
++}
++async fn read(pool: &PgPool) -> Result<Config, Code> {
++    sqlx::query_as("select * from infinitepay_config")
++        .fetch_one(pool)
++        .await
++        .map_err(|_| ERR)
++}
++pub async fn disponivel(s: &AppState) -> Result<(), ApiError> {
++    if read(&s.pool).await.is_ok_and(|c| c.ativo && ready(s, &c)) {
++        Ok(())
++    } else {
++        Err(DomainError::regra("InfinitePay indisponível.").into())
++    }
++}
++async fn options(State(s): State<AppState>) -> Reply {
++    let c = read(&s.pool).await?;
++    Ok(Json(
++        json!({"ativo":c.ativo&&ready(&s,&c),"pix":c.pix,"minutos":c.minutos}),
++    ))
++}
++fn admin(a: &Ator) -> Result<(), Code> {
++    a.exigir_admin().map_err(|_| Code::FORBIDDEN)
++}
++async fn config(State(s): State<AppState>, a: Ator) -> Reply {
++    admin(&a)?;
++    Ok(Json(
++        json!({"config":read(&s.pool).await?,"chave":key().is_ok()}),
++    ))
++}
++async fn test(State(s): State<AppState>, a: Ator, Json(c): Json<Config>) -> Reply {
++    admin(&a)?;
++    Ok(Json(json!({"ok":ready(&s,&c)})))
++}
++async fn save(State(s): State<AppState>, a: Ator, Json(c): Json<Config>) -> Reply {
++    admin(&a)?;
++    if !valid(&c) || (c.ativo && !ready(&s, &c)) {
++        return Err(BAD);
++    }
++    sqlx::query("update infinitepay_config set ativo=$1,handle=$2,parcelas=$3,pix=$4,unico=$5,horas=$6,minutos=$7,conciliar=$8")
++ .bind(c.ativo).bind(c.handle).bind(c.parcelas).bind(c.pix).bind(c.unico).bind(c.horas).bind(c.minutos).bind(c.conciliar).execute(&s.pool).await.map_err(|_|ERR)?;
++    tracing::info!(ator = a.id, ativo = c.ativo, "InfinitePay configuração");
++    Ok(Json(json!({"ok":true})))
++}
++async fn list(State(s): State<AppState>, a: Ator) -> Reply {
++    if a.nivel == clarituz_domain::enums::NivelAcesso::Contador && !a.financeiro {
++        return Err(Code::FORBIDDEN);
++    }
++    let rows: Vec<Value> = sqlx::query_scalar(
++        "select to_jsonb(c)-'handle' from infinitepay_cobranca c order by criada desc limit 500",
++    )
++    .fetch_all(&s.pool)
++    .await
++    .map_err(|_| ERR)?;
++    let alerts: Vec<Value> = sqlx::query_scalar(
++        "select to_jsonb(a) from infinitepay_alerta a order by data desc limit 100",
++    )
++    .fetch_all(&s.pool)
++    .await
++    .map_err(|_| ERR)?;
++    Ok(Json(json!({"cobrancas":rows,"alertas":alerts})))
++}
++#[derive(Deserialize)]
++struct Refund {
++    ordem: String,
++    protocolo: String,
++}
++async fn refund(State(s): State<AppState>, a: Ator, Json(r): Json<Refund>) -> Reply {
++    a.exigir_financeiro().map_err(|_| Code::FORBIDDEN)?;
++    if !valid_id(&r.protocolo) {
++        return Err(BAD);
++    }
++    let registered: bool = sqlx::query_scalar("select infinitepay_estorno($1,$2,$3)")
++        .bind(r.ordem)
++        .bind(r.protocolo)
++        .bind(a.id)
++        .fetch_one(&s.pool)
++        .await
++        .map_err(|_| ERR)?;
++    if !registered {
++        return Err(Code::CONFLICT);
++    }
++    Ok(Json(json!({"ok":true})))
++}
++#[derive(Deserialize)]
++struct Target {
++    reserva: Option<i64>,
++    comanda: Option<i64>,
++}
++async fn link(State(s): State<AppState>, a: Ator, Json(t): Json<Target>) -> Reply {
++    if a.nivel == clarituz_domain::enums::NivelAcesso::Contador && !a.financeiro {
++        return Err(Code::FORBIDDEN);
++    }
++    create(&s, t, Some(a.id), None, false).await
++}
++#[derive(Deserialize)]
++struct Public {
++    token: Uuid,
++    #[serde(default)]
++    recepcao: bool,
++}
++async fn public_link(State(s): State<AppState>, Json(p): Json<Public>) -> Reply {
++    let id: i64 = sqlx::query_scalar(
++        "select id from reserva where token_publico=$1 and pagamento_site='infinitepay'",
++    )
++    .bind(p.token)
++    .fetch_optional(&s.pool)
++    .await
++    .map_err(|_| ERR)?
++    .ok_or(BAD)?;
++    create(
++        &s,
++        Target {
++            reserva: Some(id),
++            comanda: None,
++        },
++        None,
++        Some(p.token),
++        p.recepcao,
++    )
++    .await
++}
++fn safe_url(url: &str) -> bool {
++    reqwest::Url::parse(url).is_ok_and(|u| {
++        u.scheme() == "https"
++            && u.host_str()
++                .is_some_and(|h| h == "infinitepay.io" || h.ends_with(".infinitepay.io"))
++    })
++}
++fn client() -> Result<reqwest::Client, Code> {
++    reqwest::Client::builder()
++        .redirect(reqwest::redirect::Policy::none())
++        .timeout(Duration::from_secs(8))
++        .build()
++        .map_err(|_| ERR)
++}
++#[derive(FromRow)]
++struct Charge {
++    ordem: String,
++    descricao: String,
++    centavos: i64,
++    vence: DateTime<Utc>,
++}
++fn payload(c: &Config, x: &Charge, site: &str, base: &str) -> Value {
++    let methods = if c.pix {
++        vec!["credit_card", "pix"]
++    } else {
++        vec!["credit_card"]
++    };
++    json!({"handle":c.handle,"order_nsu":x.ordem,"items":[{"description":x.descricao,"price":x.centavos,"quantity":1}],
++ "webhook":{"url":format!("{}/api/v1/publico/infinitepay/webhook",base.trim_end_matches('/').trim_end_matches("/api/v1")),"events":["created","paid","settled","canceled","refunded","payment_failed"]},
++ "redirect_url":format!("{}/infinitepay",site.trim_end_matches('/')),
++ "options":{"valid_until":x.vence.to_rfc3339(),"single_payment":c.unico,"assured_installments":c.parcelas,"payment_methods_enabled":methods}})
++}
++async fn send_link(api: &str, secret: &str, data: Value) -> Result<String, Code> {
++    let response = client()?
++        .post(format!("{api}/links"))
++        .header("X-Api-Key", secret)
++        .json(&data)
++        .send()
++        .await
++        .map_err(|_| ERR)?;
++    if response.status().is_client_error() {
++        return Err(BAD);
++    }
++    let v: Value = response
++        .error_for_status()
++        .map_err(|_| ERR)?
++        .json()
++        .await
++        .map_err(|_| ERR)?;
++    v["url"]
++        .as_str()
++        .filter(|x| safe_url(x))
++        .map(str::to_owned)
++        .ok_or(ERR)
++}
++async fn create(
++    s: &AppState,
++    t: Target,
++    operator: Option<i64>,
++    token: Option<Uuid>,
++    reception: bool,
++) -> Reply {
++    let c = read(&s.pool).await?;
++    if !c.ativo || !ready(s, &c) {
++        return Err(ERR);
++    }
++    issue(
++        &s.pool,
++        &c,
++        t,
++        operator,
++        token,
++        reception,
++        Gateway {
++            api: API,
++            secret: &key()?,
++            site: &s.site_base,
++            base: s.api_base.as_deref().ok_or(ERR)?,
++            guaranteed: s.services.reservas.recepcao_garante_reserva(),
++        },
++    )
++    .await
++}
++struct Gateway<'a> {
++    api: &'a str,
++    secret: &'a str,
++    site: &'a str,
++    base: &'a str,
++    guaranteed: bool,
++}
++async fn issue(
++    pool: &PgPool,
++    c: &Config,
++    t: Target,
++    operator: Option<i64>,
++    token: Option<Uuid>,
++    reception: bool,
++    g: Gateway<'_>,
++) -> Reply {
++    let (kind, id) = match (t.reserva, t.comanda) {
++        (Some(id), None) => ("reserva", id),
++        (None, Some(id)) => ("comanda", id),
++        _ => return Err(BAD),
++    };
++    let site = token.is_some();
++    let mut tx = pool.begin().await.map_err(|_| ERR)?;
++    sqlx::query("select pg_advisory_xact_lock(hashtextextended($1,0))")
++        .bind(format!("ip-{kind}-{id}"))
++        .execute(&mut *tx)
++        .await
++        .map_err(|_| ERR)?;
++    let old: Option<(String, Option<String>, bool)> = sqlx::query_as(
++        "select c.ordem,c.url,c.vence>now() and exists(
++         select from infinitepay_saldo z where (z.reserva=c.reserva or z.comanda=c.comanda)
++         and z.centavos=c.centavos) from infinitepay_cobranca c
++         where (c.reserva=$1 or c.comanda=$2) and c.status in ('criada','aguardando')",
++    )
++    .bind(t.reserva)
++    .bind(t.comanda)
++    .fetch_optional(&mut *tx)
++    .await
++    .map_err(|_| ERR)?;
++    if let Some((order, url, current)) = old {
++        if reception || !current {
++            return Err(Code::CONFLICT);
++        }
++        return Ok(Json(
++            json!({"url":url.ok_or(Code::CONFLICT)?,"ordem":order}),
++        ));
++    }
++    if site {
++        let n=sqlx::query("update reserva r set status='p',expira_em=case when $3 and $5 then null when r.status='c' or $3 then now()+make_interval(mins=>$4) else r.expira_em end,
++ pagamento_site=case when $3 then 'recepcao'::reserva_pagamento_site else pagamento_site end
++ where r.id=$1 and token_publico=$2 and pagamento_site='infinitepay'
++ and ((status='p' and expira_em>now()) or (status='c' and (select reabrir from infinitepay_cobranca where reserva=r.id and site order by criada desc limit 1)))
++ and (not $3 or not exists(select from estabelecimento where not pagamento_recepcao_ativo))
++ and not exists(select from pagamento where idreserva=r.id and status='pago')")
++ .bind(id).bind(token).bind(reception).bind(c.minutos).bind(g.guaranteed).execute(&mut *tx).await.map_err(|_|Code::CONFLICT)?.rows_affected();
++        if n == 0 {
++            return Err(Code::CONFLICT);
++        }
++        if reception {
++            tx.commit().await.map_err(|_| ERR)?;
++            return Ok(Json(json!({"recepcao":true})));
++        }
++    }
++    let order = format!("{kind}-{id}-{}", Uuid::new_v4().simple());
++    let x:Charge=sqlx::query_as("insert into infinitepay_cobranca(ordem,handle,reserva,comanda,operador,site,descricao,centavos,vence)
++ select $1,$2,z.reserva,z.comanda,$5,$6,z.descricao,z.centavos,least(now()+make_interval(mins=>$7),r.expira_em)
++ from infinitepay_saldo z left join reserva r on r.id=z.reserva where (z.reserva=$3 or z.comanda=$4) and z.centavos>=100
++ and not exists(select from pagamento p join pagamento_tentativa pt on pt.idpagamento=p.id
++ where p.idreserva=z.reserva and p.status='pendente' and pt.status='aberta' and pt.expires_em>now())
++ returning ordem,descricao,centavos,vence").bind(&order).bind(&c.handle).bind(t.reserva).bind(t.comanda).bind(operator).bind(site).bind(if site{c.minutos}else{c.horas*60})
++ .fetch_optional(&mut *tx).await.map_err(|_|ERR)?.ok_or(Code::CONFLICT)?;
++    tx.commit().await.map_err(|_| ERR)?;
++    tracing::info!(ordem=%order,centavos=x.centavos,"InfinitePay criação");
++    let data = payload(c, &x, g.site, g.base);
++    let url = match send_link(g.api, g.secret, data).await {
++        Ok(value) => value,
++        Err(code) => {
++            alert(
++                pool,
++                &order,
++                "Erro ao gerar link. Verifique a configuração.",
++            )
++            .await?;
++            if code == BAD {
++                sqlx::query("with erro as (update infinitepay_cobranca set status='falhou',reabrir=site where ordem=$1 and status='criada' returning reserva,site)
++ update reserva r set status='c',expira_em=now() from erro where erro.site and r.id=erro.reserva and r.status='p' and r.expira_em is not null
++ and not exists(select from pagamento where idreserva=r.id and status='pago')
++ and not exists(select from lancamento l join baixa_lancamento b on b.idlancamento=l.id where l.idreserva=r.id and l.tipo='receber')")
++ .bind(&order).execute(pool).await.map_err(|_|ERR)?;
++            }
++            return Err(code);
++        }
++    };
++    let slug = reqwest::Url::parse(&url)
++        .ok()
++        .and_then(|u| u.path_segments()?.next_back().map(str::to_owned));
++    sqlx::query("update infinitepay_cobranca set url=$2,slug=$3,status=case when status='criada' then 'aguardando' else status end where ordem=$1")
++ .bind(&order).bind(&url).bind(slug).execute(pool).await.map_err(|_|ERR)?;
++    Ok(Json(json!({"url":url,"ordem":order})))
++}
++
++#[derive(Deserialize)]
++struct Notice {
++    order_nsu: String,
++    #[serde(alias = "invoice_slug")]
++    slug: Option<String>,
++    transaction_nsu: Option<String>,
++    receipt_url: Option<String>,
++    event: Option<String>,
++}
++async fn alert(pool: &PgPool, order: &str, reason: &str) -> Result<(), Code> {
++    tracing::warn!(ordem = order, motivo = reason, "InfinitePay divergência");
++    sqlx::query("insert into infinitepay_alerta(ordem,motivo) values($1,$2) on conflict(ordem,motivo) do update set data=now()")
++ .bind(order).bind(reason).execute(pool).await.map_err(|_|BAD)?;
++    Ok(())
++}
++async fn enqueue(pool: &PgPool, n: &Notice, returning: bool) -> Result<(), Code> {
++    if !valid_id(&n.order_nsu) {
++        return Err(BAD);
++    }
++    let event = if returning {
++        "paid"
++    } else {
++        n.event.as_deref().unwrap_or("paid")
++    };
++    if !matches!(
++        event,
++        "created" | "paid" | "settled" | "refunded" | "payment_failed" | "canceled"
++    ) {
++        return Err(BAD);
++    }
++    let exists: bool =
++        sqlx::query_scalar("select exists(select from infinitepay_cobranca where ordem=$1)")
++            .bind(&n.order_nsu)
++            .fetch_one(pool)
++            .await
++            .map_err(|_| BAD)?;
++    if !exists {
++        alert(pool, "desconhecida", "Aviso de pedido desconhecido").await?;
++        return Err(BAD);
++    }
++    let slug = n.slug.as_deref().unwrap_or_default();
++    let t = n.transaction_nsu.as_deref().unwrap_or_default();
++    if matches!(event, "paid" | "settled") && (!valid_id(slug) || !valid_id(t)) {
++        return Err(BAD);
++    }
++    if slug.len() > 160 || t.len() > 160 {
++        return Err(BAD);
++    }
++    let receipt = n
++        .receipt_url
++        .as_deref()
++        .filter(|v| v.len() < 2048 && safe_url(v));
++    sqlx::query("insert into infinitepay_evento(ordem,evento,transacao,slug,recibo) values($1,$2,$3,$4,$5) on conflict do nothing")
++ .bind(&n.order_nsu).bind(event).bind(t).bind(slug).bind(receipt).execute(pool).await.map_err(|_|BAD)?;
++    tracing::info!(ordem=%n.order_nsu,evento=event,"InfinitePay aviso persistido");
++    Ok(())
++}
++async fn webhook(
++    State(s): State<AppState>,
++    body: Result<Json<Notice>, axum::extract::rejection::JsonRejection>,
++) -> Result<Code, Code> {
++    let Json(n) = body.map_err(|_| BAD)?;
++    enqueue(&s.pool, &n, false).await?;
++    Ok(Code::OK)
++}
++async fn status(State(s): State<AppState>, Json(n): Json<Notice>) -> Reply {
++    if !valid_id(&n.order_nsu) {
++        return Err(BAD);
++    }
++    if n.transaction_nsu.is_some() {
++        enqueue(&s.pool, &n, true).await?
++    }
++    let row:Value=sqlx::query_scalar("select jsonb_build_object('status',status,'site',site,'centavos',centavos,'vence',vence) from infinitepay_cobranca where ordem=$1")
++ .bind(n.order_nsu).fetch_optional(&s.pool).await.map_err(|_|ERR)?.ok_or(BAD)?;
++    Ok(Json(row))
++}
++#[derive(FromRow)]
++struct Event {
++    ordem: String,
++    transacao: String,
++    slug: String,
++    evento: String,
++    recibo: Option<String>,
++    handle: String,
++    centavos: i64,
++    reserva: Option<i64>,
++    tentativas: i32,
++}
++async fn check(api: &str, e: &Event) -> Result<Value, Code> {
++    let data =
++        json!({"handle":e.handle,"order_nsu":e.ordem,"slug":e.slug,"transaction_nsu":e.transacao});
++    client()?
++        .post(format!("{api}/payment_check"))
++        .json(&data)
++        .send()
++        .await
++        .map_err(|_| ERR)?
++        .error_for_status()
++        .map_err(|_| ERR)?
++        .json()
++        .await
++        .map_err(|_| ERR)
++}
++async fn process(pool: &PgPool, api: &str, e: &Event) -> Result<Option<i64>, Code> {
++    if e.evento == "created" {
++        return Ok(None);
++    }
++    if !matches!(e.evento.as_str(), "paid" | "settled") {
++        alert(
++            pool,
++            &e.ordem,
++            "Aviso sem assinatura de falha, cancelamento ou estorno. Conferir no app.",
++        )
++        .await?;
++        return Ok(None);
++    }
++    let r = match check(api, e).await {
++        Ok(r) => r,
++        Err(code) => {
++            alert(
++                pool,
++                &e.ordem,
++                "Consulta indisponível ou transação inválida",
++            )
++            .await?;
++            return Err(code);
++        }
++    };
++    tracing::info!(ordem=%e.ordem,"InfinitePay payment_check");
++    if r["success"] != true || r["paid"] != true {
++        alert(pool, &e.ordem, "Pagamento sem confirmação positiva").await?;
++        return Err(ERR);
++    }
++    if r["paid_amount"].as_i64() != Some(e.centavos) || r["amount"].as_i64() != Some(e.centavos) {
++        alert(
++            pool,
++            &e.ordem,
++            "Valor divergente. Verificar taxas e recebimento.",
++        )
++        .await?;
++        return Ok(None);
++    }
++    let method = r["capture_method"].as_str().ok_or(BAD)?;
++    let n = match r["installments"].as_i64() {
++        Some(1..=12) => r["installments"].as_i64().ok_or(BAD)? as i32,
++        _ if method == "pix" => 1,
++        _ => return Err(BAD),
++    };
++    let paid: bool = sqlx::query_scalar("select infinitepay_baixar($1,$2,$3,$4,$5,$6,$7)")
++        .bind(&e.ordem)
++        .bind(&e.transacao)
++        .bind(method)
++        .bind(n)
++        .bind(e.centavos)
++        .bind(&e.slug)
++        .bind(&e.recibo)
++        .fetch_one(pool)
++        .await
++        .map_err(|_| ERR)?;
++    tracing::info!(ordem=%e.ordem,paid,"InfinitePay baixa");
++    Ok(if paid { e.reserva } else { None })
++}
++async fn tick(s: &AppState) -> Result<(), Code> {
++    let pool = &s.pool;
++    let c = read(pool).await?;
++    // Links emitidos continuam conciliáveis após desligar novas vendas.
++    let work = claim(pool).await?;
++    for e in work {
++        let outcome = process(pool, API, &e).await;
++        // A baixa já enfileirou a intenção de confirmação na mesma transação.
++        if outcome.is_err() && e.tentativas >= 3 {
++            alert(pool, &e.ordem, "Conciliação pendente. Conferir no app.").await?
++        }
++        sqlx::query("update infinitepay_evento set proxima=case when $4 then now()+make_interval(mins=>$5) else null end where ordem=$1 and evento=$2 and transacao=$3")
++ .bind(e.ordem).bind(e.evento).bind(e.transacao).bind(outcome.is_err()&&e.tentativas<100).bind(c.conciliar).execute(pool).await.map_err(|_|ERR)?;
++    }
++    expire(pool).await?;
++    // Lease recuperável após reinício. A outbox do CRM deduplica o template por reserva.
++    let pending: Vec<(String, i64)> = sqlx::query_as(
++        "with lote as (select ordem from infinitepay_cobranca where confirmar_em<=now()
++         and status='paga' order by confirmar_em limit 20 for update skip locked)
++         update infinitepay_cobranca c set confirmar_em=now()+interval '2 minutes'
++         from lote where c.ordem=lote.ordem returning c.ordem,c.reserva",
++    )
++    .fetch_all(pool)
++    .await
++    .map_err(|_| ERR)?;
++    for (order, id) in pending {
++        if s.services
++            .comunicacao
++            .sinalizar_reserva_confirmada(id)
++            .await
++            .is_ok()
++        {
++            sqlx::query("update infinitepay_cobranca set confirmar_em=null where ordem=$1")
++                .bind(order)
++                .execute(pool)
++                .await
++                .map_err(|_| ERR)?;
++        } else {
++            alert(pool, &order, "Falha ao agendar confirmação").await?;
++        }
++    }
++    Ok(())
++}
++async fn expire(pool: &PgPool) -> Result<(), Code> {
++    sqlx::query("with vencidas as (
++ update infinitepay_cobranca set status='expirada',reabrir=site and exists(select from reserva r where r.id=infinitepay_cobranca.reserva and r.status='p' and r.expira_em<=now()) where vence<=now() and status in ('criada','aguardando') returning reserva,site)
++ update reserva r set status='c',atualizado_em=now() from vencidas v where v.site and r.id=v.reserva and r.status='p' and r.expira_em<=now()
++ and not exists(select from pagamento where idreserva=r.id and status='pago')
++ and not exists(select from lancamento l join baixa_lancamento b on b.idlancamento=l.id where l.idreserva=r.id and l.tipo='receber' and l.status<>'cancelado')")
++ .execute(pool).await.map_err(|_|ERR)?;
++    Ok(())
++}
++pub fn spawn(s: AppState) {
++    tokio::spawn(async move {
++        loop {
++            if tick(&s).await.is_err() {
++                tracing::warn!("InfinitePay conciliação pendente")
++            }
++            tokio::time::sleep(Duration::from_secs(5)).await;
++        }
++    });
++}
++async fn claim(pool: &PgPool) -> Result<Vec<Event>, Code> {
++    sqlx::query_as("with fila as (
++ select ordem,evento,transacao from infinitepay_evento where proxima<=now() order by proxima limit 5 for update skip locked)
++ update infinitepay_evento e set proxima=now()+interval '2 minutes',tentativas=e.tentativas+1
++ from fila f join infinitepay_cobranca c using(ordem)
++ where (e.ordem,e.evento,e.transacao)=(f.ordem,f.evento,f.transacao)
++ returning e.*,c.handle,c.centavos,c.reserva").fetch_all(pool).await.map_err(|_|ERR)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    async fn mock() -> String {
++        let app=Router::new().route("/links",post(|headers:axum::http::HeaderMap,Json(body):Json<Value>|async move{
++ if headers["x-api-key"]!="fixture"|| !matches!(body["items"][0]["price"].as_i64(),Some(70000|1000))||body["items"][0]["quantity"]!=1{return Err(BAD)}
++ if body["handle"]=="reject"{return Err(BAD)}
++ Ok(Json(json!({"url":"https://checkout.infinitepay.io/teste/link"})))
++ })).route("/payment_check",post(|Json(body):Json<Value>|async move{
++ let t=body["transaction_nsu"].as_str().unwrap();
++ let amount=if t=="pdv"{1000}else{70000};
++ Json(json!({"success":true,"paid":t!="false","amount":amount,"paid_amount":if t=="wrong"{70001}else{amount},"capture_method":"credit_card","installments":3}))
++ }));
++        let socket = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
++        let url = format!("http://{}", socket.local_addr().unwrap());
++        tokio::spawn(async move { axum::serve(socket, app).await.unwrap() });
++        url
++    }
++    fn gateway(api: &str) -> Gateway<'_> {
++        Gateway {
++            api,
++            secret: "fixture",
++            site: "https://site.invalid",
++            base: "https://api.invalid",
++            guaranteed: false,
++        }
++    }
++    async fn fixture(pool: &PgPool) -> (i64, Uuid) {
++        sqlx::raw_sql("insert into acomodacao(capacidade,nome,numero,valor) values (2,'Duplo','10',350);
++ insert into cliente(nome) values('Fixture');
++ insert into reserva(entradaprevista,saidaprevista,idcliente,idacomodacao,quantidade_hospedes,valordiaria,pagamento_site)
++ select current_date+20,current_date+22,cl.id,a.id,2,350,'infinitepay' from cliente cl,acomodacao a;
++ insert into consumo(idreserva,valor_estadia) select id,700 from reserva;
++ update infinitepay_config set ativo=true,handle='fixture';").execute(pool).await.unwrap();
++        sqlx::query_as("select id,token_publico from reserva")
++            .fetch_one(pool)
++            .await
++            .unwrap()
++    }
++    async fn event(pool: &PgPool, order: &str, t: &str) -> Event {
++        let n = Notice {
++            order_nsu: order.to_owned(),
++            slug: Some("link".into()),
++            transaction_nsu: Some(t.to_owned()),
++            event: Some("paid".into()),
++            receipt_url: None,
++        };
++        enqueue(pool, &n, false).await.unwrap();
++        enqueue(pool, &n, false).await.unwrap();
++        let mut events = claim(pool).await.unwrap();
++        assert_eq!(events.len(), 1);
++        events.remove(0)
++    }
++    async fn count(pool: &PgPool, table: &str) -> i64 {
++        sqlx::query_scalar(&format!("select count(*) from {table}"))
++            .fetch_one(pool)
++            .await
++            .unwrap()
++    }
++    #[sqlx::test(migrations = "../../migrations")]
++    async fn reception_fallback(pool: PgPool) {
++        let api = mock().await;
++        let (id, token) = fixture(&pool).await;
++        let mut c = read(&pool).await.unwrap();
++        c.handle = "reject".into();
++        let target = || Target {
++            reserva: Some(id),
++            comanda: None,
++        };
++        assert!(
++            issue(&pool, &c, target(), None, Some(token), false, gateway(&api))
++                .await
++                .is_err()
++        );
++        let output = issue(&pool, &c, target(), None, Some(token), true, gateway(&api))
++            .await
++            .unwrap();
++        assert_eq!(output.0["recepcao"], true);
++        assert_eq!(
++            count(
++                &pool,
++                "reserva where pagamento_site='recepcao' and status='p'"
++            )
++            .await,
++            1
++        );
++        assert_eq!(count(&pool, "lancamento").await, 0);
++    }
++    #[sqlx::test(migrations = "../../migrations")]
++    async fn checkout(pool: PgPool) {
++        assert!(!read(&pool).await.unwrap().ativo);
++        let api = mock().await;
++        let (id, token) = fixture(&pool).await;
++        let c = read(&pool).await.unwrap();
++        let new = || {
++            issue(
++                &pool,
++                &c,
++                Target {
++                    reserva: Some(id),
++                    comanda: None,
++                },
++                None,
++                Some(token),
++                false,
++                gateway(&api),
++            )
++        };
++        let first = new().await.unwrap().0;
++        assert_eq!(new().await.unwrap().0, first);
++        let order = first["ordem"].as_str().unwrap();
++        assert!(order.starts_with("reserva-"));
++        let fake = event(&pool, order, "false").await;
++        assert!(process(&pool, &api, &fake).await.is_err());
++        let wrong = event(&pool, order, "wrong").await;
++        assert_eq!(process(&pool, &api, &wrong).await.unwrap(), None);
++        assert_eq!(count(&pool, "baixa_lancamento").await, 0);
++        let ok = event(&pool, order, "ok").await;
++        assert_eq!(process(&pool, &api, &ok).await.unwrap(), Some(id));
++        assert_eq!(process(&pool, &api, &ok).await.unwrap(), None);
++        for table in ["pagamento", "lancamento", "baixa_lancamento"] {
++            assert_eq!(count(&pool, table).await, 1)
++        }
++        assert!(new().await.is_err());
++        assert_eq!(
++            count(&pool, "infinitepay_cobranca where confirmar_em is not null").await,
++            1
++        );
++        let actor:i64=sqlx::query_scalar("insert into funcionario(login,cargo_id,nome,senha_hash,nivel) select 'fixture',id,'Teste','x',1 from cargo where nivel=1 limit 1 returning id").fetch_one(&pool).await.unwrap();
++        for expected in [true, false] {
++            let changed: bool =
++                sqlx::query_scalar("select infinitepay_estorno($1,'mock-refund',$2)")
++                    .bind(order)
++                    .bind(actor)
++                    .fetch_one(&pool)
++                    .await
++                    .unwrap();
++            assert_eq!(changed, expected);
++        }
++        assert_eq!(
++            count(&pool, "lancamento where tipo='pagar' and valor=700").await,
++            1
++        );
++    }
++    #[sqlx::test(migrations = "../../migrations")]
++    async fn expiry_failure_retry(pool: PgPool) {
++        let api = mock().await;
++        let (id, token) = fixture(&pool).await;
++        let mut c = read(&pool).await.unwrap();
++        let target = || Target {
++            reserva: Some(id),
++            comanda: None,
++        };
++        c.handle = "reject".into();
++        assert!(
++            issue(&pool, &c, target(), None, Some(token), false, gateway(&api))
++                .await
++                .is_err()
++        );
++        assert_eq!(count(&pool, "reserva where status='c'").await, 1);
++        c.handle = "fixture".into();
++        let new = || issue(&pool, &c, target(), None, Some(token), false, gateway(&api));
++        let first = new().await.unwrap().0;
++        sqlx::raw_sql("update reserva set expira_em=now()-interval '1 second';update infinitepay_cobranca set vence=now()-interval '1 second'").execute(&pool).await.unwrap();
++        expire(&pool).await.unwrap();
++        assert_eq!(count(&pool, "reserva where status='c'").await, 1);
++        assert_ne!(first["ordem"], new().await.unwrap().0["ordem"]);
++        assert_eq!(count(&pool, "reserva").await, 1);
++        assert_eq!(
++            count(&pool, "infinitepay_cobranca where status='aguardando'").await,
++            1
++        );
++    }
++    #[sqlx::test(migrations = "../../migrations")]
++    async fn pdv(pool: PgPool) {
++        let api = mock().await;
++        fixture(&pool).await;
++        let c = read(&pool).await.unwrap();
++        let id = sqlx::query_scalar(
++            "insert into pdv_comanda(tipo,subtotal) values ('balcao',10) returning id",
++        )
++        .fetch_one(&pool)
++        .await
++        .unwrap();
++        let link = issue(
++            &pool,
++            &c,
++            Target {
++                reserva: None,
++                comanda: Some(id),
++            },
++            None,
++            None,
++            false,
++            gateway(&api),
++        )
++        .await
++        .unwrap()
++        .0;
++        let e = event(&pool, link["ordem"].as_str().unwrap(), "pdv").await;
++        process(&pool, &api, &e).await.unwrap();
++        process(&pool, &api, &e).await.unwrap();
++        assert_eq!(count(&pool, "pdv_comanda where status='fechada'").await, 1);
++        assert_eq!(count(&pool, "baixa_lancamento").await, 1);
++    }
++}
+diff --git a/server/crates/api/src/http/routes/mod.rs b/server/crates/api/src/http/routes/mod.rs
+index b69a2bd53b8252fd9023fcb1f09defcc773c476d..ee89b76069eed02f89562761712fdf1d5f1e49d7 100644
+--- a/server/crates/api/src/http/routes/mod.rs
++++ b/server/crates/api/src/http/routes/mod.rs
+@@ -1,4 +1,5 @@
+ pub mod auth;
++pub mod infinitepay;
+ pub mod cafe;
+ pub mod caixa;
+ pub mod catalogo;
+diff --git a/server/crates/application/src/services/pagamentos_online.rs b/server/crates/application/src/services/pagamentos_online.rs
+index 358c73dcf182c50b543e3c7e6dd2dbf5ce4fe443..e26871385b29ae0135af259741d2166bf7dbdedd 100644
+--- a/server/crates/application/src/services/pagamentos_online.rs
++++ b/server/crates/application/src/services/pagamentos_online.rs
+@@ -295,6 +295,11 @@ impl PagamentosOnlineService {
+             .buscar_detalhe(idreserva)
+             .await?
+             .ok_or_else(|| DomainError::nao_encontrado("Reserva não encontrada."))?;
++        if reserva.pagamento_site == Some(PagamentoReservaSite::Infinitepay) {
++            return Err(DomainError::conflito(
++                "Use o checkout InfinitePay já escolhido para esta reserva.",
++            ).into());
++        }
+         if reserva.pagamento_site == Some(PagamentoReservaSite::Recepcao) {
+             return Err(DomainError::conflito(
+                 "A opção selecionada nesta reserva foi pagamento na recepção.",
+@@ -1319,6 +1324,9 @@ impl PagamentosOnlineService {
+             .buscar(idpagamento)
+             .await?
+             .ok_or_else(|| DomainError::nao_encontrado("Pagamento não encontrado."))?;
++        if p.provedor == "infinitepay" {
++            return Err(DomainError::regra("Faça o estorno na InfinitePay e registre a devolução no painel de cobranças.").into());
++        }
+         if !p.status.liquidado() {
+             return Err(
+                 DomainError::regra("Só é possível reembolsar pagamento já confirmado.").into(),
+diff --git a/server/crates/application/src/services/reservas.rs b/server/crates/application/src/services/reservas.rs
+index df0096d534f79965143040f6e46db2fe0fa36ad3..d8d0f884a56ccf3330704f0a2d72e40f2afba2ad 100644
+--- a/server/crates/application/src/services/reservas.rs
++++ b/server/crates/application/src/services/reservas.rs
+@@ -1402,6 +1402,10 @@ impl ReservaService {
+                         "aguardando_pix",
+                         "Aguardando Pix. O pagamento direto precisa ser confirmado pela recepção; confira o prazo antes de pagar.".to_owned(),
+                     ),
++                    Some(PagamentoReservaSite::Infinitepay) => (
++                        "aguardando_infinitepay",
++                        "Aguardando confirmação do pagamento pela InfinitePay.".to_owned(),
++                    ),
+                     None => (
+                         "reserva_criada",
+                         format!(
+diff --git a/server/crates/domain/src/enums/reservas.rs b/server/crates/domain/src/enums/reservas.rs
+index 1f1ae2319dca1b8bb8147089e037f61b8d51c61b..3abefbc0b331e1aa9291558d8fb0875c0a3b4157 100644
+--- a/server/crates/domain/src/enums/reservas.rs
++++ b/server/crates/domain/src/enums/reservas.rs
+@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
+ pub enum PagamentoReservaSite {
+     Recepcao,
+     Pix,
++    Infinitepay,
+ }
+ 
+ #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
+diff --git a/server/crates/infrastructure/src/persistence/repositories/pagamento.rs b/server/crates/infrastructure/src/persistence/repositories/pagamento.rs
+index 5e2b10f243827c2abcb1a6d40c25cd7d3c467378..d051794bc44e2eb61199046bdc91b726792903fd 100644
+--- a/server/crates/infrastructure/src/persistence/repositories/pagamento.rs
++++ b/server/crates/infrastructure/src/persistence/repositories/pagamento.rs
+@@ -622,6 +622,8 @@ impl PagamentoRepository for PgPagamentoRepository {
+                 ORDER BY p.criado_em DESC LIMIT 1)
+              FROM reserva r
+              WHERE r.status = 'p' AND r.expira_em IS NOT NULL AND r.expira_em < now()
++               AND NOT EXISTS (SELECT FROM infinitepay_cobranca ip WHERE ip.reserva=r.id
++                 AND ip.site AND ip.status IN ('criada','aguardando'))
+                -- Dinheiro liquidado blinda o hold: pagamento online confirmado
+                -- ou recebimento manual (Pix direto/dinheiro) na tesouraria.
+                -- Sem essa guarda o sweeper cancelava reserva PAGA 30 min após
+@@ -653,7 +655,8 @@ impl PagamentoRepository for PgPagamentoRepository {
+         // a acomodação imediatamente para outros hóspedes.
+         sqlx::query(
+             "UPDATE reserva SET status = 'c', atualizado_em = now()
+-             WHERE id = $1 AND status = 'p'",
++             WHERE id = $1 AND status = 'p' AND expira_em < now()
++               AND NOT EXISTS (SELECT FROM pagamento WHERE idreserva=$1 AND status='pago')",
+         )
+         .bind(idreserva)
+         .execute(&mut *tx)
+diff --git a/server/crates/infrastructure/tests/integracoes.rs b/server/crates/infrastructure/tests/integracoes.rs
+index 8c54154d0dacd3cec89fb6827ea139377d7961d3..b7e345b0d3c26d1e7ed7278b0d2f8cd15a0c793d 100644
+--- a/server/crates/infrastructure/tests/integracoes.rs
++++ b/server/crates/infrastructure/tests/integracoes.rs
+@@ -56,8 +56,10 @@ async fn catalogo_sem_config_mostra_nao_configurada(pool: PgPool) {
+     let cat = svc.catalogo(&c.ator).await.unwrap();
+     // Pagamentos/Spedy/Didit/Channex/Serpro ×2 ambientes (14) +
+     // Z-API, Infobip e Resend só produção (3) + Google (1) +
+-    // OpenAI/Anthropic/xAI só produção (3).
+-    assert_eq!(cat.len(), 21);
++    // OpenAI/Anthropic/xAI/Muse só produção (4).
++    assert_eq!(cat.len(), 22);
++    assert!(cat.iter().any(|i| i.provedor == ProvedorIntegracao::Muse
++        && i.ambiente == AmbienteIntegracao::Producao));
+     assert!(cat.iter().all(|i| matches!(
+         i.estado,
+         EstadoEfetivo::NaoConfigurada | EstadoEfetivo::GerenciadoPeloAmbiente
+diff --git a/server/crates/infrastructure/tests/qa_conciliacao_caixa.rs b/server/crates/infrastructure/tests/qa_conciliacao_caixa.rs
+index 8553cfa7ccb7fd1de7c80026f8b2baa262825887..2d3f01ab48bbf52c1e874615f4df82020498b7dc 100644
+--- a/server/crates/infrastructure/tests/qa_conciliacao_caixa.rs
++++ b/server/crates/infrastructure/tests/qa_conciliacao_caixa.rs
+@@ -128,6 +128,17 @@ async fn venda_balcao(pool: &PgPool, c: &Cenario, estoque: i64) {
+ 
+ #[sqlx::test(migrations = "../../migrations")]
+ async fn relatorio_qa_tres_baixas_iguais_sao_distintas_e_pdv_entra_no_dashboard(pool: PgPool) {
++    validar_pdv_caixa(pool).await;
++}
++
++#[sqlx::test(migrations = "../../migrations")]
++async fn pdv_caixa_com_infinitepay_habilitado(pool: PgPool) {
++    sqlx::query("UPDATE infinitepay_config SET ativo=true, handle='fixture'")
++        .execute(&pool).await.unwrap();
++    validar_pdv_caixa(pool).await;
++}
++
++async fn validar_pdv_caixa(pool: PgPool) {
+     let c = cenario(pool.clone()).await;
+     let hoje = clarituz_shared::time::hoje();
+     let estoque: i64 = sqlx::query_scalar(
+diff --git a/server/crates/infrastructure/tests/qa_pagamento_publico.rs b/server/crates/infrastructure/tests/qa_pagamento_publico.rs
+index 62058b5b138b72ec677fc27569ba9166e8042ce3..270fea3a3c3ab8bcae2647eaae573b64b6852ba7 100644
+--- a/server/crates/infrastructure/tests/qa_pagamento_publico.rs
++++ b/server/crates/infrastructure/tests/qa_pagamento_publico.rs
+@@ -36,6 +36,32 @@ fn modalidade_publica_rejeita_valor_nao_suportado_e_preserva_ausencia() {
+ 
+ #[sqlx::test(migrations = "../../migrations")]
+ async fn recepcao_fica_pendente_sem_qr_e_perde_hold_se_nao_confirmada(pool: PgPool) {
++    validar_recepcao(pool).await;
++}
++
++#[sqlx::test(migrations = "../../migrations")]
++async fn recepcao_com_infinitepay_habilitado(pool: PgPool) {
++    sqlx::query("UPDATE infinitepay_config SET ativo=true, handle='fixture', minutos=12")
++        .execute(&pool).await.unwrap();
++    validar_recepcao(pool).await;
++}
++
++#[sqlx::test(migrations = "../../migrations")]
++async fn infinitepay_respeita_prazo_e_impede_checkout_concorrente(pool: PgPool) {
++    let c = cenario(pool.clone()).await;
++    sqlx::query("UPDATE infinitepay_config SET ativo=true, handle='fixture', minutos=12")
++        .execute(&pool).await.unwrap();
++    let input = serde_json::from_value(entrada(c.idacomodacao, "infinitepay")).unwrap();
++    let criada = c.services.reservas.criar_reserva_site(input, None).await.unwrap();
++    assert_eq!(criada.status,"aguardando_infinitepay");
++    let prazo=criada.expira_em.unwrap()-Utc::now();
++    assert!((690..=720).contains(&prazo.num_seconds()));
++    let token=criada.token_publico.unwrap();
++    assert!(!c.services.pagamentos_online.status_publico(token).await.unwrap().confirmada);
++    assert!(c.services.pagamentos_online.valor_cobranca_publico(token,TipoPagamento::Integral).await.is_err());
++}
++
++async fn validar_recepcao(pool: PgPool) {
+     let c = cenario(pool.clone()).await;
+     let input: ReservaPublicaInput =
+         serde_json::from_value(entrada(c.idacomodacao, "recepcao")).unwrap();
+diff --git a/server/migrations/0201_infinitepay.sql b/server/migrations/0201_infinitepay.sql
+new file mode 100644
+index 0000000000000000000000000000000000000000..afc726be96162146d321f04274becb9344d7d7bf
+--- /dev/null
++++ b/server/migrations/0201_infinitepay.sql
+@@ -0,0 +1,152 @@
++-- A chave permanece no ambiente do servidor. Configuração inicialmente desativada.
++ALTER TYPE reserva_pagamento_site ADD VALUE IF NOT EXISTS 'infinitepay';
++ALTER TABLE pagamento DROP CONSTRAINT pagamento_provedor_check,
++ ADD CONSTRAINT pagamento_provedor_check CHECK(provedor IN ('stripe','pagbank','mercadopago','infinitepay'));
++
++CREATE TABLE infinitepay_config (
++ unica boolean PRIMARY KEY DEFAULT true CHECK(unica),
++ ativo boolean NOT NULL DEFAULT false, handle text NOT NULL DEFAULT '',
++ parcelas integer NOT NULL DEFAULT 0 CHECK(parcelas BETWEEN 0 AND 12),
++ pix boolean NOT NULL DEFAULT true, unico boolean NOT NULL DEFAULT true,
++ horas integer NOT NULL DEFAULT 24 CHECK(horas BETWEEN 1 AND 8760),
++ minutos integer NOT NULL DEFAULT 30 CHECK(minutos BETWEEN 5 AND 1440),
++ conciliar integer NOT NULL DEFAULT 5 CHECK(conciliar BETWEEN 1 AND 60)
++);
++INSERT INTO infinitepay_config DEFAULT VALUES;
++
++CREATE FUNCTION infinitepay_prazo() RETURNS trigger LANGUAGE plpgsql AS $$
++BEGIN
++ IF NEW.pagamento_site::text='infinitepay' THEN
++  NEW.expira_em:=now()+make_interval(mins=>(SELECT minutos FROM infinitepay_config));
++ END IF;
++ RETURN NEW;
++END $$;
++CREATE TRIGGER prazo_checkout BEFORE INSERT ON reserva FOR EACH ROW EXECUTE FUNCTION infinitepay_prazo();
++
++CREATE TABLE infinitepay_cobranca (
++ ordem text PRIMARY KEY, handle text NOT NULL, reserva bigint REFERENCES reserva,
++ comanda bigint REFERENCES pdv_comanda, operador bigint REFERENCES funcionario,
++ confirmar_em timestamptz, reabrir boolean NOT NULL DEFAULT false, site boolean NOT NULL, descricao text NOT NULL, centavos bigint NOT NULL CHECK(centavos>=100),
++ status text NOT NULL DEFAULT 'criada' CHECK(status IN
++ ('criada','aguardando','paga','expirada','cancelada','falhou','estornada')),
++ criada timestamptz NOT NULL DEFAULT now(), vence timestamptz NOT NULL,
++ url text, slug text, transacao text UNIQUE, recibo text, metodo text, parcelas integer,
++ paga timestamptz, pagamento bigint UNIQUE REFERENCES pagamento,
++ lancamento bigint UNIQUE REFERENCES lancamento, estorno text, estornada timestamptz,
++ CHECK(num_nonnulls(reserva,comanda)=1), CHECK(NOT site OR reserva IS NOT NULL)
++);
++CREATE UNIQUE INDEX infinitepay_reserva ON infinitepay_cobranca(reserva) WHERE status IN ('criada','aguardando');
++CREATE UNIQUE INDEX infinitepay_comanda ON infinitepay_cobranca(comanda) WHERE status IN ('criada','aguardando');
++CREATE INDEX infinitepay_confirmar ON infinitepay_cobranca(confirmar_em) WHERE confirmar_em IS NOT NULL;
++CREATE INDEX infinitepay_vencimento ON infinitepay_cobranca(vence) WHERE status IN ('criada','aguardando');
++
++CREATE TABLE infinitepay_evento (
++ ordem text NOT NULL REFERENCES infinitepay_cobranca, evento text NOT NULL,
++ transacao text NOT NULL, slug text NOT NULL, recibo text,
++ proxima timestamptz DEFAULT now(), tentativas integer NOT NULL DEFAULT 0,
++ PRIMARY KEY(ordem,transacao,evento)
++);
++CREATE INDEX infinitepay_fila ON infinitepay_evento(proxima) WHERE proxima IS NOT NULL;
++CREATE TABLE infinitepay_alerta (
++ ordem text NOT NULL, motivo text NOT NULL, data timestamptz NOT NULL DEFAULT now(),
++ PRIMARY KEY(ordem,motivo)
++);
++
++-- A mesma consulta é aplicada ao criar e ao liquidar. O espelho online
++-- pagamento-N já está nas baixas e não pode ser contado duas vezes.
++CREATE VIEW infinitepay_saldo AS
++SELECT r.id reserva, NULL::bigint comanda,
++ ('Reserva '||r.id||' · '||a.nome||' · '||r.entradaprevista||' a '||r.saidaprevista) descricao,
++ (c.valor_estadia*100)::bigint
++ - coalesce((SELECT sum(p.valor_centavos) FROM pagamento p WHERE p.idreserva=r.id AND p.status='pago'),0)::bigint
++ - coalesce((SELECT sum(b.valor*100) FROM lancamento l JOIN baixa_lancamento b ON b.idlancamento=l.id
++    WHERE l.idreserva=r.id AND l.tipo='receber' AND l.status<>'cancelado'
++    AND coalesce(l.documento,'') NOT LIKE 'pagamento-%' AND coalesce(l.documento,'') NOT LIKE 'comanda-%'),0)::bigint centavos
++FROM reserva r JOIN consumo c ON c.idreserva=r.id JOIN acomodacao a ON a.id=r.idacomodacao
++WHERE r.status IN ('p','i') AND (r.expira_em IS NULL OR r.expira_em>now())
++UNION ALL SELECT NULL::bigint,id,'Comanda '||id,((subtotal-desconto)*100)::bigint
++FROM pdv_comanda WHERE status='aberta';
++
++-- Somente o worker interno chama esta rotina depois de validar payment_check.
++CREATE FUNCTION infinitepay_baixar(o text,t text,m text,n integer,v bigint,s text,rec text)
++RETURNS boolean LANGUAGE plpgsql AS $$
++DECLARE
++ x infinitepay_cobranca; cf bigint; fp bigint; pid bigint; lid bigint;
++ cliente_id bigint; doc text; valor_pago numeric; detalhe text;
++BEGIN
++ SELECT * INTO STRICT x FROM infinitepay_cobranca WHERE ordem=o FOR UPDATE;
++ IF x.transacao=t THEN RETURN false; END IF;
++ IF x.reserva IS NOT NULL THEN
++   SELECT idcliente INTO cliente_id FROM reserva WHERE id=x.reserva FOR UPDATE;
++ ELSE
++   SELECT idcliente INTO cliente_id FROM pdv_comanda WHERE id=x.comanda FOR UPDATE;
++ END IF;
++ IF x.status NOT IN ('criada','aguardando') OR x.vence<=now() OR v<>x.centavos
++    OR m NOT IN ('pix','credit_card') OR n NOT BETWEEN 1 AND 12
++    OR NOT EXISTS(SELECT FROM infinitepay_saldo WHERE (reserva=x.reserva OR comanda=x.comanda) AND centavos=v)
++    OR EXISTS(SELECT FROM infinitepay_cobranca WHERE transacao=t) THEN
++   INSERT INTO infinitepay_alerta(ordem,motivo) VALUES(o,'Pagamento divergente, tardio ou adicional. Conferir no app.') ON CONFLICT DO NOTHING;
++   RETURN false;
++ END IF;
++ SELECT id INTO STRICT cf FROM conta_financeira WHERE ativo ORDER BY (tipo='banco') DESC,id LIMIT 1;
++ detalhe := 'InfinitePay '||CASE WHEN m='pix' THEN 'Pix' ELSE 'Crédito '||n||'x' END;
++ INSERT INTO forma_pagamento(nome,especie) VALUES ('InfinitePay '||CASE WHEN m='pix' THEN 'Pix' ELSE 'Crédito' END,false)
++ ON CONFLICT(nome) DO UPDATE SET nome=excluded.nome RETURNING id INTO fp;
++ valor_pago:=v::numeric/100;
++ IF x.reserva IS NOT NULL THEN
++   INSERT INTO pagamento(idreserva,tipo,status,valor_centavos,provedor,metodo,paid_em)
++    VALUES(x.reserva,'integral','pago',v,'infinitepay',m,now()) RETURNING id INTO pid;
++   doc:='pagamento-'||pid;
++   UPDATE reserva SET expira_em=NULL WHERE id=x.reserva;
++ ELSE
++   doc:='comanda-'||x.comanda;
++ END IF;
++ INSERT INTO lancamento(tipo,descricao,idplano_conta,idconta_financeira,documento,idcliente,idreserva,valor,
++ emissao,vencimento,competencia,status,valor_liquidado,observacao,idfuncionario)
++ VALUES('receber',detalhe||' · '||x.descricao,(SELECT id FROM plano_conta WHERE codigo=CASE WHEN x.reserva IS NULL THEN '1.02' ELSE '1.01' END AND ativo LIMIT 1),
++ cf,doc,cliente_id,x.reserva,valor_pago,current_date,current_date,current_date,'liquidado',valor_pago,o,x.operador)
++ RETURNING id INTO lid;
++ INSERT INTO baixa_lancamento(idlancamento,idconta_financeira,valor,data,idforma_pagamento,observacao,idfuncionario)
++ VALUES(lid,cf,valor_pago,current_date,fp,detalhe,x.operador);
++ IF x.comanda IS NOT NULL THEN
++   UPDATE pdv_comanda SET status='fechada',total=valor_pago,idforma_pagamento=fp,idlancamento=lid,
++    fechado_em=now(),atualizado_em=now() WHERE id=x.comanda;
++   INSERT INTO pdv_comissao(idgarcom,idcomanda,percentual,base,valor)
++   SELECT c.idgarcom,c.id,g.percentual,valor_pago,round(valor_pago*g.percentual/100,2)
++   FROM pdv_comanda c JOIN pdv_garcom g ON g.idfuncionario=c.idgarcom
++   WHERE c.id=x.comanda AND g.ativo AND g.percentual>0;
++ END IF;
++ UPDATE infinitepay_cobranca SET status='paga',metodo=m,parcelas=n,paga=now(),transacao=t,
++ slug=s,recibo=rec,pagamento=pid,lancamento=lid,
++ confirmar_em=CASE WHEN x.reserva IS NOT NULL THEN now() END WHERE ordem=o;
++ RETURN true;
++END $$;
++
++-- Registro assistido de uma devolução integral já concluída no app.
++-- Não há requisição de estorno ao provedor.
++CREATE FUNCTION infinitepay_estorno(o text,protocolo text,ator bigint)
++RETURNS boolean LANGUAGE plpgsql AS $$
++DECLARE
++ x infinitepay_cobranca; entrada lancamento; saida bigint; rid bigint;
++BEGIN
++ SELECT * INTO x FROM infinitepay_cobranca WHERE ordem=o AND status='paga' FOR UPDATE;
++ IF NOT FOUND THEN RETURN false; END IF;
++ SELECT * INTO STRICT entrada FROM lancamento WHERE id=x.lancamento AND status='liquidado' FOR UPDATE;
++ IF x.pagamento IS NOT NULL THEN
++   UPDATE pagamento SET status='reembolsado',atualizado_em=now() WHERE id=x.pagamento AND status='pago';
++   IF NOT FOUND THEN RETURN false; END IF;
++   INSERT INTO pagamento_reembolso(idpagamento,refund_id,valor_centavos,motivo,status)
++    VALUES(x.pagamento,'infinitepay-'||protocolo,x.centavos,'Estorno manual InfinitePay','concluido') RETURNING id INTO rid;
++ END IF;
++ INSERT INTO lancamento(tipo,descricao,idplano_conta,idconta_financeira,documento,idcliente,idreserva,valor,
++ emissao,vencimento,competencia,status,valor_liquidado,observacao,idfuncionario)
++ VALUES('pagar','Estorno InfinitePay · '||x.descricao,(SELECT id FROM plano_conta WHERE codigo='2.01' AND ativo LIMIT 1),
++ entrada.idconta_financeira,coalesce('reembolso-'||rid,'estorno-'||o),entrada.idcliente,x.reserva,entrada.valor,
++ current_date,current_date,current_date,'liquidado',entrada.valor,protocolo,ator) RETURNING id INTO saida;
++ INSERT INTO baixa_lancamento(idlancamento,idconta_financeira,valor,data,idforma_pagamento,observacao,idfuncionario)
++ SELECT saida,entrada.idconta_financeira,entrada.valor,current_date,idforma_pagamento,'Estorno manual InfinitePay',ator
++ FROM baixa_lancamento WHERE idlancamento=entrada.id LIMIT 1;
++ IF NOT FOUND THEN RAISE EXCEPTION 'Recebimento original ausente'; END IF;
++ UPDATE infinitepay_cobranca SET estorno=protocolo||' / operador '||ator,estornada=now(),status='estornada' WHERE ordem=o;
++ RETURN true;
++END $$;

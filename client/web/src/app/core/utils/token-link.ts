@@ -10,6 +10,7 @@ export const CAMINHOS_COM_TOKEN = [
 ] as const;
 
 export const CAMINHOS_RETORNO_PAGAMENTO = [
+  'infinitepay',
   'reserva/pagamento/sucesso',
   'reserva/pagamento/cancelado',
 ] as const;

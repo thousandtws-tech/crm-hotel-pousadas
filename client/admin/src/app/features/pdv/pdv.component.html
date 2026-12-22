@@ -514,6 +514,7 @@
                 <span class="cc-total-vl">{{ fmt(com.total_itens) }}</span>
               </div>
               @if (com.status === 'aberta') {
+                <app-infinitepay [comanda]="com.id" />
                 <button
                   type="button"
                   class="btn-prim block pdv-fechar"

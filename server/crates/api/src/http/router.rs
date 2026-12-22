@@ -1445,6 +1445,7 @@ pub fn build(state: AppState) -> Router {
         ));
 
     let router = Router::new()
+        .merge(routes::infinitepay::routes())
         .route("/healthz", get(healthz))
         .route("/readyz", get(readyz))
         .route(

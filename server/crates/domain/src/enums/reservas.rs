@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 pub enum PagamentoReservaSite {
     Recepcao,
     Pix,
+    Infinitepay,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]

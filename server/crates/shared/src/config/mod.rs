@@ -1,9 +1,6 @@
-//! Configuração centralizada da aplicação (12-factor: tudo via ambiente).
-
 use std::env;
 use thiserror::Error;
 
-/// Fuso horário de negócio — herança do legado PHP (`America/Sao_Paulo`).
 pub const BUSINESS_TZ: &str = "America/Sao_Paulo";
 
 #[derive(Debug, Error)]
@@ -14,40 +11,22 @@ pub enum ConfigError {
     Invalid(&'static str, String),
 }
 
-/// Configuração imutável carregada uma vez no bootstrap.
 #[derive(Debug, Clone)]
 pub struct Settings {
-    /// Bind do servidor HTTP, ex.: `0.0.0.0:8080`.
     pub http_addr: String,
-    /// URL de conexão PostgreSQL.
     pub database_url: String,
-    /// Tamanho máximo do pool de conexões.
     pub db_max_connections: u32,
-    /// Segredo HMAC para assinatura de JWT (mínimo 32 bytes).
     pub jwt_secret: String,
-    /// TTL do access token em segundos.
     pub jwt_ttl_secs: i64,
-    /// TTL do refresh token em segundos.
     pub refresh_ttl_secs: i64,
-    /// Origens permitidas para CORS (vírgula-separadas ou `*`).
     pub cors_origins: Vec<String>,
-    /// Filtro do tracing, ex.: `info,clarituz=debug,sqlx=warn`.
     pub log_filter: String,
-    /// Diretório para comprovantes gerados.
     pub storage_dir: String,
-    /// Endpoint S3/MinIO — quando presente (com bucket+chaves) o object
-    /// store de mídias usa S3 em vez do filesystem.
     pub s3_endpoint: Option<String>,
-    /// Bucket S3 das mídias (fotos, vídeos, scans, logo).
     pub s3_bucket: Option<String>,
-    /// Access key do service account MinIO/S3.
     pub s3_access_key: Option<String>,
-    /// Secret key do service account MinIO/S3.
     pub s3_secret_key: Option<String>,
-    /// Região de assinatura SigV4 (MinIO aceita `us-east-1`).
     pub s3_region: String,
-    /// Chave secreta Stripe (`sk_test_…`/`sk_live_…`) — ausente desabilita
-    /// pagamentos online com erro explícito, nunca silencioso.
     pub stripe_secret_key: Option<String>,
     /// Segredo de assinatura do webhook (`whsec_…`).
     pub stripe_webhook_secret: Option<String>,
@@ -123,6 +102,7 @@ pub struct Settings {
 impl Settings {
     /// Carrega `.env` (se existir) e resolve todas as variáveis com defaults seguros.
     pub fn load() -> Result<Self, ConfigError> {
+        let _ = dotenvy::from_filename(".env.local");
         let _ = dotenvy::dotenv();
 
         let jwt_secret = env_string("JWT_SECRET").unwrap_or_default();
@@ -137,7 +117,10 @@ impl Settings {
             http_addr: env_string("HTTP_ADDR")
                 .or_else(|| env_string("PORT").map(|p| format!("0.0.0.0:{p}")))
                 .unwrap_or_else(|| "0.0.0.0:8080".into()),
-            database_url: env_string("DATABASE_URL").ok_or(ConfigError::Missing("DATABASE_URL"))?,
+            // LISTEN e as migrations do SQLx precisam de uma sessão estável.
+            database_url: env_string("DATABASE_URL_UNPOOLED")
+                .or_else(|| env_string("DATABASE_URL"))
+                .ok_or(ConfigError::Missing("DATABASE_URL"))?,
             db_max_connections: env_u32("DB_MAX_CONNECTIONS").unwrap_or(10),
             jwt_secret,
             jwt_ttl_secs: env_i64("JWT_TTL_SECS").unwrap_or(3600),
@@ -155,11 +138,14 @@ impl Settings {
             log_filter: env_string("RUST_LOG")
                 .unwrap_or_else(|| "info,tower_http=debug,sqlx=warn".into()),
             storage_dir: env_string("STORAGE_DIR").unwrap_or_else(|| "./storage".into()),
-            s3_endpoint: env_string("S3_ENDPOINT"),
-            s3_bucket: env_string("S3_BUCKET"),
-            s3_access_key: env_string("S3_ACCESS_KEY"),
-            s3_secret_key: env_string("S3_SECRET_KEY"),
-            s3_region: env_string("S3_REGION").unwrap_or_else(|| "us-east-1".into()),
+            s3_endpoint: env_string("S3_ENDPOINT").or_else(|| env_string("AWS_ENDPOINT_URL_S3")),
+            s3_bucket: env_string("S3_BUCKET").or_else(|| {
+                env_string("NEON_BRANCH_ID").and(env_string("AWS_ENDPOINT_URL_S3"))
+                    .map(|_| "uploads".into())
+            }),
+            s3_access_key: env_string("S3_ACCESS_KEY").or_else(|| env_string("AWS_ACCESS_KEY_ID")),
+            s3_secret_key: env_string("S3_SECRET_KEY").or_else(|| env_string("AWS_SECRET_ACCESS_KEY")),
+            s3_region: env_string("S3_REGION").or_else(|| env_string("AWS_REGION")).unwrap_or_else(|| "us-east-1".into()),
             stripe_secret_key: env_string("STRIPE_SECRET_KEY"),
             stripe_webhook_secret: env_string("STRIPE_WEBHOOK_SECRET"),
             integracoes_master_key: env_string("INTEGRACOES_MASTER_KEY"),

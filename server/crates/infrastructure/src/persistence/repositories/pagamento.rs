@@ -622,6 +622,8 @@ impl PagamentoRepository for PgPagamentoRepository {
                 ORDER BY p.criado_em DESC LIMIT 1)
              FROM reserva r
              WHERE r.status = 'p' AND r.expira_em IS NOT NULL AND r.expira_em < now()
+               AND NOT EXISTS (SELECT FROM infinitepay_cobranca ip WHERE ip.reserva=r.id
+                 AND ip.site AND ip.status IN ('criada','aguardando'))
                -- Dinheiro liquidado blinda o hold: pagamento online confirmado
                -- ou recebimento manual (Pix direto/dinheiro) na tesouraria.
                -- Sem essa guarda o sweeper cancelava reserva PAGA 30 min após
@@ -653,7 +655,8 @@ impl PagamentoRepository for PgPagamentoRepository {
         // a acomodação imediatamente para outros hóspedes.
         sqlx::query(
             "UPDATE reserva SET status = 'c', atualizado_em = now()
-             WHERE id = $1 AND status = 'p'",
+             WHERE id = $1 AND status = 'p' AND expira_em < now()
+               AND NOT EXISTS (SELECT FROM pagamento WHERE idreserva=$1 AND status='pago')",
         )
         .bind(idreserva)
         .execute(&mut *tx)

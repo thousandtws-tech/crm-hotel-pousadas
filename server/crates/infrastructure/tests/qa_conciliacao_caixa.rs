@@ -128,6 +128,17 @@ async fn venda_balcao(pool: &PgPool, c: &Cenario, estoque: i64) {
 
 #[sqlx::test(migrations = "../../migrations")]
 async fn relatorio_qa_tres_baixas_iguais_sao_distintas_e_pdv_entra_no_dashboard(pool: PgPool) {
+    validar_pdv_caixa(pool).await;
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn pdv_caixa_com_infinitepay_habilitado(pool: PgPool) {
+    sqlx::query("UPDATE infinitepay_config SET ativo=true, handle='fixture'")
+        .execute(&pool).await.unwrap();
+    validar_pdv_caixa(pool).await;
+}
+
+async fn validar_pdv_caixa(pool: PgPool) {
     let c = cenario(pool.clone()).await;
     let hoje = clarituz_shared::time::hoje();
     let estoque: i64 = sqlx::query_scalar(

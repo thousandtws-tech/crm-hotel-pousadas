@@ -31,7 +31,7 @@ export interface PagamentoResumo {
 }
 
 export interface StatusReserva {
-  pagamento?: 'recepcao' | 'pix' | null;
+  pagamento?: 'recepcao' | 'pix' | 'infinitepay' | null;
   prazo_expirado?: boolean;
   pagamento_confirmado?: boolean;
   status_reserva: 'p' | 'i' | 'c' | 'f';
@@ -71,6 +71,26 @@ export class PaymentService {
   private readonly recepcaoState = signal<{ ativo: boolean; msg: string | null } | null>(null);
   public readonly recepcao = this.recepcaoState.asReadonly();
 
+  readonly infinite = signal<{ativo:boolean; pix:boolean; minutos:number} | null>(null);
+  carregarInfinite(): void {
+    this.http.get<{ativo:boolean; pix:boolean; minutos:number}>(this.apiUrl + '/publico/infinitepay')
+      .subscribe({next: c => this.infinite.set(c), error: () => this.infinite.set(null)});
+  }
+  async pagarInfinite(token: string, recepcao = false): Promise<void> {
+    const r = await firstValueFrom(this.http.post<{url?:string; ordem?:string; recepcao?:boolean}>(
+      this.apiUrl + '/publico/infinitepay/link', {token, recepcao}));
+    if (r.recepcao) { location.assign('/portal#' + token); return; }
+    if (!r.url) throw new Error('Link indisponível');
+    const destino = new URL(r.url);
+    if (destino.protocol !== 'https:' || !(destino.hostname === 'infinitepay.io' || destino.hostname.endsWith('.infinitepay.io'))) {
+      throw new Error('Destino de checkout inválido');
+    }
+    if (r.ordem) {
+      try { sessionStorage.setItem('ip:' + r.ordem, token); }
+      catch { /* O webhook continua válido quando o navegador bloqueia armazenamento. */ }
+    }
+    location.assign(r.url);
+  }
   public constructor() {
     this.http
       .get<{

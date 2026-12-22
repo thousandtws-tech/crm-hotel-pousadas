@@ -9,6 +9,7 @@ function linkPrivado(
 }
 
 export const routes: Routes = [
+  {path:'infinitepay',loadComponent:()=>import('./features/booking/infinitepay.component').then(m=>m.InfinitepayComponent)},
   {
     path: 'em-breve',
     loadComponent: () => import('./features/coming-soon/coming-soon.component').then((m) => m.ComingSoonComponent)
