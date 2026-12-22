@@ -1,4 +1,4 @@
-// IaC do Railway — mudanças aqui disparam o stage 'iac-drift' no Jenkins (apenas aviso; apply é manual).
+// IaC do Railway. Publicações via GitHub Actions. Aplicação da infraestrutura manual.
 import { defineRailway, github, group, image, postgres, preserve, project, redis, service, volume } from "railway/iac";
 
 export default defineRailway(() => {
@@ -139,31 +139,8 @@ export default defineRailway(() => {
   });
   const Observabilidade = group("Observabilidade", [prometheus, grafana, pgExporter]);
 
-  // ---------------------------------------------------------------- CI/CD
+  // ---------------------------------------------------------------- Volume preservado após retirada do Jenkins
   const jenkinsVolume = volume("jenkins-volume", { alerts: { usage: { "100": {}, "80": {}, "95": {} } }, allowOnlineResize: true, region: "us-east4-eqdc4a", sizeMB: 2000 });
-  const jenkins = service("jenkins", {
-    // Deploy via `railway up` a partir de ci/jenkins — JCasC provisiona
-    // admin, credenciais (env) e o job clarituz-deploy sem setup manual.
-    healthcheck: "/login",
-    replicas: { "us-east4-eqdc4a": 1 },
-    networking: { privateNetworkEndpoint: "jenkins" },
-    deploy: {
-      limitOverride: { containers: { cpu: 1, memoryBytes: 2147483648 } },
-      restartPolicyMaxRetries: 5,
-    },
-    volumeMounts: { "/var/jenkins_home": jenkinsVolume },
-    env: {
-      PORT: "8080",
-      JENKINS_ADMIN_USER: preserve(),
-      JENKINS_ADMIN_PASSWORD: preserve(),
-      JENKINS_URL: preserve(),
-      RAILWAY_TOKEN: preserve(),
-      GITHUB_USER: preserve(),
-      GITHUB_TOKEN: preserve(),
-    },
-  });
-  const CI = group("CI", [jenkins]);
-
   // ------------------------------------------------------------------- Ops
   const pgBackup = service("pg-backup", {
     // Dump diário do Postgres → MinIO (ops/pg-backup, deploy via `railway up`).
@@ -185,6 +162,6 @@ export default defineRailway(() => {
   });
 
   return project("projeto-espirito-do-mar", {
-    resources: [admin, maria, realtime, Postgres, Redis, web, api, bucketVolume, mariaVolume, postgresVolume, prometheusVolume, grafanaVolume, jenkinsVolume, MinIO, Observabilidade, CI, pgBackup],
+    resources: [admin, maria, realtime, Postgres, Redis, web, api, bucketVolume, mariaVolume, postgresVolume, prometheusVolume, grafanaVolume, jenkinsVolume, MinIO, Observabilidade, pgBackup],
   });
 });

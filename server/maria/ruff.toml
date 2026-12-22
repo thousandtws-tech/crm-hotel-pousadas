@@ -22,3 +22,6 @@ ignore = [
 # CLIs sequenciais — IO bloqueante no main async é proposital
 "evals/*" = ["ASYNC"]
 "finetune/*" = ["ASYNC"]
+
+[lint.isort]
+known-first-party = ["app"]

@@ -1,0 +1,203 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { AuthStore } from '@core/services/auth.store';
+import { InfinitepayComponent } from './infinitepay.component';
+
+describe('InfinitePay com HTTP simulado', () => {
+  let http: HttpTestingController;
+  let nivel: number;
+  const request = (path: string) => http.expectOne((r) => r.url.endsWith('/' + path));
+  const config = {
+    ativo: false,
+    handle: 'teste',
+    parcelas: 1,
+    pix: true,
+    unico: true,
+    horas: 24,
+    minutos: 30,
+    conciliar: 5,
+  };
+  function iniciar(painel = false) {
+    const fixture = TestBed.createComponent(InfinitepayComponent);
+    fixture.componentRef.setInput('painel', painel);
+    fixture.componentRef.setInput('reserva', 7);
+    fixture.detectChanges();
+    return fixture;
+  }
+  beforeEach(() => {
+    nivel = 1;
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: AuthStore,
+          useValue: {
+            isAdmin: () => nivel === 1,
+            canFinanceiro: () => nivel === 1,
+            user: () => (nivel ? { nivel } : null),
+          },
+        },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+  afterEach(() => http.verify());
+
+  it('não consulta cobranças sem acesso e falha fechado', () => {
+    nivel = 0;
+    const c = iniciar().componentInstance;
+    expect(c.permitido()).toBe(false);
+    for (nivel of [2, 3, 4]) expect(c.permitido()).toBe(nivel !== 4);
+    nivel = 2;
+    c.ngOnInit();
+    request('publico/infinitepay').flush({}, { status: 503, statusText: 'offline' });
+    expect(c.ativo()).toBe(false);
+  });
+
+  it('separa validação, consulta e gravação sem criar links', async () => {
+    const c = iniciar(true).componentInstance;
+    request('publico/infinitepay').flush({ ativo: false });
+    const target = document.createElement('details');
+    c.abrir({ target } as unknown as Event);
+    http.expectNone(() => true);
+    target.open = true;
+    c.abrir({ target } as unknown as Event);
+    request('infinitepay/config').flush({ config, chave: false });
+    request('infinitepay').flush({ cobrancas: [], alertas: [] });
+    expect(c.config()).toEqual(config);
+    for (const ok of [true, false]) {
+      const validar = c.salvar(config, true);
+      request('infinitepay/testar').flush({ ok });
+      await validar;
+      expect(c.aviso()).toContain(ok ? 'Nenhuma cobrança' : 'Revise');
+    }
+    const salvar = c.salvar(config, false);
+    const req = request('infinitepay/config');
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).not.toHaveProperty('chave');
+    req.flush({});
+    await salvar;
+    expect(c.ativo()).toBe(false);
+    const falha = c.salvar(config, false);
+    request('infinitepay/config').flush({}, { status: 403, statusText: 'Negado' });
+    await falha;
+    expect(c.aviso()).toContain('Não foi possível');
+  });
+
+  it('mostra cobranças, alerta e estorno manual sem contatar um provedor', async () => {
+    const f = iniciar(true);
+    const c = f.componentInstance;
+    request('publico/infinitepay').flush({ ativo: true });
+    const target = document.createElement('details');
+    target.open = true;
+    c.abrir({ target } as unknown as Event);
+    request('infinitepay/config').flush({ config, chave: true });
+    const agora = '2026-12-01T09:00:00Z';
+    const paga = {
+      ordem: 'teste-1',
+      descricao: 'Hospedagem',
+      reserva: 7,
+      comanda: null,
+      status: 'paga',
+      url: null,
+      recibo: 'https://example.invalid/recibo',
+      metodo: 'pix',
+      parcelas: 1,
+      centavos: 70000,
+      criada: agora,
+      vence: agora,
+      paga: agora,
+      estorno: null,
+      estornada: null,
+    };
+    const lista = {
+      cobrancas: [
+        paga,
+        {
+          ...paga,
+          ordem: 'teste-2',
+          paga: null,
+          recibo: null,
+          status: 'aguardando',
+          url: 'https://example.invalid/link',
+        },
+      ],
+      alertas: [{ ordem: 'teste-2', motivo: 'Conferir pagamento', data: agora }],
+    };
+    request('infinitepay').flush(lista);
+    f.detectChanges();
+    expect(f.nativeElement.textContent).toContain('Conferir pagamento');
+    expect(f.nativeElement.textContent).toContain('Hospedagem');
+    expect(f.nativeElement.textContent).toContain('700');
+    const prompt = vi
+      .spyOn(window, 'prompt')
+      .mockReturnValueOnce(null)
+      .mockReturnValue('protocolo-teste');
+    try {
+      await c.estorno(paga);
+      http.expectNone(() => true);
+      const registrar = c.estorno(paga);
+      const req = request('infinitepay/estorno');
+      expect(req.request.body).toEqual({ ordem: paga.ordem, protocolo: 'protocolo-teste' });
+      req.flush({});
+      await registrar;
+      request('infinitepay').flush({ cobrancas: [], alertas: [] });
+      const repetir = c.estorno(paga);
+      request('infinitepay/estorno').flush({}, { status: 409, statusText: 'Duplicado' });
+      await repetir;
+      expect(c.aviso()).toContain('Não foi possível');
+    } finally {
+      prompt.mockRestore();
+    }
+  });
+
+  it('operador consulta a lista sem receber configuração e trata erro', async () => {
+    nivel = 3;
+    const f = iniciar(true);
+    const c = f.componentInstance;
+    request('publico/infinitepay').flush({ ativo: true });
+    const target = document.createElement('details');
+    target.open = true;
+    c.abrir({ target } as unknown as Event);
+    request('infinitepay').flush({}, { status: 503, statusText: 'Offline' });
+    expect(c.aviso()).toContain('consultar');
+    expect(c.config()).toBeNull();
+    const gerar = c.gerar('comanda', 16);
+    const req = request('infinitepay/link');
+    expect(req.request.body).toEqual({ comanda: 16 });
+    req.flush({ url: 'https://example.invalid/teste' });
+    await gerar;
+    request('infinitepay').flush({ cobrancas: [], alertas: [] });
+    f.detectChanges();
+    expect(f.nativeElement.textContent).toContain('Copiar link');
+  });
+
+  it('descarta link de outra reserva e evita requisições duplicadas', async () => {
+    const f = iniciar();
+    const c = f.componentInstance;
+    request('publico/infinitepay').flush({ ativo: true });
+    await c.gerar('reserva');
+    const gerar = c.gerar('reserva', 7);
+    await c.gerar('reserva', 7);
+    const req = request('infinitepay/link');
+    expect(req.request.body).toEqual({ reserva: 7 });
+    f.componentRef.setInput('reserva', 8);
+    f.detectChanges();
+    req.flush({ url: 'https://example.invalid/7' });
+    await gerar;
+    expect(c.link()).toBe('');
+    expect(c.ocupado()).toBe(false);
+    const atual = c.gerar('reserva', 8);
+    request('infinitepay/link').flush({ url: 'https://example.invalid/8' });
+    await atual;
+    expect(c.link()).toBe('https://example.invalid/8');
+    const falha = c.gerar('reserva', 8);
+    request('infinitepay/link').flush({}, { status: 409, statusText: 'Conflito' });
+    await falha;
+    expect(c.link()).toBe('');
+    expect(c.aviso()).toContain('saldo');
+    expect(c.ocupado()).toBe(false);
+  });
+});

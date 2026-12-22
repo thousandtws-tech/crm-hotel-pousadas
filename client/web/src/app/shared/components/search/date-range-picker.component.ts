@@ -81,7 +81,7 @@ export function rotuloMes(m: number): string {
                   <button
                     type="button"
                     role="gridcell"
-                    class="relative aspect-square min-h-12 flex flex-col items-center justify-center text-sm transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-ocean-medium)] focus-visible:rounded-full"
+                    class="relative w-full min-w-0 aspect-square min-h-12 scroll-mt-28 flex flex-col items-center justify-center text-sm transition-colors focus-visible:outline-2 focus-visible:outline-[var(--color-ocean-medium)] focus-visible:rounded-full"
                     [class]="classeCelula(cel.data)"
                     [disabled]="cel.desabilitada"
                     [attr.data-dia]="formatDate(cel.data)"
