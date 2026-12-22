@@ -97,8 +97,10 @@ test('P7/13: tela estreita contém Tab; Escape do checkout volta ao detalhe e de
   await page.goto('/recepcao');
   const abrir = page.getByRole('link', { name: /Hóspede QA do painel/ })
     .filter({ hasNotText: 'Check-out' }).first();
-  await abrir.focus();
-  await page.keyboard.press('Enter');
+  await expect(abrir).toBeVisible();
+  await expect(page.locator('app-fullscreen-loader .fsl-box')).toBeHidden();
+  await abrir.press('Enter');
+  await expect(page).toHaveURL(/\/recepcao\/reserva\/90(?:\?|$)/);
   const drawer = page.locator('aside.rd-drawer');
   const fechar = drawer.getByRole('button', { name: 'Fechar detalhe' });
   await expect(fechar).toBeFocused();

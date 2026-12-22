@@ -151,8 +151,10 @@ test('consulta hóspedes por status e CPF e mantém as ações acessíveis no ce
   await expect(cartao.getByRole('button', { name: 'Editar' })).toBeVisible();
   await expect(cartao.getByRole('button', { name: 'Documentos e fichas FNRH' })).toBeVisible();
   await cartao.getByRole('button', { name: 'Mais ações' }).click();
-  await expect(page.getByRole('menuitem', { name: 'Arquivar ou excluir' })).toBeVisible();
-  await page.keyboard.press('Escape');
+  const acao = page.getByRole('menuitem', { name: 'Arquivar ou excluir' });
+  await expect(acao).toBeVisible();
+  await acao.press('Escape');
+  await expect(acao).toBeHidden();
   await expect(cartao.getByRole('button', { name: 'Mais ações' })).toBeFocused();
   await page.screenshot({ path: testInfo.outputPath('listagem-celular.png'), animations: 'disabled' });
 });
