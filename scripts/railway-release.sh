@@ -10,8 +10,8 @@ case "$SERVICE" in
   *) exit 2 ;;
 esac
 tag="$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-args=(-s "$SERVICE" -e production)
-railway up "${args[@]}" -p 540c1145-2aa0-41a3-83d1-3ea71e659a52 -d -y --message "$tag"
+args=(-s "$SERVICE" -e production -p 540c1145-2aa0-41a3-83d1-3ea71e659a52)
+railway up "${args[@]}" -d -y --message "$tag"
 healthy=0
 for attempt in {1..220}; do
   sleep 10
