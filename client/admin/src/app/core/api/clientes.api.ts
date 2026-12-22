@@ -36,6 +36,10 @@ export class ClientesApi extends ApiHttp {
     return this.post<M.Cliente>('/clientes', input);
   }
 
+  criarClienteProvisorio(nome: string) {
+    return this.post<M.Cliente>('/clientes/provisorios', { nome });
+  }
+
   atualizarCliente(id: number, input: M.ClienteInput) {
     return this.put<M.Cliente>(`/clientes/${id}`, input);
   }

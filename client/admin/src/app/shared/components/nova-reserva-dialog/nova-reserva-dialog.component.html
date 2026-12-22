@@ -2,7 +2,7 @@
   <app-bottom-sheet
     [titulo]="cadastroVisivel() ? 'Cadastrar hóspede' : 'Nova reserva'"
     [descricao]="cadastroVisivel()
-      ? 'Preencha a ficha. A reserva só é criada depois da confirmação.'
+      ? 'Use a ficha completa ou cadastre só o nome. A reserva só é criada após a confirmação.'
       : clienteInicial()
       ? 'Informe as datas e escolha uma acomodação.'
       : 'Escolha o hóspede, confira as datas e selecione uma acomodação.'"
@@ -10,7 +10,7 @@
     [destaque]="true"
     [largura]="clienteInicial() ? 680 : 880"
     [ocupado]="salvando() || salvandoCli() || cadastroOcupado()"
-    (fechou)="linkGerado() ? concluir() : fechar.emit()"
+    (fechou)="linkGerado() || reservaComFichaPendente() ? concluir() : fechar.emit()"
     focoInicial="first-heading"
   >
     @if (cadastroVisivel()) {
@@ -22,7 +22,7 @@
       <ng-container [ngTemplateOutlet]="conteudoReserva" />
     }
     <div sheet-actions class="nr-sheet-acoes" [style.display]="cadastroVisivel() ? 'none' : null">
-      @if (linkGerado()) {
+      @if (linkGerado() || reservaComFichaPendente()) {
         <button type="button" class="btn-ghost-txt" (click)="concluir()">{{ clienteInicial()?.internacional ? 'Voltar a Hóspedes internacionais' : clienteInicial() ? 'Voltar a Clientes' : 'Voltar à Recepção' }}</button>
       } @else {
         <ng-container [ngTemplateOutlet]="acoesReserva" />
@@ -50,7 +50,21 @@
 </div>
 }
 <ng-template #conteudoReserva>
-    @if (linkGerado(); as l) {
+    @if (reservaComFichaPendente(); as id) {
+      <div class="nr-body">
+        <div class="link-ok">
+          <span class="link-ok-ic"><mat-icon aria-hidden="true">check_circle</mat-icon></span>
+          <h4 class="link-ok-t">Reserva nº {{ id }} criada</h4>
+          <p class="link-ok-p">Nenhuma cobrança foi enviada. Registre apenas o valor já recebido e depois abra o voucher para imprimir.</p>
+          <div class="link-ok-ac">
+            <button type="button" class="btn-criar" (click)="abrirRecebimentoDaReserva()">
+              <mat-icon aria-hidden="true">receipt_long</mat-icon> Ir para recebimentos
+            </button>
+          </div>
+          <p class="nr-guia">Complete o CPF e a data de nascimento em Clientes antes do check-in.</p>
+        </div>
+      </div>
+    } @else if (linkGerado(); as l) {
       <!-- ===== reserva criada → link de pagamento "na hora" ===== -->
       <div class="nr-body">
         <div class="link-ok" role="status">
@@ -78,21 +92,23 @@
       </div>
     } @else {
     <form id="nova-reserva-form" [formGroup]="form" (submit)="$event.preventDefault(); salvar()" class="nr-form">
-      <div class="nr-body" [class.nr-sheet-body]="emBottomSheet()" [class.nr-quick-body]="clienteInicial()">
+      <div class="nr-body nr-guided" [class.nr-sheet-body]="emBottomSheet()" [class.nr-quick-body]="clienteInicial()">
         @if (erroReserva()) {
           <p class="nr-vazio" role="alert">{{ erroReserva() }}</p>
         }
         <!-- ============================ hóspede ============================ -->
         <section class="nr-sec" [class.nr-quick-guest]="clienteInicial() && clienteSel()" aria-label="Hóspede">
           @if (!clienteInicial() || !clienteSel()) {
-            <h4 class="nr-sec-t"><mat-icon>person</mat-icon> Hóspede <em class="req">*</em></h4>
+            <h4 class="nr-sec-t"><mat-icon>person</mat-icon> {{ clienteInicial() ? 'Hóspede' : '1. Escolha o hóspede' }} <em class="req">*</em></h4>
           }
           @if (clienteSel(); as cs) {
             <div class="cli-sel">
               <span class="cli-av">{{ iniciais(cs.nome) }}</span>
               <span class="cli-txt">
                 <strong>{{ cs.nome }}</strong>
-                @if (clienteInicial()) {
+                @if (cs.data_nascimento === null) {
+                  <small>Cadastro provisório · completar antes do check-in</small>
+                } @else if (clienteInicial()) {
                   <small>{{ cs.id === clienteInicial()?.id ? 'Hóspede cadastrado' : 'Hóspede selecionado' }}</small>
                 } @else {
                   <small>{{ cs.internacional ? 'Hóspede internacional' : 'CPF ' + cs.cpf }}</small>
@@ -102,11 +118,11 @@
                 type="button"
                 class="nr-troca"
                 (click)="limparCliente()"
-                aria-label="Trocar cliente"
-                title="Trocar cliente"
+                aria-label="Trocar hóspede"
+                title="Trocar hóspede"
               >
                 <mat-icon aria-hidden="true">swap_horiz</mat-icon>
-                @if (clienteInicial()) { <span>Trocar</span> }
+                <span>Trocar</span>
               </button>
             </div>
           } @else {
@@ -191,6 +207,7 @@
                 </div>
               </div>
             } @else {
+              <p class="nr-guia">Busque pelo nome ou CPF. Se a pessoa ainda não tem cadastro, use o botão abaixo.</p>
               <div class="nr-busca" [class.foco]="buscaFoco()">
                 <mat-icon class="nr-busca-ic">search</mat-icon>
                 <input
@@ -261,23 +278,21 @@
         <!-- ============================ período ============================ -->
         <section class="nr-sec">
           <h4 class="nr-sec-t">
-            <mat-icon aria-hidden="true">calendar_month</mat-icon> {{ clienteInicial() ? '1. Datas e hóspedes' : 'Período' }} <em class="req">*</em>
+            <mat-icon aria-hidden="true">calendar_month</mat-icon> {{ clienteInicial() ? '1. Datas e hóspedes' : '2. Informe as datas e os hóspedes' }} <em class="req">*</em>
           </h4>
           <div class="nr-duo">
             <div class="nr-campo">
-              <span class="nr-lbl">Entrada</span>
+              <span class="nr-lbl">Data de entrada</span>
               <app-date formControlName="entrada" [rotulo]="'Data de entrada da reserva'" />
             </div>
             <div class="nr-campo">
-              <span class="nr-lbl">Saída</span>
+              <span class="nr-lbl">Data de saída</span>
               <app-date formControlName="saida" [rotulo]="'Data de saída da reserva'" />
             </div>
           </div>
           <div class="nr-quick-hospedes" [ngTemplateOutlet]="campoHospedes"></div>
-          @if (clienteInicial()) {
-            @if (form.controls.entrada.value && form.controls.saida.value && !datasValidas()) {
-              <p class="disp-warn" role="alert">A saída precisa ser depois da entrada.</p>
-            }
+          @if (form.controls.entrada.value && form.controls.saida.value && !datasValidas()) {
+            <p class="disp-warn" role="alert">A saída precisa ser depois da entrada.</p>
           }
           @if (!clienteInicial()) {
           <button
@@ -311,8 +326,9 @@
         @if (disp()?.disponivel && disp()!.acomodacoes.length) {
           <section class="nr-sec">
             <h4 class="nr-sec-t">
-              <mat-icon aria-hidden="true">king_bed</mat-icon> {{ clienteInicial() ? '2. Acomodação' : 'Acomodação' }} <em class="req">*</em>
+              <mat-icon aria-hidden="true">king_bed</mat-icon> {{ clienteInicial() ? '2. Escolha o quarto' : '3. Escolha o quarto' }} <em class="req">*</em>
             </h4>
+            <p class="nr-guia">{{ acomodacaoSelecionada() ? (disp()?.acomodacoes?.length === 1 ? 'Este é o único quarto livre. Confira antes de criar a reserva.' : 'Confira o quarto selecionado antes de criar a reserva.') : 'Selecione um dos quartos livres para continuar.' }}</p>
             <div class="ac-grid" role="radiogroup" aria-label="Acomodações disponíveis">
               @for (a of disp()!.acomodacoes; track a.id) {
                 <button
@@ -342,17 +358,17 @@
         }
 
         <!-- ============================ detalhes ============================ -->
-        @if (clienteInicial()) {
-          <details class="nr-sec nr-quick-extras">
-            <summary><mat-icon aria-hidden="true">tune</mat-icon> Detalhes opcionais</summary>
-            <ng-container [ngTemplateOutlet]="detalhesReserva" />
-          </details>
-        } @else {
-          <section class="nr-sec">
-            <h4 class="nr-sec-t"><mat-icon>edit_note</mat-icon> Detalhes</h4>
-            <ng-container [ngTemplateOutlet]="detalhesReserva" />
-          </section>
-        }
+        <details class="nr-quick-extras">
+          <summary>
+            <span class="nr-extras-icon"><mat-icon aria-hidden="true">tune</mat-icon></span>
+            <span class="nr-extras-title">
+              <strong>Detalhes opcionais</strong>
+              <small>Diária, horários e observações</small>
+            </span>
+            <mat-icon class="nr-extras-chevron" aria-hidden="true">expand_more</mat-icon>
+          </summary>
+          <ng-container [ngTemplateOutlet]="detalhesReserva" />
+        </details>
 
         <ng-template #campoHospedes>
           <div class="nr-campo">
@@ -365,44 +381,41 @@
           </div>
         </ng-template>
         <ng-template #detalhesReserva>
-          <div class="nr-duo">
-            <div class="nr-campo">
-              <label class="nr-lbl" for="res-val"
-                >Valor da diária <small class="opc">(opcional)</small></label
-              >
+          <div class="nr-extras-grid">
+            <div class="nr-campo nr-extras-rate">
+              <label class="nr-lbl" for="res-val">Valor da diária</label>
               <div class="nr-num">
                 <span class="nr-addon">R$</span>
                 <input
                   id="res-val"
                   type="number"
+                  inputmode="decimal"
                   step="0.01"
                   min="0"
                   formControlName="valordiaria"
-                  aria-label="Valor da diária"
-                  placeholder="padrão da acomodação"
+                  aria-describedby="res-val-help"
+                  placeholder="0,00"
                 />
               </div>
+              <small id="res-val-help">Deixe em branco para usar a tarifa da acomodação.</small>
             </div>
-          </div>
-          <div class="nr-tgl">
-            <label class="tgl" [class.on]="form.value.early_checkin">
-              <input type="checkbox" formControlName="early_checkin" />
-              <mat-icon>login</mat-icon> Early check-in
-            </label>
-            <label class="tgl" [class.on]="form.value.late_checkout">
-              <input type="checkbox" formControlName="late_checkout" />
-              <mat-icon>logout</mat-icon> Late checkout
-            </label>
-          </div>
-          <div class="nr-campo">
-            <label class="nr-lbl" for="res-obs">Observações</label>
-            <textarea
-              id="res-obs"
-              class="nr-txt"
-              rows="2"
-              formControlName="obs"
-              placeholder="Pedidos especiais, alergias, horário de chegada…"
-            ></textarea>
+            <fieldset class="nr-extras-hours">
+              <legend class="nr-lbl">Horários especiais</legend>
+              <div class="nr-extras-options">
+                <label><input type="checkbox" formControlName="early_checkin" /> <span>Entrada antecipada</span></label>
+                <label><input type="checkbox" formControlName="late_checkout" /> <span>Saída mais tarde</span></label>
+              </div>
+            </fieldset>
+            <div class="nr-campo nr-extras-notes">
+              <label class="nr-lbl" for="res-obs">Observações</label>
+              <textarea
+                id="res-obs"
+                class="nr-txt"
+                rows="2"
+                formControlName="obs"
+                placeholder="Ex.: hóspede chega após as 20h."
+              ></textarea>
+            </div>
           </div>
         </ng-template>
       </div>
@@ -445,12 +458,36 @@
       </div>
     </div>
   } @else {
-      <div class="nr-foot">
+    <div class="nr-quick-footer">
+      <div class="nr-quick-resumo" role="status">
+        @let quarto = acomodacaoSelecionada();
+        @if (salvando()) {
+          <strong>Criando a reserva…</strong>
+        } @else if (!clienteSel()) {
+          <strong>Selecione ou cadastre o hóspede</strong>
+        } @else if (!podeConsultar()) {
+          <strong>Preencha as datas e a quantidade de hóspedes</strong>
+        } @else if (verificando()) {
+          <strong>Buscando quartos livres…</strong>
+        } @else if (!disp()) {
+          <strong>Clique em Verificar disponibilidade</strong>
+        } @else if (!disp()?.disponivel) {
+          <strong>Altere as datas e consulte novamente</strong>
+        } @else if (quarto) {
+          <small>{{ quarto.nome }} · Quarto {{ quarto.numero }}</small>
+          <strong>R$ {{ subtotalDiarias(quarto) | number: '1.2-2' }} <span>estimados em diárias</span></strong>
+          <small>Taxas e ajustes não incluídos.</small>
+        } @else {
+          <strong>Escolha um quarto livre</strong>
+        }
+      </div>
+      <div class="nr-foot nr-quick-buttons">
         <button class="btn-ghost-txt" type="button" [disabled]="salvando() || salvandoCli()" (click)="fechar.emit()">Cancelar</button>
         <button class="btn-criar" type="submit" form="nova-reserva-form" [disabled]="!pronto() || salvando() || verificando()">
           <mat-icon>{{ salvando() ? 'hourglass_top' : 'add' }}</mat-icon>
           {{ salvando() ? 'Salvando…' : 'Criar reserva' }}
         </button>
       </div>
+    </div>
   }
 </ng-template>

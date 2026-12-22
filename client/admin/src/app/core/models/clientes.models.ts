@@ -5,7 +5,7 @@ export interface Cliente {
   nome: string;
   cpf: string;
   internacional?: boolean;
-  data_nascimento: string;
+  data_nascimento: string | null;
   email: string | null;
   telefone: string | null;
   estado: string | null;

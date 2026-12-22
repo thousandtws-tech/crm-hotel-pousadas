@@ -624,6 +624,21 @@ impl ClienteRepository for PgClienteRepository {
         Ok(c)
     }
 
+    async fn criar_provisorio(&self, nome: &str, mut log: NovoLog) -> Result<Cliente, DomainError> {
+        let mut tx = self.pool.begin().await.map_err(map_db_err)?;
+        let cliente = sqlx::query_as::<_, Cliente>(&format!(
+            "INSERT INTO cliente (nome) VALUES ($1) RETURNING {CLIENTE_COLS}"
+        ))
+        .bind(nome)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(map_cliente_escrita_err)?;
+        log.idtabela = cliente.id;
+        audit::gravar(&mut *tx, &log).await?;
+        tx.commit().await.map_err(map_db_err)?;
+        Ok(cliente)
+    }
+
     async fn criar_internacional(
         &self, novo: &NovoCliente, pais: &str, passaporte: &str, log: NovoLog,
     ) -> Result<Cliente, DomainError> {

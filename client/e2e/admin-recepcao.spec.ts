@@ -245,12 +245,18 @@ test('Recepção abre Nova reserva e Orçamento por baixo e preserva a aba de tr
   const criar = reserva.getByRole('button', { name: 'Criar reserva', exact: true });
   await expect(criar).toBeInViewport();
   await expect(criar).toBeDisabled();
+  await expect(reserva.getByRole('heading', { name: /1\. Escolha o h.spede/ })).toBeVisible();
+  await expect(reserva.getByRole('heading', { name: /2\. Informe as datas/ })).toBeVisible();
+  await expect(reserva.getByText('Selecione ou cadastre o hóspede', { exact: true })).toBeVisible();
+  await expect(reserva.locator('details', { hasText: 'Detalhes opcionais' })).toHaveJSProperty('open', false);
   await reserva.getByRole('searchbox', { name: 'Buscar cliente por nome ou CPF' }).fill('Cliente');
   await reserva.getByRole('option', { name: /Cliente de teste/ }).click();
   await reserva.getByRole('textbox', { name: 'Data de entrada da reserva' }).fill('20/12/2026');
   await reserva.getByRole('textbox', { name: 'Data de saída da reserva' }).fill('22/12/2026');
   await reserva.getByRole('button', { name: 'Verificar disponibilidade' }).click();
   await expect(reserva.getByRole('radio', { name: /Suíte de teste/ })).toHaveAttribute('aria-checked', 'true');
+  await expect(reserva.getByRole('heading', { name: /3\. Escolha o quarto/ })).toBeVisible();
+  await expect(reserva.getByText('estimados em diárias', { exact: true })).toBeVisible();
   await criar.click();
   await expect(reserva).toBeHidden();
   await expect(abrirReserva).toBeFocused();

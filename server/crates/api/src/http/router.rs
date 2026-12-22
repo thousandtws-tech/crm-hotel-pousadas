@@ -94,6 +94,7 @@ pub fn build(state: AppState) -> Router {
             "/clientes",
             get(routes::pessoas::listar_clientes).post(routes::pessoas::criar_cliente),
         )
+        .route("/clientes/provisorios", post(routes::pessoas::criar_cliente_provisorio))
         .route("/clientes/internacionais", post(routes::pessoas::criar_cliente_internacional))
         .route(
             "/clientes/{id}",

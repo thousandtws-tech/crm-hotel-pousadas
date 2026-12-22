@@ -1,36 +1,9 @@
--- =============================================================================
--- Seed REAL — Pousada Espírito do Mar (mapa oficial de acomodações enviado
--- pela pousada):
---
---   Térreo (andar 0):      quartos 01–10  · 35 lugares
---   Pavimento superior (1): quartos 11–21 · 34 lugares
---   Total: 21 quartos · 69 lugares
---
--- Categorias oficiais (o que hóspede e recepção veem):
---   Standard · 13 quartos · até 3 pessoas   01–04, 06, 08, 12, 13, 17–21
---   Família  ·  6 quartos · 4 ou 5 pessoas  05, 07, 09, 10, 14, 15
---   King     ·  2 quartos · até 2 pessoas   11, 16
---
--- A configuração de camas é texto descritivo por quarto (CMS `camas`), não
--- mais o "tipo" — o tipo agora é a categoria do mapa.
---
--- Tarifário (diária com café da manhã):
---   · permanente (a partir de 01/12/2026), domingo–quinta e sexta–sábado
---   · janela de lançamento 23–30/11/2026 (inicio/fim na faixa)
---   Resolução por noite: tarifa_periodo > faixa da janela > faixa
---   permanente (fds/dom–qui conforme o dia) > acomodacao.valor.
---
--- Idempotente: ON CONFLICT pula o que já existir.
--- Uso: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f server/scripts/seed-21-acomodacoes.sql
--- =============================================================================
 BEGIN;
 
--- categorias oficiais ---------------------------------------------------------
 INSERT INTO tipo_acomodacao (nome) VALUES
     ('Standard'), ('Família'), ('King')
 ON CONFLICT (nome) DO NOTHING;
 
--- quartos (numero, categoria, capacidade, camas, cor) ---------------------------
 WITH quartos(numero, tipo, cap, camas, cor) AS (VALUES
     (1,  'Standard', 3, '1 cama de casal + 1 cama de solteiro',            '#5B8A9C'),
     (2,  'Standard', 3, '1 cama de casal + 1 cama de solteiro',            '#5B8A9C'),

@@ -862,6 +862,30 @@ Use para pedidos de eliminação do titular.`,
     this.modalAberto.set(true);
   }
 
+  protected salvarProvisorio(): void {
+    if (!this.somenteCadastro() || this.editando() || this.salvandoCadastro() ||
+        this.preparandoFoto() || this.lendoIdentidade()) return;
+    const nome = this.form.controls.nome.value.trim();
+    if (!nome || [...nome].length > 150) {
+      this.notify.aviso('Informe o nome do hóspede (até 150 caracteres).');
+      return;
+    }
+    this.salvandoCadastro.set(true);
+    this.clientesApi.criarClienteProvisorio(nome)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: cliente => {
+          this.salvandoCadastro.set(false);
+          this.notify.ok('Cadastro provisório salvo. Confira as datas e o quarto.');
+          this.encaminharCadastro(cliente);
+        },
+        error: erro => {
+          this.salvandoCadastro.set(false);
+          this.notify.erro(erro);
+        },
+      });
+  }
+
   salvar(abrirReserva = false): void {
     if (this.preparandoFoto() || this.salvandoCadastro() || this.lendoIdentidade()) return;
     const rg = this.rgLido();

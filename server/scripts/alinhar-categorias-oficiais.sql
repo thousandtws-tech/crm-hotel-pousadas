@@ -1,32 +1,6 @@
--- =============================================================================
--- Migração ONE-OFF — alinhamento das categorias oficiais em produção.
---
--- Produção ficou na taxonomia antiga de tipos (configuração de camas); o seed
--- seed-21-acomodacoes.sql é insert-only e nunca reclassificou os quartos
--- existentes. Este script leva o banco ao estado-alvo do seed:
---
---   · tipos oficiais: Standard (01-04,06,08,12,13,17-21), Família (05,07,09,
---     10,14,15), King (11,16)
---   · acomodacao.nome = categoria (pedido do dono — o número já aparece
---     ao lado do nome em toda a UI: "Standard Nº 02")
---   · tarifa_ocupacao permanente nas categorias oficiais (dom-qui / sex-sáb)
---   · CMS (subtitulo/descricao_curta/camas) e descricao no padrão do seed
---   · tipos antigos sem quarto são DESATIVADOS (não deletados — reversível;
---     as faixas de tarifa antigas ficam preservadas como histórico)
---
--- Desvios conscientes do seed:
---   · janela de lançamento 23–30/11/2026 NÃO é criada — expirou em 30/11,
---     linhas mortas que nunca casariam com noite alguma
---   · tipos antigos não são deletados (o seed deletaria) — delete é
---     irreversível e a desativação já os some da operação
---
--- Segurança: transação única com validação por DO blocks — qualquer desvio
--- aborta e faz rollback de tudo. Rode APÓS o backup das 4 tabelas.
--- Uso: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f alinhar-categorias-oficiais.sql
--- =============================================================================
+
 BEGIN;
 
--- precondições ---------------------------------------------------------------
 DO $$
 DECLARE n int;
 BEGIN
@@ -39,7 +13,6 @@ BEGIN
     END IF;
 END $$;
 
--- mapa oficial (fonte única de verdade — mesmo do seed) -----------------------
 CREATE TEMP TABLE mapa_quartos(
     numero int PRIMARY KEY, tipo text, cap int, camas text, cor text
 ) ON COMMIT DROP;
@@ -66,15 +39,11 @@ INSERT INTO mapa_quartos VALUES
     (20, 'Standard', 3, '1 cama de casal + 1 cama de solteiro',            '#5B8A9C'),
     (21, 'Standard', 3, '1 cama de casal + 1 cama de solteiro',            '#5B8A9C');
 
--- 1) tipos oficiais ------------------------------------------------------------
 INSERT INTO tipo_acomodacao (nome) VALUES
     ('Standard'), ('Família'), ('King')
 ON CONFLICT (nome) DO NOTHING;
--- se já existirem desativados, reativa
 UPDATE tipo_acomodacao SET ativo = TRUE WHERE nome IN ('Standard','Família','King');
 
--- 2) tarifa por ocupação permanente nas categorias oficiais -------------------
---    (sem janela de lançamento — expirada; resolução: fds = sex/sáb)
 WITH cfg(nome, cap, p2_sem, p2_fds) AS (VALUES
     ('Standard', 3, 350, 450),
     ('Família',  5, 350, 450),
@@ -98,7 +67,6 @@ FROM faixas f
 JOIN tipo_acomodacao t ON t.nome = f.nome
 ON CONFLICT DO NOTHING;
 
--- 3) quartos: tipo oficial + nome = categoria + ficha do seed ------------------
 UPDATE acomodacao a
 SET idtipo_acomodacao = t.id,
     nome              = m.tipo,
@@ -112,7 +80,6 @@ FROM mapa_quartos m
 JOIN tipo_acomodacao t ON t.nome = m.tipo
 WHERE a.numero = m.numero;
 
--- 4) CMS — subtitulo/descricao_curta/camas no padrão oficial -------------------
 UPDATE acomodacao_cms c
 SET subtitulo       = m.tipo || ' · até ' || m.cap || ' hóspedes',
     descricao_curta = 'Quarto ' || m.tipo || ' para até ' || m.cap || ' hóspedes.',
@@ -121,13 +88,11 @@ FROM mapa_quartos m
 JOIN acomodacao a ON a.numero = m.numero
 WHERE c.idacomodacao = a.id;
 
--- 5) tipos antigos sem quarto → desativados (reversível; faixas preservadas) --
 UPDATE tipo_acomodacao t
 SET ativo = FALSE
 WHERE t.nome NOT IN ('Standard', 'Família', 'King', 'Pousada completa')
   AND NOT EXISTS (SELECT 1 FROM acomodacao a WHERE a.idtipo_acomodacao = t.id);
 
--- validação final — qualquer desvio aborta a transação -------------------------
 DO $$
 DECLARE
     n int;

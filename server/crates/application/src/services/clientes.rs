@@ -66,6 +66,15 @@ impl ClienteService {
         Ok(self.repo.criar(&novo, log).await?)
     }
 
+    pub async fn criar_provisorio(&self, ator: &Ator, nome: &str) -> AppResult<Cliente> {
+        let nome = nome.trim();
+        if nome.is_empty() || nome.chars().count() > 150 || nome.chars().any(char::is_control) {
+            return Err(DomainError::validacao("Informe o nome do hóspede (até 150 caracteres).").into());
+        }
+        let log = ator.log("cadastro", "Criou cadastro provisório na recepção", "cliente", 0, None);
+        Ok(self.repo.criar_provisorio(nome, log).await?)
+    }
+
     pub async fn criar_internacional(&self, ator: &Ator, input: ClienteInternacionalInput) -> AppResult<Cliente> {
         let pais = input.pais_emissor.trim().to_ascii_uppercase();
         if pais.len() != 2 || !pais.bytes().all(|c| c.is_ascii_uppercase()) {

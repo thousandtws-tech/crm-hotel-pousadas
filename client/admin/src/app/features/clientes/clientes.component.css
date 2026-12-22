@@ -1093,3 +1093,30 @@
 .cli-identidade .cli-identidade-status:empty { display: none; }
 .cli-identidade-rg { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
 .cli-identidade-rg .campo { flex: 1 1 180px; min-width: 0; }
+
+.cadastro-provisorio-atalho, .cadastro-provisorio {
+  margin: 12px 0;
+  padding: 14px 16px;
+  border: 1px solid #d7e0e6;
+  background: #f7f9fa;
+  border-radius: 12px;
+  color: #253640;
+}
+.cadastro-provisorio-atalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+.cadastro-provisorio { display: grid; gap: 10px; }
+.cadastro-provisorio h3 { margin: 0; font-size: 1rem; }
+.cadastro-provisorio p, .cadastro-provisorio-atalho p {
+  margin: 0;
+  color: #50636e;
+  font-size: .875rem;
+  line-height: 1.45;
+}
+.cadastro-provisorio-atalho button, .cadastro-provisorio button,
+.cadastro-provisorio input { min-height: 44px; }
+.cadastro-provisorio-acoes { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }

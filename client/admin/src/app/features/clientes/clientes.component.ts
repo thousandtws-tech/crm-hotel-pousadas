@@ -1,5 +1,5 @@
 // UI de clientes — template, estilos e bindings. A lógica vive em clientes.store.ts.
-import { afterNextRender, Component, effect, ElementRef, inject, input, output } from '@angular/core';
+import { afterNextRender, Component, effect, ElementRef, inject, input, output, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import type { Cliente } from '@core/models/clientes.models';
 import { ReactiveFormsModule } from '@angular/forms';
@@ -44,6 +44,7 @@ import { ClientesStore } from './clientes.store';
 export class ClientesComponent extends ClientesStore {
   readonly cadastroEmReserva = input(false);
   readonly buscaCadastro = input('');
+  protected readonly modoProvisorio = signal(false);
   readonly cadastroCancelado = output<void>();
   readonly cadastroConcluido = output<Cliente>();
   readonly cadastroOcupado = output<boolean>();

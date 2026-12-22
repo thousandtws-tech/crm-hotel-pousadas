@@ -1528,9 +1528,13 @@ impl ReservaService {
         let reserva_atual = self.buscar(id).await?;
         let hoje = dia_negocio;
         let titular = self.clientes.buscar(reserva_atual.idcliente).await?;
-        let titular_adulto = titular
-            .as_ref()
-            .is_none_or(|c| Cliente::maior_de_idade(c.data_nascimento, hoje));
+        let ficha = titular.as_ref().ok_or_else(|| DomainError::regra(
+            "Não foi possível identificar o titular da reserva. Confira o cadastro antes do check-in.",
+        ))?;
+        let nascimento = ficha.data_nascimento.ok_or_else(|| DomainError::regra(
+            "Cadastro provisório. Complete o CPF e a data de nascimento em Clientes antes do check-in.",
+        ))?;
+        let titular_adulto = Cliente::maior_de_idade(nascimento, hoje);
         let acompanhantes = self.acompanhantes.listar(id).await?;
         let adulto_acomp = acompanhantes.iter().any(|a| {
             a.data_nascimento
@@ -2280,6 +2284,9 @@ impl ReservaService {
             .ok_or_else(|| DomainError::nao_encontrado("Cliente não encontrado."))?;
         // O conector SERPRO existente ainda não tem os códigos de país mapeados
         // para este fluxo. Não emita cópia local como se fosse a ficha oficial.
+        if cliente.data_nascimento.is_none() {
+            return Err(DomainError::regra("Complete o cadastro do hóspede antes de emitir a FNRH.").into());
+        }
         if cliente.internacional {
             return Err(DomainError::regra(
                 "Para hóspedes internacionais, finalize a ficha no portal oficial da FNRH Digital.",

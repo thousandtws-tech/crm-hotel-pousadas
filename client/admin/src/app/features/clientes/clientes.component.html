@@ -255,7 +255,7 @@
                   </div>
                   <div>
                     <dt>Nascimento</dt>
-                    <dd>{{ formatarData(cliente.data_nascimento) }}</dd>
+                    <dd>{{ cliente.data_nascimento === null ? 'Cadastro provisório · falta completar a ficha' : formatarData(cliente.data_nascimento) }}</dd>
                   </div>
                   @if (cliente.telefone) {
                     <div>
@@ -395,8 +395,35 @@
 }
 
 } @else if (modalAberto()) {
-  <ng-container [ngTemplateOutlet]="formularioCadastro" />
-  <ng-container [ngTemplateOutlet]="acoesCadastro" />
+  @if (modoProvisorio()) {
+    <form id="cadastro-provisorio" class="cadastro-provisorio" [formGroup]="form"
+      (ngSubmit)="salvarProvisorio()" aria-labelledby="cadastro-provisorio-titulo">
+      <h3 id="cadastro-provisorio-titulo">Cadastrar só com o nome</h3>
+      <p id="cadastro-provisorio-ajuda">Use para uma reserva recebida fora do sistema. Complete o CPF e o nascimento antes do check-in.</p>
+      <label class="lbl2" for="cli-nome-provisorio">Nome do hóspede</label>
+      <input id="cli-nome-provisorio" class="input-inn" formControlName="nome"
+        maxlength="150" autocomplete="off" required aria-describedby="cadastro-provisorio-ajuda" />
+      <div class="cadastro-botoes cadastro-provisorio-acoes">
+        <button type="button" class="btn-tour" [disabled]="salvandoCadastro()"
+          (click)="modoProvisorio.set(false)">Voltar à ficha completa</button>
+        <button type="submit" class="btn-dark-blue"
+          [disabled]="salvandoCadastro() || !form.controls.nome.value.trim()">
+          {{ salvandoCadastro() ? 'Salvando…' : 'Salvar nome e continuar' }}
+        </button>
+      </div>
+    </form>
+  } @else {
+    <div class="cadastro-provisorio-atalho">
+      <div><strong>Reserva feita fora do sistema?</strong>
+        <p>Comece só com o nome e complete a ficha antes do check-in.</p>
+      </div>
+      <button type="button" class="btn-tour"
+        [disabled]="salvandoCadastro() || lendoIdentidade() || preparandoFoto()"
+        (click)="modoProvisorio.set(true)">Usar só o nome</button>
+    </div>
+    <ng-container [ngTemplateOutlet]="formularioCadastro" />
+    <ng-container [ngTemplateOutlet]="acoesCadastro" />
+  }
 }
 
 <ng-template #formularioCadastro>

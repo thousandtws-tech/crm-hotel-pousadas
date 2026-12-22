@@ -4,6 +4,7 @@ import { DestroyRef, inject, signal, OnInit, Directive } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, Validators } from '@angular/forms';
+import { Router } from '@angular/router';
 import { ClientesApi } from '@core/api/clientes.api';
 import { ReservasApi } from '@core/api/reservas.api';
 import { num } from '@core/utils/num.utils';
@@ -45,6 +46,7 @@ export abstract class NovaReservaDialogStore implements OnInit {
   private readonly reservasApi = inject(ReservasApi);
   private readonly notify = inject(NotifyService);
   private readonly fb = inject(FormBuilder);
+  private readonly router = inject(Router, { optional: true });
 
   private readonly destroyRef = inject(DestroyRef);
   private readonly repetirBusca = new Subject<void>();
@@ -57,6 +59,7 @@ export abstract class NovaReservaDialogStore implements OnInit {
   protected readonly verificando = signal(false);
   /** Reserva recém-criada com o link de pagamento pronto para enviar. */
   protected readonly linkGerado = signal<{ url: string; wa: string } | null>(null);
+  protected readonly reservaComFichaPendente = signal<number | null>(null);
   protected readonly buscaFoco = signal(false);
   protected readonly num = num;
 
@@ -285,7 +288,10 @@ export abstract class NovaReservaDialogStore implements OnInit {
         this.salvando.set(false);
         // Reserva criada → já oferece o link de pagamento para enviar
         // "na hora" (WhatsApp/cópia) sem sair do drawer.
-        if (res.token_publico) {
+        if (c.data_nascimento === null) {
+          if (this.router?.url.startsWith('/recepcao')) this.reservaComFichaPendente.set(res.id);
+          else this.criada.emit();
+        } else if (res.token_publico) {
           const url = linkPagamento(res.token_publico);
           const acom =
             this.disp()?.acomodacoes.find((a) => a.id === this.idAcom())?.nome ?? '';
@@ -325,6 +331,14 @@ export abstract class NovaReservaDialogStore implements OnInit {
     } catch {
       this.notify.aviso('Não foi possível copiar — selecione e copie manualmente.');
     }
+  }
+
+  protected abrirRecebimentoDaReserva(): void {
+    const id = this.reservaComFichaPendente();
+    const router = this.router;
+    if (!id || !router) return;
+    this.concluir();
+    void router.navigate(['/recepcao/reserva', id]);
   }
 
   abrirWhatsApp(): void {

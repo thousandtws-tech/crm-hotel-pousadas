@@ -60,6 +60,21 @@ pub async fn criar_cliente(
     Ok((axum::http::StatusCode::CREATED, Json(c)))
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClienteProvisorioInput {
+    nome: String,
+}
+
+pub async fn criar_cliente_provisorio(
+    State(s): State<AppState>,
+    ator: Ator,
+    Json(body): Json<ClienteProvisorioInput>,
+) -> Result<(StatusCode, Json<Cliente>), AppError> {
+    let cliente = s.services.clientes.criar_provisorio(&ator, &body.nome).await?;
+    Ok((StatusCode::CREATED, Json(cliente)))
+}
+
 pub async fn criar_cliente_internacional(
     State(s): State<AppState>,
     ator: Ator,
