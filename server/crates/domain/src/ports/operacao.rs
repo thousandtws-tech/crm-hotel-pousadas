@@ -61,6 +61,7 @@ pub struct NovoPmoc {
 // governança
 // ---------------------------------------------------------------------------
 
+#[allow(clippy::too_many_arguments)]
 #[async_trait]
 pub trait GovernancaRepository: Send + Sync {
     async fn tarefas_dia(&self, data: NaiveDate) -> Result<Vec<GovernancaTarefa>, DomainError>;
@@ -101,9 +102,22 @@ pub trait GovernancaRepository: Send + Sync {
         custo_centavos: Option<i64>,
         registrado_por: i64,
     ) -> Result<LavanderiaLote, DomainError>;
-    async fn lav_reinspecionar(&self, id: i64, qtd: i32, separadas_antes: i32, motivo: &str, ator: i64) -> Result<LavanderiaLote, DomainError>;
+    async fn lav_reinspecionar(
+        &self,
+        id: i64,
+        qtd: i32,
+        separadas_antes: i32,
+        motivo: &str,
+        ator: i64,
+    ) -> Result<LavanderiaLote, DomainError>;
     /// Fecha o mês: marca lotes e gera conta a pagar consolidada.
-    async fn lav_fechar_competencia(&self, competencia: NaiveDate, idfornecedor: Option<i64>, vencimento: Option<NaiveDate>, total_conferido: Option<i64>) -> Result<i64, DomainError>;
+    async fn lav_fechar_competencia(
+        &self,
+        competencia: NaiveDate,
+        idfornecedor: Option<i64>,
+        vencimento: Option<NaiveDate>,
+        total_conferido: Option<i64>,
+    ) -> Result<i64, DomainError>;
     async fn enxoval_mov(&self, limite: i64) -> Result<Vec<EnxovalMov>, DomainError>;
     async fn enxoval_registrar(&self, m: &NovoMovEnxoval) -> Result<(), DomainError>;
     /// Posição por tipo de peça (entradas - saídas).

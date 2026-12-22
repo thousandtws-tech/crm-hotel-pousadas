@@ -5,9 +5,9 @@ use super::audit;
 use crate::persistence::db::{map_db_err, map_del_err};
 use async_trait::async_trait;
 use clarituz_domain::entities::{
-    Acomodacao, EnderecoEstabelecimento, Estabelecimento, FormaPagamento, Frigobar, ItemFrigobar,
-    NovoLog, Quarto, TarifaHistorico, TarifaOcupacao, TarifaPeriodo, TipoAcomodacao,
-    VagaEstacionamento, AlteracaoLogo, DadosIdentidadeVisual, IdentidadeVisual,
+    Acomodacao, AlteracaoLogo, DadosIdentidadeVisual, EnderecoEstabelecimento, Estabelecimento,
+    FormaPagamento, Frigobar, IdentidadeVisual, ItemFrigobar, NovoLog, Quarto, TarifaHistorico,
+    TarifaOcupacao, TarifaPeriodo, TipoAcomodacao, VagaEstacionamento,
 };
 use clarituz_domain::ports::{
     AcomodacaoRepository, AtualizaAcomodacao, DadosEndereco, DadosEstabelecimento,
@@ -1553,7 +1553,8 @@ impl EstabelecimentoRepository for PgEstabelecimentoRepository {
     }
 }
 
-const IDENTIDADE_VISUAL_SQL: &str = "SELECT nome, primaria, secundaria, destaque, version, aparencia,
+const IDENTIDADE_VISUAL_SQL: &str =
+    "SELECT nome, primaria, secundaria, destaque, version, aparencia,
     icone_caminho, icone_versao,
     (SELECT id FROM logo_estabelecimento ORDER BY id DESC LIMIT 1) AS logo_versao
     FROM identidade_visual WHERE unica";

@@ -54,6 +54,7 @@ pub struct EntradaMovimento {
     motivo: Option<String>,
 }
 
+#[allow(clippy::needless_pass_by_value)]
 fn db_error(error: sqlx::Error) -> ApiError {
     if let sqlx::Error::Database(ref db) = error {
         match db.code().as_deref() {

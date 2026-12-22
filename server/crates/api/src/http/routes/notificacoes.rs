@@ -131,10 +131,15 @@ pub async fn inbox(
 ) -> Result<Json<InboxResponse>, AppError> {
     if q.historico {
         Ok(Json(InboxResponse::Historico(
-            s.services.notificacoes.historico(&ator, q.antes_de, q.somente_nao_lidas, q.page).await?,
+            s.services
+                .notificacoes
+                .historico(&ator, q.antes_de, q.somente_nao_lidas, q.page)
+                .await?,
         )))
     } else {
-        Ok(Json(InboxResponse::Legado(s.services.notificacoes.inbox(&ator, q.page).await?)))
+        Ok(Json(InboxResponse::Legado(
+            s.services.notificacoes.inbox(&ator, q.page).await?,
+        )))
     }
 }
 

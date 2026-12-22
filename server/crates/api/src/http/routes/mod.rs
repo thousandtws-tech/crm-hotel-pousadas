@@ -1,5 +1,4 @@
 pub mod auth;
-pub mod infinitepay;
 pub mod cafe;
 pub mod caixa;
 pub mod catalogo;
@@ -14,6 +13,7 @@ pub mod fiscal;
 pub mod google;
 pub mod ia;
 pub mod impressoras;
+pub mod infinitepay;
 pub mod integracoes;
 pub mod notificacoes;
 pub mod operacao;

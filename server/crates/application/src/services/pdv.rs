@@ -17,8 +17,8 @@ use clarituz_domain::ports::{
     PdvRepository,
 };
 use clarituz_domain::queries::{
-    ComandaItemView, ComandaView, ComissaoResumo, ComissaoView, EstadiaPdvView, FilaItemView, GarcomView,
-    ItemVendaView, MesaView,
+    ComandaItemView, ComandaView, ComissaoResumo, ComissaoView, EstadiaPdvView, FilaItemView,
+    GarcomView, ItemVendaView, MesaView,
 };
 use clarituz_domain::DomainError;
 use clarituz_shared::{money, Page, PageParams};
@@ -148,7 +148,10 @@ impl PdvService {
                 return Err(DomainError::validacao("Comanda de mesa exige uma mesa.").into())
             }
             PdvComandaTipo::Quarto if input.idreserva.is_none() && input.idquarto.is_none() => {
-                return Err(DomainError::validacao("Comanda de quarto exige uma reserva em estadia.").into())
+                return Err(DomainError::validacao(
+                    "Comanda de quarto exige uma reserva em estadia.",
+                )
+                .into())
             }
             PdvComandaTipo::Balcao if input.rotulo.as_deref().map_or("", str::trim).is_empty() => {
                 return Err(DomainError::validacao(

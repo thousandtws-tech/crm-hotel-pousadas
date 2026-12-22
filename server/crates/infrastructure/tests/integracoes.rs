@@ -58,8 +58,10 @@ async fn catalogo_sem_config_mostra_nao_configurada(pool: PgPool) {
     // Z-API, Infobip e Resend só produção (3) + Google (1) +
     // OpenAI/Anthropic/xAI/Muse só produção (4).
     assert_eq!(cat.len(), 22);
-    assert!(cat.iter().any(|i| i.provedor == ProvedorIntegracao::Muse
-        && i.ambiente == AmbienteIntegracao::Producao));
+    assert!(cat
+        .iter()
+        .any(|i| i.provedor == ProvedorIntegracao::Muse
+            && i.ambiente == AmbienteIntegracao::Producao));
     assert!(cat.iter().all(|i| matches!(
         i.estado,
         EstadoEfetivo::NaoConfigurada | EstadoEfetivo::GerenciadoPeloAmbiente

@@ -3,7 +3,7 @@ import { Component } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { PagamentosStore } from './pagamentos.store';
 
-import { InfinitepayComponent } from '../pagamentos/infinitepay.component';
+import { InfinitepayComponent } from '../../modules/infinitepay.component';
 @Component({
   selector: 'app-pagamentos',
   host: { '(document:keydown.escape)': 'onEsc()' },

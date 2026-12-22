@@ -51,20 +51,18 @@ test('funcionários — página minimalista', async ({ page }) => {
 
   await page.goto('/funcionarios');
   await expect(page.locator('.fn-titulo')).toContainText('Funcionários', { timeout: 15_000 });
-  await expect(page.locator('.eyebrow')).toContainText('Configurações');
+  await expect(page.locator('.fn-sub')).toContainText('Gerencie pessoas');
 
-  // banners neutros + resumo
-  await expect(page.locator('.fn-banner')).toHaveCount(3);
-  await expect(page.locator('.fn-banner-ic.tint-teal, .fn-banner-ic.tint-gold')).toHaveCount(0);
-  await expect(page.locator('.fn-est')).toHaveCount(5);
+  await expect(page.locator('.fn-contabil')).toBeVisible();
+  await expect(page.locator('.fn-est')).toHaveCount(2);
   await expect(page.locator('.fn-est-num').nth(0)).toContainText('4');
   await expect(page.locator('.fn-est-num').nth(1)).toContainText('3'); // ativos
 
   // tabela: selos neutros, chip de status, ações ghost
   await expect(page.locator('.ag-row')).toHaveCount(4);
-  await expect(page.locator('.dg-ts small', { hasText: 'Administrador' })).toHaveCount(1);
-  await expect(page.locator('.dg-ts small', { hasText: 'Gerente' })).toHaveCount(1);
-  await expect(page.locator('.dg-ts small', { hasText: 'Recepção' })).toHaveCount(2);
+  await expect(page.locator('.dg-ts strong', { hasText: 'Administrador' })).toHaveCount(1);
+  await expect(page.locator('.dg-ts strong', { hasText: 'Gerente' })).toHaveCount(1);
+  await expect(page.locator('.dg-ts strong', { hasText: 'Recepção' })).toHaveCount(2);
   await expect(page.locator('.ag-cell[col-id="ativo"] .dg-st.ok')).toHaveCount(3);
   await expect(page.locator('.ag-cell[col-id="ativo"] .dg-st.neutro')).toHaveCount(1); // Ana
   await expect(page.locator('.dg-acao')).toHaveCount(11); // link + editar; excluir só p/ outros

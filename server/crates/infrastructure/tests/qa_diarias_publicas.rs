@@ -120,12 +120,19 @@ async fn busca_e_confirmacao_discriminam_diarias_e_mantem_unidade_exata(pool: Pg
     let reservas = &c.services.reservas;
     let mut desatualizada = entrada_exata();
     desatualizada.valor_total_esperado_centavos = Some(79999);
-    let erro = reservas.criar_reserva_site(desatualizada, None).await.unwrap_err();
+    let erro = reservas
+        .criar_reserva_site(desatualizada, None)
+        .await
+        .unwrap_err();
     assert!(erro.to_string().contains("O total da estadia mudou"));
     let criacoes: (i64, i64) = sqlx::query_as(
         "SELECT (SELECT count(*) FROM reserva), (SELECT count(*) FROM cliente WHERE email='qa@example.com')"
     ).fetch_one(&pool).await.unwrap();
-    assert_eq!(criacoes, (0, 0), "preço revisto não cria reserva nem hóspede");
+    assert_eq!(
+        criacoes,
+        (0, 0),
+        "preço revisto não cria reserva nem hóspede"
+    );
 
     let confirmada = reservas
         .criar_reserva_site(entrada_exata(), None)

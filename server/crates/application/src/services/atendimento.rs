@@ -260,28 +260,51 @@ impl AtendimentoService {
         Ok(n)
     }
 
-    pub async fn wa_receber(&self, telefone: &str, wamid: &str, texto: &str, em: chrono::DateTime<Utc>) -> AppResult<bool> {
+    pub async fn wa_receber(
+        &self,
+        telefone: &str,
+        wamid: &str,
+        texto: &str,
+        em: chrono::DateTime<Utc>,
+    ) -> AppResult<bool> {
         Ok(self.repo.wa_receber(telefone, wamid, texto, em).await?)
     }
 
-    pub async fn caixa(&self, ator: &crate::actor::Ator, filtro: &str) -> AppResult<Vec<ItemCaixaAtendimento>> {
+    pub async fn caixa(
+        &self,
+        ator: &crate::actor::Ator,
+        filtro: &str,
+    ) -> AppResult<Vec<ItemCaixaAtendimento>> {
         if !matches!(filtro, "aguardando" | "meus" | "outros" | "resolvidos") {
             return Err(DomainError::validacao("Filtro de atendimento inválido.").into());
         }
-        Ok(self.repo.caixa(ator.id, filtro, ator.is_gerencial()).await?)
+        Ok(self
+            .repo
+            .caixa(ator.id, filtro, ator.is_gerencial())
+            .await?)
     }
 
     async fn autorizar_historico(&self, id: i64, ator: &crate::actor::Ator) -> AppResult<()> {
-        let a = self.repo.atendimento_buscar(id).await?
+        let a = self
+            .repo
+            .atendimento_buscar(id)
+            .await?
             .ok_or_else(|| DomainError::nao_encontrado("Protocolo não encontrado."))?;
-        if a.origem != "whatsapp" || (!ator.is_gerencial() &&
-            !matches!(a.status.as_str(), "aberto" | "escalado") && a.idfuncionario != Some(ator.id)) {
+        if a.origem != "whatsapp"
+            || (!ator.is_gerencial()
+                && !matches!(a.status.as_str(), "aberto" | "escalado")
+                && a.idfuncionario != Some(ator.id))
+        {
             return Err(DomainError::proibido("Conversa indisponível para este atendente.").into());
         }
         Ok(())
     }
 
-    pub async fn wa_historico(&self, id: i64, ator: &crate::actor::Ator) -> AppResult<Vec<MensagemAtendimentoWa>> {
+    pub async fn wa_historico(
+        &self,
+        id: i64,
+        ator: &crate::actor::Ator,
+    ) -> AppResult<Vec<MensagemAtendimentoWa>> {
         self.autorizar_historico(id, ator).await?;
         Ok(self.repo.wa_historico(id).await?)
     }
@@ -291,12 +314,24 @@ impl AtendimentoService {
         Ok(self.repo.wa_ler(id, ator.id, ate).await?)
     }
 
-    pub async fn wa_responder(&self, id: i64, ator: i64, texto: &str, chave: uuid::Uuid, phone_id: &str) -> AppResult<()> {
+    pub async fn wa_responder(
+        &self,
+        id: i64,
+        ator: i64,
+        texto: &str,
+        chave: uuid::Uuid,
+        phone_id: &str,
+    ) -> AppResult<()> {
         let texto = texto.trim();
         if texto.is_empty() || texto.chars().count() > 1000 {
-            return Err(DomainError::validacao("Escreva uma resposta de até 1.000 caracteres.").into());
+            return Err(
+                DomainError::validacao("Escreva uma resposta de até 1.000 caracteres.").into(),
+            );
         }
-        Ok(self.repo.wa_responder(id, ator, texto, chave, phone_id).await?)
+        Ok(self
+            .repo
+            .wa_responder(id, ator, texto, chave, phone_id)
+            .await?)
     }
 
     /// Fila para a tela admin (`status`: aberto|em_atendimento|escalado|resolvido).

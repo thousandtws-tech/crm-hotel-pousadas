@@ -1,20 +1,19 @@
-name: maria
-
+name: Maria
 on:
-  push:
-    paths: ["server/maria/**"]
-  pull_request:
-    paths: ["server/maria/**"]
-
+  workflow_call:
+    secrets:
+      OPENAI_API_KEY:
+        required: false
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 55
     defaults:
       run:
         working-directory: server/maria
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip

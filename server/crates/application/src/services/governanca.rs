@@ -189,9 +189,11 @@ impl GovernancaService {
         if input.qtd_itens <= 0 {
             return Err(DomainError::validacao("quantidade deve ser positiva").into());
         }
-        let competencia = input
-            .competencia
-            .unwrap_or_else(|| Utc::now().with_timezone(&chrono_tz::America::Sao_Paulo).date_naive());
+        let competencia = input.competencia.unwrap_or_else(|| {
+            Utc::now()
+                .with_timezone(&chrono_tz::America::Sao_Paulo)
+                .date_naive()
+        });
         let competencia = competencia.with_day(1).expect("primeiro dia do mês existe");
         Ok(self
             .repo
@@ -206,6 +208,7 @@ impl GovernancaService {
             .await?)
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub async fn devolver_lote(
         &self,
         ator: &Ator,
@@ -225,27 +228,64 @@ impl GovernancaService {
         let motivo = motivo_separacao.map(str::trim).filter(|s| !s.is_empty());
         if !(0..=qtd_devolvida).contains(&qtd_separada)
             || (qtd_separada > 0 && motivo.is_none())
-            || motivo.is_some_and(|s| s.chars().count() > 300) {
+            || motivo.is_some_and(|s| s.chars().count() > 300)
+        {
             return Err(DomainError::validacao("Confira a quantidade separada e o motivo.").into());
         }
         Ok(self
             .repo
-            .lav_devolver(id, qtd_devolvida, devolvido_antes, qtd_separada, motivo, custo_centavos, ator.id)
+            .lav_devolver(
+                id,
+                qtd_devolvida,
+                devolvido_antes,
+                qtd_separada,
+                motivo,
+                custo_centavos,
+                ator.id,
+            )
             .await?)
     }
 
-    pub async fn reinspecionar(&self, ator: &Ator, id: i64, qtd: i32, separadas_antes: i32, motivo: &str) -> AppResult<LavanderiaLote> {
+    pub async fn reinspecionar(
+        &self,
+        ator: &Ator,
+        id: i64,
+        qtd: i32,
+        separadas_antes: i32,
+        motivo: &str,
+    ) -> AppResult<LavanderiaLote> {
         let motivo = motivo.trim();
         if qtd <= 0 || motivo.is_empty() || motivo.chars().count() > 300 {
-            return Err(DomainError::validacao("Informe a quantidade e a justificativa da reinspeção.").into());
+            return Err(DomainError::validacao(
+                "Informe a quantidade e a justificativa da reinspeção.",
+            )
+            .into());
         }
-        Ok(self.repo.lav_reinspecionar(id, qtd, separadas_antes, motivo, ator.id).await?)
+        Ok(self
+            .repo
+            .lav_reinspecionar(id, qtd, separadas_antes, motivo, ator.id)
+            .await?)
     }
 
     /// Fecha o mês — gera a conta a pagar consolidada (mesma regra das compras).
-    pub async fn fechar_mes(&self, ator: &Ator, competencia: NaiveDate, idfornecedor: Option<i64>, vencimento: Option<NaiveDate>, total_conferido: Option<i64>) -> AppResult<i64> {
+    pub async fn fechar_mes(
+        &self,
+        ator: &Ator,
+        competencia: NaiveDate,
+        idfornecedor: Option<i64>,
+        vencimento: Option<NaiveDate>,
+        total_conferido: Option<i64>,
+    ) -> AppResult<i64> {
         ator.exigir_gerencial()?;
-        let idlanc = self.repo.lav_fechar_competencia(competencia.with_day(1).expect("primeiro dia do mês existe"), idfornecedor, vencimento, total_conferido).await?;
+        let idlanc = self
+            .repo
+            .lav_fechar_competencia(
+                competencia.with_day(1).expect("primeiro dia do mês existe"),
+                idfornecedor,
+                vencimento,
+                total_conferido,
+            )
+            .await?;
         self.eventos.avisar({
             let mut a = Aviso::novo(
                 TipoAviso::Sucesso,

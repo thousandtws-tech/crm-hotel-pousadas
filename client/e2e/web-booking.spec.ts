@@ -92,6 +92,9 @@ async function preencherReserva(page: Page): Promise<void> {
 }
 
 test.describe('web — jornada de reserva', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-12-02T12:00:00-03:00') });
+  });
   test('mostra diárias por data no calendário do motor', async ({ page }) => {
     await mockWebApi(page);
     const janelas: string[] = [];

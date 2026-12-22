@@ -19,7 +19,9 @@ use crate::dto::{
 use crate::error::AppResult;
 use clarituz_domain::entities::{AmbienteIntegracao, ProvedorIntegracao};
 use clarituz_domain::entities::{NovaAuditoriaPagamento, PagamentoOnline, WebhookEvento};
-use clarituz_domain::enums::{PagamentoReservaSite, StatusPagamento, StatusProcWebhook, StatusReserva, TipoPagamento};
+use clarituz_domain::enums::{
+    PagamentoReservaSite, StatusPagamento, StatusProcWebhook, StatusReserva, TipoPagamento,
+};
 use clarituz_domain::events::{Aviso, TipoAviso};
 use clarituz_domain::ports::{
     EventoPublisher, FiltroPagamento, GatewayResolver, IntegracaoRepository, NovaCheckout,
@@ -298,12 +300,14 @@ impl PagamentosOnlineService {
         if reserva.pagamento_site == Some(PagamentoReservaSite::Infinitepay) {
             return Err(DomainError::conflito(
                 "Use o checkout InfinitePay já escolhido para esta reserva.",
-            ).into());
+            )
+            .into());
         }
         if reserva.pagamento_site == Some(PagamentoReservaSite::Recepcao) {
             return Err(DomainError::conflito(
                 "A opção selecionada nesta reserva foi pagamento na recepção.",
-            ).into());
+            )
+            .into());
         }
         if reserva.status != StatusReserva::Pendente {
             return Err(
@@ -326,8 +330,12 @@ impl PagamentosOnlineService {
             .ok_or_else(|| DomainError::regra("Reserva sem valor de estadia."))?;
         let total_centavos = centavos(total)?;
         let ja_pago = self.centavos_pagos(idreserva).await?;
-        if reserva.pagamento_site == Some(PagamentoReservaSite::Pix) && tipo == TipoPagamento::Sinal {
-            return Err(DomainError::regra("O Pix escolhido nesta reserva cobre o saldo da estadia.").into());
+        if reserva.pagamento_site == Some(PagamentoReservaSite::Pix) && tipo == TipoPagamento::Sinal
+        {
+            return Err(DomainError::regra(
+                "O Pix escolhido nesta reserva cobre o saldo da estadia.",
+            )
+            .into());
         }
         let valor_centavos = match tipo {
             // Integral e Saldo quitam o restante — integral só é oferecido
@@ -374,9 +382,9 @@ impl PagamentosOnlineService {
         if reserva.pagamento_site.is_some() {
             // A escolha explícita define a forma de cobrança do site. A
             // sessão Stripe continua disponível para links legados.
-            return Err(DomainError::conflito(
-                "Use a forma de pagamento escolhida nesta reserva.",
-            ).into());
+            return Err(
+                DomainError::conflito("Use a forma de pagamento escolhida nesta reserva.").into(),
+            );
         }
 
         if reserva.status != clarituz_domain::enums::StatusReserva::Pendente {
@@ -644,7 +652,9 @@ impl PagamentosOnlineService {
             && reserva.status != StatusReserva::Cancelada;
         let prazo_expirado = reserva.status == StatusReserva::Pendente
             && !confirmada
-            && reserva.expira_em.is_some_and(|prazo| prazo <= chrono::Utc::now());
+            && reserva
+                .expira_em
+                .is_some_and(|prazo| prazo <= chrono::Utc::now());
         Ok(StatusPublicoOutput {
             status_reserva: reserva.status,
             pagamento: reserva.pagamento_site,
@@ -1325,7 +1335,10 @@ impl PagamentosOnlineService {
             .await?
             .ok_or_else(|| DomainError::nao_encontrado("Pagamento não encontrado."))?;
         if p.provedor == "infinitepay" {
-            return Err(DomainError::regra("Faça o estorno na InfinitePay e registre a devolução no painel de cobranças.").into());
+            return Err(DomainError::regra(
+                "Faça o estorno na InfinitePay e registre a devolução no painel de cobranças.",
+            )
+            .into());
         }
         if !p.status.liquidado() {
             return Err(

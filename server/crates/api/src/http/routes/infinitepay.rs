@@ -467,7 +467,7 @@ async fn status(State(s): State<AppState>, Json(n): Json<Notice>) -> Reply {
         return Err(BAD);
     }
     if n.transaction_nsu.is_some() {
-        enqueue(&s.pool, &n, true).await?
+        enqueue(&s.pool, &n, true).await?;
     }
     let row:Value=sqlx::query_scalar("select jsonb_build_object('status',status,'site',site,'centavos',centavos,'vence',vence) from infinitepay_cobranca where ordem=$1")
  .bind(n.order_nsu).fetch_optional(&s.pool).await.map_err(|_|ERR)?.ok_or(BAD)?;
@@ -568,7 +568,7 @@ async fn tick(s: &AppState) -> Result<(), Code> {
         let outcome = process(pool, API, &e).await;
         // A baixa já enfileirou a intenção de confirmação na mesma transação.
         if outcome.is_err() && e.tentativas >= 3 {
-            alert(pool, &e.ordem, "Conciliação pendente. Conferir no app.").await?
+            alert(pool, &e.ordem, "Conciliação pendente. Conferir no app.").await?;
         }
         sqlx::query("update infinitepay_evento set proxima=case when $4 then now()+make_interval(mins=>$5) else null end where ordem=$1 and evento=$2 and transacao=$3")
  .bind(e.ordem).bind(e.evento).bind(e.transacao).bind(outcome.is_err()&&e.tentativas<100).bind(c.conciliar).execute(pool).await.map_err(|_|ERR)?;
@@ -615,7 +615,7 @@ pub fn spawn(s: AppState) {
     tokio::spawn(async move {
         loop {
             if tick(&s).await.is_err() {
-                tracing::warn!("InfinitePay conciliação pendente")
+                tracing::warn!("InfinitePay conciliação pendente");
             }
             tokio::time::sleep(Duration::from_secs(5)).await;
         }
@@ -751,7 +751,7 @@ mod tests {
         assert_eq!(process(&pool, &api, &ok).await.unwrap(), Some(id));
         assert_eq!(process(&pool, &api, &ok).await.unwrap(), None);
         for table in ["pagamento", "lancamento", "baixa_lancamento"] {
-            assert_eq!(count(&pool, table).await, 1)
+            assert_eq!(count(&pool, table).await, 1);
         }
         assert!(new().await.is_err());
         assert_eq!(

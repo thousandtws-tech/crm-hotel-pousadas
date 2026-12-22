@@ -8,9 +8,9 @@
 use crate::actor::Ator;
 use crate::dto::{
     AcompanhanteInput, AdicionalInput, CancelamentoResponse, CancelarReservaRequest,
-    CheckoutExtraInput, CheckoutRequest, DiariaPublicaOut, DisponibilidadeResponse, FnrhEmitRequest, GrupoInput,
-    ItemConsumidoRequest, OfertaCheckout, OfertaUpsell, RemanejarInput, ReservaInput,
-    ReservaPublicaInput, ReservaPublicaOutput,
+    CheckoutExtraInput, CheckoutRequest, DiariaPublicaOut, DisponibilidadeResponse,
+    FnrhEmitRequest, GrupoInput, ItemConsumidoRequest, OfertaCheckout, OfertaUpsell,
+    RemanejarInput, ReservaInput, ReservaPublicaInput, ReservaPublicaOutput,
 };
 use crate::error::AppResult;
 use crate::services::AuthService;
@@ -23,10 +23,11 @@ use clarituz_domain::enums::{PagamentoReservaSite, StatusReserva};
 use clarituz_domain::events::{Aviso, TipoAviso};
 use clarituz_domain::ports::{
     AcomodacaoRepository, AcompanhanteRepository, AntecipacaoCheckin, ClienteRepository,
-    ComandoCheckout, ContratoRepository, EstabelecimentoRepository, EventoPublisher, FilaEnvioRepository,
-    FiltroReserva, FnrhRepository, FormaPagamentoRepository, ImpressoraGateway,
-    ImpressoraRepository, LgpdRepository, LinhaRecibo, NovaFnrh, NovaReserva, NovoAcompanhante,
-    NovoAdicional, NovoClienteSite, NovoItemConsumido, PrecoDia, ReservaRepository,
+    ComandoCheckout, ContratoRepository, EstabelecimentoRepository, EventoPublisher,
+    FilaEnvioRepository, FiltroReserva, FnrhRepository, FormaPagamentoRepository,
+    ImpressoraGateway, ImpressoraRepository, LgpdRepository, LinhaRecibo, NovaFnrh, NovaReserva,
+    NovoAcompanhante, NovoAdicional, NovoClienteSite, NovoItemConsumido, PrecoDia,
+    ReservaRepository,
 };
 use clarituz_domain::queries::{ComprovanteResumo, MapaQuarto, ReservaDetalhe, ReservaResumo};
 use clarituz_domain::value_objects::{telefone as tel_vo, PeriodoEstadia};
@@ -552,7 +553,9 @@ impl ReservaService {
     ) -> AppResult<DisponibilidadeResponse> {
         let ocupacao = hospedes.unwrap_or(2);
         if ocupacao <= 0 {
-            return Err(DomainError::validacao("Informe uma quantidade válida de hóspedes.").into());
+            return Err(
+                DomainError::validacao("Informe uma quantidade válida de hóspedes.").into(),
+            );
         }
         if (fim - inicio).num_days() > 366 {
             return Err(DomainError::validacao("Consulte um período de até 366 diárias.").into());
@@ -565,7 +568,10 @@ impl ReservaService {
         }
         let ids: Vec<i64> = resp.acomodacoes.iter().map(|a| a.id).collect();
         let periodo = PeriodoEstadia::new(inicio, fim)?;
-        let precos = self.reservas.precos_estadia(periodo, ocupacao, &ids).await?;
+        let precos = self
+            .reservas
+            .precos_estadia(periodo, ocupacao, &ids)
+            .await?;
         let noites = Decimal::from(resp.diarias);
         for a in &mut resp.acomodacoes {
             if let Some(total) = precos.get(&a.id) {
@@ -1177,10 +1183,21 @@ impl ReservaService {
         // impede a reserva em vez de sobrepor outra.
         if input.unidade_exata {
             if input.hospedes < 1 || input.hospedes > acomodacao.capacidade {
-                return Err(DomainError::validacao("Quantidade de hóspedes incompatível com a unidade escolhida.").into());
+                return Err(DomainError::validacao(
+                    "Quantidade de hóspedes incompatível com a unidade escolhida.",
+                )
+                .into());
             }
-            if self.reservas.disponibilidade(periodo, None, Some(acomodacao.id), None).await?.is_empty() {
-                return Err(DomainError::conflito("A unidade escolhida não está mais livre. Consulte novamente.").into());
+            if self
+                .reservas
+                .disponibilidade(periodo, None, Some(acomodacao.id), None)
+                .await?
+                .is_empty()
+            {
+                return Err(DomainError::conflito(
+                    "A unidade escolhida não está mais livre. Consulte novamente.",
+                )
+                .into());
             }
         } else if let Some(tipo) = acomodacao.idtipo_acomodacao {
             let livres = self
@@ -1223,14 +1240,21 @@ impl ReservaService {
                 valor: self.diaria_para(&acomodacao, hospedes).await?,
             }]
         } else {
-            self.reservas.precos_diarios(periodo, hospedes, &[acomodacao.id])
-                .await?.into_iter().map(|p| DiariaPublicaOut {
+            self.reservas
+                .precos_diarios(periodo, hospedes, &[acomodacao.id])
+                .await?
+                .into_iter()
+                .map(|p| DiariaPublicaOut {
                     data: p.dia,
                     valor: p.valor,
-                }).collect()
+                })
+                .collect()
         };
         if diarias_confirmadas.len() != time::diarias(periodo.entrada, periodo.saida) as usize {
-            return Err(DomainError::conflito("Não foi possível cotar todas as diárias. Consulte novamente.").into());
+            return Err(DomainError::conflito(
+                "Não foi possível cotar todas as diárias. Consulte novamente.",
+            )
+            .into());
         }
         let base_estadia = money::round2(diarias_confirmadas.iter().map(|d| d.valor).sum());
 
@@ -1258,12 +1282,14 @@ impl ReservaService {
             None => (base_estadia, None),
         };
         let valor_total = money::round2(base + taxas);
-        if input.valor_total_esperado_centavos.is_some_and(|centavos| {
-            Decimal::new(centavos, 2) != valor_total
-        }) {
+        if input
+            .valor_total_esperado_centavos
+            .is_some_and(|centavos| Decimal::new(centavos, 2) != valor_total)
+        {
             return Err(DomainError::conflito(
                 "O total da estadia mudou. Confira os valores atualizados antes de reservar.",
-            ).into());
+            )
+            .into());
         }
 
         // CPF limpo localiza o cadastro; sem CPF válido gera `SITE-…`
@@ -1489,19 +1515,23 @@ impl ReservaService {
         em: chrono::DateTime<chrono::Utc>,
         mut antecipacao: Option<AntecipacaoCheckin>,
     ) -> AppResult<Reserva> {
-        let dia_negocio = em.with_timezone(&chrono_tz::America::Sao_Paulo).date_naive();
+        let dia_negocio = em
+            .with_timezone(&chrono_tz::America::Sao_Paulo)
+            .date_naive();
         let log = if let Some(a) = antecipacao.as_mut() {
             ator.exigir_admin()?;
             if dia_negocio != time::hoje() || a.entrada != dia_negocio {
                 return Err(DomainError::validacao(
                     "Confirme a antecipação para a data de hoje, no fuso da pousada.",
-                ).into());
+                )
+                .into());
             }
             a.motivo = a.motivo.trim().to_owned();
             if !(3..=200).contains(&a.motivo.chars().count()) {
                 return Err(DomainError::validacao(
                     "Informe o motivo da antecipação (3 a 200 caracteres).",
-                ).into());
+                )
+                .into());
             }
             ator.log(
                 "checkin_antecipado",
@@ -1570,7 +1600,8 @@ impl ReservaService {
                 reserva.entradaprevista,
                 reserva.saidaprevista,
                 "reserva_remanejada",
-            ).await;
+            )
+            .await;
         }
         self.eventos.avisar(
             Aviso::novo(
@@ -1672,11 +1703,16 @@ impl ReservaService {
             uuid::Uuid::new_v4().as_u128() as u64
         );
 
-        let recebimento = req.recebimento.map(|r| (r.idconta_financeira, r.saldo_confirmado));
+        let recebimento = req
+            .recebimento
+            .map(|r| (r.idconta_financeira, r.saldo_confirmado));
         if let Some((idconta, saldo)) = recebimento {
             ator.exigir_gerencial()?;
             if idconta <= 0 || saldo <= Decimal::ZERO || saldo != money::round2(saldo) {
-                return Err(DomainError::validacao("Conta financeira ou saldo confirmado inválido.").into());
+                return Err(DomainError::validacao(
+                    "Conta financeira ou saldo confirmado inválido.",
+                )
+                .into());
             }
         }
         let cmd = ComandoCheckout {
@@ -2289,12 +2325,16 @@ impl ReservaService {
         // O conector SERPRO existente ainda não tem os códigos de país mapeados
         // para este fluxo. Não emita cópia local como se fosse a ficha oficial.
         if cliente.data_nascimento.is_none() {
-            return Err(DomainError::regra("Complete o cadastro do hóspede antes de emitir a FNRH.").into());
+            return Err(DomainError::regra(
+                "Complete o cadastro do hóspede antes de emitir a FNRH.",
+            )
+            .into());
         }
         if cliente.internacional {
             return Err(DomainError::regra(
                 "Para hóspedes internacionais, finalize a ficha no portal oficial da FNRH Digital.",
-            ).into());
+            )
+            .into());
         }
         let acompanhantes = self.acompanhantes.listar(idreserva).await?;
 

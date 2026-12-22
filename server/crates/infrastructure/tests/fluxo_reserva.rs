@@ -28,12 +28,25 @@ async fn turno_lista_sem_total_preserva_filtros_e_limites(pool: PgPool) {
     use clarituz_domain::ports::reserva::FiltroReserva;
     let c = cenario(pool).await;
     let (entrada, saida) = datas();
-    let a = c.services.reservas.criar(&c.ator, input_reserva(&c, entrada, saida)).await.unwrap();
-    let b = c.services.reservas.criar(
-        &c.ator,
-        input_reserva(&c, saida + Duration::days(1), saida + Duration::days(3)),
-    ).await.unwrap();
-    let page = clarituz_shared::pagination::PageParams { page: 1, per_page: 1 };
+    let a = c
+        .services
+        .reservas
+        .criar(&c.ator, input_reserva(&c, entrada, saida))
+        .await
+        .unwrap();
+    let b = c
+        .services
+        .reservas
+        .criar(
+            &c.ator,
+            input_reserva(&c, saida + Duration::days(1), saida + Duration::days(3)),
+        )
+        .await
+        .unwrap();
+    let page = clarituz_shared::pagination::PageParams {
+        page: 1,
+        per_page: 1,
+    };
     let filtro = |status| FiltroReserva {
         periodo: None,
         status: Some(status),
@@ -44,13 +57,28 @@ async fn turno_lista_sem_total_preserva_filtros_e_limites(pool: PgPool) {
         saida_ate: None,
     };
     let reservas = &c.services.reservas;
-    let totalizado = reservas.listar(filtro(StatusReserva::Pendente), page).await.unwrap();
-    let turno = reservas.listar_itens(filtro(StatusReserva::Pendente), page).await.unwrap();
+    let totalizado = reservas
+        .listar(filtro(StatusReserva::Pendente), page)
+        .await
+        .unwrap();
+    let turno = reservas
+        .listar_itens(filtro(StatusReserva::Pendente), page)
+        .await
+        .unwrap();
     assert_eq!(totalizado.total, 2);
-    assert_eq!(turno.iter().map(|r| r.id).collect::<Vec<_>>(), vec![totalizado.items[0].id]);
+    assert_eq!(
+        turno.iter().map(|r| r.id).collect::<Vec<_>>(),
+        vec![totalizado.items[0].id]
+    );
     assert_eq!(turno[0].id, b.id);
-    reservas.checkin(&c.ator, a.id, instante_operacional(entrada)).await.unwrap();
-    let na_casa = reservas.listar_itens(filtro(StatusReserva::Iniciada), page).await.unwrap();
+    reservas
+        .checkin(&c.ator, a.id, instante_operacional(entrada))
+        .await
+        .unwrap();
+    let na_casa = reservas
+        .listar_itens(filtro(StatusReserva::Iniciada), page)
+        .await
+        .unwrap();
     assert_eq!(na_casa.iter().map(|r| r.id).collect::<Vec<_>>(), vec![a.id]);
 }
 

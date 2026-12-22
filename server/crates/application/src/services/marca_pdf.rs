@@ -4,7 +4,7 @@ use clarituz_domain::{
     entities::IdentidadeVisual,
     ports::{EstabelecimentoRepository, ObjectStore},
 };
-use image::{ImageReader, Limits, codecs::jpeg::JpegEncoder};
+use image::{codecs::jpeg::JpegEncoder, ImageReader, Limits};
 
 const LOGO_OFICIAL: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),

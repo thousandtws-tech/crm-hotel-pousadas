@@ -226,8 +226,14 @@ impl<'a> Paginas<'a> {
                     self.marca.destaque,
                 ));
                 let logo_x = MARGEM_X + LARGURA_UTIL - 81;
-                self.corrente.push(format!("1 1 1 rg {logo_x} {} 66 48 re f", box_y + 13));
-                self.corrente.push(self.marca.desenhar_logo(logo_x as f32 + 4.0, box_y as f32 + 17.0, 58.0, 40.0));
+                self.corrente
+                    .push(format!("1 1 1 rg {logo_x} {} 66 48 re f", box_y + 13));
+                self.corrente.push(self.marca.desenhar_logo(
+                    logo_x as f32 + 4.0,
+                    box_y as f32 + 17.0,
+                    58.0,
+                    40.0,
+                ));
                 let tx = MARGEM_X + 20;
                 let y_eye = box_y + box_h - 20;
                 let y_tit = box_y + box_h - 42;

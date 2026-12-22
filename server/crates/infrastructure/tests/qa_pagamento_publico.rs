@@ -42,7 +42,9 @@ async fn recepcao_fica_pendente_sem_qr_e_perde_hold_se_nao_confirmada(pool: PgPo
 #[sqlx::test(migrations = "../../migrations")]
 async fn recepcao_com_infinitepay_habilitado(pool: PgPool) {
     sqlx::query("UPDATE infinitepay_config SET ativo=true, handle='fixture', minutos=12")
-        .execute(&pool).await.unwrap();
+        .execute(&pool)
+        .await
+        .unwrap();
     validar_recepcao(pool).await;
 }
 
@@ -50,15 +52,34 @@ async fn recepcao_com_infinitepay_habilitado(pool: PgPool) {
 async fn infinitepay_respeita_prazo_e_impede_checkout_concorrente(pool: PgPool) {
     let c = cenario(pool.clone()).await;
     sqlx::query("UPDATE infinitepay_config SET ativo=true, handle='fixture', minutos=12")
-        .execute(&pool).await.unwrap();
+        .execute(&pool)
+        .await
+        .unwrap();
     let input = serde_json::from_value(entrada(c.idacomodacao, "infinitepay")).unwrap();
-    let criada = c.services.reservas.criar_reserva_site(input, None).await.unwrap();
-    assert_eq!(criada.status,"aguardando_infinitepay");
-    let prazo=criada.expira_em.unwrap()-Utc::now();
+    let criada = c
+        .services
+        .reservas
+        .criar_reserva_site(input, None)
+        .await
+        .unwrap();
+    assert_eq!(criada.status, "aguardando_infinitepay");
+    let prazo = criada.expira_em.unwrap() - Utc::now();
     assert!((690..=720).contains(&prazo.num_seconds()));
-    let token=criada.token_publico.unwrap();
-    assert!(!c.services.pagamentos_online.status_publico(token).await.unwrap().confirmada);
-    assert!(c.services.pagamentos_online.valor_cobranca_publico(token,TipoPagamento::Integral).await.is_err());
+    let token = criada.token_publico.unwrap();
+    assert!(
+        !c.services
+            .pagamentos_online
+            .status_publico(token)
+            .await
+            .unwrap()
+            .confirmada
+    );
+    assert!(c
+        .services
+        .pagamentos_online
+        .valor_cobranca_publico(token, TipoPagamento::Integral)
+        .await
+        .is_err());
 }
 
 async fn validar_recepcao(pool: PgPool) {
@@ -111,12 +132,11 @@ async fn validar_recepcao(pool: PgPool) {
         "o prazo é visível mesmo antes do sweeper"
     );
     let repo = PgPagamentoRepository::new(pool.clone());
-    assert!(
-        repo.holds_expirados(10)
-            .await
-            .unwrap()
-            .contains(&(id, None))
-    );
+    assert!(repo
+        .holds_expirados(10)
+        .await
+        .unwrap()
+        .contains(&(id, None)));
     repo.expirar_hold(id, None).await.unwrap();
     let status = c
         .services
@@ -175,12 +195,21 @@ async fn pix_permite_cotacao_no_hold_e_baixa_manual_confirma_sem_cobrar_de_novo(
         )
         .await
         .unwrap();
-    let parcial = c.services.pagamentos_online.status_publico(token).await.unwrap();
+    let parcial = c
+        .services
+        .pagamentos_online
+        .status_publico(token)
+        .await
+        .unwrap();
     assert!(!parcial.confirmada);
     assert!(!parcial.pagamento_confirmado);
     assert_eq!(parcial.pago_centavos, 69_999);
     assert_eq!(
-        c.services.pagamentos_online.valor_cobranca_publico(token, TipoPagamento::Integral).await.unwrap(),
+        c.services
+            .pagamentos_online
+            .valor_cobranca_publico(token, TipoPagamento::Integral)
+            .await
+            .unwrap(),
         (id, 1),
     );
     c.services
@@ -199,13 +228,12 @@ async fn pix_permite_cotacao_no_hold_e_baixa_manual_confirma_sem_cobrar_de_novo(
         )
         .await
         .unwrap();
-    assert!(
-        c.services
-            .pagamentos_online
-            .valor_cobranca_publico(token, TipoPagamento::Integral)
-            .await
-            .is_err()
-    );
+    assert!(c
+        .services
+        .pagamentos_online
+        .valor_cobranca_publico(token, TipoPagamento::Integral)
+        .await
+        .is_err());
 
     sqlx::query("UPDATE reserva SET expira_em = now() - interval '1 second' WHERE id = $1")
         .bind(id)
@@ -223,14 +251,12 @@ async fn pix_permite_cotacao_no_hold_e_baixa_manual_confirma_sem_cobrar_de_novo(
     assert!(!status.prazo_expirado);
     assert_eq!(status.expira_em, None, "não mostra prazo após confirmação");
     let repo = PgPagamentoRepository::new(pool.clone());
-    assert!(
-        !repo
-            .holds_expirados(10)
-            .await
-            .unwrap()
-            .iter()
-            .any(|r| r.0 == id)
-    );
+    assert!(!repo
+        .holds_expirados(10)
+        .await
+        .unwrap()
+        .iter()
+        .any(|r| r.0 == id));
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -269,14 +295,12 @@ async fn recepcao_com_garantia_explicitamente_habilitada_nao_expira_nem_registra
     assert_eq!(status.expira_em, None);
     assert!(!status.prazo_expirado);
     let repo = PgPagamentoRepository::new(pool.clone());
-    assert!(
-        !repo
-            .holds_expirados(10)
-            .await
-            .unwrap()
-            .iter()
-            .any(|r| r.0 == id)
-    );
+    assert!(!repo
+        .holds_expirados(10)
+        .await
+        .unwrap()
+        .iter()
+        .any(|r| r.0 == id));
 
     // A garantia ocupa a mesma unidade na regra de inventário, sem criar
     // título de pagamento e sem habilitar QR ou reclassificar reservas antigas.
@@ -287,13 +311,12 @@ async fn recepcao_com_garantia_explicitamente_habilitada_nao_expira_nem_registra
         .await
         .unwrap();
     assert_eq!(repetida.status, "consulta_registrada");
-    assert!(
-        c.services
-            .pagamentos_online
-            .valor_cobranca_publico(token, TipoPagamento::Integral)
-            .await
-            .is_err()
-    );
+    assert!(c
+        .services
+        .pagamentos_online
+        .valor_cobranca_publico(token, TipoPagamento::Integral)
+        .await
+        .is_err());
     let qtd: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM pagamento WHERE idreserva = $1")
         .bind(id)
         .fetch_one(&pool)

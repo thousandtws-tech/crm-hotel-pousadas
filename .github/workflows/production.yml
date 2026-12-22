@@ -1,0 +1,54 @@
+name: Railway production
+on:
+  workflow_dispatch:
+    inputs:
+      service:
+        description: Serviço de produção
+        required: true
+        type: choice
+        options: [api-server-rust, admin, website-institucional, inteligencia-artificial, motor-realtime-erlang]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: railway-production
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Require successful CI for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          result=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&branch=main&event=push&per_page=1" --jq '.workflow_runs[0].conclusion')
+          test "$result" = success || { echo "::error::CI da main ainda não passou neste commit"; exit 1; }
+      - name: Check compatibility with Neon
+        if: inputs.service == 'api-server-rust' || inputs.service == 'admin' || inputs.service == 'website-institucional'
+        run: node scripts/check-production-schema.mjs
+
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    needs: verify
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: npm install -g @railway/cli@5.91.2
+      - name: Publish and wait for this deployment
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          SERVICE: ${{ inputs.service }}
+        run: bash scripts/railway-release.sh

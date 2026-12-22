@@ -19,27 +19,54 @@ async fn notificacoes_distinguem_hospede_do_operador_no_ciclo_da_reserva(pool: P
         .await
         .unwrap();
     let hoje = time::hoje();
-    let do_turno = c.services.reservas.criar(
-        &c.ator,
-        input_reserva(&c, hoje, hoje + chrono::Duration::days(1)),
-    ).await.unwrap();
-    c.services.reservas.checkin(&c.ator, do_turno.id, Utc::now()).await.unwrap();
-    c.services.reservas.checkout(&c.ator, do_turno.id, CheckoutRequest {
-        recebimento: None,
-        idforma_pagamento: c.idforma_pagamento,
-        total_desconto: None,
-        adicionais: vec![],
-    }).await.unwrap();
+    let do_turno = c
+        .services
+        .reservas
+        .criar(
+            &c.ator,
+            input_reserva(&c, hoje, hoje + chrono::Duration::days(1)),
+        )
+        .await
+        .unwrap();
+    c.services
+        .reservas
+        .checkin(&c.ator, do_turno.id, Utc::now())
+        .await
+        .unwrap();
+    c.services
+        .reservas
+        .checkout(
+            &c.ator,
+            do_turno.id,
+            CheckoutRequest {
+                recebimento: None,
+                idforma_pagamento: c.idforma_pagamento,
+                total_desconto: None,
+                adicionais: vec![],
+            },
+        )
+        .await
+        .unwrap();
     let (entrada, saida) = datas();
-    let a_cancelar = c.services.reservas.criar(
-        &c.ator,
-        input_reserva(&c, entrada, saida),
-    ).await.unwrap();
-    c.services.reservas.cancelar(&c.ator, a_cancelar.id, CancelarReservaRequest {
-        motivo: Some("Cancelamento fictício QA".into()),
-        login_admin: None,
-        senha_admin: None,
-    }).await.unwrap();
+    let a_cancelar = c
+        .services
+        .reservas
+        .criar(&c.ator, input_reserva(&c, entrada, saida))
+        .await
+        .unwrap();
+    c.services
+        .reservas
+        .cancelar(
+            &c.ator,
+            a_cancelar.id,
+            CancelarReservaRequest {
+                motivo: Some("Cancelamento fictício QA".into()),
+                login_admin: None,
+                senha_admin: None,
+            },
+        )
+        .await
+        .unwrap();
 
     let avisos = tokio::time::timeout(Duration::from_secs(5), async {
         loop {
@@ -55,13 +82,20 @@ async fn notificacoes_distinguem_hospede_do_operador_no_ciclo_da_reserva(pool: P
             .fetch_all(&pool)
             .await
             .unwrap();
-            if rows.len() >= 5 { break rows; }
+            if rows.len() >= 5 {
+                break rows;
+            }
             tokio::time::sleep(Duration::from_millis(30)).await;
         }
-    }).await.expect("avisos persistidos");
+    })
+    .await
+    .expect("avisos persistidos");
     assert_eq!(avisos.len(), 5);
     for (titulo, mensagem, autor_id, autor_nome, nivel) in avisos {
-        assert!(mensagem.contains(&format!("Hóspede: {titular}.")), "{titulo}: {mensagem}");
+        assert!(
+            mensagem.contains(&format!("Hóspede: {titular}.")),
+            "{titulo}: {mensagem}"
+        );
         assert!(!mensagem.contains(&c.ator.nome), "{titulo}: {mensagem}");
         assert_eq!(autor_id, Some(c.ator.id));
         assert_eq!(autor_nome.as_deref(), Some(c.ator.nome.as_str()));

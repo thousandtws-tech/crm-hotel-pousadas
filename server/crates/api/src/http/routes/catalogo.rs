@@ -693,22 +693,33 @@ fn validar_imagem_marca(
     remover: bool,
     limite_kb: usize,
 ) -> Result<Option<ImagemMarca>, AppError> {
-    let Some(arquivo) = arquivo else { return Ok(None); };
+    let Some(arquivo) = arquivo else {
+        return Ok(None);
+    };
     if remover {
         return Err(DomainError::validacao("Escolha entre substituir ou remover a imagem.").into());
     }
-    let bytes = STANDARD.decode(arquivo.conteudo)
+    let bytes = STANDARD
+        .decode(arquivo.conteudo)
         .map_err(|_| DomainError::validacao("Não foi possível ler a imagem enviada."))?;
     if bytes.len() > limite_kb * 1024 {
-        return Err(DomainError::validacao(format!("Envie uma imagem de até {limite_kb} KB.")).into());
+        return Err(
+            DomainError::validacao(format!("Envie uma imagem de até {limite_kb} KB.")).into(),
+        );
     }
     let ext = match arquivo.mime.as_str() {
         "image/png" if bytes.starts_with(b"\x89PNG\r\n\x1a\n") => "png",
         "image/jpeg" if bytes.starts_with(b"\xff\xd8\xff") => "jpg",
         "image/webp" if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP") => "webp",
-        _ => return Err(DomainError::validacao("Envie uma imagem PNG, JPG ou WebP válida.").into()),
+        _ => {
+            return Err(DomainError::validacao("Envie uma imagem PNG, JPG ou WebP válida.").into())
+        }
     };
-    Ok(Some(ImagemMarca { mime: arquivo.mime, bytes, ext }))
+    Ok(Some(ImagemMarca {
+        mime: arquivo.mime,
+        bytes,
+        ext,
+    }))
 }
 
 async fn gravar_imagem_marca(
@@ -718,21 +729,35 @@ async fn gravar_imagem_marca(
     tipo: &str,
 ) -> Result<AlteracaoLogo, AppError> {
     let Some(ImagemMarca { mime, bytes, ext }) = imagem else {
-        return Ok(if remover { AlteracaoLogo::Restaurar } else { AlteracaoLogo::Manter });
+        return Ok(if remover {
+            AlteracaoLogo::Restaurar
+        } else {
+            AlteracaoLogo::Manter
+        });
     };
     let caminho = format!("{tipo}/{}.{ext}", uuid::Uuid::new_v4());
     s.store.put(&caminho, &bytes, &mime).await?;
-    Ok(AlteracaoLogo::Substituir { nome: format!("{tipo}.{ext}"), caminho })
+    Ok(AlteracaoLogo::Substituir {
+        nome: format!("{tipo}.{ext}"),
+        caminho,
+    })
 }
 
 /// Serve a logo atual — `204 No Content` quando não configurada (o admin
 /// consulta a cada abertura da tela; um 404 esperado viraria ruído de console).
 pub async fn logo(State(s): State<AppState>) -> Result<axum::response::Response, AppError> {
-    let caminho = s.services.estabelecimento.logo_atual().await?.map(|(_, caminho)| caminho);
+    let caminho = s
+        .services
+        .estabelecimento
+        .logo_atual()
+        .await?
+        .map(|(_, caminho)| caminho);
     servir_imagem_marca(&s, caminho).await
 }
 
-pub async fn icone_identidade(State(s): State<AppState>) -> Result<axum::response::Response, AppError> {
+pub async fn icone_identidade(
+    State(s): State<AppState>,
+) -> Result<axum::response::Response, AppError> {
     let identidade = s.services.estabelecimento.identidade().await?;
     servir_imagem_marca(&s, identidade.icone_caminho).await
 }
@@ -745,10 +770,11 @@ async fn servir_imagem_marca(
     let Some(caminho) = caminho else {
         return Ok(StatusCode::NO_CONTENT.into_response());
     };
-    let bytes =
-        s.store.get(&caminho).await?.ok_or_else(|| {
-            DomainError::nao_encontrado("Imagem da marca não encontrada.")
-        })?;
+    let bytes = s
+        .store
+        .get(&caminho)
+        .await?
+        .ok_or_else(|| DomainError::nao_encontrado("Imagem da marca não encontrada."))?;
     let mime = match caminho.rsplit('.').next() {
         Some("png") => "image/png",
         Some("jpg") => "image/jpeg",

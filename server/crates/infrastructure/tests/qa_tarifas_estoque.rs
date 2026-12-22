@@ -74,11 +74,12 @@ async fn disponibilidade_grade_e_reserva_usam_a_mesma_tarifa(pool: PgPool) {
 #[sqlx::test(migrations = "../../migrations")]
 async fn estoque_e_pdv_mostram_a_mesma_categoria_do_item(pool: PgPool) {
     let c = common::cenario(pool.clone()).await;
-    let categoria: i64 =
-        sqlx::query_scalar("INSERT INTO categoria_estoque (nome) VALUES ('Bebidas QA') RETURNING id")
-            .fetch_one(&pool)
-            .await
-            .unwrap();
+    let categoria: i64 = sqlx::query_scalar(
+        "INSERT INTO categoria_estoque (nome) VALUES ('Bebidas QA') RETURNING id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
     sqlx::query("UPDATE estoque SET idcategoria = $1 WHERE id = $2")
         .bind(categoria)
         .bind(c.idestoque)
@@ -89,7 +90,13 @@ async fn estoque_e_pdv_mostram_a_mesma_categoria_do_item(pool: PgPool) {
     let estoque = c
         .services
         .estoque
-        .listar_itens(false, PageParams { page: 1, per_page: 20 })
+        .listar_itens(
+            false,
+            PageParams {
+                page: 1,
+                per_page: 20,
+            },
+        )
         .await
         .unwrap();
     let item = estoque.items.iter().find(|x| x.id == c.idestoque).unwrap();
@@ -99,4 +106,3 @@ async fn estoque_e_pdv_mostram_a_mesma_categoria_do_item(pool: PgPool) {
     let item_pdv = pdv.iter().find(|x| x.id == c.idestoque).unwrap();
     assert_eq!(item_pdv.categoria_nome, item.categoria_nome);
 }
-

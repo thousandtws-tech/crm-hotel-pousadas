@@ -37,13 +37,32 @@ async fn retorna_a_menor_diaria_publicada_e_disponivel(pool: PgPool) {
     let data = |dia| NaiveDate::from_ymd_opt(2026, 12, dia).unwrap();
     let janela = PeriodoEstadia::new(data(10), data(14)).unwrap();
     let repo = PgReservaRepository::new(pool);
-    let mut diarias = repo.menores_diarias_publicadas(janela, 2, None).await.unwrap();
+    let mut diarias = repo
+        .menores_diarias_publicadas(janela, 2, None)
+        .await
+        .unwrap();
     diarias.sort_by_key(|(dia, _)| *dia);
-    assert_eq!(diarias, vec![(data(10), dec!(390)), (data(11), dec!(420)), (data(12), dec!(420)), (data(13), dec!(250))]);
-    let triplo = repo.menores_diarias_publicadas(janela, 3, None).await.unwrap();
+    assert_eq!(
+        diarias,
+        vec![
+            (data(10), dec!(390)),
+            (data(11), dec!(420)),
+            (data(12), dec!(420)),
+            (data(13), dec!(250))
+        ]
+    );
+    let triplo = repo
+        .menores_diarias_publicadas(janela, 3, None)
+        .await
+        .unwrap();
     assert_eq!(triplo.len(), 4);
     assert!(triplo.iter().all(|(_, valor)| *valor == dec!(420)));
-    let duplo = repo.menores_diarias_publicadas(janela, 2, Some("teste-901")).await.unwrap();
+    let duplo = repo
+        .menores_diarias_publicadas(janela, 2, Some("teste-901"))
+        .await
+        .unwrap();
     assert_eq!(duplo.len(), 2);
-    assert!(duplo.iter().all(|(dia, _)| *dia != data(11) && *dia != data(12)));
+    assert!(duplo
+        .iter()
+        .all(|(dia, _)| *dia != data(11) && *dia != data(12)));
 }

@@ -10,7 +10,7 @@ use rust_decimal::Decimal;
 use rust_decimal_macros::dec;
 use sqlx::PgPool;
 
-use common::{Cenario, cenario, input_reserva};
+use common::{cenario, input_reserva, Cenario};
 
 async fn abrir_estadia(pool: &PgPool, c: &Cenario, hoje: NaiveDate, numero: i32) -> i64 {
     let quarto: i64 = sqlx::query_scalar(
@@ -134,7 +134,9 @@ async fn relatorio_qa_tres_baixas_iguais_sao_distintas_e_pdv_entra_no_dashboard(
 #[sqlx::test(migrations = "../../migrations")]
 async fn pdv_caixa_com_infinitepay_habilitado(pool: PgPool) {
     sqlx::query("UPDATE infinitepay_config SET ativo=true, handle='fixture'")
-        .execute(&pool).await.unwrap();
+        .execute(&pool)
+        .await
+        .unwrap();
     validar_pdv_caixa(pool).await;
 }
 
@@ -232,16 +234,12 @@ async fn fluxo_usa_data_da_baixa_e_somente_saldo_do_checkout_sem_baixa(pool: PgP
         .recebido_por_pagamento(Some(ontem), Some(hoje))
         .await
         .unwrap();
-    assert!(
-        meios
-            .iter()
-            .any(|p| p.rotulo == "Dinheiro" && p.valor == dec!(200))
-    );
-    assert!(
-        meios
-            .iter()
-            .any(|p| p.rotulo == "Cartão de Crédito" && p.valor == dec!(500))
-    );
+    assert!(meios
+        .iter()
+        .any(|p| p.rotulo == "Dinheiro" && p.valor == dec!(200)));
+    assert!(meios
+        .iter()
+        .any(|p| p.rotulo == "Cartão de Crédito" && p.valor == dec!(500)));
 
     // Um estorno mantém a entrada histórica (bruta) e gera saída na data da devolução.
     sqlx::query("UPDATE consumo SET status = 'reembolsado' WHERE idreserva = $1")

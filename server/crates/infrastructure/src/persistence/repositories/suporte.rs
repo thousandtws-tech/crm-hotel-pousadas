@@ -284,7 +284,10 @@ impl FinanceiroRepository for PgFinanceiroRepository {
         .map(Into::into)
     }
 
-    async fn serie_recebido(&self, periodo: PeriodoEstadia) -> Result<Vec<PontoSerie>, DomainError> {
+    async fn serie_recebido(
+        &self,
+        periodo: PeriodoEstadia,
+    ) -> Result<Vec<PontoSerie>, DomainError> {
         sqlx::query_as::<_, PontoSerie>(&format!(
             "{RECEBIMENTOS}
              SELECT to_char(d.dia, 'DD/MM') AS rotulo,

@@ -8,7 +8,8 @@ use axum::http::{header, HeaderMap, HeaderName, StatusCode};
 use axum::Json;
 use clarituz_application::actor::Ator;
 use clarituz_application::dto::{
-    AtivoInput, ClienteInput, ClienteInternacionalInput, DocumentoInput, FuncionarioInput, FuncionarioUpdate, RegistroInput,
+    AtivoInput, ClienteInput, ClienteInternacionalInput, DocumentoInput, FuncionarioInput,
+    FuncionarioUpdate, RegistroInput,
 };
 use clarituz_domain::entities::{Cliente, ClienteDocumento, Fnrh, Funcionario};
 use clarituz_domain::DomainError;
@@ -71,7 +72,11 @@ pub async fn criar_cliente_provisorio(
     ator: Ator,
     Json(body): Json<ClienteProvisorioInput>,
 ) -> Result<(StatusCode, Json<Cliente>), AppError> {
-    let cliente = s.services.clientes.criar_provisorio(&ator, &body.nome).await?;
+    let cliente = s
+        .services
+        .clientes
+        .criar_provisorio(&ator, &body.nome)
+        .await?;
     Ok((StatusCode::CREATED, Json(cliente)))
 }
 

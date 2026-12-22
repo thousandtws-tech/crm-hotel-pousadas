@@ -14,8 +14,8 @@ use clarituz_domain::entities::{PdvComanda, PdvComandaItem, PdvComissao, PdvGarc
 use clarituz_domain::enums::{PdvComandaStatus, PdvComandaTipo};
 use clarituz_domain::ports::{FiltroComanda, FiltroComissao};
 use clarituz_domain::queries::{
-    ComandaItemView, ComandaView, ComissaoResumo, ComissaoView, EstadiaPdvView, FilaItemView, GarcomView,
-    ItemVendaView, MesaView,
+    ComandaItemView, ComandaView, ComissaoResumo, ComissaoView, EstadiaPdvView, FilaItemView,
+    GarcomView, ItemVendaView, MesaView,
 };
 use clarituz_shared::{Page, PageParams};
 use serde::Deserialize;

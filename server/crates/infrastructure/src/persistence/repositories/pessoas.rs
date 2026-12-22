@@ -640,7 +640,11 @@ impl ClienteRepository for PgClienteRepository {
     }
 
     async fn criar_internacional(
-        &self, novo: &NovoCliente, pais: &str, passaporte: &str, log: NovoLog,
+        &self,
+        novo: &NovoCliente,
+        pais: &str,
+        passaporte: &str,
+        log: NovoLog,
     ) -> Result<Cliente, DomainError> {
         let mut tx = self.pool.begin().await.map_err(map_db_err)?;
         let cliente = sqlx::query_as::<_, Cliente>(&format!(
@@ -994,9 +998,15 @@ impl DocumentoRepository for PgDocumentoRepository {
         let mut tx = self.pool.begin().await.map_err(map_db_err)?;
         let principal = sqlx::query_scalar::<_, bool>(
             "SELECT identidade_internacional FROM cliente_documento WHERE id = $1 FOR UPDATE",
-        ).bind(id).fetch_optional(&mut *tx).await.map_err(map_db_err)?;
+        )
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(map_db_err)?;
         if principal == Some(true) {
-            return Err(DomainError::regra("Edite o passaporte principal em vez de removê-lo."));
+            return Err(DomainError::regra(
+                "Edite o passaporte principal em vez de removê-lo.",
+            ));
         }
         let scan = sqlx::query_scalar::<_, Option<String>>(
             "DELETE FROM cliente_documento WHERE id = $1 RETURNING scan",

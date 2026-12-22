@@ -25,13 +25,16 @@ async fn publica_identidade_e_logo_na_mesma_revisao(pool: PgPool) {
         secundaria: Some("#38614d".into()),
         destaque: Some("#b6cc91".into()),
         version: original.version,
-        aparencia: Some(serde_json::from_value(serde_json::json!({
-            "cor_icones": "#143640",
-            "preenchimento_icones": 1,
-            "peso_icones": 500,
-            "grafico_primaria": "#924347",
-            "fundo_cartoes": "#fff4e8"
-        })).unwrap()),
+        aparencia: Some(
+            serde_json::from_value(serde_json::json!({
+                "cor_icones": "#143640",
+                "preenchimento_icones": 1,
+                "peso_icones": 500,
+                "grafico_primaria": "#924347",
+                "fundo_cartoes": "#fff4e8"
+            }))
+            .unwrap(),
+        ),
     };
     let publicada = repo
         .salvar_identidade(
@@ -53,19 +56,33 @@ async fn publica_identidade_e_logo_na_mesma_revisao(pool: PgPool) {
     assert!(publicada.logo_versao.is_some());
     assert_eq!(publicada.icone_versao, Some(publicada.version));
     assert_eq!(publicada.icone_caminho.as_deref(), Some("icone/aurora.png"));
-    assert!(serde_json::to_value(&publicada).unwrap().get("icone_caminho").is_none());
+    assert!(serde_json::to_value(&publicada)
+        .unwrap()
+        .get("icone_caminho")
+        .is_none());
     assert_eq!(publicada.aparencia.peso_icones, Some(500));
-    assert_eq!(publicada.aparencia.grafico_primaria.as_deref(), Some("#924347"));
+    assert_eq!(
+        publicada.aparencia.grafico_primaria.as_deref(),
+        Some("#924347")
+    );
 
     let conflito = repo
-        .salvar_identidade(&dados, AlteracaoLogo::Restaurar, AlteracaoLogo::Restaurar, registro())
+        .salvar_identidade(
+            &dados,
+            AlteracaoLogo::Restaurar,
+            AlteracaoLogo::Restaurar,
+            registro(),
+        )
         .await;
     assert!(conflito.is_err());
     assert_eq!(
         repo.identidade().await.unwrap().logo_versao,
         publicada.logo_versao
     );
-    assert_eq!(repo.identidade().await.unwrap().icone_versao, publicada.icone_versao);
+    assert_eq!(
+        repo.identidade().await.unwrap().icone_versao,
+        publicada.icone_versao
+    );
     assert_eq!(
         repo.logo_atual().await.unwrap().unwrap().1,
         "logo/aurora.png"
@@ -74,18 +91,32 @@ async fn publica_identidade_e_logo_na_mesma_revisao(pool: PgPool) {
     dados.version = publicada.version;
     dados.aparencia = None;
     let restaurada = repo
-        .salvar_identidade(&dados, AlteracaoLogo::Restaurar, AlteracaoLogo::Manter, registro())
+        .salvar_identidade(
+            &dados,
+            AlteracaoLogo::Restaurar,
+            AlteracaoLogo::Manter,
+            registro(),
+        )
         .await
         .unwrap();
     assert!(restaurada.logo_versao.is_none());
     assert_eq!(restaurada.icone_versao, publicada.icone_versao);
     assert_eq!(restaurada.primaria, dados.primaria);
-    assert_eq!(restaurada.aparencia.fundo_cartoes.as_deref(), Some("#fff4e8"));
+    assert_eq!(
+        restaurada.aparencia.fundo_cartoes.as_deref(),
+        Some("#fff4e8")
+    );
 
     dados.version = restaurada.version;
     let sem_icone = repo
-        .salvar_identidade(&dados, AlteracaoLogo::Manter, AlteracaoLogo::Restaurar, registro())
-        .await.unwrap();
+        .salvar_identidade(
+            &dados,
+            AlteracaoLogo::Manter,
+            AlteracaoLogo::Restaurar,
+            registro(),
+        )
+        .await
+        .unwrap();
     assert!(sem_icone.icone_versao.is_none());
     assert!(sem_icone.icone_caminho.is_none());
 }

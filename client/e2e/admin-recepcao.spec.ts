@@ -236,7 +236,7 @@ test('Recepção abre Nova reserva e Orçamento por baixo e preserva a aba de tr
   await aba.click();
   await page.setViewportSize({ width: 390, height: 820 });
 
-  const abrirReserva = page.getByRole('button', { name: 'Nova reserva', exact: true });
+  const abrirReserva = page.getByRole('button', { name: 'Cadastrar e reservar', exact: true });
   await abrirReserva.click();
   const reserva = page.getByRole('dialog', { name: 'Nova reserva', exact: true });
   await expect(reserva).toBeVisible();

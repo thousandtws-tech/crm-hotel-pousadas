@@ -33,7 +33,13 @@ impl NotificacaoService {
     ) -> AppResult<HistoricoNotificacoes> {
         Ok(self
             .repo
-            .historico(ator.id, ator.nivel.as_i16(), antes_de, somente_nao_lidas, page.limit())
+            .historico(
+                ator.id,
+                ator.nivel.as_i16(),
+                antes_de,
+                somente_nao_lidas,
+                page.limit(),
+            )
             .await?)
     }
 
@@ -43,7 +49,10 @@ impl NotificacaoService {
     }
 
     pub async fn marcar_lida(&self, ator: &Ator, id: i64) -> AppResult<()> {
-        Ok(self.repo.marcar_lida(id, ator.id, ator.nivel.as_i16()).await?)
+        Ok(self
+            .repo
+            .marcar_lida(id, ator.id, ator.nivel.as_i16())
+            .await?)
     }
 
     /// "Marcar todas como lidas" — retorna quantas foram marcadas.

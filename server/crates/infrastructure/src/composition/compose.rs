@@ -10,7 +10,8 @@ use clarituz_application::services::{
 };
 use clarituz_application::Services;
 use clarituz_domain::ports::{
-    EventoPublisher, FuncionarioRepository, ImpressoraGateway, ObjectStore, PasswordHasher, TokenIssuer,
+    EventoPublisher, FuncionarioRepository, ImpressoraGateway, ObjectStore, PasswordHasher,
+    TokenIssuer,
 };
 use clarituz_shared::Settings;
 use sqlx::PgPool;

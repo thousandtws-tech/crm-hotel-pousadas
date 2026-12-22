@@ -142,7 +142,11 @@ fn largura_texto(s: &str, size: f32) -> f32 {
 
 /// Renderiza a proposta em A4. Uma página basta para a configuração
 /// típica; itens além do espaço quebram para página seguinte.
-pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem], marca: &MarcaPdf) -> AppResult<Vec<u8>> {
+pub fn orcamento_pdf(
+    o: &Orcamento,
+    itens: &[OrcamentoItem],
+    marca: &MarcaPdf,
+) -> AppResult<Vec<u8>> {
     let mut p: Vec<Cmd> = Vec::new();
     let mut y = TOPO;
 
@@ -164,7 +168,15 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem], marca: &MarcaPdf) -
     } else {
         24.0
     };
-    txt(&mut p, &marca.primaria, "F2", tsize, tx, y - 48.0, &o.titulo);
+    txt(
+        &mut p,
+        &marca.primaria,
+        "F2",
+        tsize,
+        tx,
+        y - 48.0,
+        &o.titulo,
+    );
     if let Some(dest) = &o.destinatario {
         txt(
             &mut p,
@@ -216,7 +228,15 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem], marca: &MarcaPdf) -
     y -= 26.0;
 
     // ---------- Acomodações do grupo ----------
-    txt(&mut p, &marca.primaria, "F2", 9.0, MX, y, "ACOMODAÇÕES DO GRUPO");
+    txt(
+        &mut p,
+        &marca.primaria,
+        "F2",
+        9.0,
+        MX,
+        y,
+        "ACOMODAÇÕES DO GRUPO",
+    );
     y -= 10.0;
     // header da tabela — barra navy de cantos arredondados
     rrect(&mut p, &marca.secundaria, MX, y - 20.0, LARG, 20.0, 6.0);
@@ -309,15 +329,7 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem], marca: &MarcaPdf) -
     } else {
         ("VALOR POR PESSOA / NOITE", "TOTAL DO GRUPO")
     };
-    txt(
-        &mut p,
-        "1 1 1",
-        "F2",
-        7.0,
-        MX + 22.0,
-        y - 20.0,
-        rot_esq,
-    );
+    txt(&mut p, "1 1 1", "F2", 7.0, MX + 22.0, y - 20.0, rot_esq);
     txt(
         &mut p,
         "1 1 1",
@@ -332,15 +344,7 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem], marca: &MarcaPdf) -
     } else {
         format!("Por pessoa, pelas {} noites", o.noites)
     };
-    txt(
-        &mut p,
-        "1 1 1",
-        "F1",
-        8.0,
-        MX + 22.0,
-        y - 60.0,
-        &sub_esq,
-    );
+    txt(&mut p, "1 1 1", "F1", 8.0, MX + 22.0, y - 60.0, &sub_esq);
     let parcial = o.valor_unitario * Decimal::from(o.noites);
     txt(
         &mut p,
@@ -388,7 +392,15 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem], marca: &MarcaPdf) -
 
     // ---------- Café da manhã ----------
     if o.inclui_cafe {
-        txt(&mut p, &marca.secundaria, "F2", 9.0, MX, y, "CAFÉ DA MANHÃ INCLUÍDO");
+        txt(
+            &mut p,
+            &marca.secundaria,
+            "F2",
+            9.0,
+            MX,
+            y,
+            "CAFÉ DA MANHÃ INCLUÍDO",
+        );
         txt(
             &mut p,
             GRAY,
@@ -408,7 +420,15 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem], marca: &MarcaPdf) -
     }
 
     // ---------- Condições ----------
-    txt(&mut p, &marca.secundaria, "F2", 9.0, MX, y, "CONDIÇÕES DA PROPOSTA");
+    txt(
+        &mut p,
+        &marca.secundaria,
+        "F2",
+        9.0,
+        MX,
+        y,
+        "CONDIÇÕES DA PROPOSTA",
+    );
     y -= 16.0;
     let condicoes = o.condicoes.clone().unwrap_or_else(|| {
         format!(
@@ -424,7 +444,15 @@ pub fn orcamento_pdf(o: &Orcamento, itens: &[OrcamentoItem], marca: &MarcaPdf) -
 
     // ---------- Rodapé ----------
     linha_divisoria(&mut p, 76.0, &marca.borda);
-    txt(&mut p, &marca.primaria,  "F2", 7.5_f32.min(330.0 / (marca.nome.chars().count().max(1) as f32 * 0.65)), MX, 62.0, &marca.nome);
+    txt(
+        &mut p,
+        &marca.primaria,
+        "F2",
+        7.5_f32.min(330.0 / (marca.nome.chars().count().max(1) as f32 * 0.65)),
+        MX,
+        62.0,
+        &marca.nome,
+    );
     let pg = "Orçamento de hospedagem | 1/1".to_string();
     txt(
         &mut p,

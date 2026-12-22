@@ -480,7 +480,11 @@ pub async fn whatsapp_inbound(
         .flat_map(|e| e["changes"].as_array().into_iter().flatten())
         .flat_map(|c| {
             let numero = c["value"]["metadata"]["phone_number_id"].as_str();
-            c["value"]["messages"].as_array().into_iter().flatten().map(move |m| (numero, m))
+            c["value"]["messages"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(move |m| (numero, m))
         })
         .filter_map(|(numero, m)| {
             let de = m["from"].as_str()?.to_string();
@@ -489,14 +493,26 @@ pub async fn whatsapp_inbound(
                 Some("text") => m["text"]["body"].as_str().unwrap_or_default().to_string(),
                 _ => format!("[{}]", m["type"].as_str().unwrap_or("mensagem")),
             };
-            let em = m["timestamp"].as_str().and_then(|v| v.parse::<i64>().ok())
+            let em = m["timestamp"]
+                .as_str()
+                .and_then(|v| v.parse::<i64>().ok())
                 .and_then(|v| chrono::DateTime::<chrono::Utc>::from_timestamp(v, 0));
-            let apto = caixa.as_deref().is_some_and(|esperado| Some(esperado) == numero)
-                && texto.chars().count() <= 4096 && !texto.trim().is_empty()
-                && (8..=15).contains(&de.len()) && de.bytes().all(|c| c.is_ascii_digit())
-                && wamid.as_ref().is_some_and(|v| !v.is_empty() && v.len() <= 512)
+            let apto = caixa
+                .as_deref()
+                .is_some_and(|esperado| Some(esperado) == numero)
+                && texto.chars().count() <= 4096
+                && !texto.trim().is_empty()
+                && (8..=15).contains(&de.len())
+                && de.bytes().all(|c| c.is_ascii_digit())
+                && wamid
+                    .as_ref()
+                    .is_some_and(|v| !v.is_empty() && v.len() <= 512)
                 && !clarituz_application::services::LgpdService::eh_opt_out(&texto);
-            let em = if apto { em.map(|v| v.min(chrono::Utc::now())) } else { None };
+            let em = if apto {
+                em.map(|v| v.min(chrono::Utc::now()))
+            } else {
+                None
+            };
             Some((de, wamid, texto, em))
         })
         .collect();
@@ -504,7 +520,12 @@ pub async fn whatsapp_inbound(
     let mut legado = Vec::new();
     for (de, wamid, texto, em) in mensagens {
         if let Some((mid, tempo)) = wamid.as_deref().zip(em) {
-            match st.services.atendimento.wa_receber(&de, mid, &texto, tempo).await {
+            match st
+                .services
+                .atendimento
+                .wa_receber(&de, mid, &texto, tempo)
+                .await
+            {
                 Ok(true) => continue, // protocolo já aberto: humano assume, Maria não responde.
                 Ok(false) => {}
                 Err(_) => return StatusCode::SERVICE_UNAVAILABLE,
@@ -523,7 +544,13 @@ pub async fn whatsapp_inbound(
                 tracing::warn!(erro = %e, "whatsapp inbound: falha ao processar");
             } else if let Some((mid, tempo)) = wamid.as_deref().zip(em) {
                 // O menu/escalada pode ter criado um protocolo nesta mesma mensagem.
-                if st.services.atendimento.wa_receber(&de, mid, &texto, tempo).await.is_err() {
+                if st
+                    .services
+                    .atendimento
+                    .wa_receber(&de, mid, &texto, tempo)
+                    .await
+                    .is_err()
+                {
                     tracing::warn!("caixa WhatsApp: não foi possível registrar a abertura");
                 }
             }
@@ -912,46 +939,77 @@ pub async fn cobranca_enviar(
 
 fn telefone_meta_da_caixa(st: &AppState) -> Option<String> {
     let habilitada = std::env::var("WHATSAPP_INBOX_ENABLED").is_ok_and(|v| v == "true");
-    let assinatura = st.services.concierge.whatsapp_app_secret().is_some_and(|v| !v.trim().is_empty());
-    if !habilitada || !assinatura { return None; }
-    std::env::var("WHATSAPP_PHONE_ID").ok()
+    let assinatura = st
+        .services
+        .concierge
+        .whatsapp_app_secret()
+        .is_some_and(|v| !v.trim().is_empty());
+    if !habilitada || !assinatura {
+        return None;
+    }
+    std::env::var("WHATSAPP_PHONE_ID")
+        .ok()
         .filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
 }
 
 pub async fn caixa_atendimento_get(
-    State(st): State<AppState>, ator: Ator,
+    State(st): State<AppState>,
+    ator: Ator,
     Query(q): Query<std::collections::HashMap<String, String>>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    Ok(Json(serde_json::json!(st.services.atendimento.caixa(
-        &ator, q.get("filtro").map_or("aguardando", String::as_str)).await?)))
+    Ok(Json(serde_json::json!(
+        st.services
+            .atendimento
+            .caixa(&ator, q.get("filtro").map_or("aguardando", String::as_str))
+            .await?
+    )))
 }
 
 pub async fn caixa_historico_get(
-    State(st): State<AppState>, ator: Ator, Path(id): Path<i64>,
+    State(st): State<AppState>,
+    ator: Ator,
+    Path(id): Path<i64>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let mensagens = st.services.atendimento.wa_historico(id, &ator).await?;
-    Ok(Json(serde_json::json!({"mensagens": mensagens, "habilitada": telefone_meta_da_caixa(&st).is_some()})))
+    Ok(Json(
+        serde_json::json!({"mensagens": mensagens, "habilitada": telefone_meta_da_caixa(&st).is_some()}),
+    ))
 }
 
 #[derive(Deserialize)]
-pub struct LeituraCaixa { ate: i64 }
+pub struct LeituraCaixa {
+    ate: i64,
+}
 
 pub async fn caixa_ler_post(
-    State(st): State<AppState>, ator: Ator, Path(id): Path<i64>, Json(input): Json<LeituraCaixa>,
+    State(st): State<AppState>,
+    ator: Ator,
+    Path(id): Path<i64>,
+    Json(input): Json<LeituraCaixa>,
 ) -> Result<StatusCode, ApiError> {
     st.services.atendimento.wa_ler(id, &ator, input.ate).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
 #[derive(Deserialize)]
-pub struct RespostaCaixa { texto: String, chave: uuid::Uuid }
+pub struct RespostaCaixa {
+    texto: String,
+    chave: uuid::Uuid,
+}
 
 pub async fn caixa_responder_post(
-    State(st): State<AppState>, ator: Ator, Path(id): Path<i64>, Json(input): Json<RespostaCaixa>,
+    State(st): State<AppState>,
+    ator: Ator,
+    Path(id): Path<i64>,
+    Json(input): Json<RespostaCaixa>,
 ) -> Result<StatusCode, ApiError> {
-    let phone = telefone_meta_da_caixa(&st)
-        .ok_or_else(|| DomainError::regra("A caixa de entrada do WhatsApp ainda não está conectada."))?;
-    st.services.atendimento.wa_responder(id, ator.id, &input.texto, input.chave, &phone).await?;
+    let phone = telefone_meta_da_caixa(&st).ok_or_else(|| {
+        DomainError::regra("A caixa de entrada do WhatsApp ainda não está conectada.")
+    })?;
+    st.services
+        .atendimento
+        .wa_responder(id, ator.id, &input.texto, input.chave, &phone)
+        .await?;
     Ok(StatusCode::ACCEPTED)
 }
 

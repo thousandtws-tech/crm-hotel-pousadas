@@ -4,7 +4,7 @@ use chrono::Utc;
 use clarituz_application::dto::{AdicionalInput, CheckoutRequest};
 use clarituz_domain::enums::StatusReserva;
 use clarituz_domain::ports::FiltroReserva;
-use clarituz_shared::{PageParams, time};
+use clarituz_shared::{time, PageParams};
 use common::{cenario, input_reserva};
 use rust_decimal_macros::dec;
 use sqlx::PgPool;
@@ -33,10 +33,20 @@ async fn consumo_canonico_no_resumo_detalhe_e_pdv(pool: PgPool) {
                 },
                 PageParams::default(),
             )
-            .await.unwrap().items.into_iter().find(|x| x.id == r.id).unwrap()
+            .await
+            .unwrap()
+            .items
+            .into_iter()
+            .find(|x| x.id == r.id)
+            .unwrap()
     };
     let ler_pdv = || async {
-        pdv.listar_estadias().await.unwrap().into_iter().find(|x| x.id == r.id).unwrap()
+        pdv.listar_estadias()
+            .await
+            .unwrap()
+            .into_iter()
+            .find(|x| x.id == r.id)
+            .unwrap()
     };
     // Diária de R$350 por si só não é consumo.
     assert!(!listar().await.consumo_lancado);
@@ -45,10 +55,17 @@ async fn consumo_canonico_no_resumo_detalhe_e_pdv(pool: PgPool) {
     assert!(!ler_pdv().await.consumo_lancado);
 
     // Um adicional positivo aparece nas mesmas três superfícies.
-    reservas.lancar_adicional(&c.ator, r.id, AdicionalInput {
-        motivo: "Adicional QA".into(),
-        valor: dec!(17),
-    }).await.unwrap();
+    reservas
+        .lancar_adicional(
+            &c.ator,
+            r.id,
+            AdicionalInput {
+                motivo: "Adicional QA".into(),
+                valor: dec!(17),
+            },
+        )
+        .await
+        .unwrap();
     let confirm = listar().await;
     assert!(confirm.consumo_lancado);
     assert!(reservas.detalhe(r.id).await.unwrap().consumo_lancado);
@@ -56,12 +73,19 @@ async fn consumo_canonico_no_resumo_detalhe_e_pdv(pool: PgPool) {
     assert!(ler_pdv().await.consumo_lancado);
 
     // Preservar o selo depois de concluir a reserva; só sai do PDV porque deixou a estadia.
-    let (finalizada, _) = reservas.checkout(&c.ator, r.id, CheckoutRequest {
-        idforma_pagamento: c.idforma_pagamento,
-        total_desconto: None,
-        adicionais: vec![],
-        recebimento: None,
-    }).await.unwrap();
+    let (finalizada, _) = reservas
+        .checkout(
+            &c.ator,
+            r.id,
+            CheckoutRequest {
+                idforma_pagamento: c.idforma_pagamento,
+                total_desconto: None,
+                adicionais: vec![],
+                recebimento: None,
+            },
+        )
+        .await
+        .unwrap();
     assert_eq!(finalizada.status, StatusReserva::Finalizada);
     assert!(listar().await.consumo_lancado);
     assert!(reservas.detalhe(r.id).await.unwrap().consumo_lancado);
@@ -69,8 +93,15 @@ async fn consumo_canonico_no_resumo_detalhe_e_pdv(pool: PgPool) {
 
     for status in ["reembolsado", "cancelado"] {
         sqlx::query("UPDATE consumo SET status = $2::consumo_status WHERE idreserva = $1")
-            .bind(r.id).bind(status).execute(&pool).await.unwrap();
-        assert!(!listar().await.consumo_lancado, "status sem consumo: {status}");
+            .bind(r.id)
+            .bind(status)
+            .execute(&pool)
+            .await
+            .unwrap();
+        assert!(
+            !listar().await.consumo_lancado,
+            "status sem consumo: {status}"
+        );
         assert!(!reservas.detalhe(r.id).await.unwrap().consumo_lancado);
     }
 }

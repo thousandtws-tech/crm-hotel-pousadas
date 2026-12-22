@@ -9,8 +9,8 @@ use clarituz_domain::entities::{
 use clarituz_domain::enums::StatusConsumo;
 use clarituz_domain::ports::{
     AcompanhanteRepository, AntecipacaoCheckin, ComandoCheckout, FiltroReserva, FnrhRepository,
-    FnrhTransmissao, FnrhTransmissaoView, NovaFnrh, NovaReserva, NovoAcompanhante, NovoAdicional, NovoItemConsumido,
-    PrecoDia, ReservaRepository, ResultadoCancelamento,
+    FnrhTransmissao, FnrhTransmissaoView, NovaFnrh, NovaReserva, NovoAcompanhante, NovoAdicional,
+    NovoItemConsumido, PrecoDia, ReservaRepository, ResultadoCancelamento,
 };
 use clarituz_domain::queries::{
     AcomodacaoDisponivel, ComprovanteResumo, ConsumoResumo, MapaQuarto, PendenciaReserva,
@@ -35,6 +35,7 @@ impl PgReservaRepository {
 
 /// Liquida apenas o saldo presencial confirmado, na mesma transação do check-out.
 /// Gateway ativo/reembolsos exigem conciliação no fluxo financeiro já existente.
+#[allow(clippy::too_many_arguments)]
 async fn receber_saldo_no_checkout(
     tx: &mut sqlx::PgConnection,
     reserva: &Reserva,
@@ -45,16 +46,25 @@ async fn receber_saldo_no_checkout(
     dia: NaiveDate,
     idfuncionario: Option<i64>,
 ) -> Result<(), DomainError> {
-    let conta: Option<i64> = sqlx::query_scalar(
-        "SELECT id FROM conta_financeira WHERE id = $1 AND ativo FOR SHARE",
-    ).bind(idconta).fetch_optional(&mut *tx).await.map_err(map_db_err)?;
+    let conta: Option<i64> =
+        sqlx::query_scalar("SELECT id FROM conta_financeira WHERE id = $1 AND ativo FOR SHARE")
+            .bind(idconta)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(map_db_err)?;
     if conta.is_none() {
-        return Err(DomainError::validacao("Selecione uma conta financeira ativa."));
+        return Err(DomainError::validacao(
+            "Selecione uma conta financeira ativa.",
+        ));
     }
     let online: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM pagamento WHERE idreserva = $1 AND
              status NOT IN ('expirado', 'falhou', 'cancelado'))",
-    ).bind(reserva.id).fetch_one(&mut *tx).await.map_err(map_db_err)?;
+    )
+    .bind(reserva.id)
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(map_db_err)?;
     if online {
         return Err(DomainError::conflito(
             "Há pagamento online nesta reserva. Confira o saldo na aba Recebimentos antes de fechar.",
@@ -65,8 +75,15 @@ async fn receber_saldo_no_checkout(
         "SELECT id, documento, status::text, valor_liquidado FROM lancamento
          WHERE idreserva = $1 AND tipo = 'receber' AND status <> 'cancelado'
          ORDER BY id FOR UPDATE",
-    ).bind(reserva.id).fetch_all(&mut *tx).await.map_err(map_db_err)?;
-    if titulos.iter().any(|(_, doc, _, _)| doc.as_deref() != Some(documento.as_str())) {
+    )
+    .bind(reserva.id)
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(map_db_err)?;
+    if titulos
+        .iter()
+        .any(|(_, doc, _, _)| doc.as_deref() != Some(documento.as_str()))
+    {
         return Err(DomainError::conflito(
             "Há outros lançamentos para esta reserva. Confira os recebimentos antes de cobrar novamente.",
         ));
@@ -78,16 +95,26 @@ async fn receber_saldo_no_checkout(
             "O saldo mudou. Recarregue a reserva e confira o valor antes de cobrar.",
         ));
     }
-    let mut abertos = titulos.iter().filter(|t| t.2 == "aberto" || t.2 == "parcial");
+    let mut abertos = titulos
+        .iter()
+        .filter(|t| t.2 == "aberto" || t.2 == "parcial");
     let aberto = abertos.next();
     if abertos.next().is_some() {
-        return Err(DomainError::conflito("Há mais de um título da estadia em aberto."));
+        return Err(DomainError::conflito(
+            "Há mais de um título da estadia em aberto.",
+        ));
     }
     let idtitulo = if let Some(t) = aberto {
         sqlx::query(
             "UPDATE lancamento SET valor = valor_liquidado + $2, idconta_financeira = $3
               WHERE id = $1",
-        ).bind(t.0).bind(saldo).bind(idconta).execute(&mut *tx).await.map_err(map_db_err)?;
+        )
+        .bind(t.0)
+        .bind(saldo)
+        .bind(idconta)
+        .execute(&mut *tx)
+        .await
+        .map_err(map_db_err)?;
         t.0
     } else {
         sqlx::query_scalar(
@@ -98,16 +125,32 @@ async fn receber_saldo_no_checkout(
                     (SELECT id FROM plano_conta WHERE codigo = '1.01' AND ativo),
                     $2, c.nome, $3, $4, $1, $5, $6, $6, $6, $7 FROM cliente c
              WHERE c.id = $4 RETURNING id",
-        ).bind(reserva.id).bind(idconta).bind(&documento).bind(reserva.idcliente)
-            .bind(saldo).bind(dia).bind(idfuncionario)
-            .fetch_one(&mut *tx).await.map_err(map_db_err)?
+        )
+        .bind(reserva.id)
+        .bind(idconta)
+        .bind(&documento)
+        .bind(reserva.idcliente)
+        .bind(saldo)
+        .bind(dia)
+        .bind(idfuncionario)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(map_db_err)?
     };
     sqlx::query(
         "INSERT INTO baixa_lancamento (idlancamento,idconta_financeira,valor,data,
                                      idforma_pagamento,observacao,idfuncionario)
              VALUES ($1,$2,$3,$4,$5,'Recebimento no check-out',$6)",
-    ).bind(idtitulo).bind(idconta).bind(saldo).bind(dia).bind(idforma)
-        .bind(idfuncionario).execute(&mut *tx).await.map_err(map_db_err)?;
+    )
+    .bind(idtitulo)
+    .bind(idconta)
+    .bind(saldo)
+    .bind(dia)
+    .bind(idforma)
+    .bind(idfuncionario)
+    .execute(&mut *tx)
+    .await
+    .map_err(map_db_err)?;
     sqlx::query(
         "UPDATE lancamento SET valor_liquidado=valor,status='liquidado',atualizado_em=now() WHERE id=$1",
     ).bind(idtitulo).execute(&mut *tx).await.map_err(map_db_err)?;
@@ -233,18 +276,20 @@ impl ReservaRepository for PgReservaRepository {
         let fim = filtro.periodo.map(|p| p.saida);
         let busca = filtro.busca.as_deref().map(str::trim);
 
-        let total = sqlx::query_scalar::<_, i64>(&format!("SELECT COUNT(*) {RESUMO_FROM} {FILTRO_RESERVA_WHERE}"))
-            .bind(filtro.idacomodacao)
-            .bind(filtro.idcliente)
-            .bind(status)
-            .bind(ini)
-            .bind(fim)
-            .bind(busca)
-            .bind(filtro.saida_em)
-            .bind(filtro.saida_ate)
-            .fetch_one(&self.pool)
-            .await
-            .map_err(map_db_err)?;
+        let total = sqlx::query_scalar::<_, i64>(&format!(
+            "SELECT COUNT(*) {RESUMO_FROM} {FILTRO_RESERVA_WHERE}"
+        ))
+        .bind(filtro.idacomodacao)
+        .bind(filtro.idcliente)
+        .bind(status)
+        .bind(ini)
+        .bind(fim)
+        .bind(busca)
+        .bind(filtro.saida_em)
+        .bind(filtro.saida_ate)
+        .fetch_one(&self.pool)
+        .await
+        .map_err(map_db_err)?;
 
         let items = self.listar_itens(filtro, page).await?;
         Ok(Page::new(items, page, total))
@@ -901,7 +946,9 @@ impl ReservaRepository for PgReservaRepository {
         .map_err(map_db_err)?
         .ok_or_else(|| DomainError::nao_encontrado("Reserva não encontrada."))?;
 
-        let dia_negocio = em.with_timezone(&chrono_tz::America::Sao_Paulo).date_naive();
+        let dia_negocio = em
+            .with_timezone(&chrono_tz::America::Sao_Paulo)
+            .date_naive();
         if let Some(a) = antecipacao {
             if a.idacomodacao != reserva.idacomodacao
                 || a.entrada_prevista != reserva.entradaprevista
@@ -1032,7 +1079,10 @@ impl ReservaRepository for PgReservaRepository {
         if cmd.recebimento.is_some() {
             // Mesma trava por reserva usada pela Tesouraria para criar títulos.
             sqlx::query("SELECT pg_advisory_xact_lock($1)")
-                .bind(cmd.idreserva).execute(&mut *tx).await.map_err(map_db_err)?;
+                .bind(cmd.idreserva)
+                .execute(&mut *tx)
+                .await
+                .map_err(map_db_err)?;
         }
 
         let mut reserva = sqlx::query_as::<_, Reserva>(&format!(
@@ -1080,8 +1130,13 @@ impl ReservaRepository for PgReservaRepository {
         }
 
         let novos_adicionais: Decimal = cmd.adicionais.iter().map(|x| x.valor).sum();
-        let total_atual = clarituz_shared::money::round2(consumo.valor_estadia + consumo.valor_itens
-            + consumo.valor_adicional + novos_adicionais - cmd.total_desconto);
+        let total_atual = clarituz_shared::money::round2(
+            consumo.valor_estadia
+                + consumo.valor_itens
+                + consumo.valor_adicional
+                + novos_adicionais
+                - cmd.total_desconto,
+        );
         if cmd.valor_estadia != consumo.valor_estadia || cmd.valor_final != total_atual {
             return Err(DomainError::conflito(
                 "A conta foi atualizada. Recarregue a reserva e confira o valor antes de fechar.",
@@ -1089,8 +1144,17 @@ impl ReservaRepository for PgReservaRepository {
         }
 
         if let Some((idconta, saldo_confirmado)) = cmd.recebimento {
-            receber_saldo_no_checkout(&mut tx, &reserva, idconta, cmd.idforma_pagamento,
-                total_atual, saldo_confirmado, clarituz_shared::time::data_local(em), log.idfuncionario).await?;
+            receber_saldo_no_checkout(
+                &mut tx,
+                &reserva,
+                idconta,
+                cmd.idforma_pagamento,
+                total_atual,
+                saldo_confirmado,
+                clarituz_shared::time::data_local(em),
+                log.idfuncionario,
+            )
+            .await?;
         }
 
         // lançamentos avulsos

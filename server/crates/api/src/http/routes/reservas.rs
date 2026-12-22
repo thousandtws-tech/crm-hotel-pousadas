@@ -264,7 +264,8 @@ pub async fn checkin(
     if em > chrono::Utc::now() {
         return Err(clarituz_domain::DomainError::validacao(
             "O horário do check-in não pode estar no futuro.",
-        ).into());
+        )
+        .into());
     }
     Ok(Json(
         s.services

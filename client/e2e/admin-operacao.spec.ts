@@ -33,8 +33,16 @@ async function preparar(page: Page) {
       body = {
         id: 12,
         ...dados,
+        ...(dados.idfornecedor === 4 ? { fornecedor: "Lavanderia de teste" } : {}),
         status: rota.includes("lavanderia") ? "enviado" : "aberta",
       };
+    } else if (rota === "/governanca/lavanderia") {
+      body = gravacoes.filter(g => g.rota === rota).map(g => ({
+        ...(g.dados as object), id: 12, fornecedor: "Lavanderia de teste",
+        qtd_devolvida: 0, qtd_separada: 0, status: "enviado"
+      }));
+    } else if (rota === "/compras/fornecedores") {
+      body = [{ id: 4, nome: "Lavanderia de teste", ativo: true }];
     } else if (rota === "/governanca/painel") {
       body = {
         tarefas: [
@@ -114,19 +122,18 @@ test("operação reúne as três áreas e conclui formulários no painel inferio
 
   await page.setViewportSize({ width: 390, height: 780 });
   await page.getByRole("button", { name: "Lavanderia e enxoval" }).click();
-  const novoLote = page.getByRole("button", { name: "Novo lote" });
+  const novoLote = page.getByRole("button", { name: "Registrar envio" });
   await novoLote.click();
   const lote = page.getByRole("dialog", { name: "Novo lote de lavanderia" });
-  await conferirPainel(lote, "Enviar lote", 780);
+  await conferirPainel(lote, "Registrar envio", 780);
   await page.keyboard.press("Escape");
   await expect(lote).toBeHidden();
   await expect(novoLote).toBeFocused();
   await novoLote.click();
-  await lote
-    .getByRole("textbox", { name: "Fornecedor" })
-    .fill("Lavanderia de teste");
-  await lote.getByRole("spinbutton", { name: "Quantidade de itens" }).fill("8");
-  await lote.getByRole("button", { name: "Enviar lote" }).click();
+  await lote.getByRole("combobox", { name: "Empresa" }).selectOption({ label: "Lavanderia de teste" });
+  await lote.getByLabel("Valor informado para o lote").fill("50,00");
+  await lote.getByRole("spinbutton", { name: "Total de peças enviadas" }).fill("8");
+  await lote.getByRole("button", { name: "Registrar envio" }).click();
   await expect(lote).toBeHidden();
   await expect(
     page.getByRole("cell", { name: "Lavanderia de teste" }),

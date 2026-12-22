@@ -140,12 +140,16 @@ impl Settings {
             storage_dir: env_string("STORAGE_DIR").unwrap_or_else(|| "./storage".into()),
             s3_endpoint: env_string("S3_ENDPOINT").or_else(|| env_string("AWS_ENDPOINT_URL_S3")),
             s3_bucket: env_string("S3_BUCKET").or_else(|| {
-                env_string("NEON_BRANCH_ID").and(env_string("AWS_ENDPOINT_URL_S3"))
+                env_string("NEON_BRANCH_ID")
+                    .and(env_string("AWS_ENDPOINT_URL_S3"))
                     .map(|_| "uploads".into())
             }),
             s3_access_key: env_string("S3_ACCESS_KEY").or_else(|| env_string("AWS_ACCESS_KEY_ID")),
-            s3_secret_key: env_string("S3_SECRET_KEY").or_else(|| env_string("AWS_SECRET_ACCESS_KEY")),
-            s3_region: env_string("S3_REGION").or_else(|| env_string("AWS_REGION")).unwrap_or_else(|| "us-east-1".into()),
+            s3_secret_key: env_string("S3_SECRET_KEY")
+                .or_else(|| env_string("AWS_SECRET_ACCESS_KEY")),
+            s3_region: env_string("S3_REGION")
+                .or_else(|| env_string("AWS_REGION"))
+                .unwrap_or_else(|| "us-east-1".into()),
             stripe_secret_key: env_string("STRIPE_SECRET_KEY"),
             stripe_webhook_secret: env_string("STRIPE_WEBHOOK_SECRET"),
             integracoes_master_key: env_string("INTEGRACOES_MASTER_KEY"),

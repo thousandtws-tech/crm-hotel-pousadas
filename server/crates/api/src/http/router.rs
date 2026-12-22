@@ -94,8 +94,14 @@ pub fn build(state: AppState) -> Router {
             "/clientes",
             get(routes::pessoas::listar_clientes).post(routes::pessoas::criar_cliente),
         )
-        .route("/clientes/provisorios", post(routes::pessoas::criar_cliente_provisorio))
-        .route("/clientes/internacionais", post(routes::pessoas::criar_cliente_internacional))
+        .route(
+            "/clientes/provisorios",
+            post(routes::pessoas::criar_cliente_provisorio),
+        )
+        .route(
+            "/clientes/internacionais",
+            post(routes::pessoas::criar_cliente_internacional),
+        )
         .route(
             "/clientes/{id}",
             get(routes::pessoas::buscar_cliente)
@@ -801,9 +807,19 @@ pub fn build(state: AppState) -> Router {
             post(routes::comunicacao::lgpd_incidente_comunicar),
         )
         .route("/atendimentos", get(routes::comunicacao::atendimentos_get))
-        .route("/atendimentos/caixa", get(routes::comunicacao::caixa_atendimento_get))
-        .route("/atendimentos/{id}/caixa", get(routes::comunicacao::caixa_historico_get).post(routes::comunicacao::caixa_responder_post))
-        .route("/atendimentos/{id}/caixa/leitura", post(routes::comunicacao::caixa_ler_post))
+        .route(
+            "/atendimentos/caixa",
+            get(routes::comunicacao::caixa_atendimento_get),
+        )
+        .route(
+            "/atendimentos/{id}/caixa",
+            get(routes::comunicacao::caixa_historico_get)
+                .post(routes::comunicacao::caixa_responder_post),
+        )
+        .route(
+            "/atendimentos/{id}/caixa/leitura",
+            post(routes::comunicacao::caixa_ler_post),
+        )
         .route(
             "/atendimentos/{id}/aceitar",
             post(routes::comunicacao::atendimento_aceitar_post),
@@ -969,9 +985,16 @@ pub fn build(state: AppState) -> Router {
         )
         .route("/estoque/alertas", get(routes::estoque::alertas_minimo))
         .route("/estoque/quartos", get(routes::estoque_quarto::quartos))
-        .route("/estoque/quartos/{quarto}/itens", get(routes::estoque_quarto::itens))
-        .route("/estoque/quartos/{quarto}/itens/{item}", put(routes::estoque_quarto::configurar))
-        .route("/estoque/quartos/{quarto}/movimentos",
+        .route(
+            "/estoque/quartos/{quarto}/itens",
+            get(routes::estoque_quarto::itens),
+        )
+        .route(
+            "/estoque/quartos/{quarto}/itens/{item}",
+            put(routes::estoque_quarto::configurar),
+        )
+        .route(
+            "/estoque/quartos/{quarto}/movimentos",
             get(routes::estoque_quarto::historico).post(routes::estoque_quarto::movimentar),
         )
         .route(
@@ -1453,9 +1476,18 @@ pub fn build(state: AppState) -> Router {
             get(routes::notificacoes::stream),
         )
         .route("/api/v1/publico/stream", get(routes::cms::publico_stream))
-        .route("/api/v1/publico/identidade", get(routes::catalogo::obter_identidade))
-        .route("/api/v1/publico/identidade/logo", get(routes::catalogo::logo))
-        .route("/api/v1/publico/identidade/icone", get(routes::catalogo::icone_identidade))
+        .route(
+            "/api/v1/publico/identidade",
+            get(routes::catalogo::obter_identidade),
+        )
+        .route(
+            "/api/v1/publico/identidade/logo",
+            get(routes::catalogo::logo),
+        )
+        .route(
+            "/api/v1/publico/identidade/icone",
+            get(routes::catalogo::icone_identidade),
+        )
         .route(
             "/api/v1/publico/cms/site",
             get(routes::cms::publico_site).route_layer(from_fn(middleware::cache_publico)),

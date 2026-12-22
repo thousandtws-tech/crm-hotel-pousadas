@@ -934,8 +934,7 @@ mod muse_contract {
                         .lines()
                         .filter_map(|l| l.split_once(':'))
                         .find(|(key, _)| key.eq_ignore_ascii_case("content-length"))
-                        .map(|(_, v)| v.trim().parse::<usize>().unwrap())
-                        .unwrap_or(0);
+                        .map_or(0, |(_, v)| v.trim().parse::<usize>().unwrap());
                     if dados.len() >= end + 4 + size {
                         break (hdr, dados[end + 4..end + 4 + size].to_vec());
                     }

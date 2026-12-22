@@ -50,6 +50,7 @@ pub struct RemanejarInput {
 }
 
 #[derive(Debug, Deserialize)]
+#[allow(clippy::struct_excessive_bools)]
 pub struct ReservaPublicaInput {
     /// Ausência preserva o fluxo legado dos clientes que ainda não enviam a escolha.
     #[serde(default)]
@@ -402,7 +403,8 @@ mod tests {
                 "acrescimo": "350.05",
                 "motivo": "Chegada adiantada"
             }
-        })).unwrap();
+        }))
+        .unwrap();
         let proposta = req.antecipacao.unwrap();
         assert_eq!(proposta.acrescimo, Decimal::new(35005, 2));
         assert_eq!(proposta.idacomodacao, 80);

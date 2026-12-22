@@ -181,7 +181,7 @@ pub struct Integracao {
     pub atualizado_em: chrono::DateTime<chrono::Utc>,
 }
 
-#[allow(clippy::trivially_copy_pass_by_ref)] 
+#[allow(clippy::trivially_copy_pass_by_ref)]
 fn ser_provedor<S: serde::Serializer>(p: &ProvedorIntegracao, s: S) -> Result<S::Ok, S::Error> {
     s.serialize_str(p.as_str())
 }

@@ -207,7 +207,13 @@ pub trait ClienteRepository: Send + Sync {
     async fn email_em_uso(&self, email: &str, exceto_id: i64) -> Result<bool, DomainError>;
     async fn criar(&self, novo: &NovoCliente, log: NovoLog) -> Result<Cliente, DomainError>;
     async fn criar_provisorio(&self, nome: &str, log: NovoLog) -> Result<Cliente, DomainError>;
-    async fn criar_internacional(&self, novo: &NovoCliente, pais: &str, passaporte: &str, log: NovoLog) -> Result<Cliente, DomainError>;
+    async fn criar_internacional(
+        &self,
+        novo: &NovoCliente,
+        pais: &str,
+        passaporte: &str,
+        log: NovoLog,
+    ) -> Result<Cliente, DomainError>;
     async fn atualizar(
         &self,
         id: i64,

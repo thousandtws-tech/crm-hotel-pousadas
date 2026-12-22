@@ -6,7 +6,9 @@ use clarituz_shared::PageParams;
 use sqlx::PgPool;
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn historico_reune_44_avisos_sem_pular_com_nova_chegada_e_respeita_visibilidade(pool: PgPool) {
+async fn historico_reune_44_avisos_sem_pular_com_nova_chegada_e_respeita_visibilidade(
+    pool: PgPool,
+) {
     let c = common::cenario(pool.clone()).await;
     let id_outro = sqlx::query_scalar::<_, i64>(
         "INSERT INTO funcionario (nome, login, senha_hash, nivel, cargo_id)
@@ -41,8 +43,14 @@ async fn historico_reune_44_avisos_sem_pular_com_nova_chegada_e_respeita_visibil
     .fetch_one(&pool)
     .await
     .unwrap();
-    let page = PageParams { page: 1, per_page: 30 };
-    let primeira = servico.historico(&recepcao, None, false, page).await.unwrap();
+    let page = PageParams {
+        page: 1,
+        per_page: 30,
+    };
+    let primeira = servico
+        .historico(&recepcao, None, false, page)
+        .await
+        .unwrap();
     assert_eq!(primeira.items.len(), 30);
     assert_eq!(primeira.items[0].titulo, "Aviso QA 44");
     assert!(!primeira.items.iter().any(|n| n.id == restrito));
@@ -61,9 +69,17 @@ async fn historico_reune_44_avisos_sem_pular_com_nova_chegada_e_respeita_visibil
     assert_eq!(segunda.items.len(), 14);
     assert!(segunda.proximo_cursor.is_none());
     assert_eq!(segunda.items.last().unwrap().titulo, "Aviso QA 1");
-    let ids = primeira.items.iter().chain(&segunda.items).map(|n| n.id).collect::<std::collections::HashSet<_>>();
+    let ids = primeira
+        .items
+        .iter()
+        .chain(&segunda.items)
+        .map(|n| n.id)
+        .collect::<std::collections::HashSet<_>>();
     assert_eq!(ids.len(), 44);
-    let nova_primeira = servico.historico(&recepcao, None, false, page).await.unwrap();
+    let nova_primeira = servico
+        .historico(&recepcao, None, false, page)
+        .await
+        .unwrap();
     assert_eq!(nova_primeira.items[0].id, nova);
     assert_eq!(servico.nao_lidas(&recepcao).await.unwrap(), 45);
 
@@ -91,7 +107,10 @@ async fn historico_reune_44_avisos_sem_pular_com_nova_chegada_e_respeita_visibil
     .execute(&pool)
     .await
     .unwrap();
-    let nao_lidas = servico.historico(&recepcao, None, true, page).await.unwrap();
+    let nao_lidas = servico
+        .historico(&recepcao, None, true, page)
+        .await
+        .unwrap();
     assert_eq!(nao_lidas.items.len(), 1);
     assert_eq!(nao_lidas.items[0].id, antiga);
     assert_eq!(servico.nao_lidas(&recepcao).await.unwrap(), 1);

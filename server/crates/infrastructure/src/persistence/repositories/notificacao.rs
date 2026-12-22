@@ -109,7 +109,10 @@ impl NotificacaoRepository for PgNotificacaoRepository {
         } else {
             None
         };
-        Ok(HistoricoNotificacoes { items, proximo_cursor })
+        Ok(HistoricoNotificacoes {
+            items,
+            proximo_cursor,
+        })
     }
 
     async fn nao_lidas(&self, idfuncionario: i64, nivel: i16) -> Result<i64, DomainError> {

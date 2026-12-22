@@ -7,7 +7,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { PdvStore } from './pdv.store';
 import { DataGridComponent } from '@shared/data-grid/data-grid.component';
 
-import { InfinitepayComponent } from '../pagamentos/infinitepay.component';
+import { InfinitepayComponent } from '../../modules/infinitepay.component';
 @Component({
   selector: 'app-pdv',
   host: { '(document:keydown.escape)': 'fecharModais()' },

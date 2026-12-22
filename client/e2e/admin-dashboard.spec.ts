@@ -61,7 +61,7 @@ async function mockAdminApi(page: Page): Promise<void> {
     if (url.includes('/dashboard')) body = DASH;
     else if (url.includes('/financeiro/painel'))
       body = {
-        resumo: { recebido: '6120.00', previsto: '2380.00', vendas: '0', contas_abertas: '0' },
+        resumo: { recebido_online: '0', recebido: '6120.00', previsto: '2380.00', vendas: '0', contas_abertas: '0' },
         serie_recebido: SERIE_DIAS,
         serie_reservas: SERIE_DIAS,
         serie_por_pagamento: [
@@ -174,7 +174,8 @@ test('dashboard — visual minimalista', async ({ page }, testInfo) => {
 
   await page.route(`${API}/financeiro/painel?*`, (route) => route.fulfill({
     json: {
-      resumo: { recebido: '0', previsto: '0' },
+      resumo: { recebido_online: '0', recebido: '0', previsto: '0' },
+      serie_por_pagamento: [], serie_por_acomodacao: [],
       serie_recebido: SERIE_DIAS.map((dia) => ({ ...dia, valor: '0', quantidade: 0 })),
       serie_reservas: SERIE_DIAS.map((dia) => ({ ...dia, quantidade: 0 })),
     },

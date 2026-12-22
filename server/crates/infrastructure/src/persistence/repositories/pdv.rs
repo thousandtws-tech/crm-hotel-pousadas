@@ -19,8 +19,8 @@ use clarituz_domain::ports::{
     PdvRepository,
 };
 use clarituz_domain::queries::{
-    ComandaItemView, ComandaView, ComissaoResumo, ComissaoView, EstadiaPdvView, FilaItemView, GarcomView,
-    ItemVendaView, MesaView,
+    ComandaItemView, ComandaView, ComissaoResumo, ComissaoView, EstadiaPdvView, FilaItemView,
+    GarcomView, ItemVendaView, MesaView,
 };
 use clarituz_domain::DomainError;
 use clarituz_shared::{Page, PageParams};
@@ -384,7 +384,9 @@ impl PdvRepository for PgPdvRepository {
             .map_err(map_db_err)?
             .ok_or_else(|| DomainError::regra("A reserva precisa estar em estadia."))?;
             if nova.idcliente.is_some_and(|cliente| cliente != c) {
-                return Err(DomainError::validacao("O hóspede não pertence a esta estadia."));
+                return Err(DomainError::validacao(
+                    "O hóspede não pertence a esta estadia.",
+                ));
             }
             let aberta: bool = sqlx::query_scalar(
                 "SELECT EXISTS(SELECT 1 FROM pdv_comanda
@@ -395,7 +397,9 @@ impl PdvRepository for PgPdvRepository {
             .await
             .map_err(map_db_err)?;
             if aberta {
-                return Err(DomainError::conflito("A reserva já tem uma comanda aberta."));
+                return Err(DomainError::conflito(
+                    "A reserva já tem uma comanda aberta.",
+                ));
             }
             (Some(r), q, Some(c))
         } else {
@@ -840,9 +844,14 @@ impl PdvRepository for PgPdvRepository {
         }
 
         let lanc = if f.modo == ModoFechamento::Faturar {
-            let idreserva = comanda.idreserva.filter(|_| comanda.tipo == PdvComandaTipo::Quarto)
+            let idreserva = comanda
+                .idreserva
+                .filter(|_| comanda.tipo == PdvComandaTipo::Quarto)
                 .ok_or_else(|| DomainError::regra("Faturamento exige uma reserva em estadia."))?;
-            if f.desconto != Decimal::ZERO || f.idconta_financeira.is_some() || f.idforma_pagamento.is_some() {
+            if f.desconto != Decimal::ZERO
+                || f.idconta_financeira.is_some()
+                || f.idforma_pagamento.is_some()
+            {
                 return Err(DomainError::validacao(
                     "Aplique desconto e registre o pagamento apenas no check-out da reserva.",
                 ));

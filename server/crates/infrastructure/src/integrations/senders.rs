@@ -336,7 +336,7 @@ mod testes_resposta_resend {
         let servidor = tokio::spawn(async move {
             let (mut socket, _) = listener.accept().await.unwrap();
             let mut bytes = [0; 1024];
-            socket.read(&mut bytes).await.unwrap();
+            assert!(socket.read(&mut bytes).await.unwrap() > 0);
             socket.write_all(texto.as_bytes()).await.unwrap();
             socket.shutdown().await.unwrap();
         });
@@ -360,8 +360,13 @@ mod testes_resposta_resend {
             r#"{"name":"invalid_api_key","message":"privado-qa@example.invalid CHAVE-DUMMY-QA"}"#,
         )
         .await;
-        let erro = resposta_resend("resend.send", resp).await.unwrap_err().to_string();
-        assert!(erro.contains("HTTP 401") && erro.contains("Atualize a chave na integração Resend"));
+        let erro = resposta_resend("resend.send", resp)
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(
+            erro.contains("HTTP 401") && erro.contains("Atualize a chave na integração Resend")
+        );
         assert!(!erro.contains("privado-qa") && !erro.contains("CHAVE-DUMMY-QA"));
     }
 
@@ -379,7 +384,10 @@ mod testes_resposta_resend {
             r#"{"name":"rate_limit_exceeded","message":"origem privada QA"}"#,
         )
         .await;
-        let erro = resposta_resend("resend.send", resp).await.unwrap_err().to_string();
+        let erro = resposta_resend("resend.send", resp)
+            .await
+            .unwrap_err()
+            .to_string();
         assert!(erro.contains("Operação recusada pelo provedor"));
         assert!(!erro.contains("origem privada") && !erro.contains("Atualize a chave"));
     }

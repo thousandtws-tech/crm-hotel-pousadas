@@ -57,11 +57,14 @@ mod tests {
         assert_eq!(resposta.status(), StatusCode::CONFLICT);
         let body = to_bytes(resposta.into_body(), 1024).await.unwrap();
         let retorno: serde_json::Value = serde_json::from_slice(&body).unwrap();
-        assert_eq!(retorno, json!({
-            "erro": {
-                "codigo": "CPF_JA_CADASTRADO",
-                "mensagem": "CPF já cadastrado. Use a busca para localizar o cadastro existente."
-            }
-        }));
+        assert_eq!(
+            retorno,
+            json!({
+                "erro": {
+                    "codigo": "CPF_JA_CADASTRADO",
+                    "mensagem": "CPF já cadastrado. Use a busca para localizar o cadastro existente."
+                }
+            })
+        );
     }
 }

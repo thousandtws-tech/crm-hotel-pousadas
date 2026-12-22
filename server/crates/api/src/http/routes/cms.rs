@@ -271,12 +271,21 @@ pub async fn publico_criar_reserva(
     Json(input): Json<ReservaPublicaInput>,
 ) -> Result<(StatusCode, Json<ReservaPublicaOutput>), AppError> {
     if input.unidade_exata {
-        let unidade = s.services.cms.listar_publicadas().await?.into_iter().any(|a| {
-            Some(a.id) == input.idacomodacao &&
-                input.slug.as_deref().is_none_or(|slug| slug == a.slug)
-        });
+        let unidade = s
+            .services
+            .cms
+            .listar_publicadas()
+            .await?
+            .into_iter()
+            .any(|a| {
+                Some(a.id) == input.idacomodacao
+                    && input.slug.as_deref().is_none_or(|slug| slug == a.slug)
+            });
         if !unidade {
-            return Err(DomainError::validacao("A unidade escolhida não está disponível no catálogo.").into());
+            return Err(DomainError::validacao(
+                "A unidade escolhida não está disponível no catálogo.",
+            )
+            .into());
         }
     }
     // Verifique a opção antes de criar cadastro ou travar inventário.
@@ -288,10 +297,15 @@ pub async fn publico_criar_reserva(
             return Err(DomainError::regra("Pix direto indisponível neste momento.").into());
         }
         Some(PagamentoReservaSite::Recepcao)
-            if s.services.estabelecimento.obter().await?
+            if s.services
+                .estabelecimento
+                .obter()
+                .await?
                 .is_some_and(|e| !e.pagamento_recepcao_ativo) =>
         {
-            return Err(DomainError::regra("A opção de pagamento na recepção está indisponível.").into());
+            return Err(
+                DomainError::regra("A opção de pagamento na recepção está indisponível.").into(),
+            );
         }
         _ => {}
     }
@@ -321,5 +335,10 @@ pub async fn publico_diarias_calendario(
     State(s): State<AppState>,
     Query(consulta): Query<clarituz_application::dto::reservas::DiariasCalendarioQuery>,
 ) -> Result<impl axum::response::IntoResponse, AppError> {
-    Ok(Json(s.services.reserva_busca.diarias_calendario(consulta).await?))
+    Ok(Json(
+        s.services
+            .reserva_busca
+            .diarias_calendario(consulta)
+            .await?,
+    ))
 }

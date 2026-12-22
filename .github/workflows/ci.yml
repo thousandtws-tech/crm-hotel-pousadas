@@ -1,0 +1,27 @@
+name: CRM CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crm-ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api:
+    uses: ./.github/workflows/rust.yml
+  client:
+    uses: ./.github/workflows/angular.yml
+  maria:
+    uses: ./.github/workflows/python.yml
+    secrets:
+      OPENAI_API_KEY: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' && secrets.OPENAI_API_KEY || '' }}
+  validated:
+    runs-on: ubuntu-latest
+    needs: [api, client, maria]
+    steps:
+      - run: echo "Validated $GITHUB_SHA"

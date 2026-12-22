@@ -58,6 +58,7 @@ fn ator_das_claims(claims: TokenClaims) -> Result<Ator, Response> {
     })
 }
 
+#[allow(clippy::result_large_err)]
 async fn contador_ativo(claims: TokenClaims, state: &AppState) -> Result<Ator, Response> {
     let nivel = NivelAcesso::Contador.as_i16();
     if claims.iss != TokenClaims::EMISSOR_CONTABIL || claims.nivel != nivel {

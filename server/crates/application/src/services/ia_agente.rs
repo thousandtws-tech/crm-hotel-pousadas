@@ -130,7 +130,9 @@ impl IaAgenteService {
     ) -> AppResult<clarituz_domain::ports::NovoIaAgente> {
         let provedor = ProvedorIntegracao::parse(&input.provedor)
             .filter(|p| clarituz_domain::entities::ia::PROVEDORES_IA.contains(p))
-            .ok_or_else(|| DomainError::validacao("provedor deve ser openai, anthropic, xai ou muse."))?;
+            .ok_or_else(|| {
+                DomainError::validacao("provedor deve ser openai, anthropic, xai ou muse.")
+            })?;
         if input.nome.trim().len() < 2 {
             return Err(DomainError::validacao("Nome do agente obrigatório.").into());
         }

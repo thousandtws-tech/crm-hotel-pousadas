@@ -11,6 +11,7 @@ use std::sync::Arc;
 use chrono::Utc;
 use rust_decimal::Decimal;
 
+use super::marca_pdf::MarcaPdfService;
 use crate::actor::Ator;
 use crate::dto::{
     CategoriaLivre, DisponibilidadeCategoria, OrcamentoCotacaoQuery, OrcamentoCotacaoResponse,
@@ -18,7 +19,6 @@ use crate::dto::{
 };
 use crate::error::AppResult;
 use crate::services::orcamento_pdf;
-use super::marca_pdf::MarcaPdfService;
 use clarituz_domain::entities::{Orcamento, OrcamentoItem};
 use clarituz_domain::error::DomainError;
 use clarituz_domain::ports::{

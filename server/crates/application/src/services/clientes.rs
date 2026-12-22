@@ -69,33 +69,68 @@ impl ClienteService {
     pub async fn criar_provisorio(&self, ator: &Ator, nome: &str) -> AppResult<Cliente> {
         let nome = nome.trim();
         if nome.is_empty() || nome.chars().count() > 150 || nome.chars().any(char::is_control) {
-            return Err(DomainError::validacao("Informe o nome do hóspede (até 150 caracteres).").into());
+            return Err(
+                DomainError::validacao("Informe o nome do hóspede (até 150 caracteres).").into(),
+            );
         }
-        let log = ator.log("cadastro", "Criou cadastro provisório na recepção", "cliente", 0, None);
+        let log = ator.log(
+            "cadastro",
+            "Criou cadastro provisório na recepção",
+            "cliente",
+            0,
+            None,
+        );
         Ok(self.repo.criar_provisorio(nome, log).await?)
     }
 
-    pub async fn criar_internacional(&self, ator: &Ator, input: ClienteInternacionalInput) -> AppResult<Cliente> {
+    pub async fn criar_internacional(
+        &self,
+        ator: &Ator,
+        input: ClienteInternacionalInput,
+    ) -> AppResult<Cliente> {
         let pais = input.pais_emissor.trim().to_ascii_uppercase();
         if pais.len() != 2 || !pais.bytes().all(|c| c.is_ascii_uppercase()) {
-            return Err(DomainError::validacao("Informe o país emissor (código de duas letras).").into());
+            return Err(
+                DomainError::validacao("Informe o país emissor (código de duas letras).").into(),
+            );
         }
         let raw = input.passaporte.trim();
-        if raw.len() > 40 || !raw.bytes().all(|c| c.is_ascii_alphanumeric() || c == b' ' || c == b'-') {
+        if raw.len() > 40
+            || !raw
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || c == b' ' || c == b'-')
+        {
             return Err(DomainError::validacao("Informe um número de passaporte válido.").into());
         }
-        let passaporte: String = raw.bytes().filter(|c| c.is_ascii_alphanumeric())
-            .map(|c| char::from(c.to_ascii_uppercase())).collect();
+        let passaporte: String = raw
+            .bytes()
+            .filter(u8::is_ascii_alphanumeric)
+            .map(|c| char::from(c.to_ascii_uppercase()))
+            .collect();
         if passaporte.is_empty() || passaporte.len() > 24 {
-            return Err(DomainError::validacao("Informe o passaporte (até 24 letras e dígitos).").into());
+            return Err(
+                DomainError::validacao("Informe o passaporte (até 24 letras e dígitos).").into(),
+            );
         }
         let novo = Self::validar(input.cliente, true)?;
         if novo.nacionalidade.is_none() || novo.pais.is_none() {
-            return Err(DomainError::validacao("Informe nacionalidade e país de residência.").into());
+            return Err(
+                DomainError::validacao("Informe nacionalidade e país de residência.").into(),
+            );
         }
-        self.garantir_unicidade(novo.cpf.as_deref(), novo.email.as_deref(), 0).await?;
-        let log = ator.log("cadastro", "Cadastrou hóspede internacional", "cliente", 0, None);
-        Ok(self.repo.criar_internacional(&novo, &pais, &passaporte, log).await?)
+        self.garantir_unicidade(novo.cpf.as_deref(), novo.email.as_deref(), 0)
+            .await?;
+        let log = ator.log(
+            "cadastro",
+            "Cadastrou hóspede internacional",
+            "cliente",
+            0,
+            None,
+        );
+        Ok(self
+            .repo
+            .criar_internacional(&novo, &pais, &passaporte, log)
+            .await?)
     }
 
     pub async fn atualizar(&self, ator: &Ator, id: i64, input: ClienteInput) -> AppResult<Cliente> {

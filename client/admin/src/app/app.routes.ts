@@ -106,7 +106,7 @@ export const routes: Routes = [
         path: 'clientes',
         data: { preload: true },
         loadComponent: () =>
-          import('./features/clientes/clientes.component').then((m) => m.ClientesComponent),
+          import('./modules/clientes/clientes.component').then((m) => m.ClientesComponent),
       },
       {
         path: 'acomodacoes',

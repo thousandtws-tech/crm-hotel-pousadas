@@ -324,23 +324,37 @@ impl GovernancaRepository for PgGovernancaRepository {
         let mut tx = self.pool.begin().await.map_err(map_db_err)?;
         // Mesmo lock do fechamento: abrir e fechar a competência não podem se cruzar.
         sqlx::query("SELECT pg_advisory_xact_lock(684295, $1::date - DATE '2000-01-01')")
-            .bind(l.competencia).execute(&mut *tx).await.map_err(map_db_err)?;
+            .bind(l.competencia)
+            .execute(&mut *tx)
+            .await
+            .map_err(map_db_err)?;
         let nome = match l.idfornecedor {
             Some(id) => sqlx::query_scalar::<_, String>(
-                "SELECT nome FROM fornecedor WHERE id=$1 AND ativo FOR SHARE"
-            ).bind(id).fetch_optional(&mut *tx).await.map_err(map_db_err)?
-             .ok_or_else(|| DomainError::validacao("Escolha um fornecedor ativo."))?,
+                "SELECT nome FROM fornecedor WHERE id=$1 AND ativo FOR SHARE",
+            )
+            .bind(id)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(map_db_err)?
+            .ok_or_else(|| DomainError::validacao("Escolha um fornecedor ativo."))?,
             None => l.fornecedor.clone(),
         };
         let fechado: bool = sqlx::query_scalar(
             "SELECT EXISTS(SELECT 1 FROM lavanderia_lote
              WHERE competencia=$1 AND status='fechado'
                AND idfornecedor IS NOT DISTINCT FROM $2::bigint
-               AND ($2 IS NOT NULL OR lower(trim(fornecedor))=lower(trim($3))))"
-        ).bind(l.competencia).bind(l.idfornecedor).bind(&nome)
-            .fetch_one(&mut *tx).await.map_err(map_db_err)?;
+               AND ($2 IS NOT NULL OR lower(trim(fornecedor))=lower(trim($3))))",
+        )
+        .bind(l.competencia)
+        .bind(l.idfornecedor)
+        .bind(&nome)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(map_db_err)?;
         if fechado {
-            return Err(DomainError::conflito("Esta competência já foi fechada para a empresa."));
+            return Err(DomainError::conflito(
+                "Esta competência já foi fechada para a empresa.",
+            ));
         }
         let lote = sqlx::query_as::<_, LavanderiaLote>(&format!(
             "INSERT INTO lavanderia_lote (fornecedor,competencia,qtd_itens,custo_centavos,observacao,idfornecedor)
@@ -387,44 +401,97 @@ impl GovernancaRepository for PgGovernancaRepository {
         Ok(lote)
     }
 
-    async fn lav_reinspecionar(&self, id: i64, qtd: i32, separadas_antes: i32, motivo: &str, ator: i64) -> Result<LavanderiaLote, DomainError> {
+    async fn lav_reinspecionar(
+        &self,
+        id: i64,
+        qtd: i32,
+        separadas_antes: i32,
+        motivo: &str,
+        ator: i64,
+    ) -> Result<LavanderiaLote, DomainError> {
         let mut tx = self.pool.begin().await.map_err(map_db_err)?;
         let lote = sqlx::query_as::<_, LavanderiaLote>(&format!(
             "UPDATE lavanderia_lote SET qtd_separada=qtd_separada-$2
              WHERE id=$1 AND status<>'fechado' AND qtd_separada=$3 AND $2>0 AND qtd_separada >= $2
              RETURNING {LOTE_COLS}"
-        )).bind(id).bind(qtd).bind(separadas_antes).fetch_optional(&mut *tx).await.map_err(map_db_err)?
-            .ok_or_else(|| DomainError::conflito("As peças separadas mudaram. Atualize o lote e confira novamente."))?;
+        ))
+        .bind(id)
+        .bind(qtd)
+        .bind(separadas_antes)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(map_db_err)?
+        .ok_or_else(|| {
+            DomainError::conflito(
+                "As peças separadas mudaram. Atualize o lote e confira novamente.",
+            )
+        })?;
         sqlx::query("INSERT INTO lavanderia_reinspecao (idlote,quantidade,motivo,registrado_por) VALUES ($1,$2,$3,$4)")
             .bind(id).bind(qtd).bind(motivo).bind(ator).execute(&mut *tx).await.map_err(map_db_err)?;
         tx.commit().await.map_err(map_db_err)?;
         Ok(lote)
     }
 
-    async fn lav_fechar_competencia(&self, competencia: NaiveDate, idfornecedor: Option<i64>, vencimento: Option<NaiveDate>, total_conferido: Option<i64>) -> Result<i64, DomainError> {
+    async fn lav_fechar_competencia(
+        &self,
+        competencia: NaiveDate,
+        idfornecedor: Option<i64>,
+        vencimento: Option<NaiveDate>,
+        total_conferido: Option<i64>,
+    ) -> Result<i64, DomainError> {
         let mut tx = self.pool.begin().await.map_err(map_db_err)?;
         sqlx::query("SELECT pg_advisory_xact_lock(684295, $1::date - DATE '2000-01-01')")
-            .bind(competencia).execute(&mut *tx).await.map_err(map_db_err)?;
+            .bind(competencia)
+            .execute(&mut *tx)
+            .await
+            .map_err(map_db_err)?;
         let lotes = sqlx::query_as::<_, LavanderiaLote>(&format!(
             "SELECT {LOTE_COLS} FROM lavanderia_lote
              WHERE competencia=$1 AND status<>'fechado'
                AND ($2::bigint IS NULL OR idfornecedor=$2)
              ORDER BY id FOR UPDATE"
-        )).bind(competencia).bind(idfornecedor).fetch_all(&mut *tx).await.map_err(map_db_err)?;
-        let primeiro = lotes.first().ok_or_else(|| DomainError::conflito("Competência já fechada ou sem lotes."))?;
-        if lotes.iter().any(|l| l.idfornecedor != primeiro.idfornecedor ||
-            (l.idfornecedor.is_none() && l.fornecedor.trim().to_lowercase()!=primeiro.fornecedor.trim().to_lowercase())) {
-            return Err(DomainError::validacao("Selecione uma empresa para fechar. Não é permitido juntar fornecedores."));
+        ))
+        .bind(competencia)
+        .bind(idfornecedor)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(map_db_err)?;
+        let primeiro = lotes
+            .first()
+            .ok_or_else(|| DomainError::conflito("Competência já fechada ou sem lotes."))?;
+        if lotes.iter().any(|l| {
+            l.idfornecedor != primeiro.idfornecedor
+                || (l.idfornecedor.is_none()
+                    && l.fornecedor.trim().to_lowercase()
+                        != primeiro.fornecedor.trim().to_lowercase())
+        }) {
+            return Err(DomainError::validacao(
+                "Selecione uma empresa para fechar. Não é permitido juntar fornecedores.",
+            ));
         }
-        if lotes.iter().any(|l| l.qtd_itens <= 0 || l.qtd_devolvida != l.qtd_itens || l.qtd_separada > 0) {
-            return Err(DomainError::conflito("Ainda há lotes com divergência de contagem."));
+        if lotes
+            .iter()
+            .any(|l| l.qtd_itens <= 0 || l.qtd_devolvida != l.qtd_itens || l.qtd_separada > 0)
+        {
+            return Err(DomainError::conflito(
+                "Ainda há lotes com divergência de contagem.",
+            ));
         }
-        let total = lotes.iter().try_fold(0_i64, |acc, l| {
-            (l.custo_centavos >= 0).then_some(l.custo_centavos).and_then(|n|acc.checked_add(n))
-        }).filter(|n| (1..=999_999_999_999).contains(n))
-            .ok_or_else(|| DomainError::validacao("Confira os custos antes de gerar a conta a pagar."))?;
+        let total = lotes
+            .iter()
+            .try_fold(0_i64, |acc, l| {
+                (l.custo_centavos >= 0)
+                    .then_some(l.custo_centavos)
+                    .and_then(|n| acc.checked_add(n))
+            })
+            .filter(|n| (1..=999_999_999_999).contains(n))
+            .ok_or_else(|| {
+                DomainError::validacao("Confira os custos antes de gerar a conta a pagar.")
+            })?;
         if total_conferido.is_some_and(|esperado| esperado != total) {
-            return Err(DomainError::conflito("O valor mudou após a revisão. Atualize e confira novamente."));
+            return Err(DomainError::conflito(
+                "O valor mudou após a revisão. Atualize e confira novamente.",
+            ));
         }
         let idlanc: i64 = sqlx::query_scalar(
             "INSERT INTO lancamento
@@ -433,14 +500,28 @@ impl GovernancaRepository for PgGovernancaRepository {
              VALUES ('pagar', $4,
                      (SELECT id FROM plano_conta WHERE codigo='4.04'),
                      $5, $2, CURRENT_DATE, $3, $1, 'aberto', $4)
-             RETURNING id"
-        ).bind(competencia).bind(rust_decimal::Decimal::new(total, 2))
-            .bind(vencimento.unwrap_or_else(|| competencia + chrono::Duration::days(30)))
-            .bind(format!("Lavanderia - fechamento {}", competencia.format("%m/%Y"))).bind(&primeiro.fornecedor)
-            .fetch_one(&mut *tx).await.map_err(map_db_err)?;
+             RETURNING id",
+        )
+        .bind(competencia)
+        .bind(rust_decimal::Decimal::new(total, 2))
+        .bind(vencimento.unwrap_or_else(|| competencia + chrono::Duration::days(30)))
+        .bind(format!(
+            "Lavanderia - fechamento {}",
+            competencia.format("%m/%Y")
+        ))
+        .bind(&primeiro.fornecedor)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(map_db_err)?;
         let ids: Vec<i64> = lotes.iter().map(|l| l.id).collect();
-        sqlx::query("UPDATE lavanderia_lote SET status='fechado', idlancamento=$2 WHERE id=ANY($1)")
-            .bind(&ids).bind(idlanc).execute(&mut *tx).await.map_err(map_db_err)?;
+        sqlx::query(
+            "UPDATE lavanderia_lote SET status='fechado', idlancamento=$2 WHERE id=ANY($1)",
+        )
+        .bind(&ids)
+        .bind(idlanc)
+        .execute(&mut *tx)
+        .await
+        .map_err(map_db_err)?;
         tx.commit().await.map_err(map_db_err)?;
         Ok(idlanc)
     }

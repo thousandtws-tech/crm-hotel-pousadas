@@ -13,8 +13,8 @@ use crate::entities::{NovoLog, PdvComanda, PdvComandaItem, PdvComissao, PdvGarco
 use crate::enums::{PdvComandaStatus, PdvComandaTipo};
 use crate::error::DomainError;
 use crate::queries::{
-    ComandaItemView, ComandaView, ComissaoResumo, ComissaoView, EstadiaPdvView, FilaItemView, GarcomView,
-    ItemVendaView, MesaView,
+    ComandaItemView, ComandaView, ComissaoResumo, ComissaoView, EstadiaPdvView, FilaItemView,
+    GarcomView, ItemVendaView, MesaView,
 };
 use async_trait::async_trait;
 use chrono::NaiveDate;

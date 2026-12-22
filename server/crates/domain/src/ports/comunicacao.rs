@@ -796,11 +796,29 @@ pub struct ItemCaixaAtendimento {
 
 #[async_trait]
 pub trait AtendimentoRepository: Send + Sync {
-    async fn wa_receber(&self, telefone: &str, wamid: &str, texto: &str, em: DateTime<Utc>) -> Result<bool, DomainError>;
-    async fn caixa(&self, ator: i64, filtro: &str, gerencial: bool) -> Result<Vec<ItemCaixaAtendimento>, DomainError>;
+    async fn wa_receber(
+        &self,
+        telefone: &str,
+        wamid: &str,
+        texto: &str,
+        em: DateTime<Utc>,
+    ) -> Result<bool, DomainError>;
+    async fn caixa(
+        &self,
+        ator: i64,
+        filtro: &str,
+        gerencial: bool,
+    ) -> Result<Vec<ItemCaixaAtendimento>, DomainError>;
     async fn wa_historico(&self, id: i64) -> Result<Vec<MensagemAtendimentoWa>, DomainError>;
     async fn wa_ler(&self, id: i64, ator: i64, ate: i64) -> Result<(), DomainError>;
-    async fn wa_responder(&self, id: i64, ator: i64, texto: &str, chave: uuid::Uuid, phone_id: &str) -> Result<(), DomainError>;
+    async fn wa_responder(
+        &self,
+        id: i64,
+        ator: i64,
+        texto: &str,
+        chave: uuid::Uuid,
+        phone_id: &str,
+    ) -> Result<(), DomainError>;
 
     /// Insere e devolve o protocolo criado (sequencial `A-%06d` do id).
     async fn atendimento_abrir(&self, a: &NovoAtendimento) -> Result<Atendimento, DomainError>;

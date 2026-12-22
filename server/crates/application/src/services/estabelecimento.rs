@@ -53,15 +53,17 @@ impl EstabelecimentoService {
         }
         for cor in [&dados.primaria, &dados.secundaria, &dados.destaque]
             .into_iter()
-            .chain(dados.aparencia.iter().flat_map(|aparencia| [
-                &aparencia.cor_icones,
-                &aparencia.cor_icones_menu,
-                &aparencia.grafico_primaria,
-                &aparencia.grafico_secundaria,
-                &aparencia.grafico_terciaria,
-                &aparencia.fundo_cartoes,
-                &aparencia.borda_cartoes,
-            ]))
+            .chain(dados.aparencia.iter().flat_map(|aparencia| {
+                [
+                    &aparencia.cor_icones,
+                    &aparencia.cor_icones_menu,
+                    &aparencia.grafico_primaria,
+                    &aparencia.grafico_secundaria,
+                    &aparencia.grafico_terciaria,
+                    &aparencia.fundo_cartoes,
+                    &aparencia.borda_cartoes,
+                ]
+            }))
             .flatten()
         {
             if cor.len() != 7
@@ -75,11 +77,19 @@ impl EstabelecimentoService {
         }
         if dados.aparencia.as_ref().is_some_and(|aparencia| {
             aparencia.preenchimento_icones.is_some_and(|v| v > 1)
-                || aparencia.peso_icones.is_some_and(|v| !(100..=700).contains(&v))
-                || aparencia.grau_icones.is_some_and(|v| !(-50..=200).contains(&v))
-                || aparencia.tamanho_optico_icones.is_some_and(|v| !(20..=48).contains(&v))
+                || aparencia
+                    .peso_icones
+                    .is_some_and(|v| !(100..=700).contains(&v))
+                || aparencia
+                    .grau_icones
+                    .is_some_and(|v| !(-50..=200).contains(&v))
+                || aparencia
+                    .tamanho_optico_icones
+                    .is_some_and(|v| !(20..=48).contains(&v))
         }) {
-            return Err(DomainError::validacao("Ajustes de estilo dos ícones fora do intervalo.").into());
+            return Err(
+                DomainError::validacao("Ajustes de estilo dos ícones fora do intervalo.").into(),
+            );
         }
         if [&dados.primaria, &dados.secundaria]
             .into_iter()
@@ -98,7 +108,10 @@ impl EstabelecimentoService {
             0,
             None,
         );
-        Ok(self.repo.salvar_identidade(&dados, logo, icone, log).await?)
+        Ok(self
+            .repo
+            .salvar_identidade(&dados, logo, icone, log)
+            .await?)
     }
 
     pub async fn obter_endereco(&self) -> AppResult<Option<EnderecoEstabelecimento>> {

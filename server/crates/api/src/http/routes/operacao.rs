@@ -193,7 +193,15 @@ pub async fn lav_devolver(
     Ok(Json(serde_json::json!(
         s.services
             .governanca
-            .devolver_lote(&ator, id, input.qtd_devolvida, input.devolvido_antes, input.qtd_separada, input.motivo_separacao.as_deref(), input.custo_centavos)
+            .devolver_lote(
+                &ator,
+                id,
+                input.qtd_devolvida,
+                input.devolvido_antes,
+                input.qtd_separada,
+                input.motivo_separacao.as_deref(),
+                input.custo_centavos
+            )
             .await?
     )))
 }
@@ -211,9 +219,18 @@ pub async fn lav_reinspecionar(
     Path(id): Path<i64>,
     Json(input): Json<ReinspecaoInput>,
 ) -> Result<Json<serde_json::Value>, AppError> {
-    Ok(Json(serde_json::json!(s.services.governanca.reinspecionar(
-        &ator, id, input.quantidade, input.separadas_antes, &input.motivo
-    ).await?)))
+    Ok(Json(serde_json::json!(
+        s.services
+            .governanca
+            .reinspecionar(
+                &ator,
+                id,
+                input.quantidade,
+                input.separadas_antes,
+                &input.motivo
+            )
+            .await?
+    )))
 }
 
 #[derive(Debug, Deserialize)]

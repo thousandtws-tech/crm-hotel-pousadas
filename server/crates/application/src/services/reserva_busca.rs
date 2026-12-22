@@ -70,14 +70,24 @@ impl BuscaReservaService {
             || !(1..=62).contains(&(consulta.fim - consulta.inicio).num_days())
             || !(1..=MAX_PESSOAS).contains(&consulta.hospedes)
         {
-            return Err(DomainError::validacao("Datas ou ocupação inválidas para consultar diárias.").into());
+            return Err(DomainError::validacao(
+                "Datas ou ocupação inválidas para consultar diárias.",
+            )
+            .into());
         }
         let janela = PeriodoEstadia::new(consulta.inicio, consulta.fim)?;
         let diarias = self
             .reservas
-            .menores_diarias_publicadas(janela, consulta.hospedes, consulta.acomodacao_slug.as_deref())
+            .menores_diarias_publicadas(
+                janela,
+                consulta.hospedes,
+                consulta.acomodacao_slug.as_deref(),
+            )
             .await?;
-        Ok(diarias.into_iter().map(|(dia, valor)| (dia, money::round2(valor))).collect())
+        Ok(diarias
+            .into_iter()
+            .map(|(dia, valor)| (dia, money::round2(valor)))
+            .collect())
     }
 
     pub async fn buscar(&self, input: BuscaPublicaInput) -> AppResult<BuscaPublicaResponse> {
@@ -144,16 +154,25 @@ impl BuscaReservaService {
             let ids: Vec<i64> = elegiveis.iter().map(|(a, _)| a.id).collect();
             let mut precos = HashMap::<i64, Vec<DiariaPublicaOut>>::new();
             for p in self.reservas.precos_diarios(periodo, pessoas, &ids).await? {
-                precos.entry(p.idacomodacao).or_default().push(DiariaPublicaOut {
-                    data: p.dia,
-                    valor: p.valor,
-                });
+                precos
+                    .entry(p.idacomodacao)
+                    .or_default()
+                    .push(DiariaPublicaOut {
+                        data: p.dia,
+                        valor: p.valor,
+                    });
             }
             let noites = (c.fim - c.inicio).num_days() as u32;
             let mut acomodacoes = Vec::with_capacity(elegiveis.len());
             for (a, p) in elegiveis {
-                let diarias = precos.remove(&a.id).filter(|d| d.len() == noites as usize)
-                    .ok_or_else(|| DomainError::conflito("Não foi possível cotar todas as diárias. Consulte novamente."))?;
+                let diarias = precos
+                    .remove(&a.id)
+                    .filter(|d| d.len() == noites as usize)
+                    .ok_or_else(|| {
+                        DomainError::conflito(
+                            "Não foi possível cotar todas as diárias. Consulte novamente.",
+                        )
+                    })?;
                 let valor_total: Decimal = diarias.iter().map(|d| d.valor).sum();
                 acomodacoes.push(BuscaAcomodacaoOut {
                     id: a.id,

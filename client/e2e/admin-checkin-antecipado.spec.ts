@@ -47,11 +47,11 @@ test.use({ serviceWorkers: 'block' });
 
 test('admin confirma a nova data, o acréscimo e o motivo antes do check-in', async ({ page }) => {
   const enviado = await preparar(page, 1);
-  await page.getByRole('button', { name: 'Antecipar entrada' }).click();
-  const modal = page.getByRole('dialog', { name: 'Antecipar entrada e realizar check-in' });
+  await page.getByRole('button', { name: 'Realizar check-in antecipado' }).click();
+  const modal = page.getByRole('dialog', { name: 'Realizar check-in antecipado' });
   await expect(modal).toContainText(/R\$\s*350,00/);
   await expect(modal).toContainText('1 diária adicional');
-  const confirmar = modal.getByRole('button', { name: 'Confirmar antecipação e check-in' });
+  const confirmar = modal.getByRole('button', { name: 'Confirmar check-in antecipado' });
   await expect(confirmar).toBeDisabled();
   await modal.getByLabel('Motivo da antecipação').fill('Hóspede chegou antes');
   await confirmar.click();
@@ -67,6 +67,6 @@ test('admin confirma a nova data, o acréscimo e o motivo antes do check-in', as
 test('recepção sem privilégio administrativo não inicia antecipação', async ({ page }) => {
   const enviado = await preparar(page, 3);
   await expect(page.getByText('A antecipação da entrada exige autorização de um administrador.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Antecipar entrada' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Realizar check-in antecipado' })).toHaveCount(0);
   expect(enviado()).toBeUndefined();
 });

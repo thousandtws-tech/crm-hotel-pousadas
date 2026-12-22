@@ -16,7 +16,7 @@ import { FinPagamentosOnlineComponent } from './pagamentos-online.component';
 import { PullToRefreshDirective } from '@shared/loaders';
 import { InternacionaisComponent } from './internacionais/internacionais.component';
 import { RecepcaoStore } from './recepcao.store';
-import { ClientesComponent } from '../clientes/clientes.component';
+import { ClientesComponent } from '../../modules/clientes/clientes.component';
 import { ReservaDrawerDirective } from '@shared/components/reserva-drawer.directive';
 
 @Component({

@@ -198,7 +198,8 @@ impl ComunicacaoService {
                     // ou reenvio manual auditado).
                     if e == DomainError::Infra
                         && matches!(item.canal, CanalEnvio::Whatsapp | CanalEnvio::Sms)
-                        && (item.template.starts_with(TPL_POS_RESERVA_PREFIX) || item.template == "atendimento_wa_resposta")
+                        && (item.template.starts_with(TPL_POS_RESERVA_PREFIX)
+                            || item.template == "atendimento_wa_resposta")
                     {
                         self.fila
                             .marcar_desconhecido(item.id, &e.to_string())
@@ -220,11 +221,18 @@ impl ComunicacaoService {
     async fn enviar_item(&self, item: &ItemFila) -> Result<OutcomeEnvio, DomainError> {
         if item.template == "atendimento_wa_resposta" {
             if item.payload["janela_ate"].as_i64().unwrap_or_default() <= Utc::now().timestamp() {
-                return Ok(OutcomeEnvio::Suprimido("Janela de resposta encerrada.".into()));
+                return Ok(OutcomeEnvio::Suprimido(
+                    "Janela de resposta encerrada.".into(),
+                ));
             }
             let phone = std::env::var("WHATSAPP_PHONE_ID").ok();
-            if item.provedor.as_deref() != Some("meta") || phone.as_deref().filter(|v| !v.is_empty()) != item.payload["phone_id"].as_str() || phone.is_none() {
-                return Ok(OutcomeEnvio::Suprimido("Conta de WhatsApp não conferida.".into()));
+            if item.provedor.as_deref() != Some("meta")
+                || phone.as_deref().filter(|v| !v.is_empty()) != item.payload["phone_id"].as_str()
+                || phone.is_none()
+            {
+                return Ok(OutcomeEnvio::Suprimido(
+                    "Conta de WhatsApp não conferida.".into(),
+                ));
             }
         }
         if item.canal == CanalEnvio::Email && self.fila.email_suprimido(&item.destino).await? {

@@ -90,12 +90,10 @@ async fn antecipacao_requer_aceite_e_disponibilidade_e_cobra_uma_vez(pool: PgPoo
     assert_eq!(r.status, StatusReserva::Iniciada);
     assert_eq!(r.entradaprevista, hoje);
     assert_eq!(r.saidaprevista, saida);
-    assert!(
-        reservas
-            .checkin_com_antecipacao(&c.ator, reserva.id, em, Some(proposta))
-            .await
-            .is_err()
-    );
+    assert!(reservas
+        .checkin_com_antecipacao(&c.ator, reserva.id, em, Some(proposta))
+        .await
+        .is_err());
     let depois = reservas
         .detalhe(reserva.id)
         .await
