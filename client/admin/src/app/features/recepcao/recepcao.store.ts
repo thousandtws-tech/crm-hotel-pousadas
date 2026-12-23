@@ -427,6 +427,7 @@ export abstract class RecepcaoStore implements OnInit {
         saidaAte: this.fSaidaAte || null,
         page: this.pagina(),
         porPagina: 10,
+        agruparEstadia: true,
       })
       .subscribe({
         next: (p) => {

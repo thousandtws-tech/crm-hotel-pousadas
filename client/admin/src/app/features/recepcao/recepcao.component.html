@@ -371,10 +371,16 @@
             <button class="fd-acao" type="button" (click)="carregarLista()">Tentar novamente</button>
           </div>
         } @else if (carregandoLista() || items().length) {
+          @if (!carregandoLista()) {
+            @for (grupo of multiplas(); track grupo[0].id) {
+              <app-estadia-agrupada [quartos]="grupo" (abrir)="abrirReserva($event)" />
+            }
+          }
+          @if (carregandoLista() || avulsas().length) {
           <div class="rv-tabela-wrap">
             <app-data-grid
               variante="reservas"
-              [dados]="items()"
+              [dados]="avulsas()"
               [colunas]="colunas"
               [carregando]="carregandoLista()"
               vazioIcone="event_busy"
@@ -385,6 +391,7 @@
               "
             />
           </div>
+          }
         } @else {
           <p class="fd-fila-vazia" role="status">
             <mat-icon>event_busy</mat-icon>

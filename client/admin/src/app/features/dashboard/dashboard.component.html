@@ -251,7 +251,11 @@
     </header>
     @if (dados(); as d) {
       <ul class="d-recentes">
-        @for (r of d.ultimas_reservas.slice(0, 8); track r.id) {
+        @for (grupo of recentes(); track grupo[0].id) {
+          @let r = grupo[0];
+          @if (grupo.length>1) {
+            <li><app-estadia-agrupada [quartos]="grupo" (abrir)="verQuarto($event)" /></li>
+          } @else {
           <li>
             <a class="d-linha d-reserva" [routerLink]="['/reservas', r.id]">
               <span>
@@ -265,6 +269,7 @@
               <mat-icon aria-hidden="true">chevron_right</mat-icon>
             </a>
           </li>
+          }
         } @empty {
           <li class="d-sem-dados">Nenhuma reserva recente.</li>
         }

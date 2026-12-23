@@ -1,0 +1,58 @@
+@let r = quartos()[0];
+<button type="button" class="titular" [attr.aria-expanded]="aberta()" (click)="alternar()">
+  <span
+    ><strong>{{ r.cliente_nome }}</strong
+    ><small
+      >{{ quartos().length }} quartos · {{ noites() }}
+      {{ noites() === 1 ? 'noite' : 'noites' }}</small
+    ></span
+  >
+  <span class="datas"
+    >{{ r.entradaprevista | date: 'dd/MM/yyyy' }} a {{ r.saidaprevista | date: 'dd/MM/yyyy' }}</span
+  >
+  <span class="estado">{{ rotulo() }}</span>
+  <span class="seta" aria-hidden="true">{{ aberta() ? '⌄' : '›' }}</span>
+</button>
+@if (aberta()) {
+  <div class="painel">
+    @for (q of quartos(); track q.id) {
+      <button type="button" class="quarto" (click)="abrir.emit(q.id)">
+        <span
+          ><strong>{{ q.quarto_numero || q.acomodacao_numero }} · {{ q.acomodacao_nome }}</strong>
+          <small
+            >Reserva #{{ q.id }} · {{ status[q.status].rotulo }} · Pessoas:
+            {{ q.quantidade_hospedes }}</small
+          >
+        </span>
+        <span>Ver detalhes{{ q.status === 'p' ? ' / Editar' : '' }} ›</span>
+      </button>
+    }
+    @if (dados(); as d) {
+      <div class="soma" role="status">
+        <span
+          >Total <strong>{{ d.soma.total | currency: 'BRL' }}</strong></span
+        >
+        <span
+          >Pago <strong>{{ d.soma.pago | currency: 'BRL' }}</strong></span
+        >
+        <span
+          >Saldo <strong>{{ d.soma.saldo | currency: 'BRL' }}</strong></span
+        >
+      </div>
+      <div class="botoes">
+        <button type="button" (click)="consultar()">Atualizar valores</button>
+        <button type="button" class="voucher" (click)="consultar(true)">
+          Gerar voucher dos {{ quartos().length }} quartos
+        </button>
+      </div>
+    } @else if (erro()) {
+      <p role="alert">
+        Não foi possível conferir o grupo ou abrir a impressão. Atualize a lista e confira se o
+        navegador permite pop-ups.
+      </p>
+      <button class="tentar" type="button" (click)="consultar()">Tentar novamente</button>
+    } @else {
+      <p role="status">Conferindo pagamentos…</p>
+    }
+  </div>
+}

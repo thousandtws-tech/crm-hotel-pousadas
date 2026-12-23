@@ -124,6 +124,16 @@ export interface Reserva {
   token_publico?: string;
 }
 
+
+export interface VoucherEstadia {
+ reserva: {id:number; entrada:string; saida:string; status:string; hospedes:number; noites:number};
+ estabelecimento:{nome:string|null; endereco:string; telefone:string|null};
+ hospede:{nome:string; acompanhantes:string|null};
+ acomodacao:{nome:string|null; quarto:string|null};
+ valores:{total_reserva:number | string; total_pago:number | string; saldo:number | string};
+ condicoes:{checkin:string|null; checkout:string|null};
+}
+
 export interface ReservaResumo {
   id: number;
   consumo_lancado?: boolean;

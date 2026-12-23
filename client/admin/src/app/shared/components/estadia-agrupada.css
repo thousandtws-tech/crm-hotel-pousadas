@@ -1,0 +1,105 @@
+:host {
+  display: block;
+  color: #103644;
+  font-size: 14px;
+  line-height: 1.45;
+  min-width: 0;
+}
+button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+button:focus-visible {
+  outline: 2px solid #0b7883;
+  outline-offset: -2px;
+}
+.titular,
+.quarto,
+.soma,
+.botoes {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.titular,
+.quarto {
+  padding: 12px 8px;
+  width: 100%;
+  border-bottom: 1px solid #dae7ed;
+}
+.titular:hover,
+.quarto:hover {
+  background: #edf6f7;
+}
+.titular span:first-child,
+.quarto span:first-child {
+  flex: 1;
+  min-width: 130px;
+  overflow-wrap: anywhere;
+}
+small {
+  display: block;
+  font-size: 13px;
+  color: #526a81;
+  margin-top: 3px;
+}
+.estado {
+  background: #edf4f6;
+  color: #164e63;
+  padding: 3px 9px;
+  border-radius: 7px;
+  font-weight: 600;
+}
+.seta {
+  font-size: 22px;
+}
+.datas {
+  margin-right: 5%;
+  color: #476479;
+}
+.painel {
+  background: #f5f9fb;
+  padding: 4px 16px 14px;
+  border-radius: 0 0 12px 12px;
+}
+.quarto span:last-child {
+  color: #006372;
+  font-weight: 600;
+}
+.soma {
+  padding: 14px 8px;
+}
+.soma strong {
+  display: block;
+  font-size: 16px;
+}
+.botoes button,
+.tentar {
+  border-radius: 8px;
+  border: 1px solid #aac4cb;
+  padding: 8px 12px;
+  font-weight: 600;
+}
+.voucher {
+  background: #07576b;
+  color: white;
+}
+@media (max-width: 600px) {
+  .datas {
+    order: 4;
+    width: 100%;
+    font-size: 13px;
+  }
+  .titular {
+    gap: 6px;
+  }
+  .painel {
+    padding-inline: 8px;
+  }
+}

@@ -102,12 +102,14 @@ export class ReservasApi extends ApiHttp {
   }
 
   listarReservas(f: {
+    agruparEstadia?: boolean;
     inicio?: string | null; fim?: string | null; status?: string | null;
     idacomodacao?: number | null; idcliente?: number | null;
     busca?: string | null; saidaEm?: string | null; saidaAte?: string | null;
     page?: number; porPagina?: number;
   }) {
     return this.get<M.Page<M.ReservaResumo>>('/reservas', {
+      agrupar_estadia: f.agruparEstadia,
       inicio: f.inicio, fim: f.fim, status: f.status,
       idacomodacao: f.idacomodacao, idcliente: f.idcliente, busca: f.busca,
       saida_em: f.saidaEm, saida_ate: f.saidaAte,
@@ -131,9 +133,7 @@ export class ReservasApi extends ApiHttp {
   }
 
   valoresVoucher(token: string) {
-    return this.get<{ valores: {total_reserva: number | string; total_pago: number | string} }>(
-      '/publico/voucher/' + encodeURIComponent(token),
-    );
+    return this.get<M.VoucherEstadia>('/publico/voucher/' + encodeURIComponent(token));
   }
 
   buscarReserva(id: number) {

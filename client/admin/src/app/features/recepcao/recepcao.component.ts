@@ -1,5 +1,7 @@
 // UI de recepcao — template, estilos e bindings. A lógica vive em recepcao.store.ts.
 import { ImportarReservasComponent } from './importar-reservas.component';
+import { computed } from '@angular/core';
+import { agruparEstadias, EstadiaAgrupadaComponent } from '@shared/components/estadia-agrupada';
 import { Component } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink, RouterOutlet } from '@angular/router';
@@ -23,6 +25,7 @@ import { ReservaDrawerDirective } from '@shared/components/reserva-drawer.direct
 @Component({
   selector: 'app-recepcao',
   imports: [
+    EstadiaAgrupadaComponent,
     ImportarReservasComponent,
     DatePipe,
     RouterLink,
@@ -46,4 +49,12 @@ import { ReservaDrawerDirective } from '@shared/components/reserva-drawer.direct
   templateUrl: './recepcao.component.html',
   styleUrls: ['./recepcao.component.css', './recepcao.extra.css'],
 })
-export class RecepcaoComponent extends RecepcaoStore {}
+export class RecepcaoComponent extends RecepcaoStore {
+  private readonly estadias = computed(() => agruparEstadias(this.items()));
+  protected readonly multiplas = computed(() => this.estadias().filter((g) => g.length > 1));
+  protected readonly avulsas = computed(() =>
+    this.estadias()
+      .filter((g) => g.length === 1)
+      .map((g) => g[0]),
+  );
+}
