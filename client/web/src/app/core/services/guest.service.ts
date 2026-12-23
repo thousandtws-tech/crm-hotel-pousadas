@@ -98,7 +98,7 @@ export interface VoucherInfo {
     site: string | null;
     endereco: string;
   };
-  hospede: { nome: string };
+  hospede: { nome: string; acompanhantes?: string | null };
   acomodacao: {
     nome: string | null;
     capacidade: number | null;

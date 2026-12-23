@@ -461,6 +461,7 @@ pub struct VoucherDados {
     pub cliente_nome: String,
     pub meios: Option<String>,
     pub vencimento: Option<chrono::NaiveDate>,
+    pub acompanhantes: Option<String>,
     // acomodação / quarto / canal
     pub acomodacao_nome: Option<String>,
     pub acomodacao_capacidade: Option<i32>,

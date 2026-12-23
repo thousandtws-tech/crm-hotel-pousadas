@@ -238,6 +238,11 @@ type Estado = 'carregando' | 'ok' | 'erro';
                     <div>
                       <span class="font-semibold text-[#183D47]">Canal:</span> {{ v.reserva.canal }}
                     </div>
+                    @if (v.hospede.acompanhantes; as nomes) {
+                      <div class="sm:col-span-2">
+                        <span class="font-semibold text-[#183D47]">Acompanhantes:</span> {{ nomes }}
+                      </div>
+                    }
                   </div>
 
                 </section>
@@ -599,6 +604,9 @@ export class VoucherComponent implements OnInit {
     const resumoLinha = `${hospTxt}  |  ${acomNome}  |  Quarto ${quartoNum}  |  ${pagTxt}`;
 
     const linhas = quebrar(partesTitular.join(' · '), 498, 12);
+    if (dados.hospede.acompanhantes) {
+      linhas.push(...quebrar('Acompanhantes: ' + dados.hospede.acompanhantes, 498, 12));
+    }
     const resumo = linhas.slice(0, 3);
     const detalhes = quebrar(extrasPartes.join(' '), 202, 12);
     const adicionais = [

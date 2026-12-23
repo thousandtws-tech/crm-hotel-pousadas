@@ -972,6 +972,9 @@ impl AutomacaoRepository for PgAutomacaoRepository {
             "SELECT r.id AS idreserva, r.status, r.criado_em,
                     r.entradaprevista, r.saidaprevista, r.quantidade_hospedes,
                     r.valordiaria, r.early_checkin, r.late_checkout, c.nome AS cliente_nome,
+                    (SELECT string_agg(trim(ac.nome), '; ' ORDER BY ac.id)
+                     FROM reserva_acompanhante ac
+                     WHERE ac.idreserva = r.id AND trim(ac.nome) <> '') AS acompanhantes,
                     (SELECT string_agg(nome, ', ' ORDER BY nome) FROM forma_pagamento
                      WHERE ativo AND lower(nome) IN ('pix','dinheiro','cartão de crédito','cartão de débito','transferência','boleto')) AS meios,
                     (SELECT min(l.vencimento) FROM lancamento l
