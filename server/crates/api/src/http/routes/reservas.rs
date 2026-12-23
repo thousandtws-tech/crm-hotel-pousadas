@@ -125,6 +125,8 @@ pub async fn comprovante_recebimento(
 
 #[derive(Debug, Deserialize)]
 pub struct ListarQuery {
+    #[serde(default)]
+    pub agrupar_estadia: bool,
     #[serde(flatten)]
     pub page: PageParams,
     #[serde(flatten)]
@@ -170,6 +172,7 @@ pub async fn listar_reservas(
         busca: q.filtro.busca.filter(|b| !b.trim().is_empty()),
         saida_em: q.filtro.saida_em,
         saida_ate: q.filtro.saida_ate,
+        agrupar_estadia: q.agrupar_estadia,
     };
     Ok(Json(s.services.reservas.listar(filtro, q.page).await?))
 }
@@ -704,6 +707,7 @@ pub async fn painel_recepcao(
         busca: None,
         saida_em: None,
         saida_ate: None,
+        agrupar_estadia: false,
     };
     let pag = |n: u32| PageParams {
         page: 1,

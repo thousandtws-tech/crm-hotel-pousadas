@@ -142,7 +142,13 @@ impl DashboardRepository for PgDashboardRepository {
              JOIN cliente c ON c.id = r.idcliente
              LEFT JOIN quarto q ON q.id = r.idquarto
              LEFT JOIN consumo con ON con.idreserva = r.id
-             ORDER BY r.id DESC LIMIT $1",
+             JOIN (
+                SELECT array_agg(r.id) AS ids, max(r.id) AS ultima
+                FROM reserva r GROUP BY {chave}
+                ORDER BY ultima DESC LIMIT $1
+             ) e ON r.id = ANY(e.ids)
+             ORDER BY e.ultima DESC, r.id DESC",
+            chave = super::reserva::CHAVE_ESTADIA,
         ))
         .bind(limite)
         .fetch_all(&self.pool)

@@ -174,6 +174,10 @@ pub(super) const VALOR_CONSUMO_LANCADO_SQL: &str = "CASE
     THEN con.valor_itens + con.valor_adicional
     ELSE 0 END";
 
+// A identidade é o cadastro único por CPF. Cancelamentos ficam individuais.
+pub(super) const CHAVE_ESTADIA: &str =
+    "r.idcliente, r.entradaprevista, r.saidaprevista, CASE WHEN r.status = 'c' THEN r.id END";
+
 const RESUMO_SEL: &str = "
     r.id, r.idacomodacao, a.nome AS acomodacao_nome, a.numero AS acomodacao_numero,
     a.cor AS acomodacao_cor, r.idcliente, c.nome AS cliente_nome,
@@ -276,8 +280,13 @@ impl ReservaRepository for PgReservaRepository {
         let fim = filtro.periodo.map(|p| p.saida);
         let busca = filtro.busca.as_deref().map(str::trim);
 
+        let contagem = if filtro.agrupar_estadia {
+            format!("COUNT(DISTINCT ({CHAVE_ESTADIA}))")
+        } else {
+            "COUNT(*)".to_owned()
+        };
         let total = sqlx::query_scalar::<_, i64>(&format!(
-            "SELECT COUNT(*) {RESUMO_FROM} {FILTRO_RESERVA_WHERE}"
+            "SELECT {contagem} {RESUMO_FROM} {FILTRO_RESERVA_WHERE}"
         ))
         .bind(filtro.idacomodacao)
         .bind(filtro.idcliente)
@@ -305,23 +314,38 @@ impl ReservaRepository for PgReservaRepository {
         let fim = filtro.periodo.map(|p| p.saida);
         let busca = filtro.busca.as_deref().map(str::trim);
 
-        sqlx::query_as::<_, ReservaResumo>(&format!(
-            "SELECT {RESUMO_SEL}, ({VALOR_CONSUMO_LANCADO_SQL}) > 0 AS consumo_lancado {RESUMO_FROM} {FILTRO_RESERVA_WHERE}
+        let base = format!("SELECT {RESUMO_SEL}, ({VALOR_CONSUMO_LANCADO_SQL}) > 0 AS consumo_lancado {RESUMO_FROM}");
+        let sql = if filtro.agrupar_estadia {
+            format!(
+                "WITH estadias AS (
+                SELECT array_agg(r.id) AS ids, max(r.id) AS ultima
+                {RESUMO_FROM} {FILTRO_RESERVA_WHERE}
+                GROUP BY {CHAVE_ESTADIA}
+                ORDER BY r.entradaprevista DESC, ultima DESC LIMIT $9 OFFSET $10
+            ) {base}
+            JOIN estadias e ON r.id = ANY(e.ids)
+            ORDER BY r.entradaprevista DESC, e.ultima DESC, r.id DESC"
+            )
+        } else {
+            format!(
+                "{base} {FILTRO_RESERVA_WHERE}
              ORDER BY r.entradaprevista DESC, r.id DESC LIMIT $9 OFFSET $10"
-        ))
-        .bind(filtro.idacomodacao)
-        .bind(filtro.idcliente)
-        .bind(status)
-        .bind(ini)
-        .bind(fim)
-        .bind(busca)
-        .bind(filtro.saida_em)
-        .bind(filtro.saida_ate)
-        .bind(page.limit())
-        .bind(page.offset())
-        .fetch_all(&self.pool)
-        .await
-        .map_err(map_db_err)
+            )
+        };
+        sqlx::query_as::<_, ReservaResumo>(&sql)
+            .bind(filtro.idacomodacao)
+            .bind(filtro.idcliente)
+            .bind(status)
+            .bind(ini)
+            .bind(fim)
+            .bind(busca)
+            .bind(filtro.saida_em)
+            .bind(filtro.saida_ate)
+            .bind(page.limit())
+            .bind(page.offset())
+            .fetch_all(&self.pool)
+            .await
+            .map_err(map_db_err)
     }
 
     async fn listar_eventos(

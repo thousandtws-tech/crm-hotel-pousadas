@@ -108,6 +108,7 @@ pub struct NovoItemConsumido {
 
 #[derive(Debug, Clone, Default)]
 pub struct FiltroReserva {
+    pub agrupar_estadia: bool,
     pub periodo: Option<PeriodoEstadia>,
     pub status: Option<StatusReserva>,
     pub idacomodacao: Option<i64>,

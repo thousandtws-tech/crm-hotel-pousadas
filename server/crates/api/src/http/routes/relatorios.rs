@@ -102,6 +102,7 @@ pub async fn painel_completo(
         busca: None,
         saida_em: None,
         saida_ate: None,
+        agrupar_estadia: false,
     };
     let (
         resumo,

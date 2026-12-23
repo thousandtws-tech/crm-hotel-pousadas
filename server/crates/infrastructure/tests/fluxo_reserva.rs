@@ -55,6 +55,7 @@ async fn turno_lista_sem_total_preserva_filtros_e_limites(pool: PgPool) {
         busca: None,
         saida_em: None,
         saida_ate: None,
+        agrupar_estadia: false,
     };
     let reservas = &c.services.reservas;
     let totalizado = reservas

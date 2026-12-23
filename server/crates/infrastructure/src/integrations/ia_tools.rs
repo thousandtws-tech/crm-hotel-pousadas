@@ -123,6 +123,7 @@ impl IaTool for ReservasListar {
             busca: a.busca.filter(|b| !b.trim().is_empty()),
             saida_em: None,
             saida_ate: None,
+            agrupar_estadia: false,
         };
         let page = self
             .repo

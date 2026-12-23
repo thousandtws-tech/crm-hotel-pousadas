@@ -30,6 +30,7 @@ async fn consumo_canonico_no_resumo_detalhe_e_pdv(pool: PgPool) {
                     busca: None,
                     saida_em: None,
                     saida_ate: None,
+                    agrupar_estadia: false,
                 },
                 PageParams::default(),
             )
