@@ -219,7 +219,7 @@ type Estado = 'carregando' | 'ok' | 'erro';
                         }
                       </span>
                       <span class="col-span-3 sm:col-span-2 text-right font-bold">
-                        {{ v.acomodacao.quarto ?? '—' }}
+                        {{ v.acomodacao.quarto || 'A definir' }}
                       </span>
                       <span class="col-span-3 text-right font-bold">
                         {{ v.reserva.hospedes }}
@@ -545,7 +545,7 @@ export class VoucherComponent implements OnInit {
     const pousada = marca?.nome || dados.estabelecimento.nome || this.identidade.nome();
     const cnpj = dados.estabelecimento.cnpj ? `CNPJ ${dados.estabelecimento.cnpj}` : '';
     const acomNome = dados.acomodacao.nome ?? 'Acomodação';
-    const quartoNum = dados.acomodacao.quarto ?? '1';
+    const quartoNum = dados.acomodacao.quarto || 'A definir';
     const noitesTxt = `${dados.reserva.noites} noite${dados.reserva.noites > 1 ? 's' : ''}`;
     const hospTxt = `${dados.reserva.hospedes} hóspede${dados.reserva.hospedes > 1 ? 's' : ''}`;
     const pagTxt = dados.reserva.metodo_pagamento

@@ -980,7 +980,7 @@ impl AutomacaoRepository for PgAutomacaoRepository {
                     c.nome AS cliente_nome, c.email AS cliente_email, c.telefone AS cliente_telefone,
                     c.cpf AS cliente_cpf, c.data_nascimento AS cliente_nascimento,
                     a.nome AS acomodacao_nome, a.capacidade AS acomodacao_capacidade,
-                    q.numero AS quarto_numero,
+                    COALESCE(NULLIF(BTRIM(q.numero), ''), a.numero::text) AS quarto_numero,
                     o.nome AS operadora_nome,
                     co.valor_estadia, co.valor_itens, co.valor_adicional,
                     co.total_desconto, co.valor_final,

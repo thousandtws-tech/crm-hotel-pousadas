@@ -86,6 +86,7 @@ async fn voucher_retorna_reserva_hospede_acomodacao_e_estabelecimento(pool: PgPo
     );
     assert_eq!(d.cliente_nome, "Hóspede Voucher");
     assert_eq!(d.acomodacao_nome.as_deref(), Some("Suíte Voucher"));
+    assert_eq!(d.quarto_numero.as_deref(), Some("201"));
     assert_eq!(d.quantidade_hospedes, 2);
     assert_eq!(d.pago_centavos, 18000);
     assert_eq!(d.metodo_pagamento.as_deref(), Some("pix"));
