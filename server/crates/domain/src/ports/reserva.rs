@@ -14,6 +14,13 @@ use crate::queries::{
 };
 use crate::value_objects::PeriodoEstadia;
 
+pub struct EdicaoReserva {
+    pub anterior: Reserva,
+    pub valor_total: Option<Decimal>,
+    pub quantidade_hospedes: i32,
+    pub obs: Option<String>,
+}
+
 /// Preço de uma noite já resolvido para uma acomodação (grade do mapa).
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, sqlx::FromRow)]
 pub struct PrecoDia {
@@ -191,7 +198,7 @@ pub trait ReservaRepository: Send + Sync {
         id: i64,
         idacomodacao: i64,
         periodo: &PeriodoEstadia,
-        valor_total: Decimal,
+        edicao: EdicaoReserva,
         log: NovoLog,
     ) -> Result<Reserva, DomainError>;
 

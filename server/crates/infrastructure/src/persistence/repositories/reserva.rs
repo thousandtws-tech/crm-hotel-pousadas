@@ -809,7 +809,7 @@ impl ReservaRepository for PgReservaRepository {
         id: i64,
         idacomodacao: i64,
         periodo: &PeriodoEstadia,
-        valor_total: Decimal,
+        edicao: clarituz_domain::ports::EdicaoReserva,
         log: NovoLog,
     ) -> Result<Reserva, DomainError> {
         let mut tx = self.pool.begin().await.map_err(map_db_err)?;
@@ -819,30 +819,42 @@ impl ReservaRepository for PgReservaRepository {
         // 23P01 do constraint de overlap → Conflito (map_db_err).
         let reserva = sqlx::query_as::<_, Reserva>(&format!(
             "UPDATE reserva SET idacomodacao = $2, entradaprevista = $3,
-                saidaprevista = $4
-             WHERE id = $1 AND status = 'p'
+                saidaprevista = $4, quantidade_hospedes = $5, obs = $6,
+                idquarto = CASE WHEN idacomodacao = $2 THEN idquarto ELSE NULL END
+             WHERE id = $1 AND status = 'p' AND idacomodacao = $7
+               AND entradaprevista = $8 AND saidaprevista = $9
+               AND quantidade_hospedes = $10 AND obs IS NOT DISTINCT FROM $11
              RETURNING {RESERVA_COLS}"
         ))
         .bind(id)
         .bind(idacomodacao)
         .bind(periodo.entrada)
         .bind(periodo.saida)
+        .bind(edicao.quantidade_hospedes)
+        .bind(edicao.obs)
+        .bind(edicao.anterior.idacomodacao)
+        .bind(edicao.anterior.entradaprevista)
+        .bind(edicao.anterior.saidaprevista)
+        .bind(edicao.anterior.quantidade_hospedes)
+        .bind(edicao.anterior.obs)
         .fetch_optional(&mut *tx)
         .await
         .map_err(map_db_err)?
         .ok_or_else(|| {
-            DomainError::conflito("A reserva não está mais pendente — atualize o calendário.")
+            DomainError::conflito("A reserva mudou. Atualize os dados antes de editar.")
         })?;
 
-        sqlx::query(
-            "UPDATE consumo SET valor_estadia = $2
-             WHERE idreserva = $1 AND status = 'pendente'",
-        )
-        .bind(id)
-        .bind(valor_total)
-        .execute(&mut *tx)
-        .await
-        .map_err(map_db_err)?;
+        if let Some(valor_total) = edicao.valor_total {
+            sqlx::query(
+                "UPDATE consumo SET valor_estadia = $2
+                 WHERE idreserva = $1 AND status = 'pendente'",
+            )
+            .bind(id)
+            .bind(valor_total)
+            .execute(&mut *tx)
+            .await
+            .map_err(map_db_err)?;
+        }
 
         audit::gravar(&mut *tx, &log).await?;
         tx.commit().await.map_err(map_db_err)?;

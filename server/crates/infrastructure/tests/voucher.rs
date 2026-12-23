@@ -101,3 +101,57 @@ async fn voucher_token_inexistente_retorna_none(pool: PgPool) {
     let r = repo.voucher_por_token(uuid::Uuid::new_v4()).await.unwrap();
     assert!(r.is_none());
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn editar_preserva_token_e_pagamento(pool: PgPool) {
+    use clarituz_domain::{
+        entities::NovoLog,
+        ports::{EdicaoReserva, ReservaRepository},
+        value_objects::PeriodoEstadia,
+    };
+    use clarituz_infrastructure::repositories::PgReservaRepository;
+    let token = cenario_voucher(&pool).await;
+    let vouchers = PgAutomacaoRepository::new(pool.clone());
+    let repo = PgReservaRepository::new(pool);
+    let original = vouchers.voucher_por_token(token).await.unwrap().unwrap();
+    let anterior = repo.buscar(original.idreserva).await.unwrap().unwrap();
+    let periodo = PeriodoEstadia::new(anterior.entradaprevista, anterior.saidaprevista).unwrap();
+    let log = || NovoLog {
+        idfuncionario: None,
+        acao: "remanejamento".into(),
+        obs: "Teste".into(),
+        tabela: "reserva",
+        idtabela: anterior.id,
+        dados: None,
+    };
+    let editar = || EdicaoReserva {
+        anterior: anterior.clone(),
+        valor_total: None,
+        quantidade_hospedes: 3,
+        obs: Some("Chegada à noite".into()),
+    };
+    let nova = repo
+        .remanejar(
+            anterior.id,
+            anterior.idacomodacao,
+            &periodo,
+            editar(),
+            log(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(nova.quantidade_hospedes, 3);
+    assert_eq!(nova.obs.as_deref(), Some("Chegada à noite"));
+    let atual = vouchers.voucher_por_token(token).await.unwrap().unwrap();
+    assert_eq!(atual.pago_centavos, original.pago_centavos);
+    assert!(repo
+        .remanejar(
+            anterior.id,
+            anterior.idacomodacao,
+            &periodo,
+            editar(),
+            log()
+        )
+        .await
+        .is_err());
+}

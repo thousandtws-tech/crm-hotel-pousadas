@@ -43,6 +43,8 @@ pub struct ReservaInput {
 /// acomodação e/ou o período; a exclusion constraint protege o drop.
 #[derive(Debug, Deserialize)]
 pub struct RemanejarInput {
+    pub quantidade_hospedes: Option<i32>,
+    pub obs: Option<String>,
     /// Nova acomodação; `None` mantém a atual (drag só horizontal).
     pub idacomodacao: Option<i64>,
     pub entradaprevista: NaiveDate,

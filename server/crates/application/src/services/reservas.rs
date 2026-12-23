@@ -1071,10 +1071,20 @@ impl ReservaService {
             .await?
             .filter(|a| a.ativo)
             .ok_or_else(|| DomainError::nao_encontrado("Acomodação não encontrada."))?;
-        if atual.quantidade_hospedes > acomodacao.capacidade {
+        let quantidade = input
+            .quantidade_hospedes
+            .unwrap_or(atual.quantidade_hospedes);
+        if quantidade <= 0 {
+            return Err(DomainError::validacao("Informe pelo menos um hóspede.").into());
+        }
+        let obs = match input.obs {
+            Some(texto) => opt_str(Some(texto)),
+            None => atual.obs.clone(),
+        };
+        if quantidade > acomodacao.capacidade {
             return Err(DomainError::regra(format!(
                 "A acomodação Nº{} comporta {} hóspede(s); a reserva tem {}.",
-                idacomodacao, acomodacao.capacidade, atual.quantidade_hospedes
+                idacomodacao, acomodacao.capacidade, quantidade
             ))
             .into());
         }
@@ -1099,6 +1109,9 @@ impl ReservaService {
             "reserva",
             id,
             Some(serde_json::json!({
+                "hospedes_anterior": atual.quantidade_hospedes,
+                "hospedes": quantidade,
+                "observacao_alterada": obs != atual.obs,
                 "idacomodacao_anterior": atual.idacomodacao,
                 "idacomodacao": idacomodacao,
                 "entrada_anterior": atual.entradaprevista,
@@ -1108,9 +1121,18 @@ impl ReservaService {
             })),
         );
 
+        let mudou_estadia = atual.idacomodacao != idacomodacao
+            || atual.entradaprevista != periodo.entrada
+            || atual.saidaprevista != periodo.saida;
+        let edicao = clarituz_domain::ports::EdicaoReserva {
+            anterior: atual,
+            valor_total: mudou_estadia.then_some(valor_total),
+            quantidade_hospedes: quantidade,
+            obs,
+        };
         let reserva = self
             .reservas
-            .remanejar(id, idacomodacao, &periodo, valor_total, log)
+            .remanejar(id, idacomodacao, &periodo, edicao, log)
             .await?;
         self.notificar_distribuicao(
             idacomodacao,
