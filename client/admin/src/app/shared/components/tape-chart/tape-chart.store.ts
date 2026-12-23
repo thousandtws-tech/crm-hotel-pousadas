@@ -21,6 +21,7 @@ import { AcomodacoesApi } from '@core/api/acomodacoes.api';
 import { ReservasApi } from '@core/api/reservas.api';
 import { Acomodacao } from '@core/models/catalogo.models';
 import { StatusReserva } from '@core/models/comum.models';
+import { agruparEstadias } from '../estadia-agrupada';
 import { Bloqueio, MapaQuarto, ReservaResumo } from '@core/models/reservas.models';
 import { ConfirmService } from '@core/services/confirm.service';
 import { NotifyService } from '@core/services/notify.service';
@@ -183,6 +184,51 @@ export abstract class TapeChartStore implements OnInit {
       .slice()
       .sort((a, b) => a.entradaprevista.localeCompare(b.entradaprevista)),
   );
+
+  // O filtro decide quais barras aparecem. O saldo sempre inclui a estadia inteira.
+  protected readonly estadiaPorReserva = computed(() => {
+    const indice = new Map<number, ReservaResumo[]>();
+    for (const grupo of agruparEstadias(this.eventos())) {
+      if (grupo.length > 1) {
+        grupo.sort((a,b) => a.id - b.id);
+        for (const r of grupo) indice.set(r.id, grupo);
+      }
+    }
+    return indice;
+  });
+
+  protected readonly agendaAgrupada = computed(() => {
+    const unicos = new Map<number, ReservaResumo[]>();
+    const busca = this.busca().trim().toLowerCase();
+    for (const r of this.agendaItens()) {
+      if (busca && !r.cliente_nome.toLowerCase().includes(busca) &&
+          !r.acomodacao_nome.toLowerCase().includes(busca) &&
+          !String(r.acomodacao_numero).includes(busca) && String(r.id) !== busca) continue;
+      const grupo = this.estadiaPorReserva().get(r.id) ?? [r];
+      unicos.set(grupo[0].id, grupo);
+    }
+    return [...unicos.values()];
+  });
+
+  // Exibe o nome na primeira linha visível, inclusive após busca ou recolhimento.
+  protected readonly titularVisivel = computed(() => {
+    const primeiro = new Map<number, number>();
+    for (const categoria of this.grupos()) {
+      if (categoria.fechado) continue;
+      for (const a of categoria.itens) {
+        for (const r of this.barrasDe(a.id)) {
+          const grupo = this.estadiaPorReserva().get(r.id);
+          if (grupo && !primeiro.has(grupo[0].id)) primeiro.set(grupo[0].id, r.id);
+        }
+      }
+    }
+    return primeiro;
+  });
+
+  protected abrirQuarto(id: number): void {
+    const reserva = this.eventos().find(r => r.id === id);
+    if (reserva) this.abrirReserva(reserva);
+  }
 
   /** Tipo/categoria por acomodação — vem do mapa da recepção quando presente. */
   private readonly tipoPorAcom = computed(() => {

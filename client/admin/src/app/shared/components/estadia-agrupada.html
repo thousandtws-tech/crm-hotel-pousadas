@@ -1,5 +1,8 @@
 @let r = quartos()[0];
 <button type="button" class="titular" [attr.aria-expanded]="aberta()" (click)="alternar()">
+  @if (compacto()) {
+    <strong>Ver grupo · {{ quartos().length }} quartos</strong>
+  } @else {
   <span
     ><strong>{{ r.cliente_nome }}</strong
     ><small
@@ -11,6 +14,7 @@
     >{{ r.entradaprevista | date: 'dd/MM/yyyy' }} a {{ r.saidaprevista | date: 'dd/MM/yyyy' }}</span
   >
   <span class="estado">{{ rotulo() }}</span>
+  }
   <span class="seta" aria-hidden="true">{{ aberta() ? '⌄' : '›' }}</span>
 </button>
 @if (aberta()) {

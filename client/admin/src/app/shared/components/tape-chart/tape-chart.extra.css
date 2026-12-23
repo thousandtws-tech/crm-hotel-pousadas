@@ -243,6 +243,14 @@
 }
 
 /* ---- barra selecionada --------------------------------------------------------- */
+.tape-bar.mesma-estadia:not(.sel) {
+  outline: 2px dashed var(--brand-action);
+  outline-offset: 1px;
+}
+.tc-drawer app-estadia-agrupada {
+  border-block: 1px solid #dae7ed;
+  flex-shrink: 0;
+}
 .tape-bar.sel {
   outline: 2px solid var(--brand-action);
   outline-offset: 1px;

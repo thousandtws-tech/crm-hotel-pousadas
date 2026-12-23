@@ -43,6 +43,7 @@ export class EstadiaAgrupadaComponent implements OnChanges {
   private api = inject(ReservasApi);
   private destroy = inject(DestroyRef);
   quartos = input.required<ReservaResumo[]>();
+  compacto = input(false);
   abrir = output<number>();
   status = STATUS_RESERVA;
   aberta = signal(false);

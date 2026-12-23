@@ -290,6 +290,9 @@
                       @let ajuste = ajusteEstadia()?.id === r.id ? ajusteEstadia() : null;
                       @let posicao = ajuste?.geo ?? geo;
                       @let nome = r.cliente_nome;
+                      @let grupo = estadiaPorReserva().get(r.id);
+                      @let referencia = grupo ? 'Grupo #' + grupo[0].id : '';
+                      @let titular = !grupo || titularVisivel().get(grupo[0].id) === r.id;
                       @let status = stRotulo(r.status);
                       @let datas = (parseDia(r.entradaprevista) | date: 'dd/MM') + ' a ' +
                         (parseDia(r.saidaprevista) | date: 'dd/MM');
@@ -302,6 +305,7 @@
                         [class.st-f]="r.status === 'f'"
                         [class.st-c]="r.status === 'c'"
                         [class.sel]="selecionada()?.id === r.id"
+                        [class.mesma-estadia]="grupo && selecionada() && grupo === estadiaPorReserva().get(selecionada()!.id)"
                         [class.drag]="arrastando()?.r.id === r.id"
                         [class.conflito]="ajuste?.aviso || (arrastando()?.r.id === r.id && arrasteInfo()?.conflito)"
                         [class.redimensionando]="ajuste !== null"
@@ -313,12 +317,12 @@
                             ? 'translate(' + arrastando()!.dx + 'px,' + arrastando()!.dy + 'px)'
                             : null
                         "
-                        [matTooltip]="nome"
+                        [matTooltip]="grupo ? nome + ' · ' + referencia + ' · ' + grupo.length + ' quartos · Reserva #' + r.id : nome"
                         matTooltipPosition="above"
                         matTooltipTouchGestures="off"
                         [matTooltipShowDelay]="250"
                         [matTooltipDisabled]="ajuste !== null || arrastando()?.r.id === r.id"
-                        [attr.aria-label]="resumo"
+                        [attr.aria-label]="grupo ? resumo + ' · ' + referencia + ' · ' + grupo.length + ' quartos' : resumo"
                         [attr.aria-expanded]="selecionada()?.id === r.id"
                         (mousedown)="iniciarArraste(r, $event)"
                         (click)="cliqueReserva(r)"
@@ -342,10 +346,14 @@
                             }
                           </span>
                         } @else {
-                          <span class="tape-bar-name">{{ nome }}</span>
+                          <span class="tape-bar-name">{{ titular ? nome : '↳ ' + referencia }}</span>
                           @if (geo.w >= 72) {
                             <span class="tape-bar-meta">
-                              {{ status }}@if (geo.w >= 168) { · {{ datas }} }
+                              @if (grupo) {
+                                {{ titular ? referencia + ' · ' + grupo.length + ' quartos' : 'Reserva #' + r.id + ' · ' + status }}
+                              } @else {
+                                {{ status }}@if (geo.w >= 168) { · {{ datas }} }
+                              }
                             </span>
                           }
                         }
@@ -451,7 +459,11 @@
   } @else {
     <!-- ==================== visão agenda (lista do período) ==================== -->
     <div class="agenda">
-      @for (r of agendaItens(); track r.id) {
+      @for (grupo of agendaAgrupada(); track grupo[0].id) {
+        @if (grupo.length > 1) {
+          <app-estadia-agrupada [quartos]="grupo" (abrir)="abrirQuarto($event)" />
+        } @else {
+        @let r = grupo[0];
         <button
           type="button"
           class="ag-row"
@@ -469,6 +481,7 @@
           <span class="ag-valor">{{ fmtValor(r.valor_estadia) }}</span>
           <span [class]="'ag-st st-' + r.status">{{ stRotulo(r.status) }}</span>
         </button>
+        }
       } @empty {
         <div class="vazio">
           <mat-icon>event_note</mat-icon>
@@ -492,6 +505,9 @@
           <mat-icon>close</mat-icon>
         </button>
       </div>
+      @if (estadiaPorReserva().get(r.id); as grupo) {
+        <app-estadia-agrupada [compacto]="true" [quartos]="grupo" (abrir)="abrirQuarto($event)" />
+      }
       <dl class="dr-dados">
         <div><dt>Acomodação</dt><dd>{{ r.acomodacao_nome }} · Nº {{ r.acomodacao_numero }}</dd></div>
         <div><dt>Check-in</dt><dd>{{ parseDia(r.entradaprevista) | date: 'EEE, dd/MM/yyyy' }}</dd></div>

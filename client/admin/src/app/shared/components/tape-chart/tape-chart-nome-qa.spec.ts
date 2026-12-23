@@ -47,6 +47,35 @@ describe('Grafia cadastrada do hóspede na Recepção', () => {
   });
   afterEach(() => vi.useRealTimers());
 
+  it('agrupa por estadia sem liberar linhas ocupadas e mantém o nome ao filtrar', () => {
+    const api = TestBed.inject(ReservasApi);
+    const quartos = reservas.map(r => ({...r, idcliente: 101, cliente_nome: 'QA 01'}));
+    vi.spyOn(api, 'eventosReserva').mockReturnValue(of(quartos));
+    const fixture = TestBed.createComponent(TapeChartComponent);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const barras = [...host.querySelectorAll<HTMLButtonElement>('.tape-bar')];
+    expect(barras).toHaveLength(2);
+    expect(barras.filter(b => b.textContent?.includes('QA 01'))).toHaveLength(1);
+    expect(barras.every(b => b.getAttribute('aria-label')?.includes('2 quartos'))).toBe(true);
+    barras[1].click();
+    fixture.detectChanges();
+    expect(host.querySelectorAll('.mesma-estadia')).toHaveLength(2);
+    expect(host.querySelector('.tc-drawer .titular')?.textContent).toContain('2 quartos');
+    fixture.componentInstance.fecharSel();
+    fixture.componentInstance.busca.set('100');
+    fixture.detectChanges();
+    expect(host.querySelectorAll('.tape-bar')).toHaveLength(1);
+    expect(host.querySelector('.tape-bar-name')?.textContent).toContain('QA 01');
+    fixture.componentInstance.busca.set('');
+    const agenda = [...host.querySelectorAll<HTMLButtonElement>('.tc-zoom-btn')]
+      .find(b => b.textContent?.trim() === 'Agenda')!;
+    agenda.click();
+    fixture.detectChanges();
+    expect(host.querySelectorAll('.agenda .titular')).toHaveLength(1);
+    expect(host.querySelector('.agenda .titular')?.textContent).toContain('2 quartos');
+  });
+
   it('mantém caixa no mapa, tooltip, nome acessível, painel e agenda', () => {
     const fixture = TestBed.createComponent(TapeChartComponent);
     fixture.detectChanges();
