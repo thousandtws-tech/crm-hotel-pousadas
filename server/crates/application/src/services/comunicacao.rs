@@ -1253,7 +1253,6 @@ impl ComunicacaoService {
             },
             "hospede": {
                 "nome": d.cliente_nome,
-                "acompanhantes": d.acompanhantes,
             },
             "acomodacao": {
                 "nome": d.acomodacao_nome,

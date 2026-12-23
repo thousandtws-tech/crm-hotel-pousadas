@@ -302,13 +302,15 @@ test('publica nome, cores e logo no painel e no site depois de revisar a prévia
       noites: 2, hospedes: 2, canal: 'site', status: 'Confirmada', status_pagamento: 'Pago',
     },
     estabelecimento: { nome: 'Nome fiscal da pousada', cnpj: '00.000.000/0001-00', endereco: 'Rua de Exemplo, 42' },
-    hospede: { nome: 'Hóspede sintético' },
+    hospede: { nome: 'Hóspede sintético', acompanhantes: 'Pessoa adicional' },
     acomodacao: { nome: 'Suíte Jardim', quarto: '04', capacidade: 2, quantidade: 1 },
     valores: { diaria_media: 300, estadia: 600, base: 600, total_reserva: 600, total_pago: 600, saldo: 0 },
     condicoes: { checkin: '14:00', checkout: '12:00', cafe: '07:00 às 10:00' },
   } }));
   await page.goto('http://localhost:4302/voucher/voucher-teste');
   await expect(page.locator('html')).toHaveCSS('--identidade-primaria', paleta.primaria);
+  await expect(page.locator('body')).toContainText('2 hóspedes');
+  await expect(page.locator('body')).not.toContainText('Pessoa adicional');
   const baixarVoucher = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Imprimir voucher' }).click();
   const voucher = testInfo.outputPath('voucher.pdf');
@@ -317,4 +319,7 @@ test('publica nome, cores e logo no painel e no site depois de revisar a prévia
   expect(textoVoucher).toContain('/DCTDecode');
   expect(textoVoucher).toContain('0.3294 0.1804 0.1608 rg');
   expect(textoVoucher).toContain('Pousada Aurora');
+  expect(textoVoucher).toContain('Reserva #47');
+  expect(textoVoucher).toContain('Titular:');
+  expect(textoVoucher).not.toContain('Pessoa adicional');
 });
