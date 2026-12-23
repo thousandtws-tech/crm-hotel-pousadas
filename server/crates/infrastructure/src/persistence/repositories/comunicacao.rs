@@ -972,9 +972,17 @@ impl AutomacaoRepository for PgAutomacaoRepository {
             "SELECT r.id AS idreserva, r.status, r.criado_em,
                     r.entradaprevista, r.saidaprevista, r.quantidade_hospedes,
                     r.valordiaria, r.early_checkin, r.late_checkout, c.nome AS cliente_nome,
-                    (SELECT string_agg(trim(ac.nome), '; ' ORDER BY ac.id)
+                    (SELECT string_agg(
+                        partes[1] || CASE WHEN cardinality(partes) > 1
+                            THEN ' ' || left(partes[cardinality(partes)], 1) || '.'
+                            ELSE '' END, '; ' ORDER BY ac.id)
                      FROM reserva_acompanhante ac
-                     WHERE ac.idreserva = r.id AND trim(ac.nome) <> '') AS acompanhantes,
+                     CROSS JOIN LATERAL (
+                        SELECT regexp_split_to_array(
+                            trim(regexp_replace(ac.nome, '[[:space:]]+', ' ', 'g')), ' '
+                        ) AS partes
+                     ) nomes
+                     WHERE ac.idreserva = r.id AND partes[1] <> '') AS acompanhantes,
                     (SELECT string_agg(nome, ', ' ORDER BY nome) FROM forma_pagamento
                      WHERE ativo AND lower(nome) IN ('pix','dinheiro','cartão de crédito','cartão de débito','transferência','boleto')) AS meios,
                     (SELECT min(l.vencimento) FROM lancamento l
