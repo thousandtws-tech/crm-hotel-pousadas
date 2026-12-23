@@ -153,7 +153,11 @@ test('consulta hóspedes por status e CPF e mantém as ações acessíveis no ce
   await cartao.getByRole('button', { name: 'Mais ações' }).click();
   const acao = page.getByRole('menuitem', { name: 'Arquivar ou excluir' });
   await expect(acao).toBeVisible();
-  await acao.press('Escape');
+  // Aguarde o foco inicial do Material antes de navegar pelo menu com o teclado.
+  await expect(page.getByRole('menuitem', { name: 'Anonimizar dados (LGPD)' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(acao).toBeFocused();
+  await page.keyboard.press('Escape');
   await expect(acao).toBeHidden();
   await expect(cartao.getByRole('button', { name: 'Mais ações' })).toBeFocused();
   await page.screenshot({ path: testInfo.outputPath('listagem-celular.png'), animations: 'disabled' });
