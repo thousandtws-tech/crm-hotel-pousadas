@@ -42,7 +42,7 @@ import { TourService } from '@core/services/tour.service';
 import { AuthStore } from '@core/services/auth.store';
 import { imprimirFnrh } from '@shared/utils/fnrh-print';
 import { IdentidadePousadaStore } from '@core/services/identidade-pousada.store';
-import { switchMap, debounceTime, distinctUntilChanged, map, of, Subscription, tap } from 'rxjs';
+import { forkJoin, timer, filter, exhaustMap, catchError, EMPTY, switchMap, debounceTime, distinctUntilChanged, map, of, Subscription, tap } from 'rxjs';
 
 /** Datas do calendário da reserva, sem conversão para o fuso do dispositivo. */
 export function noitesCobradas(entrada: string, saida: string): number {
@@ -324,6 +324,24 @@ export abstract class ReservaDetailStore implements OnInit {
   }
 
   ngOnInit(): void {
+    timer(30000, 30000).pipe(
+      filter(() => !document.hidden && this.recebimentosProntos() && !this.enviando()),
+      exhaustMap(() => {
+        const token = this.r()?.token_publico;
+        if (!token) return EMPTY;
+        const leitura = this.leituraRecebimentos;
+        return this.reservasApi.valoresVoucher(token).pipe(
+          filter(() => leitura === this.leituraRecebimentos && token === this.r()?.token_publico),
+          catchError(() => EMPTY),
+        );
+      }),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(({valores}) => {
+      const atual = this.resumoPagamento();
+      if (atual.total !== Number(valores.total_reserva) || atual.pago !== Number(valores.total_pago)) {
+        this.recarregarRecebimentos();
+      }
+    });
     this.idEmbutido$.pipe(
       switchMap(id => id != null ? of(id) : this.route.paramMap.pipe(map(p => Number(p.get('id'))))),
       distinctUntilChanged(),
@@ -368,6 +386,7 @@ export abstract class ReservaDetailStore implements OnInit {
     this.acompanhantes.set([]);
     this.fichas.set([]);
     this.comunicacoes.set([]);
+    this.valoresVoucher.set(null);
     this.recebimentos.set([]);
     this.recebimentosProntos.set(false);
     this.erroRecebimentos.set(false);
@@ -534,25 +553,49 @@ export abstract class ReservaDetailStore implements OnInit {
     if (this.recebForm.controls.valor.dirty) return;
     const r = this.r();
     if (!r) return;
-    const c = r.consumo;
-    const total = c
-      ? (c.valor_final != null ? num(c.valor_final) : num(c.valor_estadia) + num(c.valor_itens) + num(c.valor_adicional))
-      : num(r.acomodacao_valor);
-    const recebido = this.recebimentos().reduce((s, b) => s + Number(b.valor), 0);
-    const saldo = Math.max(0, Math.round((total - recebido) * 100) / 100);
+    const { saldo } = this.resumoPagamento();
     const valor = saldo > 0 ? saldo : null;
     if (this.recebForm.controls.valor.value !== valor) this.recebForm.controls.valor.setValue(valor);
+  }
+
+  private readonly valoresVoucher = signal<{total_reserva: number | string; total_pago: number | string} | null>(null);
+
+  protected readonly resumoPagamento = computed(() => {
+    const v = this.valoresVoucher();
+    const r = this.r();
+    const c = r?.consumo;
+    const estimativa = c
+      ? (c.valor_final != null ? num(c.valor_final) : num(c.valor_estadia) + num(c.valor_itens) + num(c.valor_adicional) - num(c.total_desconto))
+      : r?.valordiaria ? num(r.valordiaria) * this.diarias() : num(r?.acomodacao_valor ?? 0);
+    const total = Math.round(100 * (v ? Number(v.total_reserva) : estimativa));
+    const pago = v ? Math.round(Number(v.total_pago) * 100)
+      : this.recebimentos().reduce((s, b) => s + Math.round(num(b.valor) * 100), 0);
+    const saldo = Math.max(0, total - pago);
+    const percentual = total > 0 && saldo ? Math.min(99.99, Math.floor(pago * 10000 / total) / 100) : 100;
+    return {total: total / 100, pago: pago / 100, saldo: saldo / 100, percentual,
+      metade: Math.max(0, Math.ceil(total / 2) - pago) / 100};
+  });
+
+  protected sugerirRecebimento(valor: number): void {
+    const campo = this.recebForm.controls.valor;
+    campo.setValue(valor);
+    campo.markAsPristine();
   }
 
   protected recarregarRecebimentos(): void {
     this.leituraRecebimentos?.unsubscribe();
     this.recebimentosProntos.set(false);
     this.erroRecebimentos.set(false);
-    this.leituraRecebimentos = this.reservasApi.listarRecebimentos(this.id()).pipe(
+    const token = this.r()?.token_publico;
+    this.leituraRecebimentos = forkJoin({
+      baixas: this.reservasApi.listarRecebimentos(this.id()),
+      voucher: token ? this.reservasApi.valoresVoucher(token) : of(null),
+    }).pipe(
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
-      next: b => {
-        this.recebimentos.set(b);
+      next: ({ baixas, voucher }) => {
+        this.valoresVoucher.set(voucher?.valores ?? null);
+        this.recebimentos.set(baixas);
         this.preencherValorSugerido();
         this.recebimentosProntos.set(true);
       },
@@ -570,6 +613,7 @@ export abstract class ReservaDetailStore implements OnInit {
    *  como qualquer outro recebimento (fluxo, DRE, conciliação). */
   protected registrarRecebimento(): void {
     if (this.recebForm.invalid || this.enviando() || !this.formularioRecebimentoPronto()) return;
+    if (Number(this.recebForm.controls.valor.value) > this.resumoPagamento().saldo) return;
     this.enviando.set(true);
     const id = this.id();
     const arquivo = this.recebArquivo();
@@ -1064,7 +1108,7 @@ export abstract class ReservaDetailStore implements OnInit {
   }
 
   protected saldoCheckout(): number {
-    const recebido = this.recebimentos().reduce((s, b) => s + num(b.valor), 0);
+    const recebido = this.resumoPagamento().pago;
     return Math.max(0, Math.round((this.totalFinal() - recebido) * 100) / 100);
   }
 

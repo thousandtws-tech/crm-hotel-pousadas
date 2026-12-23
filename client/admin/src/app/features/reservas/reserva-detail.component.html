@@ -236,6 +236,15 @@
         </span>
       </div>
       <div class="inner-card-body">
+        @if (recebimentosProntos()) {
+          @let resumo = resumoPagamento();
+          <div role="status">
+            <strong>{{ resumo.saldo === 0 ? 'Quitada' : resumo.pago ? 'Pagamento parcial' : 'Pagamento pendente' }}</strong>
+            · {{ resumo.percentual | number:'1.0-2' }}% pago
+            <p>Total R$ {{ resumo.total | number:'1.2-2' }} · Pago R$ {{ resumo.pago | number:'1.2-2' }}
+              · <strong>Saldo R$ {{ resumo.saldo | number:'1.2-2' }}</strong></p>
+          </div>
+        }
         @if (erroRecebimentos()) {
           <p class="muted" role="alert">
             Não foi possível consultar os recebimentos.
@@ -283,11 +292,25 @@
           <div class="receb-grid">
             <div class="receb-col-form">
               <h5 class="receb-passo-titulo"><mat-icon>payments</mat-icon> Registrar recebimento</h5>
+              @let valores = resumoPagamento();
+              @if (valores.metade > 0) {
+                <button type="button" class="btn-ghost" (click)="sugerirRecebimento(valores.metade)">
+                  {{ valores.pago ? 'Completar 50%' : 'Sinal de 50%' }} · R$ {{ valores.metade | number:'1.2-2' }}
+                </button>
+              }
+              @if (valores.saldo > 0) {
+                <button type="button" class="btn-ghost" (click)="sugerirRecebimento(valores.saldo)">
+                  Saldo restante · R$ {{ valores.saldo | number:'1.2-2' }}
+                </button>
+              }
+              @if ((recebForm.controls.valor.value || 0) > valores.saldo) {
+                <p role="alert">O valor excede o saldo da reserva.</p>
+              }
 
               <div class="receb-linha-2col">
                 <div class="fg2">
                   <label class="lbl2">Valor recebido (R$)</label>
-                  <input class="input-inn receb-valor-input" type="number" step="0.01" min="0.01" formControlName="valor" placeholder="0,00" />
+                  <input class="input-inn receb-valor-input" type="number" step="0.01" min="0.01" [max]="resumoPagamento().saldo" formControlName="valor" placeholder="0,00" />
                 </div>
                 <div class="fg2">
                   <label class="lbl2">Forma de pagamento</label>

@@ -1,5 +1,7 @@
 import { IdentidadeVisualService } from '../../core/services/identidade-visual.service';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { firstValueFrom, fromEvent, merge, timer, filter, timeout } from 'rxjs';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Meta } from '@angular/platform-browser';
@@ -79,6 +81,11 @@ type Estado = 'carregando' | 'ok' | 'erro';
         </div>
       }
       <main class="relative z-10 mx-auto max-w-5xl px-4 sm:px-6">
+        @if (desatualizado() && v()) {
+          <p role="alert" class="p-3 text-center">Não foi possível conferir o pagamento. Os valores podem estar desatualizados.
+            <button class="underline" (click)="atualizar()">Tentar novamente</button>
+          </p>
+        }
         @switch (estado()) {
           @case ('carregando') {
             <p [class]="'py-24 text-center ' + (emSheet ? 'text-gray-600' : 'text-white/80')" role="status">Carregando voucher…</p>
@@ -271,7 +278,7 @@ type Estado = 'carregando' | 'ok' | 'erro';
                     </p>
 
                     <p class="mt-4 text-xs text-[#CDE2E7]">
-                      Total pago ({{ v.reserva.status_pagamento }})
+                      {{ v.reserva.status_pagamento }} · {{ percentual(v) }} do total pago
                     </p>
                     <p class="mt-0.5 text-xl sm:text-2xl font-bold text-white tabular-nums">
                       {{ v.valores.total_pago | currency: 'BRL' }}
@@ -297,11 +304,11 @@ type Estado = 'carregando' | 'ok' | 'erro';
                       </p>
                       @if (v.valores.saldo > 0) {
                         <p class="font-bold text-[#F4B55B]">
-                          Saldo a pagar no check-in: {{ v.valores.saldo | currency: 'BRL' }}
+                          Saldo restante: {{ v.valores.saldo | currency: 'BRL' }}
                         </p>
                       } @else {
                         <p class="text-[#CDE2E7]">
-                          Reserva 100% quitada · Sem saldo pendente.
+                          Reserva quitada · Sem saldo pendente.
                         </p>
                       }
                     </div>
@@ -409,6 +416,34 @@ export class VoucherComponent implements OnInit {
     return partes.join(' · ');
   });
 
+  private readonly destroyRef = inject(DestroyRef);
+  private token = '';
+  private consulta?: Promise<VoucherInfo | null>;
+  protected readonly desatualizado = signal(false);
+
+  protected percentual(v: VoucherInfo): string {
+    const total = Math.round(Number(v.valores.total_reserva) * 100);
+    const pago = Math.round(Number(v.valores.total_pago) * 100);
+    const pct = total > 0 && pago < total ? Math.min(99.99, Math.floor(pago * 10000 / total) / 100) : 100;
+    return pct.toLocaleString('pt-BR') + '%';
+  }
+
+  protected atualizar(): Promise<VoucherInfo | null> {
+    if (this.consulta) return this.consulta;
+    this.consulta = firstValueFrom(this.guest.voucher(this.token).pipe(timeout(15000)))
+      .then(v => {
+        this.v.set(v);
+        this.estado.set('ok');
+        this.desatualizado.set(false);
+        return v;
+      }).catch(() => {
+        if (!this.v()) this.estado.set('erro');
+        this.desatualizado.set(true);
+        return null;
+      }).finally(() => { this.consulta = undefined; });
+    return this.consulta;
+  }
+
   ngOnInit(): void {
     if (!this.emSheet) {
       this.seo.updateSeo({ title: 'Voucher da reserva', description: 'Documento da sua reserva' });
@@ -419,13 +454,14 @@ export class VoucherComponent implements OnInit {
       this.estado.set('erro');
       return;
     }
-    this.guest.voucher(token).subscribe({
-      next: (v) => {
-        this.v.set(v);
-        this.estado.set('ok');
-      },
-      error: () => this.estado.set('erro'),
-    });
+    this.token = token;
+    void this.atualizar();
+    if (typeof document !== 'undefined') {
+      merge(timer(30000, 30000), fromEvent(document, 'visibilitychange')).pipe(
+        filter(() => !document.hidden),
+        takeUntilDestroyed(this.destroyRef),
+      ).subscribe(() => void this.atualizar());
+    }
   }
 
   fechar(): void {
@@ -433,12 +469,16 @@ export class VoucherComponent implements OnInit {
   }
 
   async imprimir(): Promise<void> {
-    const dados = this.v();
-    if (!dados || typeof window === 'undefined') {
+    if (!this.v() || typeof window === 'undefined') {
       return;
     }
     const leitor = window.open('', '_blank');
     if (leitor) leitor.opener = null;
+    const dados = await this.atualizar();
+    if (!dados) {
+      leitor?.close();
+      return;
+    }
     const marca = this.identidade.configuracao();
     const logo = this.identidade.logoPersonalizada()
       ? await carregarLogoPdf(this.identidade.logo())
@@ -525,8 +565,8 @@ export class VoucherComponent implements OnInit {
 
     const saldoLinha =
       dados.valores.saldo > 0
-        ? `Saldo a pagar no check-in: ${brl(dados.valores.saldo)}`
-        : 'Reserva 100% quitada · Sem saldo pendente.';
+        ? `Saldo restante: ${brl(dados.valores.saldo)}`
+        : 'Reserva quitada · Sem saldo pendente.';
 
     const cafeTxt = [
       `Check-in a partir das ${HOTEL_CONFIG.checkInLabel} · Check-out até as ${HOTEL_CONFIG.checkOutLabel}.`,
@@ -620,7 +660,7 @@ export class VoucherComponent implements OnInit {
       '1 1 1 rg',
       `BT 1 0 0 1 61 367 Tm /F2 25 Tf (${escPdf(brl(dados.valores.diaria_media))}) Tj ET`,
       '1 1 1 rg',
-      `BT 1 0 0 1 61 342 Tm /F1 9.5 Tf (${escPdf(`Total pago (${dados.reserva.status_pagamento})`)}) Tj ET`,
+      `BT 1 0 0 1 61 342 Tm /F1 9.5 Tf (${escPdf(`${dados.reserva.status_pagamento} | ${this.percentual(dados)} do total pago`)}) Tj ET`,
       '1 1 1 rg',
       `BT 1 0 0 1 61 320 Tm /F2 17 Tf (${escPdf(brl(dados.valores.total_pago))}) Tj ET`,
       `${borda} RG`,

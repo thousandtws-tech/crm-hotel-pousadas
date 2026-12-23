@@ -130,6 +130,12 @@ export class ReservasApi extends ApiHttp {
     });
   }
 
+  valoresVoucher(token: string) {
+    return this.get<{ valores: {total_reserva: number | string; total_pago: number | string} }>(
+      '/publico/voucher/' + encodeURIComponent(token),
+    );
+  }
+
   buscarReserva(id: number) {
     return this.get<M.ReservaDetalhe>(`/reservas/${id}`);
   }

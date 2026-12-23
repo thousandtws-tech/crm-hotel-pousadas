@@ -216,6 +216,22 @@ describe('Detalhe da reserva e recebimentos', () => {
     expect(s.valorItem()).toBe(3.5);
   });
 
+  it('calcula sinal e quitação pelo total do voucher, sem duplicar baixas', () => {
+    s.r.set({ ...quarto, valordiaria: '200', entradaprevista: '2027-01-01', saidaprevista: '2027-01-04' });
+    expect(s.resumoPagamento().metade).toBe(300);
+    s.recebimentos.set([{ valor: '300' }]);
+    s.valoresVoucher.set({total_reserva: '600', total_pago: '300'});
+    s.preencherValorSugerido();
+    expect(s.recebForm.controls.valor.value).toBe(300);
+    expect(s.resumoPagamento()).toMatchObject({percentual: 50, saldo: 300, metade: 0});
+    s.valoresVoucher.set({total_reserva: '600', total_pago: '600'});
+    s.preencherValorSugerido();
+    expect(s.recebForm.controls.valor.value).toBeNull();
+    expect(s.resumoPagamento()).toMatchObject({percentual: 100, saldo: 0});
+    s.valoresVoucher.set({total_reserva: '100.01', total_pago: '0'});
+    expect(s.resumoPagamento().metade).toBe(50.01);
+  });
+
   it('sugere apenas o saldo e preserva edições do caixa', () => {
     const valor = s.recebForm.controls.valor;
     s.preencherValorSugerido();
