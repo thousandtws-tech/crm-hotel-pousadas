@@ -228,13 +228,13 @@ type Estado = 'carregando' | 'ok' | 'erro';
                   </div>
 
                   <!-- Dados do titular em linhas limpas -->
-                  <div class="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-2 text-xs sm:text-sm text-[#577079] px-1">
+                  <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-base sm:text-lg break-words text-[#304F59] px-1">
                     <div>
                       <span class="font-semibold text-[#183D47]">Titular:</span> {{ v.hospede.nome }}
                     </div>
                     @if (v.hospede.documento) {
                       <div>
-                        <span class="font-semibold text-[#183D47]">Documento:</span> {{ v.hospede.documento }}
+                        <span class="font-semibold text-[#183D47]">Documento:</span> {{ formatarDocumento(v.hospede.documento) }}
                       </div>
                     }
                     @if (v.hospede.telefone) {
@@ -253,7 +253,7 @@ type Estado = 'carregando' | 'ok' | 'erro';
                   </div>
 
                   @if (v.hospede.acompanhantes) {
-                    <p class="mt-2 px-1 text-xs text-[#577079]">
+                    <p class="mt-2 px-1 text-base sm:text-lg break-words text-[#304F59]">
                       <strong class="text-[#183D47]">Acompanhantes:</strong> {{ v.hospede.acompanhantes }}
                     </p>
                   }
@@ -295,7 +295,7 @@ type Estado = 'carregando' | 'ok' | 'erro';
                       </p>
                     </div>
 
-                    <div class="mt-4 space-y-1 text-xs text-[#CDE2E7]">
+                    <div class="mt-4 space-y-2 text-base sm:text-lg text-white">
                       <p class="text-white font-medium">
                         {{ v.valores.noites }} noite{{ v.valores.noites > 1 ? 's' : '' }} × {{ v.valores.diaria_media | currency: 'BRL' }}
                         @if (v.valores.taxas_horario > 0) { + {{ v.valores.taxas_horario | currency: 'BRL' }} (horário) }
@@ -303,7 +303,7 @@ type Estado = 'carregando' | 'ok' | 'erro';
                         @if (v.valores.desconto > 0) { − {{ v.valores.desconto | currency: 'BRL' }} (desconto) }
                       </p>
                       @if (v.valores.saldo > 0) {
-                        <p class="font-bold text-[#F4B55B]">
+                        <p class="text-lg sm:text-xl font-bold text-[#FFD287]">
                           Saldo restante: {{ v.valores.saldo | currency: 'BRL' }}
                         </p>
                       } @else {
@@ -420,6 +420,13 @@ export class VoucherComponent implements OnInit {
   private token = '';
   private consulta?: Promise<VoucherInfo | null>;
   protected readonly desatualizado = signal(false);
+
+  protected formatarDocumento(valor: string): string {
+    const cpf = valor.trim();
+    return /^\d{11}$/.test(cpf)
+      ? cpf.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4')
+      : cpf;
+  }
 
   protected percentual(v: VoucherInfo): string {
     const total = Math.round(Number(v.valores.total_reserva) * 100);
@@ -553,10 +560,27 @@ export class VoucherComponent implements OnInit {
       : dados.reserva.status_pagamento;
 
     const partesTitular: string[] = [`Titular: ${dados.hospede.nome}`];
-    if (dados.hospede.documento) partesTitular.push(`Documento: ${dados.hospede.documento}`);
+    if (dados.hospede.documento) partesTitular.push(`Documento: ${this.formatarDocumento(dados.hospede.documento)}`);
     if (dados.hospede.telefone) partesTitular.push(`Tel.: ${dados.hospede.telefone}`);
     if (dados.hospede.email) partesTitular.push(`E-mail: ${dados.hospede.email}`);
-    const notaTitular = (wrapLines(partesTitular.join('  ·  '), 95, 1)[0] ?? '').replace(/\s*·\s*$/, '');
+    // A4 em pontos. Arial tem métricas próximas às da Helvetica do PDF.
+    const medida = document.createElement('canvas').getContext('2d');
+    const quebrar = (texto: string, largura: number, tamanho: number): string[] => {
+      if (medida) medida.font = tamanho + 'px Arial';
+      const linhas: string[] = [];
+      let linha = '';
+      for (const ch of texto.replace(/\s+/g, ' ').trim()) {
+        const proxima = linha + ch;
+        if ((medida?.measureText(proxima).width ?? proxima.length * tamanho) > largura) {
+          const corte = linha.lastIndexOf(' ');
+          linhas.push(corte > 0 ? linha.slice(0, corte) : linha);
+          linha = corte > 0 ? linha.slice(corte + 1) : '';
+        }
+        linha = (linha + ch).trimStart();
+      }
+      if (linha) linhas.push(linha);
+      return linhas;
+    };
 
     const extrasPartes: string[] = [`${noitesTxt} × ${brl(dados.valores.diaria_media)}`];
     if (dados.valores.taxas_horario > 0) extrasPartes.push(`+ ${brl(dados.valores.taxas_horario)} (horário)`);
@@ -566,7 +590,7 @@ export class VoucherComponent implements OnInit {
     const saldoLinha =
       dados.valores.saldo > 0
         ? `Saldo restante: ${brl(dados.valores.saldo)}`
-        : 'Reserva quitada · Sem saldo pendente.';
+        : 'Reserva quitada · Saldo zero';
 
     const cafeTxt = [
       `Check-in a partir das ${HOTEL_CONFIG.checkInLabel} · Check-out até as ${HOTEL_CONFIG.checkOutLabel}.`,
@@ -598,14 +622,14 @@ export class VoucherComponent implements OnInit {
     const resumoLinha = `${hospTxt}  |  ${acomNome}  |  Quarto ${quartoNum}  |  ${pagTxt}`;
 
     const nomes = dados.hospede.acompanhantes?.trim();
-    const linhas = nomes
-      ? ('Acompanhantes: ' + nomes.replace(/\s+/g, ' ')).match(/.{1,60}(?:\s+|$)|.{1,60}/gu) ?? []
-      : [];
+    const linhas = quebrar(partesTitular.join('  ·  '), 498, 12);
+    if (nomes) linhas.push(...quebrar('Acompanhantes: ' + nomes, 498, 12));
+    const resumo = linhas.length <= 3 ? linhas : [...linhas.slice(0, 2), 'Dados dos hóspedes continuam na página seguinte.'];
+    const detalhes = quebrar(extrasPartes.join(' '), 202, 12);
+    const adicionais = linhas.length > 3 ? linhas.slice(2) : [];
+    if (detalhes.length > 3) adicionais.push(...quebrar('Diárias e ajustes: ' + extrasPartes.join(' '), 498, 12));
     const anexos: string[][] = [];
-    if (linhas.length > 2) {
-      for (let i = 0; i < linhas.length; i += 48) anexos.push(linhas.slice(i, i + 48));
-    }
-    const resumo = anexos.length ? ['Acompanhantes: consulte a página seguinte.'] : linhas;
+    for (let i = 0; i < adicionais.length; i += 44) anexos.push(adicionais.slice(i, i + 44));
     const stream = [
       '1 0 0 1 0 0 cm',
       'q',
@@ -650,9 +674,8 @@ export class VoucherComponent implements OnInit {
       '.5 w',
       'n 42 476 m 553.2756 476 l S',
       '.341176 .439216 .47451 rg',
-      `BT 1 0 0 1 42 454 Tm /F1 9.5 Tf (${escPdf(notaTitular)}) Tj ET`,
       ...resumo.map((linha, i) =>
-        `BT 1 0 0 1 42 ${441 - i * 12} Tm /F1 9 Tf (${escPdf(linha)}) Tj ET`),
+        `BT 1 0 0 1 42 ${460 - i * 16} Tm /F1 12 Tf (${escPdf(linha)}) Tj ET`),
       `${primaria} rg`,
       'n 51 284 m 544.2756 284 l 549.2508 284 553.2756 288.0248 553.2756 293 c 553.2756 410 l 553.2756 414.9752 549.2508 419 544.2756 419 c 51 419 l 46.0248 419 42 414.9752 42 410 c 42 293 l 42 288.0248 46.0248 284 51 284 c h f*',
       '1 1 1 rg',
@@ -669,9 +692,10 @@ export class VoucherComponent implements OnInit {
       `BT 1 0 0 1 328 395 Tm /F2 9 Tf (${escPdf('TOTAL DA RESERVA')}) Tj ET`,
       '1 1 1 rg',
       `BT 1 0 0 1 328 359 Tm /F2 25 Tf (${escPdf(brl(dados.valores.total_reserva))}) Tj ET`,
-      `BT 1 0 0 1 328 324 Tm /F1 9 Tf (${escPdf(extrasPartes.join(' '))}) Tj ET`,
+      ...(detalhes.length > 3 ? [extrasPartes[0], 'Ajustes na página seguinte'] : detalhes).map((linha, i) =>
+        `BT 1 0 0 1 328 ${341 - i * 14} Tm /F1 12 Tf (${escPdf(linha)}) Tj ET`),
       '1 1 1 rg',
-      `BT 1 0 0 1 328 307 Tm /F1 8.5 Tf (${escPdf(saldoLinha)}) Tj ET`,
+      `BT 1 0 0 1 328 295 Tm /F2 12 Tf (${escPdf(saldoLinha)}) Tj ET`,
       `${secundaria} rg`,
       `BT 1 0 0 1 42 246 Tm /F2 10 Tf (${escPdf('CAFÉ DA MANHÃ E HORÁRIOS')}) Tj ET`,
       '.341176 .439216 .47451 rg',
@@ -701,9 +725,9 @@ export class VoucherComponent implements OnInit {
 
     anexos.forEach((pagina, i) => {
       const conteudo = [
-        `BT 1 0 0 1 42 790 Tm /F2 12 Tf (Acompanhantes | ${i + 2}/${1 + anexos.length}) Tj ET`,
+        `BT 1 0 0 1 42 790 Tm /F2 12 Tf (Voucher | ${i + 2}/${1 + anexos.length}) Tj ET`,
         ...pagina.map((linha, j) =>
-          `BT 1 0 0 1 42 ${760 - j * 15} Tm /F1 9 Tf (${escPdf(linha)}) Tj ET`),
+          `BT 1 0 0 1 42 ${760 - j * 16} Tm /F1 12 Tf (${escPdf(linha)}) Tj ET`),
       ].join('\n');
       objs.push(
         `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.2756 841.8898] /Resources << /Font << /F1 6 0 R /F2 7 0 R >> >> /Contents ${10 + i * 2} 0 R >>`,
