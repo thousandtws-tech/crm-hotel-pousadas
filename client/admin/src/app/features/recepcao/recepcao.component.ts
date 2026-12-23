@@ -1,4 +1,5 @@
 // UI de recepcao — template, estilos e bindings. A lógica vive em recepcao.store.ts.
+import { ImportarReservasComponent } from './importar-reservas.component';
 import { Component } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink, RouterOutlet } from '@angular/router';
@@ -22,6 +23,7 @@ import { ReservaDrawerDirective } from '@shared/components/reserva-drawer.direct
 @Component({
   selector: 'app-recepcao',
   imports: [
+    ImportarReservasComponent,
     DatePipe,
     RouterLink,
     RouterOutlet,

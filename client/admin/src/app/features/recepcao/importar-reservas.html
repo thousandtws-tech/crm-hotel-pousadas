@@ -1,0 +1,98 @@
+<button type="button" (click)="janela.showModal()">Importar reservas</button>
+<dialog
+  #janela
+  aria-labelledby="titulo-importar"
+  (cancel)="ocupado() && $event.preventDefault()"
+  (close)="limpar(); texto.value = ''; link.value = ''; aba.value = ''"
+>
+  <header>
+    <h2 id="titulo-importar">Importar reservas do Sheets</h2>
+    <button type="button" [disabled]="!!ocupado()" (click)="janela.close()">Fechar</button>
+  </header>
+  @if (!tabela.length) {
+    <p>Copie os títulos e até 100 reservas. A ordem das colunas pode variar.</p>
+  }
+  <fieldset [hidden]="tabela.length > 0" [disabled]="!!ocupado()">
+    <div [hidden]="!admin">
+      <label
+        >Link ou ID do Google Sheets<input
+          #link
+          placeholder="https://docs.google.com/spreadsheets/…"
+      /></label>
+      <label>Nome da aba<input #aba placeholder="Primeira aba" /></label>
+    </div>
+    <label
+      >{{ admin ? 'Ou cole as células aqui' : 'Cole as células aqui' }}
+      <textarea
+        #texto
+        rows="5"
+        placeholder="Hóspede    Quarto    Entrada    Saída    Pessoas    Diária"
+      ></textarea>
+    </label>
+    <button class="primario" (click)="analisar(texto.value, link.value, aba.value)">
+      Identificar colunas
+    </button>
+  </fieldset>
+  @if (tabela.length && !finalizado) {
+    <fieldset [disabled]="!!ocupado()">
+      <p>
+        Cabeçalho na linha {{ indice + 1 }}. Confira as colunas. Use hóspedes cadastrados e datas
+        com ano. Sem diária, vale a tarifa do sistema.
+      </p>
+      <div class="grade">
+        @for (k of chaves; track k) {
+          <label
+            >{{ campos[k][0] }}
+            <select #col (change)="mapear(k, col.value)">
+              <option value="" [selected]="mapa[k] == null">Ignorar</option>
+              @for (cab of tabela[indice]; track $index) {
+                <option [value]="$index" [selected]="mapa[k] === $index">
+                  {{ $index + 1 }} · {{ cab }}
+                </option>
+              }
+            </select>
+          </label>
+        }
+      </div>
+      <button (click)="revisar()">Conferir reservas</button>
+    </fieldset>
+  }
+  @if (erro()) {
+    <p role="alert">{{ erro() }}</p>
+  }
+  @if (ocupado()) {
+    <p role="status">{{ ocupado() }}</p>
+  }
+  @if (linhas().length) {
+    <h3>{{ finalizado ? 'Resultado da importação' : 'Selecione as reservas para importar' }}</h3>
+    @for (l of linhas(); track l.numero) {
+      <label class="linha">
+        @if (l.input && !finalizado) {
+          <input
+            type="checkbox"
+            [checked]="l.marcada"
+            [disabled]="!!ocupado()"
+            (change)="l.marcada = !l.marcada"
+          />
+        }
+        <span
+          >Linha {{ l.numero }} · {{ l.detalhe }}<br /><strong>{{ l.estado }}</strong></span
+        >
+      </label>
+    }
+  }
+  @if (tabela.length) {
+    <footer>
+      <button [disabled]="!!ocupado()" (click)="limpar()">Voltar à planilha</button>
+      @if (linhas().length && !finalizado) {
+        <button
+          class="primario"
+          [disabled]="!!ocupado() || !selecionadas().length"
+          (click)="confirmar()"
+        >
+          Importar selecionadas ({{ selecionadas().length }})
+        </button>
+      }
+    </footer>
+  }
+</dialog>

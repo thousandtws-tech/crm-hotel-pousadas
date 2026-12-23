@@ -131,6 +131,10 @@ export class IntegracoesApi extends ApiHttp {
     });
   }
 
+  googleValores(id: string, range: string) {
+    return this.get<{ values?: string[][] }>('/integracoes/google/planilhas/valores', { id, range });
+  }
+
   googlePlanilhas() {
     return this.get<Record<string, unknown>>('/integracoes/google/planilhas');
   }
