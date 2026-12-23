@@ -16,6 +16,8 @@ import {
   sessaoZapi,
 } from './integracoes.const';
 
+import { InfiniteApi } from '../../modules/infinitepay.component';
+
 interface ProvedorGrupo {
   provedor: M.ProvedorIntegracao;
   producao: M.IntegracaoView | null;
@@ -68,6 +70,13 @@ function normalizarBusca(texto: string): string {
 @Directive()
 export abstract class IntegracoesStore implements OnInit {
   private readonly api = inject(IntegracoesApi);
+  private readonly infinite = inject(InfiniteApi);
+  protected readonly checkoutAtivo = signal<boolean | null>(null);
+  protected readonly exibirInfinite = computed(() =>
+    !this.apenasAtencao() && (!this.categoria() || this.categoria() === 'pagamento') &&
+    'infinitepay infinite pay pagamentos checkout pix cartão reservas comandas'.includes(normalizarBusca(this.busca()))
+  );
+  protected readonly totalVisivel = computed(() => this.gruposFiltrados().length + Number(this.exibirInfinite()));
   private readonly notify = inject(NotifyService);
   private readonly tour = inject(TourService);
 
@@ -95,7 +104,7 @@ export abstract class IntegracoesStore implements OnInit {
   });
 
   protected readonly categorias = computed(() =>
-    ORDEM_CATEGORIA.filter((c) => this.grupos().some((g) => CATEGORIA_PROVEDOR[g.provedor] === c)),
+    ORDEM_CATEGORIA.filter((c) => c === 'pagamento' || this.grupos().some((g) => CATEGORIA_PROVEDOR[g.provedor] === c)),
   );
   protected readonly rotuloCategoria = ROTULO_CATEGORIA;
 
@@ -123,13 +132,13 @@ export abstract class IntegracoesStore implements OnInit {
         rotulo: ROTULO_CATEGORIA[categoria],
         grupos: this.gruposFiltrados().filter((g) => CATEGORIA_PROVEDOR[g.provedor] === categoria),
       }))
-      .filter((s) => s.grupos.length > 0),
+      .filter((s) => s.grupos.length > 0 || (s.categoria === 'pagamento' && this.exibirInfinite())),
   );
 
   protected readonly resumoProducao = computed(() => {
     const producao = this.grupos().map((g) => g.producao);
     return {
-      ativas: producao.filter((i) => i?.estado === 'ativa' && !this.requerAtencao(i)).length,
+      ativas: Number(this.checkoutAtivo() === true) + producao.filter((i) => i?.estado === 'ativa' && !this.requerAtencao(i)).length,
       atencao: producao.filter((i) => this.requerAtencao(i)).length,
     };
   });
@@ -166,6 +175,10 @@ export abstract class IntegracoesStore implements OnInit {
   }
 
   protected carregar(): void {
+    this.infinite.options().subscribe({
+      next: r => this.checkoutAtivo.set(r.ativo === true),
+      error: () => this.checkoutAtivo.set(null),
+    });
     this.carregando.set(true);
     this.falhou.set(false);
     this.api.listar().subscribe({

@@ -45,6 +45,7 @@ describe('IntegracoesComponent', () => {
   it('mostra skeletons enquanto carrega e cards depois', async () => {
     const fixture = TestBed.createComponent(IntegracoesComponent);
     fixture.detectChanges();
+    mock.expectOne(`${API}/publico/infinitepay`).flush({ativo:false});
     const el = fixture.nativeElement as HTMLElement;
 
     expect(el.querySelectorAll('.skel').length).toBeGreaterThan(0);
@@ -72,8 +73,9 @@ describe('IntegracoesComponent', () => {
     ]);
     await fixture.whenStable();
 
-    expect(el.querySelectorAll('.card-prov').length).toBe(3);
-    expect(el.querySelectorAll('.env-linha').length).toBe(6);
+    expect(el.querySelectorAll('.card-prov').length).toBe(4);
+    expect(el.querySelector('a[href="/pagamentos#infinitepay"]')?.textContent).toContain('Desativada');
+    expect(el.querySelectorAll('.env-linha').length).toBe(7);
     const texto = el.textContent ?? '';
     expect(texto).toContain('Stripe');
     expect(texto).toContain('PagBank');
@@ -91,6 +93,7 @@ describe('IntegracoesComponent', () => {
   it('agrupa Z-API em Comunicação com estado da sessão no card', async () => {
     const fixture = TestBed.createComponent(IntegracoesComponent);
     fixture.detectChanges();
+    mock.expectOne(`${API}/publico/infinitepay`).flush({ativo:false});
     const el = fixture.nativeElement as HTMLElement;
 
     mock.expectOne(`${API}/integracoes`).flush([
@@ -128,8 +131,8 @@ describe('IntegracoesComponent', () => {
     expect(texto).toContain('Comunicação');
     expect(texto).toContain('Z-API');
     expect(texto).toContain('WhatsApp Business');
-    expect(el.querySelectorAll('.card-prov').length).toBe(4);
-    expect(el.querySelectorAll('.env-linha').length).toBe(7);
+    expect(el.querySelectorAll('.card-prov').length).toBe(5);
+    expect(el.querySelectorAll('.env-linha').length).toBe(8);
     // Sessão conectada → pill + número; padrão é do WhatsApp, não do site.
     expect(texto).toContain('Conectado');
     expect(texto).toContain('5544999990000');
@@ -141,6 +144,7 @@ describe('IntegracoesComponent', () => {
   it('mostra "Aguardando pareamento" quando a sessão Z-API não está conectada', async () => {
     const fixture = TestBed.createComponent(IntegracoesComponent);
     fixture.detectChanges();
+    mock.expectOne(`${API}/publico/infinitepay`).flush({ativo:false});
     const el = fixture.nativeElement as HTMLElement;
 
     mock.expectOne(`${API}/integracoes`).flush([
@@ -163,6 +167,7 @@ describe('IntegracoesComponent', () => {
   it('oferece retry quando o carregamento falha', async () => {
     const fixture = TestBed.createComponent(IntegracoesComponent);
     fixture.detectChanges();
+    mock.expectOne(`${API}/publico/infinitepay`).flush({ativo:false});
     const el = fixture.nativeElement as HTMLElement;
 
     mock.expectOne(`${API}/integracoes`).flush('erro', { status: 500, statusText: 'Server Error' });
@@ -175,6 +180,7 @@ describe('IntegracoesComponent', () => {
   it('combina busca sem acentos, categoria e atenção apenas em produção', async () => {
     const fixture = TestBed.createComponent(IntegracoesComponent);
     fixture.detectChanges();
+    mock.expectOne(`${API}/publico/infinitepay`).flush({ativo:false});
     const el = fixture.nativeElement as HTMLElement;
 
     mock.expectOne(`${API}/integracoes`).flush([
@@ -216,6 +222,6 @@ describe('IntegracoesComponent', () => {
 
     el.querySelector<HTMLButtonElement>('.vazio-card button')!.click();
     await fixture.whenStable();
-    expect(el.querySelectorAll('.card-prov')).toHaveLength(3);
+    expect(el.querySelectorAll('.card-prov')).toHaveLength(4);
   });
 });

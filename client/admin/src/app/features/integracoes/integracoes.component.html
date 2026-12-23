@@ -2,7 +2,7 @@
   <header class="cab">
     <div class="cab-texto">
       <h1>Integrações</h1>
-      <a routerLink="/pagamentos" fragment="infinitepay">Configurar checkout InfinitePay em Pagamentos</a>
+
       <p>Conecte os serviços que sua hospedagem usa e acompanhe o status de cada integração.</p>
     </div>
     <button
@@ -71,10 +71,10 @@
         <div>
           <h2 id="catalogo-titulo">Catálogo de integrações</h2>
           <p role="status">
-            @if (gruposFiltrados().length === grupos().length) {
-              {{ grupos().length }} {{ grupos().length === 1 ? 'provedor' : 'provedores' }}
+            @if (totalVisivel() === (grupos().length + 1)) {
+              {{ (grupos().length + 1) }} {{ (grupos().length + 1) === 1 ? 'provedor' : 'provedores' }}
             } @else {
-              {{ gruposFiltrados().length }} de {{ grupos().length }} provedores
+              {{ totalVisivel() }} de {{ (grupos().length + 1) }} provedores
             }
           </p>
         </div>
@@ -118,7 +118,8 @@
         @for (sec of secoes(); track sec.categoria) {
           <section
             class="secao"
-            [class.secao-unitaria]="sec.grupos.length === 1"
+            [class.secao-unitaria]="sec.grupos.length === 1 && sec.categoria !== 'pagamento'"
+            [class.com-infinite]="sec.categoria === 'pagamento' && exibirInfinite()"
             [attr.aria-labelledby]="'categoria-' + sec.categoria"
           >
             <h3 class="secao-t" [id]="'categoria-' + sec.categoria">{{ sec.rotulo }}</h3>
@@ -189,18 +190,37 @@
                   </div>
                 </article>
               }
+              @if (sec.categoria === 'pagamento' && exibirInfinite()) {
+                <article class="card-prov" aria-labelledby="provedor-infinitepay">
+                  <header class="prov-cab">
+                    <div class="banner" data-provedor="infinitepay">
+                      <div class="marca" aria-hidden="true">InfinitePay</div>
+                    </div>
+                    <div class="prov-texto">
+                      <h4 id="provedor-infinitepay">InfinitePay</h4>
+                      <p>Checkout para reservas e comandas com Pix ou cartão</p>
+                    </div>
+                  </header>
+                  <div class="prov-linhas">
+                    <a class="env-linha" routerLink="/pagamentos" fragment="infinitepay">
+                      <span class="sr-provedor">InfinitePay</span>
+                      <span class="env">Produção</span>
+                      <span class="env-pills"><span class="pill" [class.pill-ok]="checkoutAtivo()">
+                        {{ checkoutAtivo() === null ? 'Status indisponível' : checkoutAtivo() ? 'Ativa' : 'Desativada' }}
+                      </span></span>
+                      <span class="env-acao">{{ checkoutAtivo() ? 'Gerenciar' : 'Configurar' }} <mat-icon>chevron_right</mat-icon></span>
+                    </a>
+                  </div>
+                </article>
+              }
             </div>
           </section>
         } @empty {
           <div class="vazio-card">
             <mat-icon>search_off</mat-icon>
-            @if (grupos().length) {
-              <h3>Nenhum provedor encontrado</h3>
-              <p>Experimente outro termo ou ajuste os filtros.</p>
-              <button class="botao" type="button" (click)="limparFiltros()">Limpar filtros</button>
-            } @else {
-              <h3>Nenhum provedor disponível</h3>
-            }
+            <h3>Nenhum provedor encontrado</h3>
+            <p>Experimente outro termo ou ajuste os filtros.</p>
+            <button class="botao" type="button" (click)="limparFiltros()">Limpar filtros</button>
           </div>
         }
       </div>

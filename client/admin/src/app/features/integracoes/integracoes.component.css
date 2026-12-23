@@ -628,4 +628,15 @@ select.botao {
   padding: 0;
   object-fit: cover;
   object-position: center 47%;
+}.banner[data-provedor='infinitepay'] { background: #e4f8dc; }
+.banner[data-provedor='infinitepay'] .marca {
+  display: grid;
+  place-items: center;
+  background: #16191b;
+  color: #bbff75;
+  font: 800 22px/1 system-ui, sans-serif;
+  letter-spacing: -1px;
+}
+@container (min-width: 1320px) {
+  .com-infinite .grade { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }

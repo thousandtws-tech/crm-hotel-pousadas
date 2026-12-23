@@ -38,7 +38,7 @@ interface Panel {
 }
 
 @Service()
-class InfiniteApi extends ApiHttp {
+export class InfiniteApi extends ApiHttp {
   options() {
     return this.get<{ ativo: boolean }>('/publico/infinitepay');
   }
@@ -119,7 +119,7 @@ class InfiniteApi extends ApiHttp {
     `,
   ],
   template: ` @if (painel() && permitido()) {
-      <details (toggle)="abrir($event)">
+      <details [open]="abrirPorLink" (toggle)="abrir($event)">
         <summary>InfinitePay · Cobranças e configuração</summary>
         @if (config(); as c) {
           <h3>Checkout Integrado</h3>
@@ -237,6 +237,7 @@ class InfiniteApi extends ApiHttp {
     <span role="status">{{ aviso() }}</span>`,
 })
 export class InfinitepayComponent implements OnInit {
+  readonly abrirPorLink = globalThis.location?.hash === '#infinitepay';
   readonly painel = input(false);
   readonly reserva = input<number>();
   readonly comanda = input<number>();

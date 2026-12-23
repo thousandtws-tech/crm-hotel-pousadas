@@ -145,7 +145,8 @@ test("catálogo abre as 14 integrações com navegação funcional e UX responsi
   await expect(page).not.toHaveURL(/\/login/);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/integracoes");
-  await expect(page.locator(".card-prov")).toHaveCount(casos.length);
+  await expect(page.locator(".card-prov")).toHaveCount(casos.length + 1);
+  await expect(page.locator('#provedor-infinitepay')).toBeVisible();
   for (const [provedor, , titulo, secao] of casos) {
     await test.step(provedor, async () => {
       await page
