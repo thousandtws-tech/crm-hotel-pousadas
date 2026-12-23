@@ -1,5 +1,6 @@
 // Lógica e estado de reserva-detail — separada da camada de UI (reserva-detail.component.ts).
 // O componente herda os membros; templates e comportamento não mudam.
+import { ClientesApi } from '@core/api/clientes.api';
 import { inject, signal, computed, input, output, OnInit, effect, Directive, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -127,6 +128,7 @@ export abstract class ReservaDetailStore implements OnInit {
   private readonly impressorasApi = inject(ImpressorasApi);
   private readonly pagamentosApi = inject(PagamentosApi);
   private readonly relatoriosApi = inject(RelatoriosApi);
+  private readonly clientesVoucher = inject(ClientesApi);
   private readonly reservasApi = inject(ReservasApi);
   private readonly comunicacaoApi = inject(ComunicacaoApi);
   private readonly tour = inject(TourService);
@@ -462,6 +464,7 @@ export abstract class ReservaDetailStore implements OnInit {
     this.estadoItens.set('carregando');
     this.adicionaisList.set([]);
     this.itensFrigobar.set([]);
+    this.fecharCopia();
     this.acompanhantes.set([]);
     this.fichas.set([]);
     this.comunicacoes.set([]);
@@ -903,6 +906,63 @@ export abstract class ReservaDetailStore implements OnInit {
     } catch {
       this.notify.aviso('Não foi possível copiar — selecione e copie manualmente.');
     }
+  }
+
+  protected readonly copiaAberta = signal(false);
+  protected readonly destinatario = signal<Acompanhante | null>(null);
+  protected readonly telefoneCopia = signal('');
+  protected readonly consultandoCopia = signal(false);
+  private consultaCopia = 0;
+  protected readonly numeroCopia = computed(() => {
+    const valor = this.telefoneCopia().trim();
+    if (!/^\+?[\d ().-]+$/.test(valor)) return '';
+    const n = valor.replace(/\D/g, '');
+    if (valor.startsWith('+') && !n.startsWith('55')) return /^[1-9]\d{7,14}$/.test(n) ? n : '';
+    const local = n.length > 11 && n.startsWith('55') ? n.slice(2) : n;
+    return /^[1-9]\d(?:9\d{8}|[2-5]\d{7})$/.test(local) ? '55' + local : '';
+  });
+
+  protected fecharCopia(): void {
+    this.copiaAberta.set(false);
+    this.selecionarCopia(0);
+  }
+
+  protected selecionarCopia(id: number): void {
+    const req = ++this.consultaCopia;
+    const a = this.acompanhantes().find(x => x.id === id && x.idreserva === this.r()?.id);
+    this.destinatario.set(a ?? null);
+    this.telefoneCopia.set('');
+    this.consultandoCopia.set(false);
+    const cpf = a?.doc_numero?.replace(/\D/g, '');
+    if (!a || a.doc_tipo !== 'cpf' || cpf?.length !== 11) return;
+    this.consultandoCopia.set(true);
+    this.clientesVoucher.listarClientes(cpf, 1, 2, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: pagina => {
+        if (req !== this.consultaCopia) return;
+        this.consultandoCopia.set(false);
+        const cliente = pagina.items[0];
+        if (pagina.total === 1 && cliente && cliente.id !== this.r()?.idcliente &&
+            cliente.cpf?.replace(/\D/g, '') === cpf &&
+            cliente.nome.trim().toLowerCase() === a.nome.trim().toLowerCase()) {
+          this.telefoneCopia.set(cliente.telefone ?? '');
+        }
+      },
+      error: () => {
+        if (req === this.consultaCopia) this.consultandoCopia.set(false);
+      },
+    });
+  }
+
+  protected abrirCopia(): void {
+    const a = this.destinatario();
+    const res = this.r();
+    const numero = this.numeroCopia();
+    const url = this.linkVoucher();
+    if (!a || !res || !numero || !url || this.consultandoCopia() ||
+        a.idreserva !== res.id || !this.acompanhantes().includes(a)) return;
+    const texto = `Olá, ${a.nome.trim().split(/\s+/)[0]}! Segue uma cópia do voucher da reserva nº ${res.id} na Pousada Espírito do Mar. ${url}`;
+    window.open('https://wa.me/' + numero + '?text=' + encodeURIComponent(texto), '_blank', 'noopener,noreferrer');
+    this.fecharCopia();
   }
 
   whatsappVoucher(): void {
@@ -1400,6 +1460,7 @@ export abstract class ReservaDetailStore implements OnInit {
   removerAcompanhante(a: Acompanhante): void {
     this.reservasApi.removerAcompanhante(a.id).subscribe({
       next: () => {
+        if (this.destinatario()?.id === a.id) this.fecharCopia();
         this.acompanhantes.update((xs) => xs.filter((x) => x.id !== a.id));
         this.notify.ok('Acompanhante removido.');
       },

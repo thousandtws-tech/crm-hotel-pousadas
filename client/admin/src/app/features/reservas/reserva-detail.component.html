@@ -439,7 +439,7 @@
       <div class="inner-card">
         <div class="inner-card-header spread">
           <h4>Voucher da reserva</h4>
-          <div class="fnrh-acoes">
+          <div class="fnrh-acoes voucher-acoes">
             <a class="btn-ghost" [href]="linkVoucher()" target="_blank" rel="noopener noreferrer">
               <mat-icon aria-hidden="true">print</mat-icon> Abrir voucher para imprimir
             </a>
@@ -454,6 +454,14 @@
             <button
               class="btn-ghost"
               type="button"
+              [attr.aria-expanded]="copiaAberta()"
+              (click)="copiaAberta() ? fecharCopia() : copiaAberta.set(true)"
+            >
+              <mat-icon>person</mat-icon> Enviar ao acompanhante
+            </button>
+            <button
+              class="btn-ghost"
+              type="button"
               title="Copia o link público do voucher"
               (click)="copiarLinkVoucher()"
             >
@@ -461,6 +469,37 @@
             </button>
           </div>
         </div>
+        @if (copiaAberta()) {
+          <section class="preck copia-voucher" aria-label="Cópia para o acompanhante">
+            @if (acompanhantes().length) {
+              <label>Acompanhante
+                <select class="input-inn" [value]="destinatario()?.id ?? 0" (change)="selecionarCopia(+$any($event.target).value)">
+                  <option value="0">Selecione o acompanhante</option>
+                  @for (a of acompanhantes(); track a.id) {
+                    <option [value]="a.id">{{ a.nome }}</option>
+                  }
+                </select>
+              </label>
+              @if (destinatario()) {
+                <label>WhatsApp com DDD
+                  <input class="input-inn" type="tel" autocomplete="off" maxlength="25" placeholder="(22) 99999-9999"
+                    [disabled]="consultandoCopia()" [value]="telefoneCopia()" (input)="telefoneCopia.set($any($event.target).value)" />
+                </label>
+                <button type="button" class="btn-ghost" [disabled]="!numeroCopia() || consultandoCopia()" (click)="abrirCopia()">
+                  <mat-icon>chat</mat-icon> Abrir WhatsApp
+                </button>
+                <span role="status">
+                  @if (consultandoCopia()) { Consultando cadastro… }
+                  @else if (numeroCopia()) { Confira o número +{{ numeroCopia() }} e a autorização do titular. O link dá acesso ao voucher e aos pedidos de cancelamento. }
+                  @else { Informe o telefone com DDD. Para outro país, inclua + e o código do país. }
+                </span>
+              }
+            } @else {
+              <span>Cadastre o acompanhante nesta reserva para enviar uma cópia.</span>
+            }
+            <button type="button" class="btn-ghost" (click)="fecharCopia()">Fechar</button>
+          </section>
+        }
         <div class="preck">
           <span class="preck-st">
             <mat-icon>confirmation_number</mat-icon>

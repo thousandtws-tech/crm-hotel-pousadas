@@ -97,3 +97,37 @@ test('QA5 detalhe: falha de consumo não é uma lista vazia; retry resolve', asy
   await detalhe.getByRole('button', {name: 'Tentar novamente', exact: true}).click();
   await expect(detalhe.getByText('Nenhum item consumido.')).toBeVisible();
 });
+test('Voucher único no celular limpa o telefone ao trocar de acompanhante', async ({page, baseURL}) => {
+  const { itens } = await preparar(page, baseURL!);
+  itens.liberar();
+  await page.setViewportSize({width: 390, height: 844});
+  await page.addInitScript(() => {
+    window.open = url => { document.body.dataset.destino = String(url); return null; };
+  });
+  await page.route('**/api/v1/reservas/70', route => route.fulfill({json: {...inicial, token_publico: 'voucher-teste'}}));
+  await page.route('**/api/v1/reservas/70/acompanhantes', route => route.fulfill({json: [
+    {id: 5, idreserva: 70, nome: 'Ana Teste', doc_tipo: 'cpf', doc_numero: '12345678909'},
+    {id: 6, idreserva: 70, nome: 'Bia Teste'},
+  ]}));
+  await page.route('**/api/v1/clientes?*', route => route.fulfill({json: {total: 1, items: [
+    {id: 4, nome: 'Ana Teste', cpf: '123.456.789-09', telefone: '22999998888'},
+  ]}}));
+  await page.goto('/recepcao/reserva/70');
+  await page.getByRole('button', {name: 'Enviar ao acompanhante'}).click();
+  const painel = page.getByRole('region', {name: 'Cópia para o acompanhante'});
+  const select = painel.getByRole('combobox');
+  const tel = painel.getByRole('textbox');
+  const abrir = painel.getByRole('button', {name: 'Abrir WhatsApp'});
+  await select.selectOption('5');
+  await expect(tel).toHaveValue('22999998888');
+  await select.selectOption('6');
+  await expect(tel).toHaveValue('');
+  await tel.fill('123');
+  await expect(abrir).toBeDisabled();
+  await tel.fill('(22) 99999-7777');
+  await abrir.click();
+  const destino = new URL((await page.locator('body').getAttribute('data-destino'))!);
+  expect(destino.pathname).toBe('/5522999997777');
+  expect(destino.searchParams.get('text')).toContain('Bia!');
+  expect(destino.searchParams.get('text')).toContain('voucher-teste');
+});

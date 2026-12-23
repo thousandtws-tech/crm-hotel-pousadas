@@ -552,6 +552,12 @@ table.plain td {
 }
 
 /* ---------- pré-check-in (ficha do hóspede via link) ---------- */
+.inner-card-header.spread:has(.voucher-acoes) { flex-wrap: wrap; gap: 8px; height: auto; }
+.voucher-acoes { flex-wrap: wrap; min-width: 0; }
+.preck.copia-voucher { padding: 14px; margin-bottom: 10px; align-items: flex-end; }
+.copia-voucher label { display: grid; gap: 5px; flex: 1 1 190px; min-width: 0; }
+.copia-voucher .input-inn { width: 100%; min-width: 0; }
+.copia-voucher span { flex: 1 1 80%; align-self: center; }
 .fnrh-acoes {
   display: flex;
   align-items: center;
