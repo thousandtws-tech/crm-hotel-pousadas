@@ -1,28 +1,51 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { isDeepStrictEqual as equal } from 'node:util';
 
-// Snapshot of the SQLx ledger, without connection details or customer data.
-const ledger = JSON.parse(readFileSync(new URL('./production-schema.json', import.meta.url)));
 const dir = new URL('../server/migrations/', import.meta.url);
-const files = readdirSync(dir).filter(f => /^\d+_.*\.sql$/.test(f));
-const issues = [];
-for (const [id, checksum] of Object.entries(ledger.sqlx)) {
-  const found = files.filter(f => Number(f.split('_')[0]) === Number(id));
-  if (found.length !== 1) {
-    issues.push('Missing or duplicate SQLx migration ' + id);
-    continue;
-  }
-  const sql = readFileSync(new URL(found[0], dir));
-  if (createHash('sha384').update(sql).digest('hex') !== checksum) {
-    issues.push('SQLx checksum mismatch ' + id);
-  }
+const read = name => readFileSync(new URL(name, dir), 'utf8');
+const manifest = JSON.parse(read('production-schema.json'));
+const local = {};
+for (const name of readdirSync(dir).filter(n => n.endsWith('.sql'))) {
+  const version = Number(name.split('_')[0]);
+  if (!Number.isInteger(version) || local[version]) throw Error('Invalid or duplicate migration ' + name);
+  local[version] = createHash('sha384').update(read(name)).digest('hex');
 }
-for (const {version} of ledger.external) {
-  if (!ledger.sqlx[version]) issues.push('Reconcile separately installed migration ' + version + ' before SQLx rollout');
-}
-if (issues.length) {
-  for (const issue of issues) console.error('::error::' + issue);
-  process.exitCode = 1;
-} else {
-  console.log('All recorded migrations match.');
+if (!equal(local, manifest.local) || !equal(manifest.extensions, {200:local[200],201:local[201]}))
+  throw Error('Migration files changed. Review both deployment histories.');
+console.log('Local SQL files verified:', Object.keys(local).length);
+const mode = process.argv[2];
+if (mode && !['--check-db','--apply-200'].includes(mode)) throw Error('Unknown mode');
+if (mode) {
+  const {default: pg} = await import('pg');
+  const url = new URL(process.env.DATABASE_URL_UNPOOLED);
+  if (!url.hostname.endsWith('.neon.tech') || url.hostname !== process.env.EXPECTED_NEON_HOST)
+    throw Error('Unexpected Neon endpoint');
+  url.searchParams.set('sslmode','verify-full');
+  const c = new pg.Client({connectionString:url.href});
+  await c.connect();
+  try {
+    const query = async (sql,args) => (await c.query(sql,args)).rows[0];
+    await c.query(mode === '--apply-200' ? 'BEGIN' : 'BEGIN READ ONLY');
+    await c.query("SET LOCAL lock_timeout='2s'; SET LOCAL statement_timeout='15s'");
+    if (mode === '--apply-200') {
+      await c.query('LOCK TABLE public._sqlx_migrations IN SHARE MODE');
+      await c.query('LOCK TABLE public.infinitepay_schema_history IN SHARE ROW EXCLUSIVE MODE');
+      const {history,clean} = await query("SELECT jsonb_object_agg(version::text,encode(checksum,'hex')) history, bool_and(success) clean FROM public._sqlx_migrations");
+      if (!clean || !equal(history,manifest.sqlx)) throw Error('Unexpected SQLx history');
+      const {extensions} = await query("SELECT jsonb_object_agg(version::text,checksum) extensions FROM public.infinitepay_schema_history");
+      if (equal(extensions, {201:local[201]})) {
+        await c.query(read('0200_cliente_provisorio_recepcao.sql'));
+        await c.query('INSERT INTO public.infinitepay_schema_history(version,checksum) VALUES(200,$1)',[local[200]]);
+        console.log('Applied 200 in transaction');
+      } else if (!equal(extensions,manifest.extensions)) throw Error('Unexpected extension history');
+    }
+    const row = await query(read('../crates/infrastructure/src/persistence/verify-neon.sql'),[manifest]);
+    if (Object.values(row)[0] !== true) throw Error('Neon schema mismatch');
+    await c.query('COMMIT');
+    console.log('Verified SQLx history, extensions 200/201 and schema');
+  } catch (error) {
+    await c.query('ROLLBACK');
+    throw error;
+  } finally { await c.end(); }
 }
