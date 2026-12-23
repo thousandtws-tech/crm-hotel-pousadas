@@ -155,6 +155,8 @@ export interface PrecoDia {
 }
 
 export interface RemanejarInput {
+  quantidade_hospedes?: number;
+  obs?: string;
   idacomodacao: number;
   entradaprevista: string;
   saidaprevista: string;

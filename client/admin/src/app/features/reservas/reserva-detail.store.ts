@@ -207,6 +207,83 @@ export abstract class ReservaDetailStore implements OnInit {
     this.estadoContas() === 'pronto' && this.estadoFormas() === 'pronto' && this.contas().length > 0,
   );
   protected readonly recebArquivo = signal<File | null>(null);
+  protected readonly edicao = this.fb.nonNullable.group({
+    idacomodacao: [0, Validators.min(1)],
+    entradaprevista: ['', Validators.required],
+    saidaprevista: ['', Validators.required],
+    quantidade_hospedes: [1, [Validators.required, Validators.min(1), Validators.pattern(/^[0-9]+$/)]],
+    obs: [''],
+  });
+  protected readonly editando = signal(false);
+  protected readonly opcoesEdicao = signal<{id:number; nome:string; numero:number}[]>([]);
+  protected readonly consultaEdicao = signal('');
+  private buscaEdicao?: Subscription;
+
+  protected abrirEdicao(): void {
+    const r = this.r();
+    if (!r || r.status !== 'p' || this.enviando()) return;
+    this.edicao.reset({
+      idacomodacao: r.idacomodacao, entradaprevista: r.entradaprevista,
+      saidaprevista: r.saidaprevista, quantidade_hospedes: r.quantidade_hospedes,
+      obs: r.obs ?? '',
+    });
+    this.editando.set(true);
+    this.invalidarQuartos();
+  }
+
+  protected invalidarQuartos(): void {
+    this.buscaEdicao?.unsubscribe();
+    this.opcoesEdicao.set([]);
+    this.consultaEdicao.set('');
+    this.edicao.controls.idacomodacao.setValue(this.r()?.idacomodacao ?? 0);
+  }
+
+  protected periodoInvalido(): boolean {
+    const v = this.edicao.getRawValue();
+    return v.saidaprevista <= v.entradaprevista;
+  }
+
+  protected buscarQuartos(): void {
+    if (this.edicao.invalid || this.periodoInvalido()) return;
+    this.invalidarQuartos();
+    const v = this.edicao.getRawValue();
+    this.consultaEdicao.set('Consultando…');
+    this.buscaEdicao = this.reservasApi.disponibilidade(v.entradaprevista, v.saidaprevista, undefined, v.quantidade_hospedes)
+      .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: d => {
+          const opcoes = d.acomodacoes.filter(q => q.id !== v.idacomodacao);
+          this.opcoesEdicao.set(opcoes);
+          this.consultaEdicao.set(opcoes.length ? 'Escolha o quarto na lista.' : 'Nenhum outro quarto disponível.');
+        },
+        error: () => this.consultaEdicao.set('Não foi possível consultar os quartos. Tente novamente.'),
+      });
+  }
+
+  protected salvarEdicao(): void {
+    const r = this.r();
+    if (!this.editando() || !r || r.status !== 'p' || this.enviando() || this.edicao.invalid || this.periodoInvalido()) return;
+    const v = this.edicao.getRawValue();
+    this.enviando.set(true);
+    this.reservasApi.remanejar(r.id, v).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: salva => {
+        if (this.id() !== r.id) return;
+        this.enviando.set(false);
+        if (salva.quantidade_hospedes !== v.quantidade_hospedes || (salva.obs ?? '').trim() !== v.obs.trim()) {
+          this.notify.aviso('Confira a reserva. Nem todos os campos foram atualizados.');
+        } else {
+          this.notify.ok('Reserva atualizada.');
+        }
+        this.editando.set(false);
+        this.recarregar();
+      },
+      error: e => {
+        if (this.id() !== r.id) return;
+        this.enviando.set(false);
+        this.notify.erro(e);
+      },
+    });
+  }
+
   protected readonly recebForm = this.fb.group({
     valor: [null as number | null, [Validators.required, Validators.min(0.01)]],
     idconta_financeira: [0, [Validators.required, Validators.min(1)]],
@@ -376,6 +453,8 @@ export abstract class ReservaDetailStore implements OnInit {
     this.leituraPix?.unsubscribe();
     this.id.set(id);
     this.r.set(null);
+    this.editando.set(false);
+    this.buscaEdicao?.unsubscribe();
     this.modal.set(null);
     this.enviando.set(false);
     this.leituraItens?.unsubscribe();

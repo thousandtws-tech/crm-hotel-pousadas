@@ -64,6 +64,37 @@ describe('Detalhe da reserva e recebimentos', () => {
   });
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
+  it('edita apenas pendentes e descarta as alterações ao cancelar', () => {
+    s.r.set({...quarto, status:'i'});
+    s.abrirEdicao();
+    expect(s.editando()).toBe(false);
+    s.r.set({...quarto, quantidade_hospedes:2, obs:'Original'});
+    s.abrirEdicao();
+    expect(s.editando()).toBe(true);
+    s.edicao.patchValue({obs:'Teste', saidaprevista: quarto.entradaprevista});
+    expect(s.periodoInvalido()).toBe(true);
+    s.salvarEdicao();
+    s.editando.set(false);
+    s.salvarEdicao();
+    s.abrirEdicao();
+    expect(s.edicao.getRawValue().obs).toBe('Original');
+  });
+
+  it('salva os campos na mesma reserva e recarrega o detalhe', () => {
+    s.id.set(1);
+    s.r.set({...quarto, quantidade_hospedes:2, obs:'Original'});
+    s.notify.ok = vi.fn();
+    const recarregar = vi.spyOn(s, 'recarregar').mockImplementation(() => {});
+    s.abrirEdicao();
+    s.edicao.patchValue({idacomodacao:11, obs:'', quantidade_hospedes:3, saidaprevista:'2026-12-15'});
+    s.salvarEdicao();
+    const req = TestBed.inject(HttpTestingController).expectOne(r=>r.url.endsWith('/reservas/1/remanejar'));
+    expect(req.request.body).toEqual({idacomodacao:11, entradaprevista:quarto.entradaprevista, saidaprevista:'2026-12-15', quantidade_hospedes:3, obs:''});
+    req.flush({id:1,...req.request.body});
+    expect(s.editando()).toBe(false);
+    expect(recarregar).toHaveBeenCalledOnce();
+  });
+
   it('calcula diárias, extras, desconto e saldo sem deixar valores negativos', () => {
     expect(s.diarias()).toBe(0);
     expect(s.totalFinal()).toBe(0);

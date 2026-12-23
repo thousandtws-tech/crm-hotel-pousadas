@@ -42,12 +42,59 @@
     }
     <!-- ===== Dados da reserva ===== -->
     <div class="inner-card">
-      <div class="inner-card-header">
-        <h4>
-          Dados da reserva Nº <b>&nbsp;{{ res.id }}</b>
-        </h4>
+      <div class="inner-card-header spread">
+        <h4>Dados da reserva Nº <b>&nbsp;{{ res.id }}</b></h4>
+        @if (res.status === 'p' && !editando()) {
+          <button type="button" class="btn-ghost" (click)="abrirEdicao()"
+            [disabled]="enviando() || atualizandoReserva() || erroReserva()">
+            <mat-icon aria-hidden="true">edit</mat-icon> Editar
+          </button>
+        }
       </div>
       <div class="inner-card-body">
+        @if (editando() && res.status === 'p') {
+          <form [formGroup]="edicao" (ngSubmit)="salvarEdicao()">
+            <fieldset style="border:0;padding:0;margin:0;min-width:0" [disabled]="enviando()">
+              <legend class="sec">{{ res.cliente_nome }}</legend>
+              <div class="fgrid">
+                <label class="f c6">Entrada prevista
+                  <input class="input-inn" type="date" formControlName="entradaprevista" (input)="invalidarQuartos()" />
+                </label>
+                <label class="f c6">Saída prevista
+                  <input class="input-inn" type="date" formControlName="saidaprevista" (input)="invalidarQuartos()" />
+                </label>
+                @if (periodoInvalido()) {
+                  <p role="alert" class="f c12">A saída deve ser posterior à entrada.</p>
+                }
+                <label class="f c6">Quantidade de hóspedes
+                  <input class="input-inn" type="number" min="1" step="1" formControlName="quantidade_hospedes" (input)="invalidarQuartos()" />
+                </label>
+                <label class="f c6">Quarto
+                  <select class="input-inn" formControlName="idacomodacao">
+                    <option [ngValue]="res.idacomodacao">{{ res.acomodacao_numero }} · {{ res.acomodacao_nome }} (atual)</option>
+                    @for (q of opcoesEdicao(); track q.id) {
+                      <option [ngValue]="q.id">{{ q.numero }} · {{ q.nome }}</option>
+                    }
+                  </select>
+                </label>
+                <div class="f c12">
+                  <button type="button" class="btn-ghost" (click)="buscarQuartos()" [disabled]="edicao.invalid || periodoInvalido()">Buscar outros quartos disponíveis</button>
+                  <span role="status">{{ consultaEdicao() }}</span>
+                </div>
+                <label class="f c12">Observação
+                  <textarea class="input-inn" rows="3" formControlName="obs"></textarea>
+                </label>
+                <p class="f c12 muted">A diária de R$ {{ num(res.valordiaria) | number:'1.2-2' }} será mantida. Alterar as datas pode mudar o total e o saldo do voucher.</p>
+              </div>
+              <div class="acoes">
+                <button class="btn-ghost" type="button" (click)="editando.set(false)">Cancelar edição</button>
+                <button class="btn-primary" type="submit" [disabled]="edicao.invalid || periodoInvalido() || edicao.pristine">
+                  {{ enviando() ? 'Salvando…' : 'Salvar alterações' }}
+                </button>
+              </div>
+            </fieldset>
+          </form>
+        } @else {
         <div class="head-row">
           <div class="badges">
             @if (comConsumo()) {
@@ -176,6 +223,7 @@
             </div>
           </div>
         </div>
+        }
       </div>
     </div>
 
