@@ -972,6 +972,11 @@ impl AutomacaoRepository for PgAutomacaoRepository {
             "SELECT r.id AS idreserva, r.status, r.criado_em,
                     r.entradaprevista, r.saidaprevista, r.quantidade_hospedes, r.obs,
                     r.valordiaria, r.early_checkin, r.late_checkout, r.fnrh_hospede,
+                    (SELECT string_agg(trim(ac.nome) ||
+                          coalesce(' (' || nullif(trim(ac.parentesco), '') || ')', ''),
+                          '; ' ORDER BY ac.id)
+                     FROM reserva_acompanhante ac
+                     WHERE ac.idreserva = r.id AND trim(ac.nome) <> '') AS acompanhantes_reserva,
                     c.nome AS cliente_nome, c.email AS cliente_email, c.telefone AS cliente_telefone,
                     c.cpf AS cliente_cpf, c.data_nascimento AS cliente_nascimento,
                     a.nome AS acomodacao_nome, a.capacidade AS acomodacao_capacidade,

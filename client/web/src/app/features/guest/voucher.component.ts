@@ -557,6 +557,15 @@ export class VoucherComponent implements OnInit {
       tituloFull.length <= 41 ? tituloFull : `${tituloFull.slice(0, 40).trimEnd()}…`;
     const resumoLinha = `${hospTxt}  |  ${acomNome}  |  Quarto ${quartoNum}  |  ${pagTxt}`;
 
+    const nomes = dados.hospede.acompanhantes?.trim();
+    const linhas = nomes
+      ? ('Acompanhantes: ' + nomes.replace(/\s+/g, ' ')).match(/.{1,60}(?:\s+|$)|.{1,60}/gu) ?? []
+      : [];
+    const anexos: string[][] = [];
+    if (linhas.length > 2) {
+      for (let i = 0; i < linhas.length; i += 48) anexos.push(linhas.slice(i, i + 48));
+    }
+    const resumo = anexos.length ? ['Acompanhantes: consulte a página seguinte.'] : linhas;
     const stream = [
       '1 0 0 1 0 0 cm',
       'q',
@@ -602,6 +611,8 @@ export class VoucherComponent implements OnInit {
       'n 42 476 m 553.2756 476 l S',
       '.341176 .439216 .47451 rg',
       `BT 1 0 0 1 42 454 Tm /F1 9.5 Tf (${escPdf(notaTitular)}) Tj ET`,
+      ...resumo.map((linha, i) =>
+        `BT 1 0 0 1 42 ${441 - i * 12} Tm /F1 9 Tf (${escPdf(linha)}) Tj ET`),
       `${primaria} rg`,
       'n 51 284 m 544.2756 284 l 549.2508 284 553.2756 288.0248 553.2756 293 c 553.2756 410 l 553.2756 414.9752 549.2508 419 544.2756 419 c 51 419 l 46.0248 419 42 414.9752 42 410 c 42 293 l 42 288.0248 46.0248 284 51 284 c h f*',
       '1 1 1 rg',
@@ -634,12 +645,12 @@ export class VoucherComponent implements OnInit {
       `${primaria} rg`,
       `BT 1 0 0 1 42 51 Tm /F2 ${Math.min(9, 370 / (pousada.length * 0.68)).toFixed(1)} Tf (${escPdf(pousada.toUpperCase())}) Tj ET`,
       '.341176 .439216 .47451 rg',
-      `BT 1 0 0 1 429.1582 51 Tm /F1 8.5 Tf (${escPdf('Voucher de hospedagem | 1/1')}) Tj ET`,
+      `BT 1 0 0 1 429.1582 51 Tm /F1 8.5 Tf (${escPdf('Voucher de hospedagem | 1/' + (1 + anexos.length))}) Tj ET`,
     ].join('\n');
 
     const objs = [
       '<< /Type /Catalog /Pages 2 0 R >>',
-      '<< /Type /Pages /Kids [5 0 R] /Count 1 >>',
+      `<< /Type /Pages /Kids [5 0 R ${anexos.map((_, i) => `${9 + i * 2} 0 R`).join(' ')}] /Count ${1 + anexos.length} >>`,
       logo?.objeto ?? `<< /Type /XObject /Subtype /Image /Width 1081 /Height 1080 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 4 0 R /Filter [/ASCII85Decode /FlateDecode] /Length ${LOGO_RGB_A85.length} >>\nstream\n${LOGO_RGB_A85}\nendstream`,
       logo ? 'null' : `<< /Type /XObject /Subtype /Image /Width 1081 /Height 1080 /ColorSpace /DeviceGray /Decode [0 1] /BitsPerComponent 8 /Filter [/ASCII85Decode /FlateDecode] /Length ${LOGO_MASK_A85.length} >>\nstream\n${LOGO_MASK_A85}\nendstream`,
       '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.2756 841.8898] /Resources << /Font << /F1 6 0 R /F2 7 0 R >> /XObject << /Logo 3 0 R >> >> /Contents 8 0 R >>',
@@ -647,6 +658,18 @@ export class VoucherComponent implements OnInit {
       '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
       `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
     ];
+
+    anexos.forEach((pagina, i) => {
+      const conteudo = [
+        `BT 1 0 0 1 42 790 Tm /F2 12 Tf (Acompanhantes | ${i + 2}/${1 + anexos.length}) Tj ET`,
+        ...pagina.map((linha, j) =>
+          `BT 1 0 0 1 42 ${760 - j * 15} Tm /F1 9 Tf (${escPdf(linha)}) Tj ET`),
+      ].join('\n');
+      objs.push(
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.2756 841.8898] /Resources << /Font << /F1 6 0 R /F2 7 0 R >> >> /Contents ${10 + i * 2} 0 R >>`,
+        `<< /Length ${conteudo.length} >>\nstream\n${conteudo}\nendstream`,
+      );
+    });
 
     let pdf = '%PDF-1.4\n';
     const offsets: number[] = [0];

@@ -1183,9 +1183,15 @@ impl ComunicacaoService {
             StatusReserva::Finalizada => "Finalizada",
         };
 
-        // Acompanhantes/observações da pré-ficha (json livre do FNRH).
+        // O cadastro da reserva prevalece sobre o texto livre da pré-ficha.
         let fnrh = d.fnrh_hospede.unwrap_or(serde_json::Value::Null);
-        let acompanhantes = fnrh["acompanhantes"].as_str().map(|s| s.trim().to_string());
+        let acompanhantes = d.acompanhantes_reserva.or_else(|| {
+            fnrh["acompanhantes"]
+                .as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned)
+        });
         let observacoes = fnrh["observacoes"]
             .as_str()
             .map(|s| s.trim().to_string())

@@ -460,6 +460,7 @@ pub struct VoucherDados {
     pub early_checkin: bool,
     pub late_checkout: bool,
     pub fnrh_hospede: Option<serde_json::Value>,
+    pub acompanhantes_reserva: Option<String>,
     // hóspede titular
     pub cliente_nome: String,
     pub cliente_email: Option<String>,
