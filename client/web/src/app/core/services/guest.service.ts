@@ -98,14 +98,7 @@ export interface VoucherInfo {
     site: string | null;
     endereco: string;
   };
-  hospede: {
-    nome: string;
-    nascimento: string | null;
-    documento: string | null;
-    telefone: string | null;
-    email: string | null;
-    acompanhantes: string | null;
-  };
+  hospede: { nome: string };
   acomodacao: {
     nome: string | null;
     capacidade: number | null;
@@ -132,7 +125,8 @@ export interface VoucherInfo {
     checkout: string | null;
     cafe: string | null;
     info_servicos: string | null;
-    politica_cancelamento: { faixas?: { ate_dias: number; pct: number }[] } | null;
+    orientacoes?: string[];
+    pagamento?: string[];
   };
 }
 
@@ -193,6 +187,10 @@ export class GuestService {
   }
 
   /** Voucher da reserva — dados completos do documento (token opaco). */
+  pedidoVoucher(token: string, arrependimento: boolean) {
+    return this.http.post<{protocolo: string}>(`${this.base}/voucher/${encodeURIComponent(token)}/solicitacao`, {arrependimento});
+  }
+
   voucher(token: string): Observable<VoucherInfo> {
     return this.http.get<VoucherInfo>(`${this.base}/voucher/${token}`);
   }

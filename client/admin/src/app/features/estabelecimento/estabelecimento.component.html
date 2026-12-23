@@ -384,11 +384,11 @@
           </label>
           <div class="grid-3">
             <label class="lbl">
-              Reembolso integral até (dias antes)
+              Faixa 1 · antecedência mínima (dias)
               <input class="input-inn" type="number" min="0" formControlName="pol1_dias" />
             </label>
             <label class="lbl">
-              Reembolso parcial até (dias antes)
+              Faixa 2 · antecedência mínima (dias)
               <input class="input-inn" type="number" min="0" formControlName="pol2_dias" />
             </label>
             <label class="lbl">
@@ -398,14 +398,39 @@
           </div>
           <div class="grid-3">
             <label class="lbl">
-              % reembolso integral
+              Reembolso da faixa 1 (%)
               <input class="input-inn" type="number" min="0" max="100" formControlName="pol1_pct" />
             </label>
             <label class="lbl">
-              % reembolso parcial
+              Reembolso da faixa 2 (%)
               <input class="input-inn" type="number" min="0" max="100" formControlName="pol2_pct" />
             </label>
-            <span class="hint">Faixas por proximidade do check-in (CDC art. 49).</span>
+            <span class="hint">Antes do check-in, a faixa 2 vai até o início da faixa 1. Abaixo da faixa 2, vale o percentual final.</span>
+          </div>
+          <h4>Condições dos vouchers</h4>
+          <p class="hint">Informações públicas, inclusive ao reabrir vouchers antigos. Preencha somente condições gerais já comunicadas. Não inclua dados pessoais. As faixas só aparecem com a base definida. O arrependimento legal tem regra própria.</p>
+          <div class="grid-2">
+            <label class="lbl">Vencimento do saldo
+              <textarea rows="3" class="input-inn" maxlength="500" formControlName="voucher_saldo"></textarea>
+            </label>
+            <label class="lbl">Formas de pagamento aceitas
+              <textarea rows="3" class="input-inn" maxlength="500" formControlName="voucher_meios"></textarea>
+            </label>
+            <label class="lbl">Base de cálculo do reembolso
+              <textarea rows="3" class="input-inn" maxlength="500" formControlName="voucher_base"></textarea>
+            </label>
+            <label class="lbl">Forma e prazo da devolução contratual
+              <textarea rows="3" class="input-inn" maxlength="500" formControlName="voucher_devolucao"></textarea>
+            </label>
+            <label class="lbl">Regra de não comparecimento
+              <textarea rows="3" class="input-inn" maxlength="500" formControlName="voucher_ausencia"></textarea>
+            </label>
+            <label class="lbl">Canal para cancelamento e reembolso
+              <textarea rows="3" class="input-inn" maxlength="500" formControlName="voucher_canal"></textarea>
+            </label>
+            <label class="lbl">Cortesia infantil (idade, limite por quarto e compartilhamento da cama)
+              <textarea rows="3" class="input-inn" maxlength="500" formControlName="voucher_cortesia"></textarea>
+            </label>
           </div>
         </fieldset>
         <div class="end">

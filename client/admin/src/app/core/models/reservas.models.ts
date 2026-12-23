@@ -127,11 +127,11 @@ export interface Reserva {
 
 export interface VoucherEstadia {
  reserva: {id:number; entrada:string; saida:string; status:string; hospedes:number; noites:number};
- estabelecimento:{nome:string|null; endereco:string; telefone:string|null};
- hospede:{nome:string; acompanhantes:string|null};
+ estabelecimento:{nome:string|null; endereco:string; telefone:string|null; cnpj?:string|null; celular?:string|null; email?:string|null};
+ hospede:{nome:string};
  acomodacao:{nome:string|null; quarto:string|null};
  valores:{total_reserva:number | string; total_pago:number | string; saldo:number | string};
- condicoes:{checkin:string|null; checkout:string|null};
+ condicoes:{checkin:string|null; checkout:string|null; cafe?:string|null; orientacoes?:string[]; pagamento?:string[]};
 }
 
 export interface ReservaResumo {

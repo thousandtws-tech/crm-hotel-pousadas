@@ -707,11 +707,37 @@ impl ReservaService {
         let est = self.estabelecimentos.obter().await?;
         Ok(match est {
             Some(e) => crate::dto::reservas::RegrasPublicas {
+                oferta: Some({
+                    let endereco = self.estabelecimentos.obter_endereco().await?.map(|end| {
+                        [
+                            end.logradouro,
+                            end.numero,
+                            end.complemento,
+                            end.bairro,
+                            end.cidade,
+                            end.cep,
+                        ]
+                        .into_iter()
+                        .flatten()
+                        .filter(|v| !v.trim().is_empty())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                    });
+                    let termos = &e.politica_cancelamento["voucher"];
+                    serde_json::json!({
+                      "nome": e.razao_social.as_deref().unwrap_or(super::comunicacao::EMISSOR_VOUCHER),
+                      "cnpj": e.cnpj.as_deref().or_else(|| e.razao_social.is_none().then_some(super::comunicacao::CNPJ_VOUCHER)), "email": e.email,
+                      "telefone": e.telefone, "celular": e.celular, "endereco": endereco.as_deref().filter(|s| !s.is_empty()).unwrap_or(super::comunicacao::ENDERECO_VOUCHER),
+                      "orientacoes": super::comunicacao::orientacoes_voucher(Some(&e.politica_cancelamento),e.info_servicos.as_deref()),
+                      "meios": termos["meios"].as_str(), "saldo": termos["saldo"].as_str(),
+                    })
+                }),
                 temporada_alta: e.janelas_alta_temporada(),
                 taxa_early: e.taxa_early,
                 taxa_late: e.taxa_late,
             },
             None => crate::dto::reservas::RegrasPublicas {
+                oferta: None,
                 temporada_alta: vec![],
                 taxa_early: Decimal::ZERO,
                 taxa_late: Decimal::ZERO,

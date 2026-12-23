@@ -214,7 +214,28 @@ impl EstabelecimentoService {
                             .then(|| serde_json::json!({"ate_dias": dias.max(0), "pct": pct}))
                     })
                     .collect();
-                serde_json::json!({"faixas": faixas})
+                let mut voucher = serde_json::Map::new();
+                for campo in [
+                    "saldo",
+                    "meios",
+                    "base",
+                    "devolucao",
+                    "ausencia",
+                    "canal",
+                    "cortesia",
+                ] {
+                    if let Some(texto) = p["voucher"][campo]
+                        .as_str()
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                    {
+                        voucher.insert(
+                            campo.to_owned(),
+                            serde_json::Value::String(texto.chars().take(500).collect()),
+                        );
+                    }
+                }
+                serde_json::json!({"faixas": faixas, "voucher":voucher})
             }),
             retencao_dados_anos: input.retencao_dados_anos.map(|a| a.clamp(1, 30)),
             dpo_email: input

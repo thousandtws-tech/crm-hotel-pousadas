@@ -1183,21 +1183,39 @@ impl ComunicacaoService {
             StatusReserva::Finalizada => "Finalizada",
         };
 
-        // O cadastro da reserva prevalece sobre o texto livre da pré-ficha.
-        let fnrh = d.fnrh_hospede.unwrap_or(serde_json::Value::Null);
-        let acompanhantes = d.acompanhantes_reserva.or_else(|| {
-            fnrh["acompanhantes"]
-                .as_str()
+        let avisos = orientacoes_voucher(
+            d.est_politica_cancelamento.as_ref(),
+            d.est_info_servicos.as_deref(),
+        );
+        let config = d
+            .est_politica_cancelamento
+            .as_ref()
+            .and_then(|p| p.get("voucher"));
+        let campo = |k: &str| {
+            config
+                .and_then(|c| c.get(k))
+                .and_then(serde_json::Value::as_str)
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
+        };
+        let mut pagamento = Vec::new();
+        if saldo > rust_decimal::Decimal::ZERO && d.status != StatusReserva::Cancelada {
+            let prazo = campo("saldo")
                 .map(str::to_owned)
-        });
-        let observacoes = fnrh["observacoes"]
-            .as_str()
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty())
-            .or(d.obs.clone());
-
+                .or_else(|| d.vencimento.map(|dia| dia.format("%d/%m/%Y").to_string()));
+            pagamento.push(format!(
+                "Vencimento do saldo: {}.",
+                prazo
+                    .as_deref()
+                    .unwrap_or("confirme o prazo da oferta com a recepção")
+            ));
+            pagamento.push(format!(
+                "Formas de pagamento: {}.",
+                campo("meios")
+                    .or(d.meios.as_deref())
+                    .unwrap_or("consulte a recepção")
+            ));
+        }
         let endereco = [
             d.end_logradouro.clone().unwrap_or_default(),
             d.end_numero.clone().map_or_default(|n| n.clone()),
@@ -1223,24 +1241,18 @@ impl ComunicacaoService {
                 "status": status_reserva,
                 "status_pagamento": status_pagamento,
                 "metodo_pagamento": metodo,
-                "observacoes": observacoes,
             },
             "estabelecimento": {
-                "nome": d.est_nome,
-                "cnpj": d.est_cnpj,
+                "nome": d.est_nome.as_deref().unwrap_or(EMISSOR_VOUCHER),
+                "cnpj": d.est_cnpj.as_deref().or_else(|| d.est_nome.is_none().then_some(CNPJ_VOUCHER)),
                 "email": d.est_email,
                 "telefone": d.est_telefone,
                 "celular": d.est_celular,
                 "site": d.est_site,
-                "endereco": endereco,
+                "endereco": if endereco.is_empty() { ENDERECO_VOUCHER } else { &endereco },
             },
             "hospede": {
                 "nome": d.cliente_nome,
-                "nascimento": d.cliente_nascimento,
-                "documento": d.cliente_cpf,
-                "telefone": d.cliente_telefone,
-                "email": d.cliente_email,
-                "acompanhantes": acompanhantes,
             },
             "acomodacao": {
                 "nome": d.acomodacao_nome,
@@ -1264,11 +1276,12 @@ impl ComunicacaoService {
                 "saldo": saldo,
             },
             "condicoes": {
-                "checkin": d.est_horario_checkin,
-                "checkout": d.est_horario_checkout,
+                "checkin": d.est_horario_checkin.as_deref().unwrap_or("14:00"),
+                "checkout": d.est_horario_checkout.as_deref().unwrap_or("12:00"),
+                "orientacoes": avisos,
+                "pagamento": pagamento,
                 "cafe": d.est_horario_cafe,
                 "info_servicos": d.est_info_servicos,
-                "politica_cancelamento": d.est_politica_cancelamento,
             },
         }))
     }
@@ -1935,6 +1948,93 @@ fn validar_resposta_rapida(r: &RespostaRapida) -> Result<RespostaRapida, DomainE
     })
 }
 
+// Dados do emissor do site para uso enquanto o cadastro comercial estiver vazio.
+pub(super) const EMISSOR_VOUCHER: &str = "POUSADA ESPIRITO DO MAR CABO FRIO RJ LTDA";
+pub(super) const CNPJ_VOUCHER: &str = "66.718.385/0001-35";
+pub(super) const ENDERECO_VOUCHER: &str =
+    "Rua Anequim, s/n, Quadra 29, Lote 109, Peró, Cabo Frio - RJ, CEP 28923-420";
+
+fn faixas_voucher(politica: Option<&serde_json::Value>) -> Option<String> {
+    let mut faixas = politica?
+        .get("faixas")?
+        .as_array()?
+        .iter()
+        .map(|f| {
+            let dias = f.get("ate_dias")?.as_u64()?;
+            let pct = f.get("pct")?.as_u64()?;
+            (pct <= 100).then_some((dias, pct))
+        })
+        .collect::<Option<Vec<_>>>()?;
+    faixas.sort_unstable_by_key(|a| std::cmp::Reverse(a.0));
+    if faixas.len() < 2
+        || faixas.last()?.0 != 0
+        || faixas.windows(2).any(|par| par[0].0 == par[1].0)
+    {
+        return None;
+    }
+    let mut textos = Vec::new();
+    for (i, &(dias, pct)) in faixas.iter().enumerate() {
+        let intervalo = if i == 0 {
+            format!("{dias} dias ou mais")
+        } else if dias == 0 {
+            format!("menos de {} dias", faixas[i - 1].0)
+        } else {
+            format!("de {dias} a menos de {} dias", faixas[i - 1].0)
+        };
+        textos.push(format!("{intervalo}: {pct}%"));
+    }
+    Some(textos.join(" / "))
+}
+
+pub(super) fn orientacoes_voucher(
+    politica: Option<&serde_json::Value>,
+    servicos: Option<&str>,
+) -> Vec<String> {
+    let config = politica.and_then(|p| p.get("voucher"));
+    let campo = |k: &str| {
+        config
+            .and_then(|c| c.get(k))
+            .and_then(serde_json::Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+    };
+    let mut avisos = vec![
+        "Contratação à distância. Você pode desistir em sete dias a contar da assinatura ou do recebimento do serviço, conforme o art. 49 do CDC. A devolução dos valores pagos é integral, imediata e monetariamente atualizada. Na contratação eletrônica, você pode usar o mesmo canal da compra. Você tem direito à confirmação imediata do recebimento do pedido.".to_owned(),
+        "Para solicitar cancelamento ou reembolso, informe o número da reserva no canal da contratação ou à recepção. Fora do arrependimento legal, valem as condições da oferta aceita. Solicite a memória de cálculo, a forma e o prazo de devolução. Em caso de não comparecimento, qualquer retenção depende da oferta e da legislação aplicável.".to_owned(),
+    ];
+    if let (Some(faixas), Some(base)) = (faixas_voucher(politica), campo("base")) {
+        avisos.push(format!("Política geral, aplicável somente se pactuada. Reembolso por antecedência ao check-in: {faixas}. Base de cálculo: {base}. Prevalecem a oferta aceita e os direitos legais."));
+    }
+    for (chave, titulo) in [
+        ("canal", "Solicitações"),
+        ("devolucao", "Forma e prazo da devolução contratual"),
+        ("ausencia", "Não comparecimento, se pactuado"),
+    ] {
+        if let Some(valor) = campo(chave) {
+            avisos.push(format!("{titulo}: {valor}"));
+        }
+    }
+    if let Some(cortesia) = campo("cortesia") {
+        avisos.push(format!(
+            "Cortesia infantil, quando incluída na oferta: {cortesia}"
+        ));
+    }
+    avisos.push("Limpeza e arrumação incluídas na diária. Tempo estimado de 2 horas, dentro do limite de 3 horas.".to_owned());
+    if let Some(info) = servicos.filter(|s| !s.trim().is_empty()) {
+        let texto = if campo("cortesia").is_some() && info.starts_with("Criança de até 5 anos:") {
+            info.split_once(". ").map_or("", |(_, outros)| outros)
+        } else {
+            info
+        };
+        if !texto.is_empty() {
+            avisos.push(format!(
+                "Serviços e cortesias conforme a oferta contratada. {texto}"
+            ));
+        }
+    }
+    avisos
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1975,5 +2075,23 @@ mod tests {
         assert!(validar_resposta_rapida(&rr("wifi", "t", &"x".repeat(2001))).is_err());
         let ok = validar_resposta_rapida(&rr("wifi", &"t".repeat(60), &"x".repeat(2000)));
         assert!(ok.is_ok());
+    }
+}
+
+#[cfg(test)]
+mod testes_faixas_voucher {
+    use super::faixas_voucher;
+    #[test]
+    fn ordena_sem_sobreposicao() {
+        let p = serde_json::json!({"faixas":[{"ate_dias":0,"pct":0},{"ate_dias":15,"pct":100},{"ate_dias":7,"pct":50}]});
+        assert_eq!(
+            faixas_voucher(Some(&p)).as_deref(),
+            Some("15 dias ou mais: 100% / de 7 a menos de 15 dias: 50% / menos de 7 dias: 0%")
+        );
+    }
+    #[test]
+    fn rejeita_faixas_ambiguas() {
+        let p = serde_json::json!({"faixas":[{"ate_dias":0,"pct":0},{"ate_dias":0,"pct":50}]});
+        assert!(faixas_voucher(Some(&p)).is_none());
     }
 }

@@ -23,8 +23,35 @@ use clarituz_application::actor::RequestCtx;
 pub async fn voucher_get(
     State(st): State<AppState>,
     Path(token): Path<uuid::Uuid>,
-) -> Result<Json<serde_json::Value>, ApiError> {
-    Ok(Json(st.services.comunicacao.voucher(token).await?))
+) -> Result<impl IntoResponse, ApiError> {
+    Ok((
+        [
+            (header::CACHE_CONTROL, "private, no-store"),
+            (header::REFERRER_POLICY, "no-referrer"),
+        ],
+        Json(st.services.comunicacao.voucher(token).await?),
+    ))
+}
+
+#[derive(Deserialize)]
+pub struct PedidoVoucher {
+    arrependimento: bool,
+}
+
+pub async fn pedido_voucher(
+    State(st): State<AppState>,
+    Path(token): Path<uuid::Uuid>,
+    Json(pedido): Json<PedidoVoucher>,
+) -> Result<impl IntoResponse, ApiError> {
+    let protocolo = st
+        .services
+        .concierge
+        .pedido_voucher(token, pedido.arrependimento)
+        .await?;
+    Ok((
+        [(header::CACHE_CONTROL, "no-store")],
+        Json(serde_json::json!({"protocolo": protocolo})),
+    ))
 }
 
 pub async fn pre_ficha_get(

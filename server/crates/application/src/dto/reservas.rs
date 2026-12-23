@@ -117,6 +117,7 @@ pub struct ReservaPublicaOutput {
 /// temporada e exibe a taxa quando configurada. O servidor revalida.
 #[derive(Debug, Serialize)]
 pub struct RegrasPublicas {
+    pub oferta: Option<serde_json::Value>,
     pub temporada_alta: Vec<clarituz_domain::entities::JanelaTemporada>,
     pub taxa_early: Decimal,
     pub taxa_late: Decimal,

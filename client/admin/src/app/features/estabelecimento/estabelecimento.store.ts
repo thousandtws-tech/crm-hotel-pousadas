@@ -164,6 +164,13 @@ export abstract class EstabelecimentoStore implements OnInit {
     pol2_dias: [7],
     pol2_pct: [50],
     pol3_pct: [0],
+    voucher_saldo: [''],
+    voucher_meios: [''],
+    voucher_base: [''],
+    voucher_devolucao: [''],
+    voucher_ausencia: [''],
+    voucher_canal: [''],
+    voucher_cortesia: [''],
   });
   private readonly dadosVersion = signal<number | undefined>(undefined);
   /** Janelas de alta temporada — bloqueiam early/late no site e no portal. */
@@ -283,6 +290,7 @@ export abstract class EstabelecimentoStore implements OnInit {
           e.politica_cancelamento as { faixas?: { ate_dias: number; pct: number }[] } | null
         )?.faixas;
         const fx = (i: number) => faixas?.[i];
+        const voucher = (e.politica_cancelamento as { voucher?: Record<string,string> } | null)?.voucher;
         this.dados.patchValue({
           cnpj: e.cnpj ?? '',
           razao_social: e.razao_social ?? '',
@@ -317,6 +325,13 @@ export abstract class EstabelecimentoStore implements OnInit {
           pol2_dias: fx(1)?.ate_dias ?? 7,
           pol2_pct: fx(1)?.pct ?? 50,
           pol3_pct: fx(2)?.pct ?? 0,
+          voucher_saldo: voucher?.['saldo'] ?? '',
+          voucher_meios: voucher?.['meios'] ?? '',
+          voucher_base: voucher?.['base'] ?? '',
+          voucher_devolucao: voucher?.['devolucao'] ?? '',
+          voucher_ausencia: voucher?.['ausencia'] ?? '',
+          voucher_canal: voucher?.['canal'] ?? '',
+          voucher_cortesia: voucher?.['cortesia'] ?? '',
         });
         this.janelasTemporada.set(
           (e.temporada_alta ?? []).map((j) => ({
@@ -353,8 +368,14 @@ export abstract class EstabelecimentoStore implements OnInit {
   }
 
   salvarDados(): void {
-    this.salvando.set(true);
     const v = this.dados.getRawValue();
+    if (!Number.isInteger(v.pol1_dias) || !Number.isInteger(v.pol2_dias) ||
+        Number(v.pol1_dias) <= Number(v.pol2_dias) || Number(v.pol2_dias) < 1 ||
+        [v.pol1_pct, v.pol2_pct, v.pol3_pct].some(p => !Number.isInteger(p) || Number(p) < 0 || Number(p) > 100)) {
+      this.notify.erro(new Error('Use dias inteiros em ordem decrescente e percentuais inteiros entre 0 e 100.'));
+      return;
+    }
+    this.salvando.set(true);
     const empty = (s: string) => s || null;
     this.estabelecimentoApi
       .salvarEstabelecimento({
@@ -387,6 +408,15 @@ export abstract class EstabelecimentoStore implements OnInit {
         retencao_dados_anos: Number(v.retencao_dados_anos) || 5,
         fnrh_assinatura: !!v.fnrh_assinatura,
         politica_cancelamento: {
+          voucher: {
+            saldo: v.voucher_saldo?.trim() ?? '',
+            meios: v.voucher_meios?.trim() ?? '',
+            base: v.voucher_base?.trim() ?? '',
+            devolucao: v.voucher_devolucao?.trim() ?? '',
+            ausencia: v.voucher_ausencia?.trim() ?? '',
+            canal: v.voucher_canal?.trim() ?? '',
+            cortesia: v.voucher_cortesia?.trim() ?? '',
+          },
           faixas: [
             { ate_dias: Number(v.pol1_dias) || 0, pct: Number(v.pol1_pct) || 0 },
             { ate_dias: Number(v.pol2_dias) || 0, pct: Number(v.pol2_pct) || 0 },

@@ -970,15 +970,13 @@ impl AutomacaoRepository for PgAutomacaoRepository {
     ) -> Result<Option<VoucherDados>, DomainError> {
         sqlx::query_as::<_, VoucherDados>(
             "SELECT r.id AS idreserva, r.status, r.criado_em,
-                    r.entradaprevista, r.saidaprevista, r.quantidade_hospedes, r.obs,
-                    r.valordiaria, r.early_checkin, r.late_checkout, r.fnrh_hospede,
-                    (SELECT string_agg(trim(ac.nome) ||
-                          coalesce(' (' || nullif(trim(ac.parentesco), '') || ')', ''),
-                          '; ' ORDER BY ac.id)
-                     FROM reserva_acompanhante ac
-                     WHERE ac.idreserva = r.id AND trim(ac.nome) <> '') AS acompanhantes_reserva,
-                    c.nome AS cliente_nome, c.email AS cliente_email, c.telefone AS cliente_telefone,
-                    c.cpf AS cliente_cpf, c.data_nascimento AS cliente_nascimento,
+                    r.entradaprevista, r.saidaprevista, r.quantidade_hospedes,
+                    r.valordiaria, r.early_checkin, r.late_checkout, c.nome AS cliente_nome,
+                    (SELECT string_agg(nome, ', ' ORDER BY nome) FROM forma_pagamento
+                     WHERE ativo AND lower(nome) IN ('pix','dinheiro','cartão de crédito','cartão de débito','transferência','boleto')) AS meios,
+                    (SELECT min(l.vencimento) FROM lancamento l
+                     WHERE l.idreserva = r.id AND l.tipo = 'receber' AND l.status <> 'cancelado'
+                       AND l.valor_liquidado < l.valor AND l.vencimento > l.emissao) AS vencimento,
                     a.nome AS acomodacao_nome, a.capacidade AS acomodacao_capacidade,
                     COALESCE(NULLIF(BTRIM(q.numero), ''), a.numero::text) AS quarto_numero,
                     o.nome AS operadora_nome,
@@ -991,9 +989,13 @@ impl AutomacaoRepository for PgAutomacaoRepository {
                       WHERE l.idreserva = r.id AND l.tipo = 'receber' AND l.status <> 'cancelado'
                         AND (l.documento IS NULL OR l.documento NOT LIKE 'pagamento-%')))::bigint AS pago_centavos,
                     (SELECT p.metodo FROM pagamento p
-                     WHERE p.idreserva = r.id AND p.metodo IS NOT NULL
+                     WHERE p.idreserva = r.id AND p.metodo IS NOT NULL AND p.status = 'pago'
                      ORDER BY p.paid_em DESC NULLS LAST, p.id DESC LIMIT 1) AS metodo_pagamento,
-                    fp.nome AS forma_pagamento_nome,
+                    COALESCE((SELECT forma.nome FROM baixa_lancamento b
+                       JOIN lancamento l ON l.id=b.idlancamento
+                       JOIN forma_pagamento forma ON forma.id=b.idforma_pagamento
+                       WHERE l.idreserva=r.id AND l.tipo='receber' AND l.status <> 'cancelado'
+                       ORDER BY b.data DESC,b.id DESC LIMIT 1), fp.nome) AS forma_pagamento_nome,
                     e.razao_social AS est_nome, e.cnpj AS est_cnpj, e.email AS est_email,
                     e.telefone AS est_telefone, e.celular AS est_celular, e.site AS est_site,
                     e.horario_checkin AS est_horario_checkin,

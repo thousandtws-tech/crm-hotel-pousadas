@@ -1,7 +1,7 @@
 import { IdentidadeVisualService } from '../../core/services/identidade-visual.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { firstValueFrom, fromEvent, merge, timer, filter, timeout } from 'rxjs';
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Meta } from '@angular/platform-browser';
@@ -143,6 +143,9 @@ type Estado = 'carregando' | 'ok' | 'erro';
                       {{ v.estabelecimento.nome ?? 'Pousada Espírito do Mar' }}
                       @if (v.estabelecimento.cnpj) { · CNPJ {{ v.estabelecimento.cnpj }} }
                     </p>
+                    @for (contato of contatos(v); track $index) {
+                      <p class="text-sm break-words text-[#304F59]">{{ contato }}</p>
+                    }
                   </div>
                 </header>
 
@@ -232,36 +235,11 @@ type Estado = 'carregando' | 'ok' | 'erro';
                     <div>
                       <span class="font-semibold text-[#183D47]">Titular:</span> {{ v.hospede.nome }}
                     </div>
-                    @if (v.hospede.documento) {
-                      <div>
-                        <span class="font-semibold text-[#183D47]">Documento:</span> {{ formatarDocumento(v.hospede.documento) }}
-                      </div>
-                    }
-                    @if (v.hospede.telefone) {
-                      <div>
-                        <span class="font-semibold text-[#183D47]">Telefone:</span> {{ v.hospede.telefone }}
-                      </div>
-                    }
-                    @if (v.hospede.email) {
-                      <div class="sm:col-span-2">
-                        <span class="font-semibold text-[#183D47]">E-mail:</span> {{ v.hospede.email }}
-                      </div>
-                    }
                     <div>
                       <span class="font-semibold text-[#183D47]">Canal:</span> {{ v.reserva.canal }}
                     </div>
                   </div>
 
-                  @if (v.hospede.acompanhantes) {
-                    <p class="mt-2 px-1 text-base sm:text-lg break-words text-[#304F59]">
-                      <strong class="text-[#183D47]">Acompanhantes:</strong> {{ v.hospede.acompanhantes }}
-                    </p>
-                  }
-                  @if (v.reserva.observacoes) {
-                    <p class="mt-1.5 px-1 text-xs text-[#577079]">
-                      <strong class="text-[#183D47]">Observações:</strong> {{ v.reserva.observacoes }}
-                    </p>
-                  }
                 </section>
 
                 <!-- Card de valores em #075067 com duas colunas e divisória #448090 -->
@@ -321,7 +299,7 @@ type Estado = 'carregando' | 'ok' | 'erro';
                     Café da manhã e horários
                   </h2>
                   <p class="mt-1.5 text-sm text-[#577079] leading-relaxed">
-                    Check-in a partir das {{ hotelConfig.checkInLabel }} · Check-out até as {{ hotelConfig.checkOutLabel }}.
+                    Check-in a partir das {{ v.condicoes.checkin || hotelConfig.checkInLabel }} · Check-out até as {{ v.condicoes.checkout || hotelConfig.checkOutLabel }}.
                     @if (v.condicoes.cafe) {
                       Café da manhã: {{ v.condicoes.cafe }}.
                     }
@@ -334,13 +312,31 @@ type Estado = 'carregando' | 'ok' | 'erro';
                     Condições da reserva
                   </h2>
                   <div class="mt-1.5 space-y-1 text-sm text-[#577079] leading-relaxed">
-                    @if (politicaTexto(); as p) {
-                      <p><strong class="text-[#183D47]">Política de cancelamento:</strong> {{ p }}.</p>
-                    }
-                    @if (v.condicoes.info_servicos) {
-                      <p class="whitespace-pre-line">{{ v.condicoes.info_servicos }}</p>
+                    @for (texto of condicoesPublicas(v); track $index) {
+                      <p class="whitespace-pre-line break-words mb-3">{{ texto }}</p>
                     }
                   </div>
+                </section>
+
+                <section class="mt-5 rounded-xl bg-[#f2f7f8] p-4 text-[#183D47] print:hidden" aria-label="Solicitações">
+                  @if (protocolo(); as numero) {
+                    <p role="status">Recebemos sua solicitação para a reserva #{{ v.reserva.id }}. Guarde o protocolo <strong>{{ numero }}</strong>. A recepção acompanhará o pedido.</p>
+                  } @else if (pedido()) {
+                    <p class="font-bold">{{ pedido() === 'arrependimento' ? 'Exercer o direito de arrependimento' : 'Solicitar cancelamento' }} · Reserva #{{ v.reserva.id }}</p>
+                    <p class="mt-2">O pedido será registrado para esta reserva. O envio não libera o quarto nem processa estorno automático.</p>
+                    <div class="mt-3 flex flex-wrap gap-3">
+                      <button type="button" class="rounded-lg bg-[#075167] px-4 py-2 text-white" [disabled]="enviando()" (click)="solicitar()">{{ enviando() ? 'Registrando…' : 'Confirmar solicitação' }}</button>
+                      <button type="button" class="p-2 underline" [disabled]="enviando()" (click)="pedido.set(null)">Voltar</button>
+                    </div>
+                    @if (erroPedido()) {
+                      <p role="alert">Não foi possível confirmar o registro. Entre em contato com a recepção para conferir o pedido.</p>
+                    }
+                  } @else {
+                    <div class="flex flex-wrap gap-4">
+                      <button type="button" class="font-semibold underline" (click)="pedido.set('arrependimento')">Exercer direito de arrependimento</button>
+                      <button type="button" class="font-semibold underline" (click)="pedido.set('cancelamento')">Solicitar cancelamento</button>
+                    </div>
+                  }
                 </section>
 
                 <!-- Rodapé institucional com linha #D8E4E6 -->
@@ -406,27 +402,41 @@ export class VoucherComponent implements OnInit {
   protected readonly estado = signal<Estado>('carregando');
   protected readonly v = signal<VoucherInfo | null>(null);
 
-  /** Humaniza as faixas de cancelamento: "até 15 dias: 100% · até 7: 50% · depois: 0%". */
-  protected readonly politicaTexto = computed(() => {
-    const fx = this.v()?.condicoes.politica_cancelamento?.faixas;
-    if (!fx?.length) return null;
-    const partes = fx.map((f) =>
-      f.ate_dias > 0 ? `até ${f.ate_dias} dias antes: ${f.pct}% de reembolso` : `${f.pct}% de reembolso`,
-    );
-    return partes.join(' · ');
-  });
+  protected contatos(v: VoucherInfo): string[] {
+    const e = v.estabelecimento;
+    return [e.endereco || HOTEL_CONFIG.address.fullFormatted, [
+      e.email, e.telefone || HOTEL_CONFIG.phone, e.celular || (HOTEL_CONFIG.whatsapp ? 'WhatsApp +' + HOTEL_CONFIG.whatsapp : ''),
+    ].filter(Boolean).join(' · ')];
+  }
+
+  protected condicoesPublicas(v: VoucherInfo): string[] {
+    return [...(v.condicoes.pagamento ?? []), ...(v.condicoes.orientacoes ?? [])];
+  }
 
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly protocolo = signal('');
+  protected readonly pedido = signal<'cancelamento' | 'arrependimento' | null>(null);
+  protected readonly enviando = signal(false);
+  protected readonly erroPedido = signal(false);
+
+  protected async solicitar(): Promise<void> {
+    if (!this.pedido() || this.enviando() || this.protocolo()) return;
+    this.enviando.set(true);
+    this.erroPedido.set(false);
+    try {
+      const retorno = await firstValueFrom(this.guest.pedidoVoucher(this.token, this.pedido() === 'arrependimento').pipe(timeout(25000)));
+      if (!retorno.protocolo) throw Error('Protocolo ausente');
+      this.protocolo.set(retorno.protocolo);
+    } catch {
+      this.erroPedido.set(true);
+    } finally {
+      this.enviando.set(false);
+    }
+  }
+
   private token = '';
   private consulta?: Promise<VoucherInfo | null>;
   protected readonly desatualizado = signal(false);
-
-  protected formatarDocumento(valor: string): string {
-    const cpf = valor.trim();
-    return /^\d{11}$/.test(cpf)
-      ? cpf.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4')
-      : cpf;
-  }
 
   protected percentual(v: VoucherInfo): string {
     const total = Math.round(Number(v.valores.total_reserva) * 100);
@@ -521,26 +531,6 @@ export class VoucherComponent implements OnInit {
       return out;
     };
 
-    const wrapLines = (text: string, maxChars = 88, maxLines = 3): string[] => {
-      const clean = text.replace(/\s+/g, ' ').trim();
-      if (!clean) return [];
-      const words = clean.split(' ');
-      const lines: string[] = [];
-      let cur = '';
-      for (const w of words) {
-        const cand = cur ? `${cur} ${w}` : w;
-        if (cand.length <= maxChars) {
-          cur = cand;
-        } else {
-          if (cur) lines.push(cur);
-          cur = w;
-          if (lines.length >= maxLines - 1) break;
-        }
-      }
-      if (cur && lines.length < maxLines) lines.push(cur);
-      return lines;
-    };
-
     const brl = (v: number): string =>
       new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v ?? 0);
 
@@ -560,9 +550,6 @@ export class VoucherComponent implements OnInit {
       : dados.reserva.status_pagamento;
 
     const partesTitular: string[] = [`Titular: ${dados.hospede.nome}`];
-    if (dados.hospede.documento) partesTitular.push(`Documento: ${this.formatarDocumento(dados.hospede.documento)}`);
-    if (dados.hospede.telefone) partesTitular.push(`Tel.: ${dados.hospede.telefone}`);
-    if (dados.hospede.email) partesTitular.push(`E-mail: ${dados.hospede.email}`);
     // A4 em pontos. Arial tem métricas próximas às da Helvetica do PDF.
     const medida = document.createElement('canvas').getContext('2d');
     const quebrar = (texto: string, largura: number, tamanho: number): string[] => {
@@ -593,25 +580,15 @@ export class VoucherComponent implements OnInit {
         : 'Reserva quitada · Saldo zero';
 
     const cafeTxt = [
-      `Check-in a partir das ${HOTEL_CONFIG.checkInLabel} · Check-out até as ${HOTEL_CONFIG.checkOutLabel}.`,
-      dados.condicoes.cafe ? `Café da manhã: ${dados.condicoes.cafe}.` : 'Café da manhã incluído na diária.',
+      `Check-in a partir das ${dados.condicoes.checkin || HOTEL_CONFIG.checkInLabel} · Check-out até as ${dados.condicoes.checkout || HOTEL_CONFIG.checkOutLabel}.`,
+      dados.condicoes.cafe ? `Café da manhã: ${dados.condicoes.cafe}.` : 'Café da manhã conforme a oferta.',
     ]
       .filter(Boolean)
       .join(' ');
 
-    const pol = this.politicaTexto();
-    const condRaw =
-      [
-        pol ? `Cancelamento: ${pol}.` : '',
-        dados.condicoes.info_servicos ?? '',
-        dados.reserva.observacoes ? `Observações: ${dados.reserva.observacoes}` : '',
-      ]
-        .filter(Boolean)
-        .join(' ') ||
-      `Reserva confirmada pelo canal ${dados.reserva.canal} em ${fmtData(dados.reserva.criado_em)}. Apresente este voucher e documento oficial com foto no momento do check-in na recepção.`;
-
-    const condLines = wrapLines(condRaw, 92, 3);
-    const condCmds = condLines
+    const condLines = [...this.contatos(dados), 'Consulte as condições e os pagamentos na página seguinte.']
+      .flatMap(t => quebrar(t, 490, 10));
+    const condCmds = condLines.slice(0, 4)
       .map((l, idx) => `BT 1 0 0 1 42 ${144 - idx * 15} Tm /F1 10 Tf (${escPdf(l)}) Tj ET`)
       .join('\n');
 
@@ -621,12 +598,19 @@ export class VoucherComponent implements OnInit {
       tituloFull.length <= 41 ? tituloFull : `${tituloFull.slice(0, 40).trimEnd()}…`;
     const resumoLinha = `${hospTxt}  |  ${acomNome}  |  Quarto ${quartoNum}  |  ${pagTxt}`;
 
-    const nomes = dados.hospede.acompanhantes?.trim();
-    const linhas = quebrar(partesTitular.join('  ·  '), 498, 12);
-    if (nomes) linhas.push(...quebrar('Acompanhantes: ' + nomes, 498, 12));
-    const resumo = linhas.length <= 3 ? linhas : [...linhas.slice(0, 2), 'Dados dos hóspedes continuam na página seguinte.'];
+    const linhas = quebrar(partesTitular.join(' · '), 498, 12);
+    const resumo = linhas.slice(0, 3);
     const detalhes = quebrar(extrasPartes.join(' '), 202, 12);
-    const adicionais = linhas.length > 3 ? linhas.slice(2) : [];
+    const adicionais = [
+      'Reserva #' + dados.reserva.id + ' · ' + dados.reserva.status + ' · ' + fmtData(dados.reserva.entrada) + ' a ' + fmtData(dados.reserva.saida),
+      ...quebrar(dados.estabelecimento.nome || pousada, 498, 12),
+      ...(cnpj ? [cnpj] : []),
+      ...this.contatos(dados).flatMap(t => quebrar(t, 498, 12)),
+      ...linhas.slice(3),
+      '',
+      'Condições da reserva',
+      ...this.condicoesPublicas(dados).flatMap(t => [...quebrar(t, 498, 12), '']),
+    ];
     if (detalhes.length > 3) adicionais.push(...quebrar('Diárias e ajustes: ' + extrasPartes.join(' '), 498, 12));
     const anexos: string[][] = [];
     for (let i = 0; i < adicionais.length; i += 44) anexos.push(adicionais.slice(i, i + 44));
@@ -699,9 +683,10 @@ export class VoucherComponent implements OnInit {
       `${secundaria} rg`,
       `BT 1 0 0 1 42 246 Tm /F2 10 Tf (${escPdf('CAFÉ DA MANHÃ E HORÁRIOS')}) Tj ET`,
       '.341176 .439216 .47451 rg',
-      `BT 1 0 0 1 42 226 Tm /F1 10 Tf (${escPdf(cafeTxt)}) Tj ET`,
+      ...quebrar(cafeTxt, 490, 10).slice(0,3).map((linha,i) =>
+        `BT 1 0 0 1 42 ${226-i*14} Tm /F1 10 Tf (${escPdf(linha)}) Tj ET`),
       `${secundaria} rg`,
-      `BT 1 0 0 1 42 167 Tm /F2 10 Tf (${escPdf('CONDIÇÕES DA RESERVA')}) Tj ET`,
+      `BT 1 0 0 1 42 167 Tm /F2 10 Tf (${escPdf('ATENDIMENTO E CONDIÇÕES')}) Tj ET`,
       '.341176 .439216 .47451 rg',
       condCmds,
       `${borda} RG`,

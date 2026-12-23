@@ -112,8 +112,7 @@ export type TipoLegal = 'privacidade' | 'termos';
         <div>
           <h4 class="font-serif text-base text-[var(--color-ocean-deep)] mb-1.5">3. Cancelamento e Alterações</h4>
           <p>
-            Pedidos de alteração de datas ou cancelamento seguem a política vigente informada no voucher
-            da reserva e o direito de arrependimento previsto no art. 49 do CDC para contratações online.
+            Valem as condições apresentadas e aceitas na contratação. Em contratações à distância, o art. 49 do CDC garante sete dias da assinatura ou do recebimento do serviço para desistir, com devolução integral, imediata e monetariamente atualizada. Solicite pelo canal da compra ou pelo voucher online e guarde a confirmação.
           </p>
         </div>
 

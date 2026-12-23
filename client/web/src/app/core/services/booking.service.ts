@@ -44,6 +44,10 @@ export interface JanelaTemporada {
 }
 
 export interface RegrasPublicas {
+  oferta?: {
+    nome?: string; cnpj?: string; telefone?: string; celular?: string; email?: string;
+    endereco?: string; saldo?: string; meios?: string; orientacoes?: string[];
+  } | null;
   temporada_alta: JanelaTemporada[];
   taxa_early: number;
   taxa_late: number;

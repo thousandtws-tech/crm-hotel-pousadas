@@ -634,7 +634,7 @@ import { catalogoReserva, FILTROS_QUARTOS_INICIAIS, resultadosReserva, type Filt
                           <input type="radio" name="pagamento" value="infinitepay" [ngModel]="pagamento()" (ngModelChange)="pagamento.set($event)" />
                           <span><strong class="block text-sm">Pagar agora com {{ip.pix ? 'Pix ou ' : ''}}cartão em até 12x</strong>
                             <span class="text-xs">Você pagará a hospedagem na página segura da InfinitePay. Pague em até {{ip.minutos}} minutos ou a vaga será liberada.
-                            Cancelamento no Pix antes da chegada: mais de 15 dias, reembolso integral. De 7 a 15 dias, 50%. Menos de 7 dias ou não comparecimento, sem reembolso. Para cartão, solicite análise à recepção.</span>
+                            Preservados os direitos legais, inclusive o arrependimento, a política específica do Pix antes da chegada é: mais de 15 dias, reembolso integral. De 7 a 15 dias, 50%. Menos de 7 dias ou não comparecimento, sem reembolso. Para cartão, solicite análise à recepção.</span>
                           </span>
                         </label>
                       }
@@ -662,6 +662,21 @@ import { catalogoReserva, FILTROS_QUARTOS_INICIAIS, resultadosReserva, type Filt
                     }
                   </fieldset>
 
+                  @let oferta = bookingService.regras().oferta;
+                  <section class="rounded-xl border border-[#DCE6EA] p-4 text-sm leading-relaxed space-y-2 text-[#183D47]">
+                    <strong>{{ oferta?.nome || hotelConfig.name }} @if (oferta?.cnpj) { · CNPJ {{ oferta?.cnpj }} }</strong>
+                    <p>{{ oferta?.endereco || hotelConfig.address.fullFormatted }}</p>
+                    <p>{{ oferta?.telefone || hotelConfig.phone }} · WhatsApp {{ oferta?.celular || hotelConfig.whatsapp }} {{ oferta?.email }}</p>
+                    @if (oferta?.meios) { <p>Pagamento: {{ oferta?.meios }}</p> }
+                    @if (oferta?.saldo) { <p>Vencimento do saldo: {{ oferta?.saldo }}</p> }
+                    <h4 class="font-bold">Cancelamento, reembolso e condições da hospedagem</h4>
+                    @for (aviso of oferta?.orientacoes ?? []; track $index) {
+                      <p class="break-words">{{ aviso }}</p>
+                    } @empty {
+                      <p>Na contratação à distância, você pode desistir em sete dias da assinatura ou do recebimento do serviço, com devolução integral e imediata dos valores pagos. Use o canal de compra ou o voucher para enviar o pedido.</p>
+                      <p>A limpeza e a arrumação estão incluídas na diária. Tempo estimado de 2 horas.</p>
+                    }
+                  </section>
                   <div>
                     <label class="flex items-start gap-2 cursor-pointer text-xs text-[#536B73]">
                       <input type="checkbox" [ngModel]="aceiteTermos()" (ngModelChange)="aceiteTermos.set($event)" name="aceiteTermos" required class="accent-[var(--color-ocean-deep)] mt-0.5" />

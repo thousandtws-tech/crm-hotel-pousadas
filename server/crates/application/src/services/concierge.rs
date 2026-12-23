@@ -103,6 +103,27 @@ impl ConciergeService {
         }))
     }
 
+    /// Solicitação expressa do titular. Abre protocolo sem passar por IA
+    /// e sem executar cancelamento, retenção ou estorno.
+    pub async fn pedido_voucher(
+        &self,
+        token: uuid::Uuid,
+        arrependimento: bool,
+    ) -> AppResult<String> {
+        let reserva = self.reserva_token(token).await?;
+        let pedido = if arrependimento {
+            "Exerço o direito de arrependimento e solicito a devolução integral dos valores pagos."
+        } else {
+            "Solicito o cancelamento da reserva e a conferência dos valores a devolver."
+        };
+        let texto = format!("Voucher da reserva #{}. {pedido}", reserva.idreserva);
+        let atendimento = self
+            .atendimento
+            .abrir("portal", &reserva, &texto, Some("cancelamento"))
+            .await?;
+        Ok(atendimento.protocolo)
+    }
+
     pub async fn mensagem_portal(
         &self,
         token: uuid::Uuid,

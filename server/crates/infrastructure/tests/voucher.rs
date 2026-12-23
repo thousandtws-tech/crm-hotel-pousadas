@@ -76,14 +76,7 @@ async fn voucher_retorna_reserva_hospede_acomodacao_e_estabelecimento(pool: PgPo
 
     let d = repo.voucher_por_token(token).await.unwrap().unwrap();
 
-    assert!(d.acompanhantes_reserva.is_none());
-    sqlx::query("INSERT INTO reserva_acompanhante (idreserva,nome,parentesco) VALUES ($1,'Ana Teste','Filha'),($1,'Bia Teste',NULL)")
-        .bind(d.idreserva).execute(&pool).await.unwrap();
-    let atualizado = repo.voucher_por_token(token).await.unwrap().unwrap();
-    assert_eq!(
-        atualizado.acompanhantes_reserva.as_deref(),
-        Some("Ana Teste (Filha); Bia Teste")
-    );
+    assert!(d.vencimento.is_none());
     assert_eq!(d.cliente_nome, "Hóspede Voucher");
     assert_eq!(d.acomodacao_nome.as_deref(), Some("Suíte Voucher"));
     assert_eq!(d.quarto_numero.as_deref(), Some("201"));

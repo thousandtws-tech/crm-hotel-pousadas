@@ -159,11 +159,14 @@ export class EstadiaAgrupadaComponent implements OnChanges {
     const data = (s: string) => s.split('-').reverse().join('/');
     const v = vouchers[0];
     const h = bloco('header');
-    linha(h, 'strong', v.estabelecimento.nome ?? 'Hospedagem');
+    linha(h, 'strong', v.estabelecimento.nome ?? 'Pousada Espírito do Mar');
     linha(
       h,
       'p',
-      [v.estabelecimento.endereco, v.estabelecimento.telefone].filter(Boolean).join(' · '),
+      [v.estabelecimento.cnpj && 'CNPJ ' + v.estabelecimento.cnpj,
+        v.estabelecimento.endereco || 'Rua Anequim, Bairro Peró - Cabo Frio, RJ · CEP 28923-420',
+        v.estabelecimento.telefone || '(22) 2644-3077', v.estabelecimento.email,
+        v.estabelecimento.celular || 'WhatsApp +55 22 98187-4553'].filter(Boolean).join(' · '),
     );
     linha(h, 'h1', 'Voucher de hospedagem · ' + vouchers.length + ' quartos');
     linha(h, 'h2', 'Titular: ' + v.hospede.nome);
@@ -192,8 +195,7 @@ export class EstadiaAgrupadaComponent implements OnChanges {
           item.reserva.id,
       );
       linha(sec, 'p', item.reserva.status + ' · Pessoas: ' + item.reserva.hospedes);
-      if (item.hospede.acompanhantes)
-        linha(sec, 'p', 'Acompanhantes: ' + item.hospede.acompanhantes);
+      for (const aviso of item.condicoes.pagamento ?? []) linha(sec,'p',aviso);
       linha(
         sec,
         'p',
@@ -217,6 +219,10 @@ export class EstadiaAgrupadaComponent implements OnChanges {
         moeda(soma.saldo),
     );
     linha(f, 'p', 'Valores das reservas acima em ' + new Date().toLocaleString('pt-BR'));
+    const termos = bloco('article');
+    linha(termos,'h2','Condições da hospedagem');
+    if (v.condicoes.cafe) linha(termos,'p','Café da manhã: '+v.condicoes.cafe);
+    for (const texto of v.condicoes.orientacoes ?? []) linha(termos,'p',texto);
     janela.focus();
     janela.print();
   }
