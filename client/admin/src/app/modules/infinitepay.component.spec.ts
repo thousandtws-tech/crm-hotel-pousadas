@@ -1,3 +1,5 @@
+import { provideRouter } from '@angular/router';
+import { IntegracaoInfinitepayComponent } from '../features/integracoes/integracao-infinitepay.component';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -29,6 +31,7 @@ describe('InfinitePay com HTTP simulado', () => {
     nivel = 1;
     TestBed.configureTestingModule({
       providers: [
+        provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
         {
@@ -57,15 +60,12 @@ describe('InfinitePay com HTTP simulado', () => {
   });
 
   it('separa validação, consulta e gravação sem criar links', async () => {
-    const c = iniciar(true).componentInstance;
-    request('publico/infinitepay').flush({ ativo: false });
-    const target = document.createElement('details');
-    c.abrir({ target } as unknown as Event);
-    http.expectNone(() => true);
-    target.open = true;
-    c.abrir({ target } as unknown as Event);
+    const f = TestBed.createComponent(IntegracaoInfinitepayComponent);
+    const c = f.componentInstance;
     request('infinitepay/config').flush({ config, chave: false });
+    f.detectChanges();
     request('infinitepay').flush({ cobrancas: [], alertas: [] });
+    expect(f.nativeElement.querySelector('h1').textContent).toContain('InfinitePay');
     expect(c.config()).toEqual(config);
     for (const ok of [true, false]) {
       const validar = c.salvar(config, true);
@@ -93,7 +93,7 @@ describe('InfinitePay com HTTP simulado', () => {
     const target = document.createElement('details');
     target.open = true;
     c.abrir({ target } as unknown as Event);
-    request('infinitepay/config').flush({ config, chave: true });
+    http.expectNone(r => r.url.endsWith('/infinitepay/config'));
     const agora = '2026-12-01T09:00:00Z';
     const paga = {
       ordem: 'teste-1',
@@ -163,7 +163,7 @@ describe('InfinitePay com HTTP simulado', () => {
     c.abrir({ target } as unknown as Event);
     request('infinitepay').flush({}, { status: 503, statusText: 'Offline' });
     expect(c.aviso()).toContain('consultar');
-    expect(c.config()).toBeNull();
+    http.expectNone(r => r.url.endsWith('/infinitepay/config'));
     const gerar = c.gerar('comanda', 16);
     const req = request('infinitepay/link');
     expect(req.request.body).toEqual({ comanda: 16 });

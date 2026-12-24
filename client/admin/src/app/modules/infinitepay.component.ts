@@ -1,11 +1,11 @@
 import { Component, OnInit, Service, inject, input, signal, effect } from '@angular/core';
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { CurrencyPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { ApiHttp } from '@core/api/api-http';
 import { AuthStore } from '@core/services/auth.store';
 
-interface Config {
+export interface Config {
   ativo: boolean;
   handle: string;
   pix: boolean;
@@ -64,7 +64,7 @@ export class InfiniteApi extends ApiHttp {
 
 @Component({
   selector: 'app-infinitepay',
-  imports: [CurrencyPipe, DatePipe, FormsModule],
+  imports: [CurrencyPipe, DatePipe, NgTemplateOutlet, FormsModule],
   styles: [
     `
       :host {
@@ -119,52 +119,16 @@ export class InfiniteApi extends ApiHttp {
     `,
   ],
   template: ` @if (painel() && permitido()) {
-      <details [open]="abrirPorLink" (toggle)="abrir($event)">
-        <summary>InfinitePay · Cobranças e configuração</summary>
-        @if (config(); as c) {
-          <h3>Checkout Integrado</h3>
-          <p>
-            Use a chave da conta da pousada, nunca a do desenvolvedor. Configure INFINITEPAY_API_KEY
-            no servidor. O painel não recebe a chave.
-          </p>
-          <p>Chave com formato válido: {{ chave() ? 'sim' : 'não' }}</p>
-          <div class="grid">
-            <label>InfiniteTag sem $ <input [(ngModel)]="c.handle" maxlength="80" /></label>
-            <label
-              >Parcelas com taxas da pousada
-              <input type="number" min="0" max="12" [(ngModel)]="c.parcelas"
-            /></label>
-            <label
-              >Validade do link avulso (horas)
-              <input type="number" min="1" max="8760" [(ngModel)]="c.horas"
-            /></label>
-            <label
-              >Prazo da reserva (minutos)
-              <input type="number" min="5" max="1440" [(ngModel)]="c.minutos"
-            /></label>
-            <label
-              >Reconsulta (minutos) <input type="number" min="1" max="60" [(ngModel)]="c.conciliar"
-            /></label>
-            <label
-              ><span><input type="checkbox" [(ngModel)]="c.pix" /> Aceitar Pix</span></label
-            >
-            <label
-              ><span><input type="checkbox" [(ngModel)]="c.unico" /> Pagamento único</span></label
-            >
-            <label
-              ><span
-                ><input type="checkbox" [(ngModel)]="c.ativo" /> Ativar checkout real</span
-              ></label
-            >
-          </div>
-          <button type="button" (click)="salvar(c, true)">Testar configuração</button>
-          <button type="button" (click)="salvar(c, false)">Salvar configuração</button>
-          <small
-            >O teste verifica apenas o formato e as URLs, sem gerar cobrança. Valores maiores por
-            taxas exigem conferência manual.</small
-          >
-        }
-        @if (ativo()) {
+      @if (expandido()) {
+        <ng-container *ngTemplateOutlet="cobrancas" />
+      } @else {
+        <details [open]="abrirPorLink" (toggle)="abrir($event)">
+          <summary>Cobranças InfinitePay</summary>
+          <ng-container *ngTemplateOutlet="cobrancas" />
+        </details>
+      }
+      <ng-template #cobrancas>
+        @if (checkout() ?? ativo()) {
           <div class="grid">
             <label
               >Origem<select [(ngModel)]="tipo">
@@ -217,7 +181,7 @@ export class InfiniteApi extends ApiHttp {
         } @empty {
           <p>Nenhuma cobrança para exibir.</p>
         }
-      </details>
+      </ng-template>
     } @else if (ativo() && permitido()) {
       <button
         type="button"
@@ -238,14 +202,14 @@ export class InfiniteApi extends ApiHttp {
 })
 export class InfinitepayComponent implements OnInit {
   readonly abrirPorLink = globalThis.location?.hash === '#infinitepay';
+  readonly checkout = input<boolean>();
+  readonly expandido = input(false);
   readonly painel = input(false);
   readonly reserva = input<number>();
   readonly comanda = input<number>();
   readonly auth = inject(AuthStore);
   private readonly api = inject(InfiniteApi);
   readonly ativo = signal(false);
-  readonly config = signal<Config | null>(null);
-  readonly chave = signal(false);
   readonly dados = signal<Panel | null>(null);
   readonly link = signal('');
   readonly aviso = signal('');
@@ -267,21 +231,14 @@ export class InfinitepayComponent implements OnInit {
     });
   }
   ngOnInit() {
-    if (this.permitido())
+    if (this.permitido() && this.painel() && this.expandido()) this.atualizar();
+    if (this.permitido() && this.checkout() === undefined)
       this.api
         .options()
         .subscribe({ next: (r) => this.ativo.set(r.ativo), error: () => this.ativo.set(false) });
   }
   abrir(event: Event) {
     if (!(event.target as HTMLDetailsElement).open) return;
-    if (this.auth.isAdmin())
-      this.api.config().subscribe({
-        next: (r) => {
-          this.config.set(r.config);
-          this.chave.set(r.chave);
-        },
-        error: () => this.aviso.set('Configuração indisponível.'),
-      });
     this.atualizar();
   }
   atualizar() {
@@ -291,24 +248,6 @@ export class InfinitepayComponent implements OnInit {
         next: (r) => this.dados.set(r),
         error: () => this.aviso.set('Não foi possível consultar as cobranças.'),
       });
-  }
-  async salvar(c: Config, test: boolean) {
-    try {
-      if (test) {
-        const r = await firstValueFrom(this.api.test(c));
-        this.aviso.set(
-          r.ok
-            ? 'Formato válido. Nenhuma cobrança criada.'
-            : 'Revise a InfiniteTag, a chave, os prazos e as URLs HTTPS.',
-        );
-        return;
-      }
-      await firstValueFrom(this.api.save(c));
-      this.ativo.set(c.ativo);
-      this.aviso.set('Configuração salva.');
-    } catch {
-      this.aviso.set('Revise a configuração. Não foi possível salvar ou validar.');
-    }
   }
   async gerar(tipo: string, id?: number) {
     if (!id || this.ocupado()) return;

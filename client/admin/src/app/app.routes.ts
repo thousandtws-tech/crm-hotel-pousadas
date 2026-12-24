@@ -307,6 +307,14 @@ export const routes: Routes = [
           ),
       },
       {
+        path: 'integracoes/infinitepay/producao',
+        canActivate: [adminGuard],
+        loadComponent: () =>
+          import('./features/integracoes/integracao-infinitepay.component').then(
+            (m) => m.IntegracaoInfinitepayComponent,
+          ),
+      },
+      {
         // Z-API, Spedy e Didit têm telas dedicadas — antes da rota genérica.
         path: 'integracoes/didit/:ambiente',
         canActivate: [adminGuard],

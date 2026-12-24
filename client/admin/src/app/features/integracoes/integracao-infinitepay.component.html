@@ -1,0 +1,145 @@
+<div class="pag workspace">
+  <div class="ix-top">
+    <a class="volta" routerLink="/integracoes"><mat-icon>arrow_back</mat-icon> Integrações</a>
+  </div>
+  <div class="cab">
+    <div class="ix-identidade">
+      <span class="ix-simbolo"><mat-icon>payments</mat-icon></span>
+      <div>
+        <p class="eyebrow">Pagamentos</p>
+        <h1 class="titulo">InfinitePay <span class="amb">Produção</span></h1>
+        <p class="sub">Checkout de reservas e comandas com Pix ou cartão.</p>
+      </div>
+    </div>
+    @if (config()) {
+      <span class="pill" [class.ok]="ativo()">{{ ativo() ? 'Ativa' : 'Desativada' }}</span>
+    }
+  </div>
+  @if (config(); as c) {
+    <div class="ix-layout">
+      <app-integracao-navegacao [secoes]="secoes" />
+      <div class="ix-conteudo">
+        <form #form="ngForm" (ngSubmit)="form.valid && salvar(c, false)">
+          <fieldset [disabled]="ocupado()">
+            <section class="ix-secao">
+              <h2 class="card-t" id="integracao-secao-conta" tabindex="-1">
+                <mat-icon>key</mat-icon>Conta
+              </h2>
+              <label class="fld fld-l"
+                >InfiniteTag sem $<input
+                  class="fld-i"
+                  name="handle"
+                  maxlength="80"
+                  [(ngModel)]="c.handle"
+                  [required]="c.ativo"
+              /></label>
+              <div class="ix-dica">
+                <mat-icon>{{ chave() ? 'check_circle' : 'info_outline' }}</mat-icon>
+                <p>
+                  <strong>{{
+                    chave() ? 'Chave com formato válido.' : 'Chave ausente ou com formato inválido.'
+                  }}</strong>
+                  Configure INFINITEPAY_API_KEY no servidor com a chave da conta da pousada. O
+                  painel não recebe a chave.
+                </p>
+              </div>
+            </section>
+            <section class="ix-secao">
+              <h2 class="card-t" id="integracao-secao-checkout" tabindex="-1">
+                <mat-icon>tune</mat-icon>Checkout
+              </h2>
+              <div class="campos">
+                <label class="fld fld-l"
+                  >Parcelas com taxas da pousada<input
+                    class="fld-i"
+                    type="number"
+                    required
+                    min="0"
+                    max="12"
+                    name="parcelas"
+                    [(ngModel)]="c.parcelas"
+                /></label>
+                <label class="fld fld-l"
+                  >Validade do link avulso (horas)<input
+                    class="fld-i"
+                    type="number"
+                    required
+                    min="1"
+                    max="8760"
+                    name="horas"
+                    [(ngModel)]="c.horas"
+                /></label>
+                <label class="fld fld-l"
+                  >Prazo da reserva (minutos)<input
+                    class="fld-i"
+                    type="number"
+                    required
+                    min="5"
+                    max="1440"
+                    name="minutos"
+                    [(ngModel)]="c.minutos"
+                /></label>
+                <label class="fld fld-l"
+                  >Reconsulta (minutos)<input
+                    class="fld-i"
+                    type="number"
+                    required
+                    min="1"
+                    max="60"
+                    name="conciliar"
+                    [(ngModel)]="c.conciliar"
+                /></label>
+              </div>
+              <div class="opcoes">
+                <label><input type="checkbox" name="pix" [(ngModel)]="c.pix" /> Aceitar Pix</label>
+                <label
+                  ><input type="checkbox" name="unico" [(ngModel)]="c.unico" /> Pagamento
+                  único</label
+                >
+                <label
+                  ><input type="checkbox" name="ativo" [(ngModel)]="c.ativo" /> Ativar checkout
+                  real</label
+                >
+              </div>
+              <p class="mut">
+                O teste verifica o formato e as URLs sem gerar cobrança. Confira manualmente
+                diferenças de valor por taxas.
+              </p>
+              @if (form.invalid) {
+                <p role="alert">Confira os limites dos campos e a InfiniteTag para ativação.</p>
+              }
+              <div class="acoes">
+                <button
+                  class="btn-sec"
+                  type="button"
+                  [disabled]="form.invalid"
+                  (click)="salvar(c, true)"
+                >
+                  Testar configuração
+                </button>
+                <button class="btn-pri" type="submit" [disabled]="form.invalid">
+                  Salvar configuração
+                </button>
+              </div>
+              <p role="status">{{ ocupado() ? 'Processando…' : aviso() }}</p>
+            </section>
+          </fieldset>
+        </form>
+        <section class="ix-secao">
+          <h2 class="card-t" id="integracao-secao-cobrancas" tabindex="-1">
+            <mat-icon>receipt_long</mat-icon>Cobranças
+          </h2>
+          <app-infinitepay [painel]="true" [expandido]="true" [checkout]="ativo()" />
+        </section>
+      </div>
+    </div>
+  } @else if (falhou()) {
+    <div class="ix-vazio" role="alert">
+      Não foi possível carregar a configuração.<button type="button" (click)="carregar()">
+        Tentar novamente
+      </button>
+    </div>
+  } @else {
+    <div class="ix-vazio" role="status">Carregando integração…</div>
+  }
+</div>

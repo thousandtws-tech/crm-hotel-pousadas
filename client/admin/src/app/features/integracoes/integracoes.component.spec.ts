@@ -74,7 +74,7 @@ describe('IntegracoesComponent', () => {
     await fixture.whenStable();
 
     expect(el.querySelectorAll('.card-prov').length).toBe(4);
-    expect(el.querySelector('a[href="/pagamentos#infinitepay"]')?.textContent).toContain('Desativada');
+    expect(el.querySelector('a[href="/integracoes/infinitepay/producao"]')?.textContent).toContain('Desativada');
     expect(el.querySelectorAll('.env-linha').length).toBe(7);
     const texto = el.textContent ?? '';
     expect(texto).toContain('Stripe');

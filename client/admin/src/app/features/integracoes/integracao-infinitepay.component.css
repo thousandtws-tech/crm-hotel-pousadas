@@ -1,0 +1,72 @@
+.pag,
+fieldset,
+.fld {
+  display: grid;
+  min-width: 0;
+}
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  gap: 18px;
+}
+.cab,
+.opcoes,
+.acoes,
+.card-t {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.cab {
+  justify-content: space-between;
+}
+.pill,
+.amb {
+  background: #edf3f6;
+  color: #42596a;
+  border-radius: 20px;
+  padding: 5px 12px;
+  font-size: 0.84rem;
+}
+.ok {
+  background: #def5ed;
+  color: #16634c;
+}
+.campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  column-gap: 18px;
+}
+.fld {
+  align-content: end;
+}
+.fld-i,
+button {
+  border: 1px solid #cedde4;
+  border-radius: 8px;
+  background: white;
+  padding: 10px 14px;
+}
+button {
+  cursor: pointer;
+  font-weight: 600;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+input {
+  accent-color: #12627b;
+}
+p {
+  overflow-wrap: anywhere;
+}
+.mut,
+[role='status']:not(:empty) {
+  margin-top: 14px;
+}
+.ng-invalid.ng-touched.fld-i {
+  border-color: #b83936;
+}

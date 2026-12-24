@@ -1,5 +1,7 @@
 <div class="page">
-  <app-infinitepay id="infinitepay" [painel]="true" />
+  @if (!auth.isAdmin()) {
+    <app-infinitepay id="infinitepay" [painel]="true" />
+  }
   <!-- ================= Cabeçalho ================= -->
   <div class="pg-head">
     <div>
