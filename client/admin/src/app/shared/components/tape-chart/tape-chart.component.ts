@@ -3,12 +3,13 @@ import { Component, output } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { BottomSheetComponent } from '../bottom-sheet/bottom-sheet.component';
 import { EstadiaAgrupadaComponent } from '../estadia-agrupada';
 import { TapeChartStore } from './tape-chart.store';
 
 @Component({
   selector: 'app-tape-chart',
-  imports: [EstadiaAgrupadaComponent, DatePipe, MatIconModule, MatTooltipModule],
+  imports: [BottomSheetComponent, EstadiaAgrupadaComponent, DatePipe, MatIconModule, MatTooltipModule],
   templateUrl: './tape-chart.component.html',
   styleUrls: ['./tape-chart.component.css', './tape-chart.extra.css'],
 })

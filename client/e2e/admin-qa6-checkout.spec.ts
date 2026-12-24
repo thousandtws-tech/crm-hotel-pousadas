@@ -115,3 +115,24 @@ test('QA6: detalhe sinaliza consumo real fora do PDV', async ({ page, baseURL })
   await page.goto('/recepcao/reserva/90');
   await expect(page.locator('aside.rd-drawer').getByText('Com consumo', { exact: true })).toBeVisible();
 });
+test('Painel inferior do calendário abre o cartão, devolve o foco e navega para a reserva', async ({page, baseURL}) => {
+  await preparar(page, new URL(baseURL!).origin);
+  await page.goto('/recepcao');
+  const barra = page.locator('app-tape-chart .tape-bar').filter({hasText: hospede.cliente_nome});
+  await barra.click();
+  const painel = page.getByRole('dialog', {name: hospede.cliente_nome});
+  await expect(painel).toContainText('Reserva #90');
+  await expect(painel).toContainText('2 noites');
+  await page.keyboard.press('Escape');
+  await expect(painel).toBeHidden();
+  await expect(barra).toBeFocused();
+  await barra.press('Enter');
+  await expect(painel).toBeVisible();
+  await page.setViewportSize({width: 390, height: 760});
+  const abrir = painel.getByRole('button', {name: 'Abrir reserva'});
+  await expect(abrir).toBeInViewport();
+  await expect.poll(() => painel.evaluate(el => Math.abs(el.getBoundingClientRect().bottom - innerHeight))).toBeLessThan(2);
+  expect(await painel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await abrir.click();
+  await expect(page).toHaveURL(/\/recepcao\/reserva\/90/);
+});

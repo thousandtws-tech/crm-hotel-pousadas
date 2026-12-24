@@ -131,7 +131,7 @@
   </div>
 </div>
 
-<div class="tape-wrap" [class.com-drawer]="selecionada() !== null">
+<div class="tape-wrap">
   @if (gradePronta()) {
   @if (modo() === 'tape') {
   <div class="tape-scroll">
@@ -325,7 +325,7 @@
                         [attr.aria-label]="grupo ? resumo + ' · ' + referencia + ' · ' + grupo.length + ' quartos' : resumo"
                         [attr.aria-expanded]="selecionada()?.id === r.id"
                         (mousedown)="iniciarArraste(r, $event)"
-                        (click)="cliqueReserva(r)"
+                        aria-haspopup="dialog" (click)="cliqueReserva(r)"
                       >
                         @if (ajuste) {
                           <span class="tape-bar-name">
@@ -468,7 +468,7 @@
           type="button"
           class="ag-row"
           [class.sel]="selecionada()?.id === r.id"
-          (click)="cliqueReserva(r)"
+          aria-haspopup="dialog" (click)="cliqueReserva(r)"
         >
           <span class="ag-datas">
             <b>{{ parseDia(r.entradaprevista) | date: 'dd/MM' }}</b>
@@ -492,30 +492,28 @@
   }
   }
 
-  <!-- Painel lateral de detalhes -->
   @if (selecionada(); as r) {
-    <aside class="tc-drawer" role="dialog" aria-modal="false" [attr.aria-label]="'Reserva ' + r.id + ' · ' + r.cliente_nome">
-      <div class="dr-head">
-        <div>
-          <span class="dr-status" [class]="'dr-status st-' + r.status">{{ stRotulo(r.status) }}</span>
-          <h4>{{ r.cliente_nome }}</h4>
-          <small>Reserva #{{ r.id }}</small>
-        </div>
-        <button type="button" class="dr-x" (click)="fecharSel()" aria-label="Fechar painel">
-          <mat-icon>close</mat-icon>
-        </button>
+    <app-bottom-sheet
+      [titulo]="r.cliente_nome"
+      [descricao]="'Reserva #' + r.id + ' · ' + r.quantidade_hospedes + (r.quantidade_hospedes === 1 ? ' hóspede' : ' hóspedes')"
+      icone="hotel" [destaque]="true" [largura]="660"
+      [ocupado]="checkinEmAndamento()" (fechou)="fecharSel()"
+    >
+      <div class="dr-room">
+        <strong>{{ r.acomodacao_nome }} · Nº {{ r.quarto_numero || r.acomodacao_numero }}</strong>
+        <span [class]="'dr-status st-' + r.status">{{ stRotulo(r.status) }}</span>
+      </div>
+      <div class="dr-stay">
+        <div>Check-in<strong>{{ parseDia(r.entradaprevista) | date: 'dd/MM/yyyy' }}</strong></div>
+        <span><mat-icon aria-hidden="true">nights_stay</mat-icon>{{ noites(r) }} {{ noites(r) === 1 ? 'noite' : 'noites' }}</span>
+        <div>Check-out<strong>{{ parseDia(r.saidaprevista) | date: 'dd/MM/yyyy' }}</strong></div>
       </div>
       @if (estadiaPorReserva().get(r.id); as grupo) {
         <app-estadia-agrupada [compacto]="true" [quartos]="grupo" (abrir)="abrirQuarto($event)" />
       }
       <dl class="dr-dados">
-        <div><dt>Acomodação</dt><dd>{{ r.acomodacao_nome }} · Nº {{ r.acomodacao_numero }}</dd></div>
-        <div><dt>Check-in</dt><dd>{{ parseDia(r.entradaprevista) | date: 'EEE, dd/MM/yyyy' }}</dd></div>
-        <div><dt>Check-out</dt><dd>{{ parseDia(r.saidaprevista) | date: 'EEE, dd/MM/yyyy' }}</dd></div>
-        <div><dt>Noites</dt><dd>{{ noites(r) }}</dd></div>
-        <div><dt>Hóspedes</dt><dd>{{ r.quantidade_hospedes }}</dd></div>
         <div><dt>Diária</dt><dd>{{ fmtValor(r.valordiaria) }}</dd></div>
-        <div><dt>Total estadia</dt><dd>{{ fmtValor(r.valor_estadia) }}</dd></div>
+        <div><dt>Total da estadia</dt><dd>{{ fmtValor(r.valor_estadia) }}</dd></div>
         <div>
           <dt>Pré-check-in</dt>
           <dd>
@@ -527,7 +525,7 @@
           </dd>
         </div>
       </dl>
-      <div class="dr-acoes">
+      <div sheet-actions class="dr-acoes">
         <button type="button" class="dr-btn dr-btn-pri" (click)="abrirReserva(r)">
           <mat-icon>open_in_new</mat-icon> Abrir reserva
         </button>
@@ -542,7 +540,7 @@
           </button>
         }
       </div>
-    </aside>
+    </app-bottom-sheet>
   }
 </div>
 

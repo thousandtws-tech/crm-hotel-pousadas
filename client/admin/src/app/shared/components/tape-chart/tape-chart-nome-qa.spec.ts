@@ -61,7 +61,7 @@ describe('Grafia cadastrada do hóspede na Recepção', () => {
     barras[1].click();
     fixture.detectChanges();
     expect(host.querySelectorAll('.mesma-estadia')).toHaveLength(2);
-    expect(host.querySelector('.tc-drawer .titular')?.textContent).toContain('2 quartos');
+    expect(document.querySelector('[role=dialog] .titular')?.textContent).toContain('2 quartos');
     fixture.componentInstance.fecharSel();
     fixture.componentInstance.busca.set('100');
     fixture.detectChanges();
@@ -91,10 +91,10 @@ describe('Grafia cadastrada do hóspede na Recepção', () => {
       expect(barras[i].getAttribute('aria-label')).toContain(' · ' + r.cliente_nome + ' · ');
       barras[i].click();
       fixture.detectChanges();
-      const painel = host.querySelector('.tc-drawer');
-      expect(painel?.querySelector('h4')?.textContent?.trim()).toBe(r.cliente_nome);
-      expect(painel?.getAttribute('aria-label')).toBe('Reserva ' + r.id + ' · ' + r.cliente_nome);
-      (painel?.querySelector('.dr-x') as HTMLButtonElement).click();
+      const painel = document.querySelector('[role=dialog]');
+      expect(painel?.querySelector('h2')?.textContent?.trim()).toBe(r.cliente_nome);
+      expect(painel?.textContent).toContain('Reserva #' + r.id);
+      (painel?.querySelector('button[aria-label=Fechar]') as HTMLButtonElement).click();
       fixture.detectChanges();
     }
     const agenda = [...host.querySelectorAll<HTMLButtonElement>('.tc-zoom-btn')]

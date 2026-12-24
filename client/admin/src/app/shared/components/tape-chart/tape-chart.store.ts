@@ -126,7 +126,7 @@ export abstract class TapeChartStore implements OnInit {
   readonly filtroStatus = signal<Set<StatusReserva>>(new Set(['p', 'i']));
   /** Grupos de acomodação recolhidos (por nome do tipo). */
   readonly gruposFechados = signal<Set<string>>(new Set());
-  /** Reserva selecionada no painel lateral — clique abre, não navega. */
+  /** Reserva selecionada no painel inferior — clique abre, não navega. */
   readonly selecionada = signal<ReservaResumo | null>(null);
   readonly legendaAberta = signal(false);
   readonly checkinEmAndamento = signal(false);
@@ -779,6 +779,7 @@ export abstract class TapeChartStore implements OnInit {
     this.periodo.set(null);
     this.editandoDestino.set(false);
     this.selecionada.set(r);
+    this.carregarEventos(false, true);
   }
 
   fecharSel(): void {
@@ -786,6 +787,7 @@ export abstract class TapeChartStore implements OnInit {
   }
 
   abrirReserva(r: ReservaResumo, checkout = false): void {
+    this.fecharSel();
     const rota = this.router.url.startsWith('/recepcao') ? '/recepcao/reserva' : '/reservas';
     void this.router.navigate([rota, r.id], { queryParams: checkout ? { acao: 'checkout' } : {} });
   }
