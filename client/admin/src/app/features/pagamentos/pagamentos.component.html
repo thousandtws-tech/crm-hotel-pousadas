@@ -12,6 +12,11 @@
       </p>
     </div>
     <div class="pg-acoes">
+      @if (auth.isAdmin()) {
+        <a class="btn-tour" routerLink="/integracoes/infinitepay/producao" fragment="integracao-secao-cobrancas">
+          <mat-icon>payments</mat-icon> Cobranças InfinitePay
+        </a>
+      }
       <button
         class="btn-tour"
         type="button"

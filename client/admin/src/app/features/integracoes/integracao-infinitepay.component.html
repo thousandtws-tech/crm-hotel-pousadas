@@ -76,7 +76,7 @@
               </h2>
               <div class="campos">
                 <label class="fld fld-l"
-                  >Parcelas com taxas da pousada<input
+                  >Parcelas com taxas pagas pela pousada<input
                     class="fld-i"
                     type="number"
                     required
@@ -84,7 +84,11 @@
                     max="12"
                     name="parcelas"
                     [(ngModel)]="c.parcelas"
-                /></label>
+                  /><span class="fld-d"
+                    >De 0 a 12. Com 0, o comprador paga as taxas. Este campo não limita as parcelas
+                    disponíveis.</span
+                  ></label
+                >
                 <label class="fld fld-l"
                   >Validade do link avulso (horas)<input
                     class="fld-i"

@@ -1,6 +1,6 @@
-import { Component, inject, signal } from '@angular/core';
+import { afterRenderEffect, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { firstValueFrom } from 'rxjs';
 import {
@@ -38,6 +38,12 @@ export class IntegracaoInfinitepayComponent {
     { id: 'cobrancas', rotulo: 'Cobranças', icone: 'receipt_long' },
   ];
   constructor() {
+    const rota = inject(ActivatedRoute);
+    if (rota.snapshot.fragment === 'integracao-secao-cobrancas') {
+      afterRenderEffect(() => {
+        if (this.config()) document.getElementById('integracao-secao-cobrancas')?.focus();
+      });
+    }
     this.carregar();
   }
   carregar() {

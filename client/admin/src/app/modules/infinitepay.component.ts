@@ -1,4 +1,4 @@
-import { Component, OnInit, Service, inject, input, signal, effect } from '@angular/core';
+import { Component, computed, OnInit, Service, inject, input, signal, effect } from '@angular/core';
 import { CurrencyPipe, DatePipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
@@ -103,6 +103,25 @@ export class InfiniteApi extends ApiHttp {
         width: 100%;
         min-width: 0;
       }
+      .filtros {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 12px 0;
+      }
+      .filtros button {
+        border: 1px solid #cedde4;
+        border-radius: 8px;
+        text-decoration: none;
+        font-size: 0.9rem;
+      }
+      .filtros button[aria-pressed='true'] {
+        background: #12627b;
+        color: white;
+      }
+      article {
+        overflow-wrap: anywhere;
+      }
       .grid {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
@@ -146,7 +165,18 @@ export class InfiniteApi extends ApiHttp {
         @for (a of dados()?.alertas; track $index) {
           <p role="alert">{{ a.data | date: 'short' }} · {{ a.ordem }} · {{ a.motivo }}</p>
         }
-        @for (x of dados()?.cobrancas; track x.ordem) {
+        <div class="filtros" role="group" aria-label="Filtrar cobranças">
+          @for (f of filtros(); track f.id) {
+            <button
+              type="button"
+              [attr.aria-pressed]="filtro() === f.id"
+              (click)="filtro.set(f.id)"
+            >
+              {{ f.nome }} ({{ f.total }})
+            </button>
+          }
+        </div>
+        @for (x of filtradas(); track x.ordem) {
           <article>
             <strong
               >{{ x.descricao }} · {{ x.centavos / 100 | currency: 'BRL' }} · {{ x.status }}</strong
@@ -164,7 +194,13 @@ export class InfiniteApi extends ApiHttp {
             @if (x.recibo) {
               <a [href]="x.recibo" target="_blank" rel="noopener noreferrer">Comprovante</a>
             }
-            @if (x.url && x.status === 'aguardando') {
+            @if (x.url && x.status === 'aguardando' && vigente(x)) {
+              <a
+                [href]="'https://wa.me/?text=' + encode(x.url)"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Abrir WhatsApp</a
+              >
               <button type="button" (click)="copiar(x.url)">Copiar link</button>
             }
             @if (x.status === 'paga' && auth.canFinanceiro()) {
@@ -179,7 +215,9 @@ export class InfiniteApi extends ApiHttp {
             }
           </article>
         } @empty {
-          <p>Nenhuma cobrança para exibir.</p>
+          @if (dados()) {
+            <p>Nenhuma cobrança para exibir.</p>
+          }
         }
       </ng-template>
     } @else if (ativo() && permitido()) {
@@ -211,6 +249,34 @@ export class InfinitepayComponent implements OnInit {
   private readonly api = inject(InfiniteApi);
   readonly ativo = signal(false);
   readonly dados = signal<Panel | null>(null);
+  readonly aberto = signal(false);
+  readonly filtro = signal('todas');
+  private readonly grupos = computed(() => {
+    const todas = this.dados()?.cobrancas ?? [];
+    return [
+      { id: 'todas', nome: 'Todas', itens: todas },
+      {
+        id: 'pendentes',
+        nome: 'Pendentes',
+        itens: todas.filter((x) => ['criada', 'aguardando'].includes(x.status)),
+      },
+      { id: 'pagas', nome: 'Pagas', itens: todas.filter((x) => x.status === 'paga') },
+      {
+        id: 'estornadas',
+        nome: 'Estornadas',
+        itens: todas.filter((x) => x.status === 'estornada'),
+      },
+    ];
+  });
+  readonly filtros = computed(() =>
+    this.grupos().map((g) => ({ id: g.id, nome: g.nome, total: g.itens.length })),
+  );
+  readonly filtradas = computed(
+    () => this.grupos().find((g) => g.id === this.filtro())?.itens ?? [],
+  );
+  vigente(x: Charge) {
+    return Date.parse(x.vence) > Date.now();
+  }
   readonly link = signal('');
   readonly aviso = signal('');
   readonly ocupado = signal(false);
@@ -222,7 +288,18 @@ export class InfinitepayComponent implements OnInit {
       this.auth.canFinanceiro() || this.auth.user()?.nivel === 2 || this.auth.user()?.nivel === 3
     );
   }
+  private consulta?: import('rxjs').Subscription;
   constructor() {
+    effect((cleanup) => {
+      if (!this.painel() || !this.permitido() || !(this.expandido() || this.aberto())) return;
+      const timer = setInterval(() => {
+        if (!document.hidden && this.consulta?.closed) this.atualizar();
+      }, 30000);
+      cleanup(() => {
+        clearInterval(timer);
+        this.consulta?.unsubscribe();
+      });
+    });
     effect(() => {
       this.reserva();
       this.comanda();
@@ -238,16 +315,23 @@ export class InfinitepayComponent implements OnInit {
         .subscribe({ next: (r) => this.ativo.set(r.ativo), error: () => this.ativo.set(false) });
   }
   abrir(event: Event) {
-    if (!(event.target as HTMLDetailsElement).open) return;
+    this.aberto.set((event.target as HTMLDetailsElement).open);
+    if (!this.aberto()) return;
     this.atualizar();
   }
   atualizar() {
-    this.api
-      .list()
-      .subscribe({
-        next: (r) => this.dados.set(r),
-        error: () => this.aviso.set('Não foi possível consultar as cobranças.'),
-      });
+    this.consulta?.unsubscribe();
+    this.consulta = this.api.list().subscribe({
+      next: (r) => {
+        this.dados.set(r);
+        const atual = r.cobrancas.find((x) => x.url && x.url === this.link());
+        if (atual && (atual.status !== 'aguardando' || !this.vigente(atual))) {
+          this.link.set('');
+          this.aviso.set('Situação da cobrança: ' + atual.status);
+        }
+      },
+      error: () => this.aviso.set('Não foi possível consultar as cobranças.'),
+    });
   }
   async gerar(tipo: string, id?: number) {
     if (!id || this.ocupado()) return;

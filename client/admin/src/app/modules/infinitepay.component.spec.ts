@@ -134,6 +134,7 @@ describe('InfinitePay com HTTP simulado', () => {
           paga: null,
           recibo: null,
           status: 'aguardando',
+          vence: new Date(Date.now() + 600000).toISOString(),
           url: 'https://example.invalid/link',
         },
       ],
@@ -144,6 +145,13 @@ describe('InfinitePay com HTTP simulado', () => {
     expect(f.nativeElement.textContent).toContain('Conferir pagamento');
     expect(f.nativeElement.textContent).toContain('Hospedagem');
     expect(f.nativeElement.textContent).toContain('700');
+    expect(f.nativeElement.querySelector('a[href*="wa.me"]').href).toContain(
+      encodeURIComponent('https://example.invalid/link'),
+    );
+    c.filtro.set('pagas');
+    expect(c.filtradas().map((x) => x.ordem)).toEqual(['teste-1']);
+    c.filtro.set('pendentes');
+    expect(c.filtradas().map((x) => x.ordem)).toEqual(['teste-2']);
     const prompt = vi
       .spyOn(window, 'prompt')
       .mockReturnValueOnce(null)
@@ -163,6 +171,34 @@ describe('InfinitePay com HTTP simulado', () => {
       expect(c.aviso()).toContain('Não foi possível');
     } finally {
       prompt.mockRestore();
+    }
+  });
+
+  it('atualiza as cobranças enquanto o painel está visível e para ao fechar', () => {
+    vi.useFakeTimers();
+    const visible = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    try {
+      const f = iniciar(true);
+      request('publico/infinitepay').flush({ ativo: true });
+      const target = document.createElement('details');
+      target.open = true;
+      f.componentInstance.abrir({ target } as unknown as Event);
+      request('infinitepay').flush({ cobrancas: [], alertas: [] });
+      f.detectChanges();
+      vi.advanceTimersByTime(30000);
+      request('infinitepay').flush({ cobrancas: [], alertas: [] });
+      visible.mockReturnValue(true);
+      vi.advanceTimersByTime(30000);
+      http.expectNone(() => true);
+      visible.mockReturnValue(false);
+      target.open = false;
+      f.componentInstance.abrir({ target } as unknown as Event);
+      f.detectChanges();
+      vi.advanceTimersByTime(30000);
+      http.expectNone(() => true);
+    } finally {
+      visible.mockRestore();
+      vi.useRealTimers();
     }
   });
 
