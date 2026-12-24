@@ -1,6 +1,7 @@
 .sup-painel {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.55fr) minmax(340px, 1fr);
+  align-items: start;
   gap: 16px;
   color: #203c48;
 }
@@ -72,21 +73,6 @@ mat-icon {
   font-size: 18px;
 }
 
-.resumo {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: #eef4f6;
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.resumo strong {
-  font-size: 1.125rem;
-}
 .critico,
 .item .critico {
   color: #963921;
@@ -165,5 +151,118 @@ mat-icon {
   .reposicoes li {
     align-items: flex-start;
     flex-direction: column;
+  }
+}
+
+.indicadores {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+.metrica {
+  --tinta: #075067;
+  display: block;
+  text-align: left;
+  font: inherit;
+  font-size: 0.88rem;
+  color: #445f69;
+  text-decoration: none;
+  cursor: pointer;
+}
+.metrica[data-grupo='zero'] {
+  --tinta: #b13d34;
+}
+.metrica[data-grupo='baixo'] {
+  --tinta: #975906;
+}
+.metrica mat-icon {
+  float: right;
+  color: var(--tinta);
+}
+.metrica strong,
+.anel strong {
+  display: block;
+  font-size: 2rem;
+  color: var(--tinta, #075067);
+  font-weight: 600;
+  margin-top: 6px;
+}
+.metrica:hover,
+.metrica[aria-pressed='true'] {
+  border-color: var(--tinta);
+  box-shadow: inset 0 -3px var(--tinta);
+}
+.item {
+  flex: 1 1 235px;
+}
+.barra {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.barra div {
+  flex: 1;
+  height: 7px;
+  background: #edf2f4;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.barra i {
+  display: block;
+  height: 100%;
+  background: #d59532;
+}
+.anel {
+  display: grid;
+  place-items: center;
+  width: 190px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  margin: 24px auto;
+  background: conic-gradient(#075067 var(--parte), #42b9ac 0);
+}
+.anel div {
+  display: grid;
+  align-content: center;
+  text-align: center;
+  width: 78%;
+  aspect-ratio: 1;
+  background: white;
+  border-radius: 50%;
+  color: #526a76;
+}
+.pedidos a:before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #075067;
+  flex: none;
+}
+.pedidos a:last-child:before {
+  background: #42b9ac;
+}
+.pedidos small {
+  color: #526a76;
+}
+@media (max-width: 960px) {
+  .indicadores {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+@media (max-width: 480px) {
+  .item {
+    flex: auto;
+    width: 100%;
+  }
+  .metrica mat-icon {
+    display: none;
+  }
+  .pedidos a {
+    padding: 8px;
+    gap: 5px;
+    flex-wrap: wrap;
   }
 }

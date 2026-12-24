@@ -1,15 +1,55 @@
+@let saldo = reposicao();
+@let pedidos = compras();
+<div class="indicadores">
+  @if (saldo.estado === 'pronto') {
+    @for (
+      k of [
+        { id: 'todos', nome: 'Itens em alerta', valor: saldo.itens.length, icone: 'inventory_2' },
+        { id: 'zero', nome: 'Sem saldo', valor: saldo.semSaldo, icone: 'error_outline' },
+        {
+          id: 'baixo',
+          nome: 'Saldo baixo ou no mínimo',
+          valor: saldo.itens.length - saldo.semSaldo,
+          icone: 'trending_down',
+        },
+      ];
+      track k.id
+    ) {
+      <button
+        class="cartao metrica"
+        type="button"
+        [attr.aria-pressed]="filtro() === k.id"
+        (click)="selecionar(k.id === 'zero' ? 'zero' : k.id === 'baixo' ? 'baixo' : 'todos')"
+        [attr.data-grupo]="k.id"
+      >
+        <mat-icon aria-hidden="true">{{ k.icone }}</mat-icon>
+        {{ k.nome }} <strong>{{ k.valor | number }}</strong>
+      </button>
+    }
+  }
+  @if (pedidos.estado === 'pronto') {
+    <a
+      class="cartao metrica"
+      href="#titulo-compras"
+      (click)="$event.preventDefault(); titulo.focus()"
+    >
+      <mat-icon aria-hidden="true">local_shipping</mat-icon> Pedidos em aberto
+      <strong>{{ pedidos.total | number }}</strong>
+    </a>
+  }
+</div>
 <div class="sup-painel">
   <section class="cartao" aria-labelledby="titulo-reposicao">
     <header class="cartao-cab">
       <div>
-        <h3 id="titulo-reposicao">Atenção no estoque</h3>
-        <p>Saldos iguais ou inferiores ao mínimo cadastrado</p>
+        <h3 id="titulo-reposicao">Prioridades de reposição</h3>
+        <p>Saldo disponível em relação ao mínimo cadastrado</p>
       </div>
       <a class="botao" routerLink="/suprimentos/estoque"
         >Ver estoque <mat-icon aria-hidden="true">arrow_forward</mat-icon></a
       >
     </header>
-    @let saldo = reposicao();
+
     @switch (saldo.estado) {
       @case ('carregando') {
         <p role="status" class="estado">Conferindo os saldos…</p>
@@ -24,18 +64,8 @@
       }
       @case ('pronto') {
         @if (saldo.itens.length) {
-          <div class="resumo">
-            <span
-              ><strong>{{ saldo.itens.length | number }}</strong> no mínimo ou abaixo</span
-            >
-            @if (saldo.semSaldo) {
-              <span class="critico"
-                ><strong>{{ saldo.semSaldo | number }}</strong> sem saldo</span
-              >
-            }
-          </div>
           <ul class="reposicoes">
-            @for (item of saldo.itens.slice(0, limite()); track item.id) {
+            @for (item of filtrados().slice(0, limite()); track item.id) {
               <li>
                 <div class="item">
                   <strong>{{ item.nome }}</strong>
@@ -43,6 +73,10 @@
                     {{ item.quantidade | number }} {{ item.unidade }} em estoque · Mínimo de
                     {{ item.estoque_minimo | number }} {{ item.unidade }}
                   </span>
+                  <div class="barra">
+                    <div aria-hidden="true"><i [style.width.%]="item.cobertura * 100"></i></div>
+                    <span>{{ item.cobertura | percent: '1.0-1' }} do mínimo</span>
+                  </div>
                   @if (item.falta > 0) {
                     <span
                       >Faltam <strong>{{ item.falta | number }} {{ item.unidade }}</strong> para o
@@ -59,9 +93,14 @@
                   Preparar compra <mat-icon aria-hidden="true">arrow_forward</mat-icon>
                 </a>
               </li>
+            } @empty {
+              <li>
+                Nenhum item neste filtro.
+                <button class="botao" (click)="selecionar('todos')">Ver todos</button>
+              </li>
             }
           </ul>
-          @if (saldo.itens.length > limite()) {
+          @if (filtrados().length > limite()) {
             <button type="button" class="botao carregar-mais" (click)="verMais()">
               Ver mais itens
             </button>
@@ -78,11 +117,11 @@
   <section class="cartao cartao-compras" aria-labelledby="titulo-compras">
     <header class="cartao-cab">
       <div>
-        <h3 id="titulo-compras">Compras em andamento</h3>
+        <h3 #titulo tabindex="-1" id="titulo-compras">Compras em andamento</h3>
         <p>Acompanhe o que ainda falta receber</p>
       </div>
     </header>
-    @let pedidos = compras();
+
     @switch (pedidos.estado) {
       @case ('carregando') {
         <p role="status" class="estado">Carregando pedidos…</p>
@@ -96,13 +135,33 @@
         </div>
       }
       @case ('pronto') {
+        @if (pedidos.total) {
+          <div
+            class="anel"
+            aria-hidden="true"
+            [style.--parte]="(100 * pedidos.pendentes) / pedidos.total + '%'"
+          >
+            <div>
+              <strong>{{ pedidos.total | number }}</strong
+              >pedidos
+            </div>
+          </div>
+        } @else {
+          <p class="estado">Nenhuma entrega em aberto.</p>
+        }
         <div class="pedidos">
           <a routerLink="/suprimentos/compras" [queryParams]="{ status: 'pendente' }">
             <strong>{{ pedidos.pendentes | number }}</strong> Aguardando entrega
+            @if (pedidos.total) {
+              <small>{{ pedidos.pendentes / pedidos.total | percent }}</small>
+            }
             <mat-icon aria-hidden="true">chevron_right</mat-icon>
           </a>
           <a routerLink="/suprimentos/compras" [queryParams]="{ status: 'parcial' }">
             <strong>{{ pedidos.parciais | number }}</strong> Recebidos em parte
+            @if (pedidos.total) {
+              <small>{{ pedidos.parciais / pedidos.total | percent }}</small>
+            }
             <mat-icon aria-hidden="true">chevron_right</mat-icon>
           </a>
         </div>

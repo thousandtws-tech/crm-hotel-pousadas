@@ -30,13 +30,10 @@ export abstract class SuprimentosPainelStore {
             const priorizados = itens
               .map((i) => ({
                 ...i,
+                cobertura: i.estoque_minimo > 0 ? Math.max(0, i.quantidade / i.estoque_minimo) : 0,
                 falta: Math.max(0, i.estoque_minimo - i.quantidade),
               }))
-              .sort(
-                (a, b) =>
-                  a.quantidade / a.estoque_minimo - b.quantidade / b.estoque_minimo ||
-                  a.nome.localeCompare(b.nome, 'pt-BR'),
-              );
+              .sort((a, b) => a.cobertura - b.cobertura || a.nome.localeCompare(b.nome, 'pt-BR'));
             return {
               estado: 'pronto' as const,
               itens: priorizados,
@@ -60,6 +57,7 @@ export abstract class SuprimentosPainelStore {
         }).pipe(
           map(({ pendentes, parciais }) => ({
             estado: 'pronto' as const,
+            total: pendentes.total + parciais.total,
             pendentes: pendentes.total,
             parciais: parciais.total,
           })),
@@ -70,6 +68,22 @@ export abstract class SuprimentosPainelStore {
     ),
     { initialValue: { estado: 'carregando' } as const },
   );
+
+  protected readonly filtro = signal<'todos' | 'zero' | 'baixo'>('todos');
+  protected readonly filtrados = computed(() => {
+    const saldo = this.reposicao();
+    const filtro = this.filtro();
+    if (saldo.estado !== 'pronto') return [];
+    return saldo.itens.filter(
+      (item) =>
+        filtro === 'todos' || (filtro === 'zero' ? item.quantidade <= 0 : item.quantidade > 0),
+    );
+  });
+
+  protected selecionar(filtro: 'todos' | 'zero' | 'baixo'): void {
+    this.filtro.set(filtro);
+    this.limite.set(6);
+  }
 
   protected tentarNovamente(area: 'estoque' | 'compras'): void {
     const versao = area === 'estoque' ? this.atualizarEstoque : this.atualizarCompras;
