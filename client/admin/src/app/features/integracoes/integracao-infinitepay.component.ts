@@ -25,6 +25,8 @@ import { IntegracaoNavegacaoComponent } from './integracao-navegacao.component';
 export class IntegracaoInfinitepayComponent {
   private readonly api = inject(InfiniteApi);
   readonly config = signal<Config | null>(null);
+  readonly cofre = signal(false);
+  apiKey = '';
   readonly chave = signal(false);
   readonly ativo = signal(false);
   readonly aviso = signal('');
@@ -44,6 +46,7 @@ export class IntegracaoInfinitepayComponent {
       next: (r) => {
         this.config.set(r.config);
         this.chave.set(r.chave);
+        this.cofre.set(r.cofre === true);
         this.ativo.set(r.config.ativo);
       },
       error: () => this.falhou.set(true),
@@ -51,11 +54,17 @@ export class IntegracaoInfinitepayComponent {
   }
   async salvar(c: Config, test: boolean) {
     if (this.ocupado()) return;
+    const key = this.apiKey.trim();
+    if (key && !this.cofre()) {
+      this.aviso.set('Cofre de credenciais indisponível.');
+      return;
+    }
+    const payload = key ? { ...c, api_key: key } : c;
     this.ocupado.set(true);
     this.aviso.set('');
     try {
       if (test) {
-        const r = await firstValueFrom(this.api.test(c));
+        const r = await firstValueFrom(this.api.test(payload));
         this.aviso.set(
           r.ok
             ? 'Formato válido. Nenhuma cobrança criada.'
@@ -63,7 +72,11 @@ export class IntegracaoInfinitepayComponent {
         );
         return;
       }
-      await firstValueFrom(this.api.save(c));
+      await firstValueFrom(this.api.save(payload));
+      if (key) {
+        this.apiKey = '';
+        this.chave.set(true);
+      }
       this.ativo.set(c.ativo);
       this.aviso.set('Configuração salva.');
     } catch {

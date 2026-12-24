@@ -43,12 +43,12 @@ export class InfiniteApi extends ApiHttp {
     return this.get<{ ativo: boolean }>('/publico/infinitepay');
   }
   config() {
-    return this.get<{ config: Config; chave: boolean }>('/infinitepay/config');
+    return this.get<{ config: Config; chave: boolean; cofre: boolean }>('/infinitepay/config');
   }
-  save(c: Config) {
+  save(c: Config & { api_key?: string }) {
     return this.put('/infinitepay/config', c);
   }
-  test(c: Config) {
+  test(c: Config & { api_key?: string }) {
     return this.post<{ ok: boolean }>('/infinitepay/testar', c);
   }
   list() {

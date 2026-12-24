@@ -62,7 +62,7 @@ describe('InfinitePay com HTTP simulado', () => {
   it('separa validação, consulta e gravação sem criar links', async () => {
     const f = TestBed.createComponent(IntegracaoInfinitepayComponent);
     const c = f.componentInstance;
-    request('infinitepay/config').flush({ config, chave: false });
+    request('infinitepay/config').flush({ config, chave: false, cofre: true });
     f.detectChanges();
     request('infinitepay').flush({ cobrancas: [], alertas: [] });
     expect(f.nativeElement.querySelector('h1').textContent).toContain('InfinitePay');
@@ -73,15 +73,28 @@ describe('InfinitePay com HTTP simulado', () => {
       await validar;
       expect(c.aviso()).toContain(ok ? 'Nenhuma cobrança' : 'Revise');
     }
+    const campo = f.nativeElement.querySelector('input[name="api_key"]');
+    expect(campo.type).toBe('password');
+    campo.value = 'inchk_fixture';
+    campo.dispatchEvent(new Event('input'));
+    const teste = c.salvar(config, true);
+    request('infinitepay/testar').flush({ ok: true });
+    await teste;
+    expect(c.apiKey).toBe('inchk_fixture');
     const salvar = c.salvar(config, false);
     const req = request('infinitepay/config');
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).not.toHaveProperty('chave');
+    expect(req.request.body.api_key).toBe('inchk_fixture');
     req.flush({});
     await salvar;
+    expect(c.apiKey).toBe('');
+    expect(c.chave()).toBe(true);
     expect(c.ativo()).toBe(false);
     const falha = c.salvar(config, false);
-    request('infinitepay/config').flush({}, { status: 403, statusText: 'Negado' });
+    const semChave = request('infinitepay/config');
+    expect(semChave.request.body).not.toHaveProperty('api_key');
+    semChave.flush({}, { status: 403, statusText: 'Negado' });
     await falha;
     expect(c.aviso()).toContain('Não foi possível');
   });
@@ -93,7 +106,7 @@ describe('InfinitePay com HTTP simulado', () => {
     const target = document.createElement('details');
     target.open = true;
     c.abrir({ target } as unknown as Event);
-    http.expectNone(r => r.url.endsWith('/infinitepay/config'));
+    http.expectNone((r) => r.url.endsWith('/infinitepay/config'));
     const agora = '2026-12-01T09:00:00Z';
     const paga = {
       ordem: 'teste-1',
@@ -163,7 +176,7 @@ describe('InfinitePay com HTTP simulado', () => {
     c.abrir({ target } as unknown as Event);
     request('infinitepay').flush({}, { status: 503, statusText: 'Offline' });
     expect(c.aviso()).toContain('consultar');
-    http.expectNone(r => r.url.endsWith('/infinitepay/config'));
+    http.expectNone((r) => r.url.endsWith('/infinitepay/config'));
     const gerar = c.gerar('comanda', 16);
     const req = request('infinitepay/link');
     expect(req.request.body).toEqual({ comanda: 16 });

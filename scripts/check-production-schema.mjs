@@ -11,11 +11,11 @@ for (const name of readdirSync(dir).filter(n => n.endsWith('.sql'))) {
   if (!Number.isInteger(version) || local[version]) throw Error('Invalid or duplicate migration ' + name);
   local[version] = createHash('sha384').update(read(name)).digest('hex');
 }
-if (!equal(local, manifest.local) || !equal(manifest.extensions, {200:local[200],201:local[201]}))
+if (!equal(local, manifest.local) || !equal(manifest.extensions, {200:local[200],201:local[201],202:local[202]}))
   throw Error('Migration files changed. Review both deployment histories.');
 console.log('Local SQL files verified:', Object.keys(local).length);
 const mode = process.argv[2];
-if (mode && !['--check-db','--apply-200'].includes(mode)) throw Error('Unknown mode');
+if (mode && !['--check-db','--apply-200','--apply-202'].includes(mode)) throw Error('Unknown mode');
 if (mode) {
   const {default: pg} = await import('pg');
   const url = new URL(process.env.DATABASE_URL_UNPOOLED);
@@ -26,24 +26,28 @@ if (mode) {
   await c.connect();
   try {
     const query = async (sql,args) => (await c.query(sql,args)).rows[0];
-    await c.query(mode === '--apply-200' ? 'BEGIN' : 'BEGIN READ ONLY');
+    await c.query(mode !== '--check-db' ? 'BEGIN' : 'BEGIN READ ONLY');
     await c.query("SET LOCAL lock_timeout='2s'; SET LOCAL statement_timeout='15s'");
-    if (mode === '--apply-200') {
+    const expected = structuredClone(manifest);
+    if (mode !== '--check-db') {
       await c.query('LOCK TABLE public._sqlx_migrations IN SHARE MODE');
       await c.query('LOCK TABLE public.infinitepay_schema_history IN SHARE ROW EXCLUSIVE MODE');
       const {history,clean} = await query("SELECT jsonb_object_agg(version::text,encode(checksum,'hex')) history, bool_and(success) clean FROM public._sqlx_migrations");
       if (!clean || !equal(history,manifest.sqlx)) throw Error('Unexpected SQLx history');
       const {extensions} = await query("SELECT jsonb_object_agg(version::text,checksum) extensions FROM public.infinitepay_schema_history");
-      if (equal(extensions, {201:local[201]})) {
+      if (mode === '--apply-202' && equal(extensions, {200:local[200],201:local[201]})) {
+        await c.query(read('0202_infinitepay_chave.sql'));
+        await c.query('INSERT INTO public.infinitepay_schema_history(version,checksum) VALUES(202,$1)',[local[202]]);
+      } else if (mode === '--apply-200' && equal(extensions, {201:local[201]})) {
         await c.query(read('0200_cliente_provisorio_recepcao.sql'));
         await c.query('INSERT INTO public.infinitepay_schema_history(version,checksum) VALUES(200,$1)',[local[200]]);
-        console.log('Applied 200 in transaction');
+        delete expected.extensions[202];
       } else if (!equal(extensions,manifest.extensions)) throw Error('Unexpected extension history');
     }
-    const row = await query(read('../crates/infrastructure/src/persistence/verify-neon.sql'),[manifest]);
+    const row = await query(read('../crates/infrastructure/src/persistence/verify-neon.sql'),[expected]);
     if (Object.values(row)[0] !== true) throw Error('Neon schema mismatch');
     await c.query('COMMIT');
-    console.log('Verified SQLx history, extensions 200/201 and schema');
+    console.log('Verified SQLx history, extensions and schema');
   } catch (error) {
     await c.query('ROLLBACK');
     throw error;

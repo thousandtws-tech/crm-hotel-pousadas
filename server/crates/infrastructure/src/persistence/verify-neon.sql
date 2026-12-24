@@ -3,6 +3,8 @@ SELECT COALESCE(
    FROM public._sqlx_migrations)
   AND (SELECT jsonb_object_agg(version::text, checksum) = ($1::jsonb -> 'extensions')
        FROM public.infinitepay_schema_history)
+  AND (NOT (($1::jsonb -> 'extensions') ? '202') OR EXISTS (SELECT FROM information_schema.columns WHERE table_schema='public'
+              AND table_name='infinitepay_config' AND column_name='api_key_enc' AND data_type='bytea'))
   AND EXISTS (SELECT FROM public.infinitepay_config WHERE unica)
   AND to_regclass('public.infinitepay_cobranca') IS NOT NULL
   AND to_regclass('public.infinitepay_evento') IS NOT NULL

@@ -61,14 +61,30 @@ struct Config {
     horas: i32,
     minutos: i32,
     conciliar: i32,
+    #[serde(skip)]
+    api_key_enc: Option<Vec<u8>>,
 }
-fn key() -> Result<String, Code> {
-    std::env::var("INFINITEPAY_API_KEY")
-        .ok()
-        .filter(|k| {
-            k.starts_with("inchk_") && k.len() > 6 && k.bytes().all(|b| b.is_ascii_graphic())
-        })
-        .ok_or(ERR)
+#[derive(Deserialize)]
+struct Input {
+    #[serde(flatten)]
+    config: Config,
+    api_key: Option<String>,
+}
+fn valid_key(k: &str) -> bool {
+    k.starts_with("inchk_") && k.len() > 6 && k.bytes().all(|b| b.is_ascii_graphic())
+}
+fn key(s: &AppState, c: &Config) -> Result<String, Code> {
+    let value = match &c.api_key_enc {
+        Some(enc) => s
+            .services
+            .integracoes
+            .as_ref()
+            .ok_or(ERR)?
+            .abrir_infinitepay(enc)
+            .map_err(|_| ERR)?,
+        None => std::env::var("INFINITEPAY_API_KEY").map_err(|_| ERR)?,
+    };
+    valid_key(&value).then_some(value).ok_or(ERR)
 }
 fn valid_id(s: &str) -> bool {
     !s.is_empty()
@@ -87,7 +103,7 @@ fn valid(c: &Config) -> bool {
 }
 fn ready(s: &AppState, c: &Config) -> bool {
     valid(c)
-        && key().is_ok()
+        && key(s, c).is_ok()
         && s.site_base.starts_with("https://")
         && s.api_base
             .as_deref()
@@ -117,21 +133,59 @@ fn admin(a: &Ator) -> Result<(), Code> {
 }
 async fn config(State(s): State<AppState>, a: Ator) -> Reply {
     admin(&a)?;
-    Ok(Json(
-        json!({"config":read(&s.pool).await?,"chave":key().is_ok()}),
-    ))
+    let c = read(&s.pool).await?;
+    Ok(Json(json!({
+        "config": c,
+        "chave": key(&s, &c).is_ok(),
+        "cofre": s.services.integracoes.is_some()
+    })))
 }
-async fn test(State(s): State<AppState>, a: Ator, Json(c): Json<Config>) -> Reply {
+async fn prepare(s: &AppState, input: Input) -> Result<Config, Code> {
+    let mut c = input.config;
+    if let Some(k) = input
+        .api_key
+        .as_deref()
+        .map(str::trim)
+        .filter(|k| !k.is_empty())
+    {
+        if !valid_key(k) || k.len() > 4096 {
+            return Err(BAD);
+        }
+        let vault = s.services.integracoes.as_ref().ok_or(ERR)?;
+        c.api_key_enc = Some(vault.selar_infinitepay(k).map_err(|_| ERR)?);
+    } else {
+        c.api_key_enc = read(&s.pool).await?.api_key_enc;
+    }
+    Ok(c)
+}
+async fn test(State(s): State<AppState>, a: Ator, Json(input): Json<Input>) -> Reply {
     admin(&a)?;
+    let c = prepare(&s, input).await?;
     Ok(Json(json!({"ok":ready(&s,&c)})))
 }
-async fn save(State(s): State<AppState>, a: Ator, Json(c): Json<Config>) -> Reply {
+async fn save(State(s): State<AppState>, a: Ator, Json(input): Json<Input>) -> Reply {
     admin(&a)?;
+    let replace = input.api_key.as_ref().is_some_and(|k| !k.trim().is_empty());
+    let c = prepare(&s, input).await?;
     if !valid(&c) || (c.ativo && !ready(&s, &c)) {
         return Err(BAD);
     }
-    sqlx::query("update infinitepay_config set ativo=$1,handle=$2,parcelas=$3,pix=$4,unico=$5,horas=$6,minutos=$7,conciliar=$8")
- .bind(c.ativo).bind(c.handle).bind(c.parcelas).bind(c.pix).bind(c.unico).bind(c.horas).bind(c.minutos).bind(c.conciliar).execute(&s.pool).await.map_err(|_|ERR)?;
+    sqlx::query(
+        "update infinitepay_config set ativo=$1,handle=$2,parcelas=$3,pix=$4,unico=$5,
+         horas=$6,minutos=$7,conciliar=$8,api_key_enc=coalesce($9,api_key_enc)",
+    )
+    .bind(c.ativo)
+    .bind(c.handle)
+    .bind(c.parcelas)
+    .bind(c.pix)
+    .bind(c.unico)
+    .bind(c.horas)
+    .bind(c.minutos)
+    .bind(c.conciliar)
+    .bind(if replace { c.api_key_enc } else { None })
+    .execute(&s.pool)
+    .await
+    .map_err(|_| ERR)?;
     tracing::info!(ator = a.id, ativo = c.ativo, "InfinitePay configuração");
     Ok(Json(json!({"ok":true})))
 }
@@ -288,7 +342,7 @@ async fn create(
         reception,
         Gateway {
             api: API,
-            secret: &key()?,
+            secret: &key(s, &c)?,
             site: &s.site_base,
             base: s.api_base.as_deref().ok_or(ERR)?,
             guaranteed: s.services.reservas.recepcao_garante_reserva(),
@@ -633,6 +687,23 @@ async fn claim(pool: &PgPool) -> Result<Vec<Event>, Code> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn chave_nao_aparece_na_configuracao() {
+        let input: Input = serde_json::from_value(json!({
+            "ativo":false,"handle":"teste","parcelas":0,"pix":true,"unico":true,
+            "horas":24,"minutos":30,"conciliar":5,"api_key":"inchk_fixture"
+        }))
+        .unwrap();
+        assert!(valid_key(input.api_key.as_deref().unwrap()));
+        assert!(!valid_key("inchk_"));
+        assert!(!valid_key("inchk_a b"));
+        let mut c = input.config;
+        c.api_key_enc = Some(vec![1, 2]);
+        let output = serde_json::to_value(c).unwrap();
+        assert!(output.get("api_key").is_none());
+        assert!(output.get("api_key_enc").is_none());
+    }
+
     async fn mock() -> String {
         let app=Router::new().route("/links",post(|headers:axum::http::HeaderMap,Json(body):Json<Value>|async move{
  if headers["x-api-key"]!="fixture"|| !matches!(body["items"][0]["price"].as_i64(),Some(70000|1000))||body["items"][0]["quantity"]!=1{return Err(BAD)}

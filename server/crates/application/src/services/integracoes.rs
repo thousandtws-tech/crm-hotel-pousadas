@@ -307,6 +307,14 @@ pub struct TesteConexaoOutput {
 }
 
 impl IntegracoesService {
+    pub fn selar_infinitepay(&self, chave: &str) -> Result<Vec<u8>, DomainError> {
+        self.vault.selar("infinitepay|producao|api_key|1", chave)
+    }
+
+    pub fn abrir_infinitepay(&self, envelope: &[u8]) -> Result<String, DomainError> {
+        self.vault.abrir("infinitepay|producao|api_key|1", envelope)
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         repo: Arc<dyn IntegracaoRepository>,

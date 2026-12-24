@@ -31,16 +31,42 @@
                   name="handle"
                   maxlength="80"
                   [(ngModel)]="c.handle"
-                  [required]="c.ativo"
+                  required
               /></label>
+              @if (cofre()) {
+                <label class="fld fld-l"
+                  >Chave de API da InfinitePay
+                  <input
+                    type="password"
+                    class="fld-i"
+                    name="api_key"
+                    #credencial="ngModel"
+                    autocomplete="new-password"
+                    spellcheck="false"
+                    maxlength="4096"
+                    [(ngModel)]="apiKey"
+                    [required]="c.ativo && !chave()"
+                    pattern="inchk_[!-~]+"
+                    [placeholder]="
+                      chave() ? 'Deixe em branco para manter a chave atual' : 'inchk_…'
+                    "
+                  />
+                </label>
+                @if (credencial.invalid && credencial.dirty) {
+                  <p role="alert">Use uma chave que comece com inchk_ e não contenha espaços.</p>
+                }
+              } @else {
+                <p role="alert">
+                  O cofre de credenciais está indisponível. Não é possível cadastrar uma nova chave.
+                </p>
+              }
               <div class="ix-dica">
                 <mat-icon>{{ chave() ? 'check_circle' : 'info_outline' }}</mat-icon>
                 <p>
                   <strong>{{
-                    chave() ? 'Chave com formato válido.' : 'Chave ausente ou com formato inválido.'
+                    chave() ? 'Chave configurada.' : 'Nenhuma chave válida configurada.'
                   }}</strong>
-                  Configure INFINITEPAY_API_KEY no servidor com a chave da conta da pousada. O
-                  painel não recebe a chave.
+                  Use a chave da conta da pousada. O valor salvo não será exibido.
                 </p>
               </div>
             </section>
