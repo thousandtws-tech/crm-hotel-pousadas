@@ -47,8 +47,19 @@ describe('Importação de reservas', () => {
       entrada: '2027-12-23',
       saida: '2027-12-25',
       diaria: '250.00',
+      pacote: '500.00',
       pax: 2,
     });
+  });
+  it('preserva o total de sete noites e alerta sobre preços incompatíveis', () => {
+    const { mapa } = identificar(tabela);
+    const pacote = [...linha];
+    pacote[0] = '30/12/2027';
+    pacote[5] = '3.700,00';
+    pacote[6] = '528,57';
+    expect(ler(pacote, mapa).pacote).toBe('3700.00');
+    pacote[6] = '700';
+    expect(() => ler(pacote, mapa)).toThrow(/incompatíveis/);
   });
   it('não escolhe entre duas colunas equivalentes', () => {
     expect(identificar([[...titulos, 'Quarto']]).mapa.quarto).toBeUndefined();

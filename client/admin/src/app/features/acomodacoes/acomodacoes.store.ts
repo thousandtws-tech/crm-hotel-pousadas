@@ -72,11 +72,18 @@ export abstract class AcomodacoesStore implements OnInit {
       field: 'nome',
       flex: 1.7,
       minWidth: 190,
+      maxWidth: 330,
+      tooltipValueGetter: ({ data }) => data?.descricao ?? '',
       cellRenderer: DotTextoCell,
       cellRendererParams: {
         cor: (a: Acomodacao) => a.cor,
         titulo: (a: Acomodacao) => a.nome,
-        sub: (a: Acomodacao) => `Nº ${a.numero}` + (a.descricao ? ` · ${a.descricao}` : ''),
+        sub: (a: Acomodacao) => {
+          const resumo = a.descricao?.trim().split(/[.!?]\s|\n/)[0]
+            .replace(/^Diária com café da manhã incluído/i, 'Café da manhã incluído')
+            .replace(/[.!?]$/, '').trim();
+          return 'Nº ' + a.numero + (resumo && !/R\$|\bdiária da\b/i.test(resumo) ? ' · ' + resumo : '');
+        },
       },
     },
     {

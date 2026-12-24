@@ -83,6 +83,23 @@ async fn turno_lista_sem_total_preserva_filtros_e_limites(pool: PgPool) {
     assert_eq!(na_casa.iter().map(|r| r.id).collect::<Vec<_>>(), vec![a.id]);
 }
 
+#[sqlx::test(migrations = "../../migrations")]
+async fn pacote_exato(pool: PgPool) {
+    let c = cenario(pool.clone()).await;
+    let (entrada, _) = datas();
+    let mut input = input_reserva(&c, entrada, entrada + Duration::days(7));
+    input.valor_pacote = Some(dec!(3700.00));
+    let r = c.services.reservas.criar(&c.ator, input).await.unwrap();
+    assert_eq!(r.valordiaria, dec!(528.57));
+    let total: rust_decimal::Decimal =
+        sqlx::query_scalar("SELECT valor_estadia FROM consumo WHERE idreserva=$1")
+            .bind(r.id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(total, dec!(3700.00));
+}
+
 /// reserva → check-in → item do frigobar → check-out com adicional e
 /// desconto — verifica status, valores e trilha de auditoria.
 #[sqlx::test(migrations = "../../migrations")]

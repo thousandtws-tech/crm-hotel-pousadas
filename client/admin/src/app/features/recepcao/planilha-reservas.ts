@@ -1,3 +1,4 @@
+import { valorManual } from '@shared/utils/valor-manual';
 export const campos = {
   nome: [
     'Hóspede',
@@ -59,6 +60,7 @@ export const campos = {
     'total hospedes',
     'guests',
   ],
+  pacote: ['Valor total', 'total da estadia', 'valor do pacote', 'total das diarias'],
   diaria: [
     'Diária',
     'valor diaria',
@@ -152,11 +154,18 @@ export function ler(linha: string[], mapa: Mapa) {
   const saida = data(valor('saida'));
   if (saida <= entrada) throw Error('A saída deve ocorrer após a entrada.');
   if (!/^[1-9]\d?$/.test(valor('pax'))) throw Error('Confira a quantidade de hóspedes.');
+  const pacote = valorManual(valor('pacote'));
+  if (valor('pacote') && !pacote) throw Error('Confira o total da estadia.');
   const diaria = valor('diaria').replace(/^R\$\s*/i, '');
   if (diaria && !/^(?:\d+|\d{1,3}(?:\.\d{3})+,\d{2})(?:[.,]\d{1,2})?$/.test(diaria))
     throw Error('Confira o valor da diária.');
   const preco = diaria.includes(',') ? diaria.replace(/\./g, '').replace(',', '.') : diaria;
   if (diaria && !(Number(preco) > 0)) throw Error('Diária inválida.');
+  if (pacote && diaria) {
+    const noites = (Date.parse(saida) - Date.parse(entrada)) / 86400000;
+    if (Math.abs(Math.round(pacote * 100) - Math.round(Number(preco) * 100) * noites) > noites / 2)
+      throw Error('Total e diária incompatíveis. Confira os preços ou informe apenas o total.');
+  }
   return {
     nome,
     cpf,
@@ -164,6 +173,7 @@ export function ler(linha: string[], mapa: Mapa) {
     entrada,
     saida,
     pax: Number(valor('pax')),
+    pacote: pacote?.toFixed(2) ?? null,
     diaria: preco || null,
     obs: valor('obs') || null,
   };

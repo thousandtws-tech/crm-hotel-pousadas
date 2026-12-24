@@ -351,14 +351,28 @@
                   Saldo restante · R$ {{ valores.saldo | number:'1.2-2' }}
                 </button>
               }
-              @if ((recebForm.controls.valor.value || 0) > valores.saldo) {
+              @if (valores.saldo > 0) {
+                <button type="button" class="btn-ghost" [attr.aria-pressed]="manual() !== null"
+                  (click)="informarManual(''); entradaManual.focus()">
+                  <mat-icon>edit</mat-icon> Valor manual
+                </button>
+              }
+              @let recebido = recebForm.controls.valor.value || 0;
+              @if (recebido > valores.saldo) {
                 <p role="alert">O valor excede o saldo da reserva.</p>
+              } @else if (manual() && !recebido) {
+                <p role="alert">Informe um valor positivo com até duas casas decimais.</p>
+              } @else if (recebido > 0) {
+                <span role="status">Saldo após o recebimento · R$ {{ (valores.saldo - recebido) | number:'1.2-2' }}</span>
               }
 
               <div class="receb-linha-2col">
                 <div class="fg2">
-                  <label class="lbl2">Valor recebido (R$)</label>
-                  <input class="input-inn receb-valor-input" type="number" step="0.01" min="0.01" [max]="resumoPagamento().saldo" formControlName="valor" placeholder="0,00" />
+                  <label class="lbl2" [for]="manual() === null ? 'receb-sugerido' : 'receb-manual'">{{ manual() === null ? 'Valor recebido (R$)' : 'Valor manual (R$)' }}</label>
+                  <input #entradaManual id="receb-manual" class="input-inn receb-valor-input" type="text" inputmode="decimal"
+                    [style.display]="manual() === null ? 'none' : null" [value]="manual() ?? ''" placeholder="0,00"
+                    (input)="informarManual(entradaManual.value)" />
+                  <input id="receb-sugerido" [style.display]="manual() !== null ? 'none' : null" class="input-inn receb-valor-input" type="number" step="0.01" min="0.01" [max]="resumoPagamento().saldo" formControlName="valor" placeholder="0,00" />
                 </div>
                 <div class="fg2">
                   <label class="lbl2">Forma de pagamento</label>
@@ -406,7 +420,7 @@
                 <input class="input-inn" formControlName="observacao" placeholder="Ex.: Pix do hóspede — sinal da reserva" />
               </div>
 
-              <button class="btn-primary receb-submit" type="submit" [disabled]="recebForm.invalid || enviando() || !formularioRecebimentoPronto()">
+              <button class="btn-primary receb-submit" type="submit" [disabled]="recebForm.invalid || recebido > valores.saldo || enviando() || !formularioRecebimentoPronto()">
                 <mat-icon>check_circle</mat-icon>
                 {{ enviando() ? 'Registrando…' : 'Registrar recebimento' }}
               </button>

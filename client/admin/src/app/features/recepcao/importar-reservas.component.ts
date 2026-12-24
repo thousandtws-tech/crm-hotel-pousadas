@@ -165,7 +165,8 @@ export class ImportarReservasComponent {
             entradaprevista: v.entrada,
             saidaprevista: v.saida,
             quantidade_hospedes: v.pax,
-            valordiaria: v.diaria,
+            valordiaria: v.pacote ? null : v.diaria,
+            ...(v.pacote ? { valor_pacote: v.pacote } : {}),
             obs: v.obs,
           };
           item.detalhe = [
@@ -173,7 +174,7 @@ export class ImportarReservasComponent {
             q.nome + ' Nº ' + q.numero,
             v.entrada + ' a ' + v.saida,
             v.pax + ' hóspede(s)',
-            v.diaria ? 'R$ ' + v.diaria + '/noite' : 'Tarifa do sistema',
+            v.pacote ? 'R$ ' + v.pacote + ' no total' : v.diaria ? 'R$ ' + v.diaria + '/noite' : 'Tarifa do sistema',
             v.obs,
           ]
             .filter(Boolean)

@@ -983,8 +983,18 @@ impl ReservaService {
         let taxas = self
             .taxas_horario(input.idacomodacao, &periodo, early, late)
             .await?;
-        let (valordiaria, base) = if let Some(v) = input.valordiaria.filter(|v| *v > Decimal::ZERO)
-        {
+        let (valordiaria, base) = if let Some(total) = input.valor_pacote {
+            if total <= Decimal::ZERO
+                || money::round2(total) != total
+                || input.valordiaria.is_some()
+            {
+                return Err(DomainError::validacao(
+                    "Informe apenas o total da estadia, positivo e com até duas casas decimais.",
+                )
+                .into());
+            }
+            (money::round2(total / diarias), total)
+        } else if let Some(v) = input.valordiaria.filter(|v| *v > Decimal::ZERO) {
             (v, v * diarias)
         } else {
             let total = self
@@ -1147,9 +1157,12 @@ impl ReservaService {
             })),
         );
 
-        let mudou_estadia = atual.idacomodacao != idacomodacao
-            || atual.entradaprevista != periodo.entrada
-            || atual.saidaprevista != periodo.saida;
+        // Preserva centavos do total contratado quando só muda o quarto ou a data.
+        let mudou_estadia = time::diarias(atual.entradaprevista, atual.saidaprevista)
+            != time::diarias(periodo.entrada, periodo.saida)
+            || ((atual.early_checkin || atual.late_checkout)
+                && (atual.idacomodacao != idacomodacao
+                    || atual.entradaprevista != periodo.entrada));
         let edicao = clarituz_domain::ports::EdicaoReserva {
             anterior: atual,
             valor_total: mudou_estadia.then_some(valor_total),

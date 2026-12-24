@@ -233,6 +233,7 @@ export interface ReservaInput {
   saidaprevista: string;
   obs?: string | null;
   valordiaria?: string | number | null;
+  valor_pacote?: string | number | null;
   early_checkin?: boolean;
   late_checkout?: boolean;
 }

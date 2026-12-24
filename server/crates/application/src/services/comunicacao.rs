@@ -1148,6 +1148,11 @@ impl ComunicacaoService {
         // embute early/late. Sem consumo ainda, total = base.
         let base = money::round2(d.valordiaria * diarias);
         let estadia = d.valor_estadia.map_or(base, money::round2);
+        let base = if d.early_checkin || d.late_checkout {
+            base
+        } else {
+            estadia
+        };
         let taxas = money::round2((estadia - base).max(rust_decimal::Decimal::ZERO));
         let itens = d.valor_itens.map_or_default(money::round2);
         let adicionais = d.valor_adicional.map_or_default(money::round2);

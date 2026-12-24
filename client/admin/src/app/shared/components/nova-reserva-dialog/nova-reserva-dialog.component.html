@@ -383,7 +383,7 @@
         <ng-template #detalhesReserva>
           <div class="nr-extras-grid">
             <div class="nr-campo nr-extras-rate">
-              <label class="nr-lbl" for="res-val">Valor da diária</label>
+              <label class="nr-lbl" for="res-val">{{ form.controls.pacote.value ? 'Valor total da estadia' : 'Valor da diária' }}</label>
               <div class="nr-num">
                 <span class="nr-addon">R$</span>
                 <input
@@ -392,12 +392,14 @@
                   inputmode="decimal"
                   step="0.01"
                   min="0"
+                  [required]="!!form.controls.pacote.value"
                   formControlName="valordiaria"
                   aria-describedby="res-val-help"
                   placeholder="0,00"
                 />
               </div>
-              <small id="res-val-help">Deixe em branco para usar a tarifa da acomodação.</small>
+              <label><input type="checkbox" formControlName="pacote" (change)="form.controls.valordiaria.reset()" /> Informar valor total da estadia</label>
+              <small id="res-val-help">{{ form.controls.pacote.value ? 'Total das diárias, sem taxas de horários especiais.' : 'Deixe em branco para usar a tarifa da acomodação.' }}</small>
             </div>
             <fieldset class="nr-extras-hours">
               <legend class="nr-lbl">Horários especiais</legend>

@@ -247,6 +247,17 @@ describe('Detalhe da reserva e recebimentos', () => {
     expect(s.valorItem()).toBe(3.5);
   });
 
+  it('aceita entrada manual em reais sem substituir o pagamento pela metade', () => {
+    s.valoresVoucher.set({total_reserva: '3699.99', total_pago: '0'});
+    s.informarManual('R$ 2.000,00');
+    s.preencherValorSugerido();
+    expect(s.recebForm.controls.valor.value).toBe(2000);
+    s.valoresVoucher.set({total_reserva: '3699.99', total_pago: '2000'});
+    expect(s.resumoPagamento()).toMatchObject({saldo: 1699.99, metade: 0});
+    s.informarManual('1,999');
+    expect(s.recebForm.controls.valor.invalid).toBe(true);
+  });
+
   it('calcula sinal e quitação pelo total do voucher, sem duplicar baixas', () => {
     s.r.set({ ...quarto, valordiaria: '200', entradaprevista: '2027-01-01', saidaprevista: '2027-01-04' });
     expect(s.resumoPagamento().metade).toBe(300);

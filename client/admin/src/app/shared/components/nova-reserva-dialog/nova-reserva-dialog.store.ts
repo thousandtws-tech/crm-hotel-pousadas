@@ -78,6 +78,7 @@ export abstract class NovaReservaDialogStore implements OnInit {
     saida: ['', Validators.required],
     hospedes: [1, [Validators.required, Validators.min(1)]],
     valordiaria: [null as number | null],
+    pacote: [false],
     early_checkin: [false],
     late_checkout: [false],
     obs: [''],
@@ -253,7 +254,7 @@ export abstract class NovaReservaDialogStore implements OnInit {
   subtotalDiarias(acomodacao: AcomodacaoDisponivel): number {
     const manual = this.form.controls.valordiaria.value;
     const diarias = this.disp()?.diarias ?? 0;
-    if (manual != null && manual > 0) return manual * diarias;
+    if (manual != null && manual > 0) return this.form.controls.pacote.value ? manual : manual * diarias;
     if (acomodacao.valor_estadia != null) return num(acomodacao.valor_estadia);
     return num(acomodacao.valor) * diarias;
   }
@@ -261,6 +262,7 @@ export abstract class NovaReservaDialogStore implements OnInit {
   pronto(): boolean {
     return (
       this.form.valid &&
+      (!this.form.controls.pacote.value || (this.form.controls.valordiaria.value ?? 0) > 0) &&
       this.clienteSel() !== null &&
       this.disp()?.acomodacoes.some((a: AcomodacaoDisponivel) => a.id === this.idAcom()) === true
     );
@@ -279,7 +281,8 @@ export abstract class NovaReservaDialogStore implements OnInit {
       entradaprevista: v.entrada,
       saidaprevista: v.saida,
       obs: v.obs || null,
-      valordiaria: v.valordiaria ?? null,
+      valordiaria: v.pacote ? null : v.valordiaria ?? null,
+      ...(v.pacote && v.valordiaria ? {valor_pacote: v.valordiaria} : {}),
       early_checkin: v.early_checkin === true,
       late_checkout: v.late_checkout === true,
     };

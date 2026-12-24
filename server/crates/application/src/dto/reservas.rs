@@ -33,6 +33,8 @@ pub struct ReservaInput {
     pub obs: Option<String>,
     #[serde(default, deserialize_with = "de_decimal_opt")]
     pub valordiaria: Option<Decimal>,
+    #[serde(default, deserialize_with = "de_decimal_opt")]
+    pub valor_pacote: Option<Decimal>,
     pub early_checkin: Option<bool>,
     pub late_checkout: Option<bool>,
     pub idoperadora: Option<i64>,

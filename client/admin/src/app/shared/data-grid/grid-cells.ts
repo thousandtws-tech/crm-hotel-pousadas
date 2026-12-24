@@ -587,7 +587,7 @@ export interface DotTextoParams<T> {
     .dg-dt { display:flex; flex-direction:column; min-width:0; line-height:1.2; }
     .dg-dt strong { font-size:.85rem; color:#1c313a; font-weight:600; white-space:nowrap;
       overflow:hidden; text-overflow:ellipsis; }
-    .dg-dt small { font-size:.72rem; color:var(--dg-texto-secundario, #78909c); }
+    .dg-dt small { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:.72rem; color:var(--dg-texto-secundario, #78909c); }
   `,
 })
 export class DotTextoCell<T = unknown> implements ICellRendererAngularComp {

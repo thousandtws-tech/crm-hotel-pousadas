@@ -1,5 +1,6 @@
 // Lógica e estado de reserva-detail — separada da camada de UI (reserva-detail.component.ts).
 // O componente herda os membros; templates e comportamento não mudam.
+import { valorManual } from '@shared/utils/valor-manual';
 import { ClientesApi } from '@core/api/clientes.api';
 import { inject, signal, computed, input, output, OnInit, effect, Directive, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
@@ -476,6 +477,7 @@ export abstract class ReservaDetailStore implements OnInit {
     this.verFicha.set(false);
     this.qrFnrh.set(null);
     this.pixDados.set(null);
+    this.manual.set(null);
     this.recebForm.reset({
       valor: null,
       idconta_financeira: this.recebForm.controls.idconta_financeira.value ?? 0,
@@ -658,10 +660,20 @@ export abstract class ReservaDetailStore implements OnInit {
       metade: Math.max(0, Math.ceil(total / 2) - pago) / 100};
   });
 
+  protected readonly manual = signal<string | null>(null);
+
+  protected informarManual(texto: string): void {
+    this.manual.set(texto);
+    const campo = this.recebForm.controls.valor;
+    campo.markAsDirty();
+    campo.setValue(valorManual(texto));
+  }
+
   protected sugerirRecebimento(valor: number): void {
+    this.manual.set(null);
     const campo = this.recebForm.controls.valor;
     campo.setValue(valor);
-    campo.markAsPristine();
+    campo.markAsDirty();
   }
 
   protected recarregarRecebimentos(): void {
@@ -695,7 +707,8 @@ export abstract class ReservaDetailStore implements OnInit {
    *  como qualquer outro recebimento (fluxo, DRE, conciliação). */
   protected registrarRecebimento(): void {
     if (this.recebForm.invalid || this.enviando() || !this.formularioRecebimentoPronto()) return;
-    if (Number(this.recebForm.controls.valor.value) > this.resumoPagamento().saldo) return;
+    const recebido = Number(this.recebForm.controls.valor.value);
+    if (!(recebido > 0) || recebido > this.resumoPagamento().saldo || Number(recebido.toFixed(2)) !== recebido) return;
     this.enviando.set(true);
     const id = this.id();
     const arquivo = this.recebArquivo();
@@ -716,6 +729,7 @@ export abstract class ReservaDetailStore implements OnInit {
             this.notify.ok('Recebimento registrado — já consta no financeiro.');
             const contaAtual = this.recebForm.controls.idconta_financeira.value || 0;
             const formaAtual = this.recebForm.controls.idforma_pagamento.value ?? null;
+            this.manual.set(null);
             this.recebForm.reset({
               valor: null,
               idconta_financeira: contaAtual,
@@ -798,6 +812,7 @@ export abstract class ReservaDetailStore implements OnInit {
     const res = this.r();
     if (!res) return;
     const valor = Number(this.recebForm.controls.valor.value) || 0;
+    if (valor > this.resumoPagamento().saldo || (this.manual() !== null && !valor)) return;
     const centavos = Math.round(valor * 100);
     this.leituraPix?.unsubscribe();
     this.pixDados.set(null);
