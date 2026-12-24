@@ -119,10 +119,17 @@ test('Painel inferior do calendário abre o cartão, devolve o foco e navega par
   await preparar(page, new URL(baseURL!).origin);
   await page.goto('/recepcao');
   const barra = page.locator('app-tape-chart .tape-bar').filter({hasText: hospede.cliente_nome});
+  await page.setViewportSize({width: 1280, height: 680});
+  await barra.evaluate(el => el.scrollIntoView({block: 'center', behavior: 'instant'}));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  const topo = await barra.evaluate(el => el.getBoundingClientRect().top);
   await barra.click();
   const painel = page.getByRole('dialog', {name: hospede.cliente_nome});
   await expect(painel).toContainText('Reserva #90');
   await expect(painel).toContainText('2 noites');
+  // O cartão precisa continuar dentro da área visível mesmo sob o fundo do diálogo.
+  await expect(barra).toBeInViewport();
+  expect(await barra.evaluate(el => el.getBoundingClientRect().top)).toBeCloseTo(topo, 0);
   await page.keyboard.press('Escape');
   await expect(painel).toBeHidden();
   await expect(barra).toBeFocused();

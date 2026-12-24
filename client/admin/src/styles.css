@@ -716,7 +716,8 @@ table.plain.bordered td {
   background-color: #717171;
 }
 
-body {
+/* Com o diálogo aberto, o CDK fixa o html. Uma segunda rolagem no body cortaria o mapa. */
+html:not(.cdk-global-scrollblock) body {
   overflow-y: scroll !important;
 }
 
