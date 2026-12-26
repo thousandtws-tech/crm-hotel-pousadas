@@ -9,6 +9,8 @@ import { TourService } from '@core/services/tour.service';
 import type { CategoriaEstoque, ItemEstoque } from '@core/models/estoque.models';
 import { of, Subject } from 'rxjs';
 import { EstoqueStore } from './estoque.store';
+import { ExportacaoService } from '@core/services/exportacao.service';
+import { relatorioEstoque } from './relatorio-estoque';
 
 @Component({ template: '' })
 class EstoqueTeste extends EstoqueStore {
@@ -30,8 +32,9 @@ it('exibe a categoria da linha sem esperar o cadastro de categorias e atualiza o
   ];
 
   TestBed.configureTestingModule({ providers: [
+    { provide: ExportacaoService, useValue: {} },
     { provide: EstoqueApi, useValue: {
-      listarItens: () => of({ items: itens }),
+      listarItens: (page: number) => of({ items: itens.slice((page - 1) * 2, page * 2), page, per_page: 2, total: 3 }),
       listarCategorias: () => categorias,
       listarMovimentos: () => of({ items: [] }),
     } },
@@ -51,5 +54,15 @@ it('exibe a categoria da linha sem esperar o cadastro de categorias e atualiza o
   expect(c.linhas().map(x => x.categoria_nome)).toEqual(['Bebidas', 'Bebidas', 'Sem categoria']);
   c.procurar('Bebidas');
   expect(c.linhas().map(x => x.id)).toEqual([1, 2]);
+  const pdf = relatorioEstoque(c.linhas(), 'Bebidas', true);
+  expect(pdf.linhas).toHaveLength(2);
+  expect(pdf.subtitulo).toContain('Bebidas');
+  expect(pdf.resumo?.[3].valor).toBe('R$ 100,00');
+  const baixo = relatorioEstoque([
+    { ...base, quantidade: 0 },
+    { ...base, quantidade: 1, estoque_minimo: 2, valor_unitario: '0.25' },
+    { ...base, quantidade: 0, ativo: false },
+  ], '', false);
+  expect(baixo.resumo?.map(r => r.valor)).toEqual(['3', '1', '1', 'R$ 0,25']);
 });
 

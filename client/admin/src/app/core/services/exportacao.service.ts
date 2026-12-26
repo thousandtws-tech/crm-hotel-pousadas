@@ -8,6 +8,7 @@ export interface LinhaResumo {
 }
 
 export interface RelatorioCfg {
+  logoCompleta?: boolean;
   /** Título grande no documento, ex.: "Relatório de Hóspedes". */
   titulo: string;
   /** Linha menor abaixo do título, ex.: período ou filtro aplicado. */
@@ -169,7 +170,7 @@ export class ExportacaoService {
   async pdf(cfg: RelatorioCfg): Promise<void> {
     const marca = this.identidade.configuracao();
     const nome = this.identidade.nome();
-    const urlLogo = this.identidade.logoMenu();
+    const urlLogo = cfg.logoCompleta ? this.identidade.logo() : this.identidade.logoMenu();
     const primario = marca?.primaria ?? CORES_PADRAO.primaria;
     const secundario = marca?.secundaria ?? CORES_PADRAO.secundaria;
     const destaque = marca?.destaque ?? CORES_PADRAO.destaque;

@@ -19,6 +19,11 @@
       </div>
     </div>
     <div class="est-head-acoes">
+      <button class="btn-gray" type="button" (click)="gerarPdf()"
+        title="Baixar o estoque conforme os filtros da aba Itens"
+        [disabled]="gerandoPdf() || carregando() || erroItens() || !filtrados().length">
+        <mat-icon>picture_as_pdf</mat-icon> {{ gerandoPdf() ? 'Gerando…' : 'Gerar PDF' }}
+      </button>
       <button
         class="btn-tour"
         type="button"

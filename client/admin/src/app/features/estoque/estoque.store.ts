@@ -2,6 +2,9 @@
 // O componente herda os membros; templates e comportamento não mudam.
 import { inject, signal, computed, OnInit, effect, Directive, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { EMPTY, expand, reduce } from 'rxjs';
+import { relatorioEstoque } from './relatorio-estoque';
+import { ExportacaoService } from '@core/services/exportacao.service';
 import { FormBuilder, FormControl, Validators } from '@angular/forms';
 import { EstoqueApi } from '@core/api/estoque.api';
 import { ImpressorasApi } from '@core/api/impressoras.api';
@@ -54,6 +57,22 @@ export abstract class EstoqueStore implements OnInit {
   private readonly estoqueApi = inject(EstoqueApi);
   private readonly impressorasApi = inject(ImpressorasApi);
   private readonly notify = inject(NotifyService);
+  private readonly exportacao = inject(ExportacaoService);
+  protected readonly gerandoPdf = signal(false);
+
+  protected async gerarPdf(): Promise<void> {
+    const itens = this.filtrados();
+    if (this.gerandoPdf() || this.carregando() || this.erroItens() || !itens.length) return;
+    this.gerandoPdf.set(true);
+    try {
+      const cfg = relatorioEstoque(itens, this.busca.value.trim(), this.apenasAtivos());
+      await this.exportacao.pdf(cfg);
+    } catch {
+      this.notify.erroMsg('Não foi possível gerar o PDF do estoque. Tente novamente.');
+    } finally {
+      this.gerandoPdf.set(false);
+    }
+  }
   private readonly tour = inject(TourService);
   private readonly confirm = inject(ConfirmService);
   private readonly fb = inject(FormBuilder);
@@ -231,15 +250,22 @@ export abstract class EstoqueStore implements OnInit {
     const seq = ++this.seqCarga;
     this.carregando.set(true);
     this.erroItens.set(false);
-    this.estoqueApi.listarItens(1, 200).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (p) => {
+    this.estoqueApi.listarItens(1, 200).pipe(
+      expand((p, indice) => {
+        if (!Array.isArray(p?.items) || (p.page != null && p.page !== indice + 1)) {
+          throw new Error('Página de estoque inválida');
+        }
+        if (seq !== this.seqCarga || !(p.page * p.per_page < p.total)) return EMPTY;
+        if (!p.items.length) throw new Error('Página de estoque vazia');
+        return this.estoqueApi.listarItens(p.page + 1, 200);
+      }),
+      reduce((itens, p) => itens.concat(p.items), [] as ItemEstoque[]),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe({
+      next: (itens) => {
         if (seq !== this.seqCarga) return;
         this.carregando.set(false);
-        if (!Array.isArray(p?.items)) {
-          this.erroItens.set(true);
-          return;
-        }
-        this.itens.set(p.items);
+        this.itens.set(itens);
         this.itensProntos.set(true);
       },
       error: () => {
