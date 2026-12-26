@@ -275,8 +275,9 @@ export class ExportacaoService {
 
   /** Excel .xlsx real com cabeçalho formatado e colunas auto-ajustadas. */
   async excel(cfg: RelatorioCfg): Promise<void> {
-    const { Workbook } = await import('exceljs');
-    const wb = new Workbook();
+    // O pacote CommonJS do ExcelJS expõe o construtor pelo export padrão no navegador.
+    const { default: ExcelJS } = await import('exceljs');
+    const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet(cfg.titulo.slice(0, 28));
 
     // Título

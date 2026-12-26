@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
 import { ExportacaoService, RelatorioCfg } from './exportacao.service';
 
 const cfg: RelatorioCfg = {
@@ -21,7 +22,7 @@ describe('ExportacaoService', () => {
   let blobCapturado: Blob | null;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({});
+    TestBed.configureTestingModule({ providers: [provideHttpClient()] });
     svc = TestBed.inject(ExportacaoService);
     blobCapturado = null;
     vi.spyOn(URL, 'createObjectURL').mockImplementation((b: Blob | MediaSource) => {
@@ -33,6 +34,20 @@ describe('ExportacaoService', () => {
   });
 
   afterEach(() => vi.restoreAllMocks());
+
+  it('gera uma planilha Excel que pode ser reaberta com título, colunas e dados', async () => {
+    await svc.excel(cfg);
+    expect(blobCapturado!.type).toContain('spreadsheetml.sheet');
+    const { default: ExcelJS } = await import('exceljs');
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await blobCapturado!.arrayBuffer());
+    const folha = wb.worksheets[0];
+    expect(folha.getCell('A1').value).toBe(cfg.titulo);
+    expect(folha.getCell('A3').value).toBe('Nome');
+    expect(folha.getCell('A4').value).toBe('Ana');
+    expect(folha.getCell('B4').value).toBe(3);
+    expect(folha.getCell('B5').value).toBe('—');
+  }, 30000);
 
   it('word() baixa .doc com título, resumo e tabela do relatório', async () => {
     svc.word(cfg);
