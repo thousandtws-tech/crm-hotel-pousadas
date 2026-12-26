@@ -26,6 +26,8 @@ class TestRecepcao extends RecepcaoStore {
   chegadasS = () => this.chegadas();
   saidasS = () => this.saidas();
   naCasaS = () => this.naCasa();
+  resumo = () => this.quartosTurno();
+  definirMapa = (quartos: MapaQuarto[]) => this.mapa.set(quartos);
   mapaS = () => this.mapa();
   bloqueiosS = () => this.bloqueios();
   setBloqueios = (b: Bloqueio[]) => this.bloqueios.set(b);
@@ -338,6 +340,19 @@ describe('RecepcaoStore', () => {
     expect(req.request.params.get('data')).toBe(HOJE);
     req.flush(PAINEL);
     http.expectOne(`${API}/bloqueios`).flush([]);
+  });
+
+  it('separa quartos livres e ocupados por número e reage às mudanças no mapa', () => {
+    boot();
+    expect(store.resumo().disponiveis.map(q => q.numero)).toEqual([1]);
+    expect(store.resumo().ocupados.map(q => q.numero)).toEqual([2]);
+    store.definirMapa([
+      QUARTO(19, null), QUARTO(11, 'l'), QUARTO(12, 'p'),
+      QUARTO(13, null, { limpeza_pendente: 1 }), QUARTO(14, null, { manut_aberta: 1 }),
+      QUARTO(15, null, { idreserva_hoje: 3 }),
+    ]);
+    expect(store.resumo().disponiveis.map(q => q.numero)).toEqual([11, 19]);
+    expect(store.resumo().ocupados).toEqual([]);
   });
 
   it('ocupação e atenção derivam do mapa (status i, limpeza e manutenção)', () => {

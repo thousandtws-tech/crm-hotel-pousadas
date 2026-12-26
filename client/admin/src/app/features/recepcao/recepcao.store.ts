@@ -235,9 +235,22 @@ export abstract class RecepcaoStore implements OnInit {
     c: { rotulo: 'Cancelada', bg: '#faeded', fg: '#773838' },
   };
 
-  protected readonly ocupados = computed(
-    () => this.mapa().filter((q) => q.status_hoje === 'i').length,
-  );
+  protected readonly quartosTurno = computed(() => {
+    const quartos = [...this.mapa()].sort((a, b) => a.numero - b.numero);
+    const disponiveis = quartos.filter(q =>
+      (q.status_hoje === null || q.status_hoje === 'l') && q.idreserva_hoje === null &&
+      !q.bloqueado && !q.limpeza_pendente && !q.manut_aberta
+    );
+    const ocupados = quartos.filter(q => q.status_hoje === 'i');
+    return { disponiveis, ocupados };
+  });
+  protected readonly ocupados = computed(() => this.quartosTurno().ocupados.length);
+
+  reservarQuartoHoje(idacomodacao: number): void {
+    const saida = new Date(this.hoje);
+    saida.setDate(saida.getDate() + 1);
+    this.abrirNovaReserva({ idacomodacao, entrada: this.hojeIso, saida: this.isoLocal(saida) });
+  }
   protected readonly ocupacao = computed(() => {
     const total = this.mapa().length;
     return total ? Math.round((this.ocupados() / total) * 100) : 0;

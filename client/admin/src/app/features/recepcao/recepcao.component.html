@@ -136,6 +136,39 @@
             </button>
           </div>
 
+          <div class="fd-pulso fd-quartos">
+            @for (grupo of [
+              { titulo: 'Quartos disponíveis', livre: true, lista: quartosTurno().disponiveis },
+              { titulo: 'Quartos ocupados', livre: false, lista: quartosTurno().ocupados }
+            ]; track grupo.titulo) {
+              <section class="fd-card fd-quartos-card" [class.livres]="grupo.livre"
+                [attr.aria-label]="grupo.titulo">
+                <h4><span>{{ grupo.lista.length }}</span>{{ grupo.titulo }}</h4>
+                <ul>
+                  @for (q of grupo.lista; track q.id) {
+                    <li>
+                      @if (grupo.livre) {
+                        <button type="button" (click)="reservarQuartoHoje(q.id)"
+                          [attr.aria-label]="'Nova reserva no quarto ' + q.numero + ' · ' + q.nome">
+                          <b>{{ q.numero }}</b>{{ q.nome }}
+                        </button>
+                      } @else if (q.idreserva_hoje) {
+                        <a [routerLink]="['/recepcao', 'reserva', q.idreserva_hoje]"
+                          [attr.aria-label]="'Ver reserva do quarto ' + q.numero + ' · ' + q.nome">
+                          <b>{{ q.numero }}</b>{{ q.nome }}
+                        </a>
+                      } @else {
+                        <span><b>{{ q.numero }}</b>{{ q.nome }}</span>
+                      }
+                    </li>
+                  } @empty {
+                    <li class="fd-quartos-vazio">{{ grupo.livre ? 'Nenhum quarto disponível.' : 'Nenhum quarto ocupado.' }}</li>
+                  }
+                </ul>
+              </section>
+            }
+          </div>
+
           <div class="fd-turnos">
             <section class="fd-card fd-fila" aria-labelledby="fd-chegadas">
               <header class="sec-head">
