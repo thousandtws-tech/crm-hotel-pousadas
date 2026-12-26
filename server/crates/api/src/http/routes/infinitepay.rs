@@ -865,7 +865,10 @@ mod tests {
         for table in ["pagamento", "lancamento", "baixa_lancamento"] {
             assert_eq!(count(&pool, table).await, 1);
         }
-        let page = receipt_page(&pool, ReceiptFilter::default()).await.unwrap().0;
+        let page = receipt_page(&pool, ReceiptFilter::default())
+            .await
+            .unwrap()
+            .0;
         assert_eq!(page["total"], 1);
         assert_eq!(page["pagos"], 70000);
         assert_eq!(page["itens"][0]["reserva"], id);
