@@ -12,6 +12,11 @@
       </p>
     </div>
     <div class="pg-acoes">
+      @if (auth.canFinanceiro()) {
+        <a class="btn-tour" routerLink="/financeiro/infinitepay">
+          <mat-icon>receipt_long</mat-icon> Comprovantes InfinitePay
+        </a>
+      }
       @if (auth.isAdmin()) {
         <a class="btn-tour" routerLink="/integracoes/infinitepay/producao" fragment="integracao-secao-cobrancas">
           <mat-icon>payments</mat-icon> Cobranças InfinitePay

@@ -14,6 +14,9 @@ export const guestGuard: CanActivateFn = () => {
   return inject(Router).createUrlTree(['/']);
 };
 
+export const financeiroGuard: CanActivateFn = () =>
+  inject(AuthStore).canFinanceiro() || inject(Router).createUrlTree(['/']);
+
 export const adminGuard: CanActivateFn = () => {
   const auth = inject(AuthStore);
   if (auth.isAdmin()) return true;

@@ -32,6 +32,15 @@ interface Charge {
   estorno: string | null;
   estornada: string | null;
 }
+export interface ComprovantesInfinitepay {
+  total: number;
+  pagos: number;
+  estornados: number;
+  itens: (Omit<Charge, 'url' | 'criada' | 'vence' | 'estorno'> & {
+    hospede: string | null;
+    transacao: string | null;
+  })[];
+}
 interface Panel {
   cobrancas: Charge[];
   alertas: { ordem: string; motivo: string; data: string }[];
@@ -50,6 +59,9 @@ export class InfiniteApi extends ApiHttp {
   }
   test(c: Config & { api_key?: string }) {
     return this.post<{ ok: boolean }>('/infinitepay/testar', c);
+  }
+  comprovantes(filtro: Record<string, string | number>) {
+    return this.get<ComprovantesInfinitepay>('/infinitepay/comprovantes', filtro);
   }
   list() {
     return this.get<Panel>('/infinitepay');

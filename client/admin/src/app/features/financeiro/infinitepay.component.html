@@ -1,0 +1,133 @@
+<div class="page">
+  <app-fin-nav />
+  <header>
+    <div>
+      <h2>Comprovantes InfinitePay</h2>
+      <p>Pagamentos de reservas e comandas registrados no CRM. Horário de Brasília.</p>
+    </div>
+    <button type="button" (click)="pagina(consulta().pagina)">
+      <mat-icon>refresh</mat-icon>Atualizar
+    </button>
+  </header>
+  <form (ngSubmit)="buscar()">
+    <label class="busca"
+      >Buscar<input
+        type="search"
+        name="busca"
+        [(ngModel)]="filtro.busca"
+        placeholder="Hóspede, reserva, comanda ou transação"
+    /></label>
+    <label>Pagamento de<input name="inicio" type="date" [(ngModel)]="filtro.inicio" /></label>
+    <label>Até<input name="fim" type="date" [(ngModel)]="filtro.fim" /></label>
+    <label
+      >Forma<select name="metodo" [(ngModel)]="filtro.metodo">
+        <option value="">Todas</option>
+        <option value="pix">Pix</option>
+        <option value="credit_card">Cartão</option>
+      </select></label
+    >
+    <label
+      >Situação<select name="status" [(ngModel)]="filtro.status">
+        <option value="">Todas</option>
+        <option value="paga">Pago</option>
+        <option value="estornada">Estornado</option>
+      </select></label
+    >
+    <div class="acoes">
+      <button class="principal" type="submit">Filtrar</button
+      ><button type="button" (click)="limpar()">Limpar</button>
+    </div>
+    @if (filtro.fim && filtro.inicio > filtro.fim) {
+      <p role="alert">A data final deve ser igual ou posterior à inicial.</p>
+    }
+  </form>
+  @let r = resultado();
+  @if (r?.estado === 'pronto') {
+    @let d = r.dados;
+    <div class="resumo">
+      <div>
+        Pagamentos encontrados<strong>{{ d.total | number }}</strong>
+      </div>
+      <div>
+        Pagos sem estorno<strong>{{ d.pagos / 100 | currency: 'BRL' }}</strong>
+      </div>
+      <div>
+        Estornados<strong>{{ d.estornados / 100 | currency: 'BRL' }}</strong>
+      </div>
+    </div>
+    <section aria-label="Resultados da consulta">
+      @if (d.itens.length) {
+        <div class="rolagem">
+          <table>
+            <thead>
+              <tr>
+                <th>Pagamento</th>
+                <th>Origem</th>
+                <th>Forma</th>
+                <th>Valor</th>
+                <th>Situação</th>
+                <th>Comprovante</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (x of d.itens; track x.ordem) {
+                <tr>
+                  <td data-col="Pagamento">
+                    {{ horario(x.paga) }}<small>{{ x.transacao || x.ordem }}</small>
+                  </td>
+                  <td data-col="Origem">
+                    <b>{{ x.reserva ? 'Reserva #' + x.reserva : 'Comanda #' + x.comanda }}</b
+                    ><small>{{ x.hospede || x.descricao }}</small>
+                  </td>
+                  <td data-col="Forma">
+                    {{ x.metodo === 'pix' ? 'Pix' : 'Cartão ' + x.parcelas + 'x' }}
+                  </td>
+                  <td data-col="Valor">
+                    <b>{{ x.centavos / 100 | currency: 'BRL' }}</b>
+                  </td>
+                  <td data-col="Situação">
+                    <span [class.estorno]="x.status === 'estornada'">{{
+                      x.status === 'estornada' ? 'Estornado' : 'Pago'
+                    }}</span>
+                    @if (x.estornada) {
+                      <small>{{ horario(x.estornada) }}</small>
+                    }
+                  </td>
+                  <td data-col="Comprovante">
+                    @if (x.recibo) {
+                      <a
+                        [href]="x.recibo"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        [attr.aria-label]="'Abrir comprovante de ' + x.ordem + ' em nova aba'"
+                        >Abrir <mat-icon>open_in_new</mat-icon></a
+                      >
+                    } @else {
+                      <small>Link indisponível</small>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="mensagem" role="status">Nenhum pagamento encontrado para esta consulta.</p>
+      }
+      @let n = consulta().pagina;
+      @if (d.total > 25 || n > 1) {
+        <footer>
+          <button [disabled]="n <= 1" (click)="pagina(n - 1)">Anterior</button>Página {{ n
+          }}<button [disabled]="n * 25 >= d.total" (click)="pagina(n + 1)">Próxima</button>
+        </footer>
+      }
+    </section>
+  } @else if (r?.estado === 'erro') {
+    <div class="mensagem" role="alert">
+      Não foi possível consultar os comprovantes.
+      <button (click)="pagina(consulta().pagina)">Tentar novamente</button>
+    </div>
+  } @else {
+    <p class="mensagem" role="status">Consultando pagamentos…</p>
+  }
+</div>

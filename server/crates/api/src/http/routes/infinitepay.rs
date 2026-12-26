@@ -1,7 +1,7 @@
 //! Checkout hospedado. Somente o conciliador tem acesso à rotina de baixa.
 use crate::http::{error::ApiError, middleware::IpRateLimit, state::AppState};
 use axum::{
-    extract::State,
+    extract::{Query, State},
     http::StatusCode as Code,
     middleware::from_fn_with_state,
     routing::{get, post},
@@ -33,6 +33,7 @@ pub fn routes() -> Router<AppState> {
         .route("/api/v1/infinitepay/config", get(config).put(save))
         .route("/api/v1/infinitepay/testar", post(test))
         .route("/api/v1/infinitepay", get(list))
+        .route("/api/v1/infinitepay/comprovantes", get(receipts))
         .route("/api/v1/infinitepay/estorno", post(refund))
         .route("/api/v1/publico/infinitepay", get(options))
         .route(
@@ -189,6 +190,44 @@ async fn save(State(s): State<AppState>, a: Ator, Json(input): Json<Input>) -> R
     tracing::info!(ator = a.id, ativo = c.ativo, "InfinitePay configuração");
     Ok(Json(json!({"ok":true})))
 }
+#[derive(Default, Deserialize)]
+struct ReceiptFilter {
+    inicio: Option<chrono::NaiveDate>,
+    fim: Option<chrono::NaiveDate>,
+    metodo: Option<String>,
+    status: Option<String>,
+    busca: Option<String>,
+    pagina: Option<u32>,
+}
+
+async fn receipts(State(s): State<AppState>, a: Ator, Query(q): Query<ReceiptFilter>) -> Reply {
+    a.exigir_financeiro().map_err(|_| Code::FORBIDDEN)?;
+    receipt_page(&s.pool, q).await
+}
+
+async fn receipt_page(pool: &PgPool, q: ReceiptFilter) -> Reply {
+    if q.inicio.zip(q.fim).is_some_and(|(a, b)| a > b) || q.pagina == Some(0) {
+        return Err(BAD);
+    }
+    let offset = i64::from(q.pagina.unwrap_or(1) - 1) * 25;
+    let mut page: Value = sqlx::query_scalar(include_str!("infinitepay_comprovantes.sql"))
+        .bind(q.inicio)
+        .bind(q.fim)
+        .bind(q.metodo)
+        .bind(q.status)
+        .bind(q.busca.as_deref().map(str::trim))
+        .bind(offset)
+        .fetch_one(pool)
+        .await
+        .map_err(|_| ERR)?;
+    for item in page["itens"].as_array_mut().ok_or(ERR)? {
+        if !item["recibo"].as_str().is_some_and(safe_url) {
+            item["recibo"] = Value::Null;
+        }
+    }
+    Ok(Json(page))
+}
+
 async fn list(State(s): State<AppState>, a: Ator) -> Reply {
     if a.nivel == clarituz_domain::enums::NivelAcesso::Contador && !a.financeiro {
         return Err(Code::FORBIDDEN);
@@ -503,7 +542,9 @@ async fn enqueue(pool: &PgPool, n: &Notice, returning: bool) -> Result<(), Code>
         .receipt_url
         .as_deref()
         .filter(|v| v.len() < 2048 && safe_url(v));
-    sqlx::query("insert into infinitepay_evento(ordem,evento,transacao,slug,recibo) values($1,$2,$3,$4,$5) on conflict do nothing")
+    sqlx::query("insert into infinitepay_evento(ordem,evento,transacao,slug,recibo) values($1,$2,$3,$4,$5)
+ on conflict (ordem,transacao,evento) do update set recibo=excluded.recibo
+ where infinitepay_evento.recibo is null and excluded.recibo is not null and infinitepay_evento.slug=excluded.slug")
  .bind(&n.order_nsu).bind(event).bind(t).bind(slug).bind(receipt).execute(pool).await.map_err(|_|BAD)?;
     tracing::info!(ordem=%n.order_nsu,evento=event,"InfinitePay aviso persistido");
     Ok(())
@@ -824,6 +865,11 @@ mod tests {
         for table in ["pagamento", "lancamento", "baixa_lancamento"] {
             assert_eq!(count(&pool, table).await, 1);
         }
+        let page = receipt_page(&pool, ReceiptFilter::default()).await.unwrap().0;
+        assert_eq!(page["total"], 1);
+        assert_eq!(page["pagos"], 70000);
+        assert_eq!(page["itens"][0]["reserva"], id);
+        assert!(page["itens"][0]["recibo"].is_null());
         assert!(new().await.is_err());
         assert_eq!(
             count(&pool, "infinitepay_cobranca where confirmar_em is not null").await,

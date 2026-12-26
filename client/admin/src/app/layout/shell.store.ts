@@ -74,6 +74,7 @@ const GESTAO: NavItem[] = [
       { rota: '/financeiro/dre', rotulo: 'DRE', icone: 'assessment' },
       { rota: '/financeiro/conciliacao', rotulo: 'Conciliação', icone: 'compare_arrows' },
       { rota: '/financeiro/split', rotulo: 'Split', icone: 'call_split' },
+      { rota: '/financeiro/infinitepay', rotulo: 'InfinitePay', icone: 'receipt_long' },
       { rota: '/financeiro/caixa', rotulo: 'Caixa', icone: 'point_of_sale' },
     ],
   },

@@ -15,6 +15,7 @@ export abstract class FinNavStore {
       exato: false,
     },
     { rota: '/financeiro/split', rotulo: 'Split IBS/CBS', icone: 'account_balance', exato: false },
+    { rota: '/financeiro/infinitepay', rotulo: 'InfinitePay', icone: 'receipt_long', exato: false },
     { rota: '/financeiro/caixa', rotulo: 'Caixa', icone: 'point_of_sale', exato: false },
   ];
 }

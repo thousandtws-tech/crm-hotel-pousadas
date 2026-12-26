@@ -1,6 +1,6 @@
 import { inject } from '@angular/core';
 import { Router, Routes } from '@angular/router';
-import { authGuard, adminGuard, contadorGuard, crmGuard, guestGuard } from '@core/guards/auth.guard';
+import { authGuard, adminGuard, financeiroGuard, contadorGuard, crmGuard, guestGuard } from '@core/guards/auth.guard';
 import { verificacaoGuard } from '@core/guards/verificacao.guard';
 import { ShellComponent } from './layout/shell.component';
 
@@ -263,6 +263,14 @@ export const routes: Routes = [
         path: 'financeiro',
         loadComponent: () =>
           import('./features/financeiro/financeiro.component').then((m) => m.FinanceiroComponent),
+      },
+      {
+        path: 'financeiro/infinitepay',
+        canActivate: [financeiroGuard],
+        loadComponent: () =>
+          import('./features/financeiro/infinitepay.component').then(
+            (m) => m.FinInfinitepayComponent,
+          ),
       },
       {
         path: 'financeiro/contas',
